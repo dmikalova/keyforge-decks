@@ -36,10 +36,13 @@ var syntaxNotes = map[string]struct {
 	"card": {
 		"A card query in parentheses, with the fields of the card gallery. All of its terms " +
 			"apply to the same copy. Inside, is:maverick, is:legacy, is:anomaly, is:enhanced, " +
-			"and bonus: test the copy in the deck. Add a count to ask for more copies.",
+			"deckhouse:, and bonus: test the copy in the deck. house: is the house of the card, and " +
+			"deckhouse: is the house that the copy is in: a maverick is in another house. bonus:mars " +
+			"finds a copy with the Mars house bonus icon. Add a count to ask for more copies.",
 		[]string{
 			`card("library access")`, "card(type:creature power>=5)>=3",
-			"card(is:maverick house:mars)", "-card(name:ghosthawk)",
+			`card("arise" is:maverick deckhouse:logos)`, "card(bonus:capture>=2)",
+			"-card(name:ghosthawk)",
 		},
 	},
 	"type": {
