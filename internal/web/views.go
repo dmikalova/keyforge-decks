@@ -236,10 +236,13 @@ type DeckView struct {
 	Set       SetView
 	Houses    []HouseGroup
 	Accolades []AccoladeView
-	Stats     []Stat
-	Fetched   time.Time
-	Seen      time.Time
-	Refresh   RefreshView
+	// UnnamedAccolades is the number of accolades whose names the index does
+	// not know. A refresh of the deck fetches them.
+	UnnamedAccolades int
+	Stats            []Stat
+	Fetched          time.Time
+	Seen             time.Time
+	Refresh          RefreshView
 }
 
 // HouseGroup is the cards of one house of a deck.
@@ -352,6 +355,9 @@ func NewDeckView(c Chrome, d *deckindex.View, houseName func(string) string) Dec
 	}
 
 	for _, a := range d.Accolades {
+		if a.Name == deckindex.UnknownAccolade {
+			v.UnnamedAccolades++
+		}
 		v.Accolades = append(v.Accolades, AccoladeView{Name: a.Name, Image: accoladeImage(a.Image)})
 	}
 

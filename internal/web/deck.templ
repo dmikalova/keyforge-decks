@@ -59,6 +59,9 @@ templ DeckPage(v DeckView) {
 							</li>
 						}
 					</ul>
+					if v.UnnamedAccolades > 0 {
+						<p class="hint">Master Vault did not name { plural(v.UnnamedAccolades, "this accolade", "these accolades") } in the crawl. Refresh the deck to get the names.</p>
+					}
 				</section>
 			}
 		</main>
