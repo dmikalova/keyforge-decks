@@ -1,0 +1,670 @@
+package server
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"strconv"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/dmikalova/keyforge-data/deckdb"
+	"github.com/dmikalova/keyforge-data/deckindex"
+
+	"github.com/dmikalova/keyforge-decks/internal/catalog"
+	"github.com/dmikalova/keyforge-decks/internal/feedback"
+	"github.com/dmikalova/keyforge-decks/internal/fixture"
+	"github.com/dmikalova/keyforge-decks/internal/refresh"
+)
+
+// unknownID is a deck ID that the fixture does not have.
+const unknownID = "00000000-0000-4000-8000-000000000000"
+
+// fakeDelta serves delta rows.
+type fakeDelta struct {
+	mu   sync.Mutex
+	rows []deckindex.DeltaRow
+	err  error
+}
+
+func (f *fakeDelta) DeltaAfter(
+	_ context.Context,
+	seq int64,
+	limit int,
+) ([]deckindex.DeltaRow, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	if f.err != nil {
+		return nil, f.err
+	}
+
+	var out []deckindex.DeltaRow
+
+	for _, r := range f.rows {
+		if r.Seq > seq && len(out) < limit {
+			out = append(out, r)
+		}
+	}
+
+	return out, nil
+}
+
+func (f *fakeDelta) add(r deckindex.DeltaRow) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	f.rows = append(f.rows, r)
+}
+
+// env is a server on the fixture, with a memory queue and a fake delta.
+type env struct {
+	t     *testing.T
+	x     *deckindex.Index
+	cat   *catalog.Catalog
+	queue *refresh.Memory
+	delta *fakeDelta
+	srv   *Server
+	h     http.Handler
+	now   time.Time
+}
+
+func newEnv(t *testing.T, o Options) *env {
+	t.Helper()
+
+	x, err := fixture.Index()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	e := &env{t: t, x: x, delta: &fakeDelta{}, queue: refresh.NewMemory(), now: time.Now()}
+	e.cat = catalog.New(x, e.delta, nil)
+
+	o.Catalog = e.cat
+	if o.Queue == nil {
+		o.Queue = e.queue
+	}
+
+	o.Now = func() time.Time { return e.now }
+	o.Seed = func() uint64 { return 42 }
+	e.srv = New(o)
+	e.h = e.srv.Handler()
+
+	return e
+}
+
+// do sends a request and returns the response.
+func (e *env) do(method, target string, body io.Reader) *httptest.ResponseRecorder {
+	e.t.Helper()
+
+	r := httptest.NewRequest(method, target, body)
+	r.Header.Set("X-Forwarded-For", "203.0.113.9")
+
+	w := httptest.NewRecorder()
+	e.h.ServeHTTP(w, r)
+
+	return w
+}
+
+func (e *env) get(target string) *httptest.ResponseRecorder {
+	return e.do(http.MethodGet, target, nil)
+}
+
+// live sends a Datastar request with the bar's query.
+func (e *env) live(target, q string) string {
+	e.t.Helper()
+
+	sep := "?"
+	if strings.Contains(target, "?") {
+		sep = "&"
+	}
+
+	sig := url.QueryEscape(`{"q":` + quoteJSON(q) + `}`)
+	w := e.get(target + sep + "datastar=" + sig)
+
+	if w.Code != http.StatusOK {
+		e.t.Fatalf("%s: %d %s", target, w.Code, w.Body)
+	}
+
+	return w.Body.String()
+}
+
+func quoteJSON(s string) string {
+	return `"` + strings.ReplaceAll(strings.ReplaceAll(s, `\`, `\\`), `"`, `\"`) + `"`
+}
+
+// firstDeck returns the ID of the first deck of a query.
+func (e *env) firstDeck(q string) string {
+	e.t.Helper()
+
+	res, err := e.x.Search(context.Background(), q, 0, 1)
+	if err != nil || len(res.Decks) == 0 {
+		e.t.Fatalf("search %q: %v", q, err)
+	}
+
+	return res.Decks[0].ID
+}
+
+func expectContains(t *testing.T, label, body string, wants ...string) {
+	t.Helper()
+
+	for _, w := range wants {
+		if !strings.Contains(body, w) {
+			t.Errorf("%s: no %q in it", label, w)
+		}
+	}
+}
+
+func TestSearchPage(t *testing.T) {
+	e := newEnv(t, Options{})
+
+	w := e.get("/")
+	if w.Code != http.StatusOK {
+		t.Fatalf("status %d", w.Code)
+	}
+
+	body := w.Body.String()
+	if n := strings.Count(body, `class="row"`); n != 50 {
+		t.Errorf("%d rows", n)
+	}
+
+	expectContains(
+		t,
+		"search page",
+		body,
+		"2,000</strong> decks",
+		"decks indexed — the full crawl is in progress",
+		"Winds of Exchange",
+		`data-on-intersect__once`,
+		"Query syntax",
+		"card(type:creature power&gt;=5)&gt;=3",
+		"<title>KeyForge decks</title>",
+		`rel="icon"`,
+		"theme.css",
+	)
+
+	if strings.Contains(body, "feedback-open") {
+		t.Error("the feedback button shows without a webhook")
+	}
+}
+
+func TestSearchQuery(t *testing.T) {
+	e := newEnv(t, Options{})
+
+	body := e.get("/?q=" + url.QueryEscape("house:Mars  set:woe")).Body.String()
+	expectContains(t, "query", body, `value="house:mars set:woe"`, `noindex`, `chip active`)
+
+	body = e.get("/?q=" + url.QueryEscape("hous:mars")).Body.String()
+	expectContains(
+		t,
+		"error",
+		body,
+		`Unknown field`,
+		`<mark>hous</mark>`,
+		"Did you mean <code>house</code>",
+	)
+
+	body = e.get("/?q=" + url.QueryEscape("name:zzzzzzzz")).Body.String()
+	expectContains(t, "empty", body, "No deck matches the query.")
+}
+
+func TestSearchRedirects(t *testing.T) {
+	e := newEnv(t, Options{})
+
+	for q, want := range map[string]string{
+		unknownID: "/d/" + unknownID,
+		"https://www.keyforgegame.com/deck-details/" + strings.ToUpper(unknownID) + "?x=1": "/d/" + unknownID,
+		"https://decksofkeyforge.com/decks/" + strings.ReplaceAll(unknownID, "-", ""):      "/d/" + unknownID,
+	} {
+		w := e.get("/?q=" + url.QueryEscape(q))
+		if w.Code != http.StatusSeeOther || w.Header().Get("Location") != want {
+			t.Errorf("%q: %d %q", q, w.Code, w.Header().Get("Location"))
+		}
+	}
+
+	w := e.get("/?q=house%3Amars&sort=name")
+	if w.Header().Get("Location") != "/?q=house%3Amars+sort%3Aname" {
+		t.Errorf("sort redirect %q", w.Header().Get("Location"))
+	}
+}
+
+func TestBatch(t *testing.T) {
+	e := newEnv(t, Options{})
+
+	body := e.get("/batch?q=&offset=50").Body.String()
+	if n := strings.Count(body, `class="row"`); n != 50 {
+		t.Errorf("%d rows", n)
+	}
+
+	expectContains(t, "batch", body, "selector #rows", "mode append", "offset=100")
+
+	body = e.get("/batch?q=&offset=1990").Body.String()
+	if strings.Contains(body, "offset=2000") ||
+		!strings.Contains(body, `<div id="sentinel"></div>`) {
+		t.Errorf("last batch has a next batch: %s", body)
+	}
+
+	for _, target := range []string{"/batch?q=&offset=x", "/batch?q=&offset=-1", "/batch?q=hous:x&offset=0"} {
+		if w := e.get(target); w.Code != http.StatusBadRequest {
+			t.Errorf("%s: %d", target, w.Code)
+		}
+	}
+}
+
+func TestLive(t *testing.T) {
+	e := newEnv(t, Options{})
+
+	body := e.live("/results?op=type", "house:mars")
+	expectContains(t, "type", body, `id="results"`, "kfdecks.update", `"push":false`)
+
+	if strings.Contains(body, "datastar-patch-signals") {
+		t.Error("typing rewrites the bar")
+	}
+
+	body = e.live("/results?op=type", "hous:mars")
+	expectContains(t, "type error", body, "qerror", "Did you mean house?")
+
+	if strings.Contains(body, `id="results"`) {
+		t.Error("a typing error replaces the results")
+	}
+
+	body = e.live("/results?op=commit", "House:Mars")
+	expectContains(t, "commit", body, `"q":"house:mars"`, `"push":true`)
+
+	body = e.live("/results?op=commit", unknownID)
+	expectContains(t, "commit a deck ID", body, "/d/"+unknownID)
+
+	body = e.live("/results?op=toggle&term="+url.QueryEscape("set:WoE"), "house:mars")
+	expectContains(t, "toggle on", body, `"q":"house:mars set:woe"`)
+
+	body = e.live(
+		"/results?op=toggle&term="+url.QueryEscape("set:WoE"),
+		"house:mars set:windsofexchange",
+	)
+	expectContains(t, "toggle off", body, `"q":"house:mars"`)
+
+	body = e.live("/results?op=sort&key=random", "house:mars sort:name order:asc")
+	expectContains(t, "sort", body, `"q":"house:mars sort:random seed:42"`)
+
+	body = e.live("/results?op=sort&key=seen", "house:mars sort:name")
+	expectContains(t, "default sort", body, `"q":"house:mars"`)
+
+	if w := e.get("/results?op=type&datastar=not-json"); w.Code != http.StatusBadRequest {
+		t.Errorf("bad signals: %d", w.Code)
+	}
+}
+
+func TestDeckPage(t *testing.T) {
+	e := newEnv(t, Options{})
+	id := e.firstDeck("is:accoladed")
+
+	w := e.get("/d/" + id)
+	if w.Code != http.StatusOK {
+		t.Fatalf("status %d", w.Code)
+	}
+
+	body := w.Body.String()
+	expectContains(t, "deck", body,
+		"https://www.keyforgegame.com/deck-details/"+id, "https://decksofkeyforge.com/decks/"+id,
+		"https://gallery.keyforge.cards/card/", "data-img=\"https://storage.googleapis.com/",
+		"Data as of", "Refresh accolades", "Accolades", `class="house"`)
+
+	if n := strings.Count(body, `class="card-row"`); n < 36 {
+		t.Errorf("%d card rows", n)
+	}
+
+	w = e.get("/d/" + strings.ToUpper(strings.ReplaceAll(id, "-", "")))
+	if w.Code != http.StatusMovedPermanently || w.Header().Get("Location") != "/d/"+id {
+		t.Errorf("canonical redirect: %d %q", w.Code, w.Header().Get("Location"))
+	}
+
+	for _, target := range []string{"/d/not-a-deck", "/d/not-a-deck/status"} {
+		if w := e.get(target); w.Code != http.StatusNotFound {
+			t.Errorf("%s: %d", target, w.Code)
+		}
+	}
+}
+
+func TestDeckPageWithoutQueue(t *testing.T) {
+	e := newEnv(t, Options{})
+	e.srv.queue = nil
+
+	body := e.get("/d/" + e.firstDeck("")).Body.String()
+	if strings.Contains(body, "Refresh accolades") {
+		t.Error("the refresh button shows without a queue")
+	}
+
+	body = e.get("/d/" + unknownID).Body.String()
+	expectContains(t, "missing without a queue", body, "this server takes no requests")
+
+	body = e.do(http.MethodPost, "/d/"+e.firstDeck("")+"/refresh", nil).Body.String()
+	expectContains(t, "refresh without a queue", body, "refresh-off")
+}
+
+func TestRefresh(t *testing.T) {
+	e := newEnv(t, Options{})
+	id := e.firstDeck("")
+	fetched, _ := e.x.Fetched(id)
+
+	body := e.do(http.MethodPost, "/d/"+id+"/refresh", nil).Body.String()
+	expectContains(t, "refresh", body, "Refresh queued", "data-on-interval__duration.3s",
+		"/d/"+id+"/status?since="+itoa64(fetched.Unix()))
+
+	if r, err := e.queue.Request(
+		context.Background(),
+		id,
+	); err != nil ||
+		r.Priority != deckdb.PriorityRefresh {
+		t.Errorf("queue: %+v %v", r, err)
+	}
+
+	// No newer fetch yet: the poll sends nothing.
+	status := "/d/" + id + "/status?since=" + itoa64(
+		fetched.Unix(),
+	) + "&start=" + itoa64(
+		e.now.Unix(),
+	)
+	if body := e.get(status).Body.String(); strings.Contains(body, "datastar") {
+		t.Errorf("poll before the fetch: %s", body)
+	}
+
+	// The crawler fetches the deck: a delta row with a newer fetch.
+	row := deltaRow(e, id, fetched.Add(time.Hour))
+	e.delta.add(row)
+
+	if _, err := e.cat.Apply(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+
+	expectContains(t, "poll after the fetch", e.get(status).Body.String(), "location.reload()")
+
+	e.queue.Finish(id, deckdb.StatusDone)
+
+	body = e.do(http.MethodPost, "/d/"+id+"/refresh", nil).Body.String()
+	expectContains(t, "too soon", body, "refreshed in the last 24 hours")
+
+	if w := e.do(http.MethodPost, "/d/"+unknownID+"/refresh", nil); w.Code != http.StatusNotFound {
+		t.Errorf("refresh of a missing deck: %d", w.Code)
+	}
+
+	if w := e.do(http.MethodPost, "/d/x/refresh", nil); w.Code != http.StatusNotFound {
+		t.Errorf("refresh of a bad ID: %d", w.Code)
+	}
+}
+
+func TestRefreshQueueStates(t *testing.T) {
+	e := newEnv(t, Options{})
+	id := e.firstDeck("")
+
+	e.queue.Max = 1
+	if _, err := e.queue.Enqueue(
+		context.Background(),
+		unknownID,
+		deckdb.PriorityMissing,
+	); err != nil {
+		t.Fatal(err)
+	}
+
+	body := e.do(http.MethodPost, "/d/"+id+"/refresh", nil).Body.String()
+	expectContains(t, "full", body, "The refresh queue is full")
+
+	fetched, _ := e.x.Fetched(id)
+	e.srv.queue = failingQueue{}
+
+	body = e.do(http.MethodPost, "/d/"+id+"/refresh", nil).Body.String()
+	expectContains(t, "error", body, "did not go through")
+
+	body = e.get(
+		"/d/" + id + "/status?since=" + itoa64(fetched.Unix()) + "&start=" + itoa64(e.now.Unix()),
+	).Body.String()
+	if strings.Contains(body, "datastar") {
+		t.Errorf("a queue error stops the poll: %s", body)
+	}
+}
+
+// failingQueue fails every call, as a database without the tables.
+type failingQueue struct{}
+
+func (failingQueue) Enqueue(context.Context, string, int) (deckdb.Request, error) {
+	return deckdb.Request{}, errors.New(`relation "deck_refresh" does not exist`)
+}
+
+func (failingQueue) Request(context.Context, string) (deckdb.Request, error) {
+	return deckdb.Request{}, errors.New(`relation "deck_refresh" does not exist`)
+}
+
+func TestMissingDeck(t *testing.T) {
+	e := newEnv(t, Options{})
+
+	w := e.get("/d/" + unknownID)
+	if w.Code != http.StatusOK {
+		t.Fatalf("status %d", w.Code)
+	}
+
+	expectContains(t, "missing", w.Body.String(), "not indexed yet", "hourglass", "noindex",
+		"/d/"+unknownID+"/status?since=0")
+
+	status := "/d/" + unknownID + "/status?since=0&start=" + itoa64(e.now.Unix())
+	if body := e.get(status).Body.String(); strings.Contains(body, "datastar") {
+		t.Errorf("poll while queued: %s", body)
+	}
+
+	// The poll gives up after maxWait.
+	late := "/d/" + unknownID + "/status?since=0&start=" + itoa64(
+		e.now.Add(-maxWait-time.Minute).Unix(),
+	)
+	expectContains(t, "slow", e.get(late).Body.String(), "still queued")
+
+	// Master Vault has no such deck.
+	e.queue.Finish(unknownID, deckdb.StatusMissing)
+	expectContains(
+		t,
+		"poll of a missing deck",
+		e.get(status).Body.String(),
+		"Master Vault has no deck",
+	)
+
+	w = e.get("/d/" + unknownID)
+	if w.Code != http.StatusNotFound {
+		t.Errorf("missing deck status %d", w.Code)
+	}
+
+	expectContains(t, "missing page", w.Body.String(), "Master Vault has no deck")
+
+	e.queue.Finish(unknownID, deckdb.StatusFailed)
+	expectContains(t, "failed", e.get(status).Body.String(), "could not fetch")
+	expectContains(t, "failed page", e.get("/d/"+unknownID).Body.String(), "could not fetch")
+
+	// The crawler fetched it, and the delta brings it.
+	e.queue.Finish(unknownID, deckdb.StatusDone)
+	expectContains(t, "done page", e.get("/d/"+unknownID).Body.String(), "hourglass")
+
+	e.delta.add(deltaRow(e, unknownID, time.Now()))
+
+	if _, err := e.cat.Apply(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+
+	expectContains(t, "poll after the delta", e.get(status).Body.String(), "location.reload()")
+
+	if w := e.get(
+		"/d/" + unknownID,
+	); w.Code != http.StatusOK ||
+		!bytes.Contains(w.Body.Bytes(), []byte("A Delta Deck")) {
+		t.Errorf("deck after the delta: %d", w.Code)
+	}
+}
+
+// deltaRow makes a delta row of a deck with the cards of the first deck of
+// the fixture.
+func deltaRow(e *env, id string, fetched time.Time) deckindex.DeltaRow {
+	v, _ := e.x.Deck(e.firstDeck(""))
+	d := deckindex.Deck{
+		ID:        id,
+		Name:      "A Delta Deck",
+		Expansion: v.Set.Expansion,
+		Fetched:   fetched.UTC(),
+	}
+
+	for _, h := range v.Houses {
+		d.Houses = append(d.Houses, e.x.HouseName(h))
+	}
+
+	for _, c := range v.Cards {
+		d.Cards = append(d.Cards, c.Print.MVID)
+	}
+
+	return deckindex.DeltaRow{Seq: e.x.DeltaSeq() + 1, Deck: d}
+}
+
+func itoa64(n int64) string { return strconv.FormatInt(n, 10) }
+
+func TestHealthAndApply(t *testing.T) {
+	e := newEnv(t, Options{})
+
+	w := e.get("/health")
+	expectContains(t, "health", w.Body.String(), "ok decks=2000")
+
+	e.delta.add(deltaRow(e, unknownID, time.Now()))
+
+	w = e.do(http.MethodPost, "/admin/apply-delta", nil)
+	if w.Code != http.StatusOK {
+		t.Fatalf("apply: %d %s", w.Code, w.Body)
+	}
+
+	expectContains(t, "apply", w.Body.String(), "applied 1 rows", "decks=2001")
+
+	e.delta.err = errors.New("no table")
+	if w := e.get("/admin/apply-delta"); w.Code != http.StatusBadGateway {
+		t.Errorf("apply error: %d", w.Code)
+	}
+
+	off := newEnv(t, Options{})
+	off.cat = catalog.New(off.x, nil, nil)
+	off.srv.cat = off.cat
+
+	if w := off.get("/admin/apply-delta"); w.Code != http.StatusServiceUnavailable {
+		t.Errorf("apply without a delta: %d", w.Code)
+	}
+}
+
+func TestStaticAndMeta(t *testing.T) {
+	e := newEnv(t, Options{})
+
+	for target, ctype := range map[string]string{
+		"/favicon.svg":          "image/svg+xml",
+		"/robots.txt":           "text/plain",
+		"/static/js/decks.js":   "javascript",
+		"/static/css/app.css":   "text/css",
+		"/static/css/theme.css": "text/css",
+		"/syntax":               "text/html",
+	} {
+		w := e.get(target)
+		if w.Code != http.StatusOK || !strings.Contains(w.Header().Get("Content-Type"), ctype) {
+			t.Errorf("%s: %d %q", target, w.Code, w.Header().Get("Content-Type"))
+		}
+	}
+
+	if w := e.get("/static/nothing.js"); w.Code != http.StatusNotFound {
+		t.Errorf("missing static: %d", w.Code)
+	}
+
+	r := httptest.NewRequest(http.MethodGet, "/", nil)
+	r.Header.Set("Accept-Encoding", "br")
+
+	w := httptest.NewRecorder()
+	e.h.ServeHTTP(w, r)
+
+	if w.Header().Get("Content-Encoding") != "br" || w.Header().Get("X-Frame-Options") != "DENY" {
+		t.Errorf("headers %v", w.Header())
+	}
+}
+
+func TestFeedbackRoute(t *testing.T) {
+	discord := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	defer discord.Close()
+
+	e := newEnv(t, Options{Feedback: feedback.New(discord.URL, nil)})
+
+	expectContains(
+		t,
+		"feedback button",
+		e.get("/").Body.String(),
+		"feedback-open",
+		`id="feedback-form"`,
+	)
+
+	w := e.do(http.MethodPost, "/api/feedback", strings.NewReader(`{"message":"hi"}`))
+	if w.Code != http.StatusNoContent {
+		t.Errorf("feedback: %d", w.Code)
+	}
+
+	off := newEnv(t, Options{})
+	if w := off.do(
+		http.MethodPost,
+		"/api/feedback",
+		strings.NewReader(`{"message":"hi"}`),
+	); w.Code == http.StatusNoContent {
+		t.Errorf("feedback without a webhook: %d", w.Code)
+	}
+}
+
+func TestSearchLimits(t *testing.T) {
+	e := newEnv(t, Options{Slots: 1, Timeout: 50 * time.Millisecond})
+
+	// Hold the only slot: the next search waits, then gives up.
+	e.srv.slots <- struct{}{}
+
+	body := e.get("/?q=house%3Amars").Body.String()
+	expectContains(t, "busy", body, "The server is busy")
+
+	<-e.srv.slots
+
+	res, err := e.srv.search(context.Background(), "house:mars", 0, 1)
+	if err != nil || res.Total == 0 {
+		t.Errorf("search after the slot frees: %v", err)
+	}
+
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+
+	if _, err := e.srv.search(ctx, "", 0, 1); err == nil {
+		t.Error("a canceled search ran")
+	}
+}
+
+func TestLimit(t *testing.T) {
+	e := newEnv(t, Options{})
+
+	send := func(path, ip string) int {
+		r := httptest.NewRequest(http.MethodGet, path, nil)
+		r.Header.Set("X-Forwarded-For", ip)
+
+		w := httptest.NewRecorder()
+		e.h.ServeHTTP(w, r)
+
+		return w.Code
+	}
+
+	for range limits.Burst {
+		send("/robots.txt?x", "203.0.113.1")
+		send("/favicon.svg?x", "203.0.113.1")
+		send("/syntax", "203.0.113.1")
+	}
+
+	if got := send("/syntax", "203.0.113.1"); got != http.StatusTooManyRequests {
+		t.Errorf("over the burst: %d, want 429", got)
+	}
+
+	if got := send("/syntax", "203.0.113.2"); got != http.StatusOK {
+		t.Errorf("another IP: %d", got)
+	}
+}

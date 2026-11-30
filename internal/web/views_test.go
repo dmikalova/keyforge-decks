@@ -1,0 +1,244 @@
+package web
+
+import (
+	"context"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/dmikalova/keyforge-data/card"
+	"github.com/dmikalova/keyforge-data/deckindex"
+
+	"github.com/dmikalova/keyforge-decks/internal/fixture"
+)
+
+func TestCommas(t *testing.T) {
+	for n, want := range map[int]string{0: "0", 999: "999", 1000: "1,000", 3623320: "3,623,320", -4500: "-4,500"} {
+		if got := commas(n); got != want {
+			t.Errorf("commas(%d) = %q, want %q", n, got, want)
+		}
+	}
+}
+
+func TestChrome(t *testing.T) {
+	c := Chrome{Decks: 42967}
+	if !c.Partial() ||
+		c.Banner() != "42,967 of about 3.6 million decks indexed — the full crawl is in progress" {
+		t.Errorf("banner %t %q", c.Partial(), c.Banner())
+	}
+
+	if (Chrome{Decks: FeedDecks}).Partial() {
+		t.Error("a full index shows the banner")
+	}
+}
+
+func TestSortRows(t *testing.T) {
+	rows := []CardRow{
+		{Number: "S01", Title: "s"},
+		{Number: "120", Title: "c"},
+		{Number: "12", Title: "b"},
+		{Number: "012", Title: "a"},
+	}
+	sortRows(rows)
+
+	var got []string
+	for _, r := range rows {
+		got = append(got, r.Title)
+	}
+
+	if strings.Join(got, "") != "abcs" {
+		t.Errorf("order = %v", got)
+	}
+}
+
+func TestURLs(t *testing.T) {
+	if SearchURL("") != "/" || SearchURL("house:mars sort:name") != "/?q=house%3Amars+sort%3Aname" {
+		t.Error(SearchURL("house:mars sort:name"))
+	}
+
+	if BatchURL("a b", 50, 50) != "" || BatchURL("a b", 50, 51) != "/batch?q=a+b&offset=50" {
+		t.Error(BatchURL("a b", 50, 51))
+	}
+
+	if PageTitle("") != siteTitle || PageTitle("x") != "x · "+siteTitle {
+		t.Error(PageTitle("x"))
+	}
+
+	got := StatusURL("id", time.Time{}, time.Unix(20, 0))
+	if got != "/d/id/status?since=0&start=20" {
+		t.Error(got)
+	}
+
+	if got := StatusURL(
+		"id",
+		time.Unix(10, 0),
+		time.Unix(20, 0),
+	); got != "/d/id/status?since=10&start=20" {
+		t.Error(got)
+	}
+
+	if got := action(
+		"toggle",
+		"term",
+		"set:WoE",
+	); got != "@get('/results?op=toggle&term=set%3AWoE')" {
+		t.Error(got)
+	}
+
+	if SignalsJSON(`a "b"`) != `{"q":"a \"b\""}` {
+		t.Error(SignalsJSON(`a "b"`))
+	}
+}
+
+func TestAccoladeImage(t *testing.T) {
+	for in, want := range map[string]string{
+		"":                       "",
+		"https://cdn.test/a.png": "https://cdn.test/a.png",
+		"/media/a.png":           "https://www.keyforgegame.com/media/a.png",
+	} {
+		if got := accoladeImage(in); got != want {
+			t.Errorf("accoladeImage(%q) = %q", in, got)
+		}
+	}
+}
+
+func TestBonus(t *testing.T) {
+	name := strings.ToUpper
+
+	cases := map[string]string{
+		"amber":   "aember",
+		"draw":    "draw",
+		"brobnar": "house",
+		"weird":   "other",
+	}
+	for in, kind := range cases {
+		if b := NewBonus(in, name); b.Kind != kind {
+			t.Errorf("NewBonus(%q) = %+v", in, b)
+		}
+	}
+
+	if b := NewBonus("brobnar", name); b.Label != "BROBNAR" || b.Icon.URL == "" {
+		t.Errorf("house bonus = %+v", b)
+	}
+}
+
+func TestIcons(t *testing.T) {
+	if RarityIcon("Token Creature").URL != "/icons/type/tokencreature.svg" ||
+		RarityIcon("x").URL != "" {
+		t.Error("rarity icons")
+	}
+
+	if SetIcon("windsofexchange", "WoE").URL == "" || SetIcon("x", "x").URL != "" {
+		t.Error("set icons")
+	}
+
+	if houseIcon("elders", "Elders").URL != "" || houseIcon("elders", "Elders").Label != "Elders" {
+		t.Error("a house without an icon keeps its name")
+	}
+}
+
+func TestDeckView(t *testing.T) {
+	x, err := fixture.Index()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	res, err := x.Search(context.Background(), "is:enhanced is:accoladed", 0, 1)
+	if err != nil || len(res.Decks) == 0 {
+		t.Fatalf("search: %v", err)
+	}
+
+	d, _ := x.Deck(res.Decks[0].ID)
+	v := NewDeckView(Chrome{Decks: 10}, d, x.HouseName)
+
+	if len(v.Houses) < 3 || v.Houses[0].Name == "" || len(v.Accolades) == 0 {
+		t.Fatalf("view = %+v", v)
+	}
+
+	cards, enhanced := 0, 0
+
+	for _, h := range v.Houses {
+		cards += len(h.Cards)
+
+		for _, c := range h.Cards {
+			if c.Enhanced {
+				enhanced++
+			}
+
+			if !strings.HasPrefix(c.GalleryURL, galleryBase) {
+				t.Errorf("gallery URL %q", c.GalleryURL)
+			}
+		}
+	}
+
+	if cards != len(d.Cards) || enhanced == 0 {
+		t.Errorf("cards %d of %d, enhanced %d", cards, len(d.Cards), enhanced)
+	}
+
+	if !strings.Contains(v.Description(), d.Set.Name) ||
+		v.MasterVaultURL() != masterVaultBase+d.ID ||
+		v.DecksOfKeyForgeURL() != decksOfKFBase+d.ID ||
+		v.FetchedDate() == "" ||
+		v.SeenDate() == "" {
+		t.Errorf("links %q", v.Description())
+	}
+
+	labels := make([]string, 0, len(v.Stats))
+	for _, s := range v.Stats {
+		labels = append(labels, s.Label)
+	}
+
+	if !slices.Contains(labels, "Creatures") || !slices.Contains(labels, "Enhanced") {
+		t.Errorf("stats %v", labels)
+	}
+}
+
+func TestCardRowMarks(t *testing.T) {
+	name := func(s string) string { return s }
+	c := deckindex.Copy{
+		Card:   &cardFixture,
+		Print:  deckindex.Print{Maverick: true, Anomaly: true, DeckHouse: "dis"},
+		Legacy: true,
+		Bonus:  []string{"draw"},
+	}
+
+	row := NewCardRow(c, name)
+	if !row.Maverick || !row.Anomaly || !row.Legacy || !row.Enhanced || row.RarityIcon.URL == "" ||
+		row.Image != "" || len(row.Bonus) != 1 {
+		t.Errorf("row = %+v", row)
+	}
+}
+
+func TestSorts(t *testing.T) {
+	s := NewSorts([]string{"seen", "name", "zzz"}, "")
+	if !s[0].Selected || s[2].Label != "zzz" {
+		t.Errorf("sorts = %+v", s)
+	}
+}
+
+func TestSyntaxExamplesParse(t *testing.T) {
+	x, err := fixture.Index()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	fields := NewSyntax(x.Schema())
+	if len(fields) < 20 {
+		t.Fatalf("%d fields", len(fields))
+	}
+
+	for _, f := range fields {
+		if len(f.Examples) == 0 {
+			t.Errorf("%s has no example", f.Name)
+		}
+
+		for _, e := range f.Examples {
+			if _, err := x.Parse(e); err != nil {
+				t.Errorf("example %q of %s: %v", e, f.Name, err)
+			}
+		}
+	}
+}
+
+var cardFixture = card.Card{ID: "x-dis", Title: "X", Type: "action"}

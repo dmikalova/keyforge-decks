@@ -1,0 +1,193 @@
+package web
+
+// SearchPage is the query page: the facets, the sort, and the first batch of
+// decks.
+templ SearchPage(v SearchView) {
+	@page(Meta{Title: PageTitle(v.Query), Description: siteDescription, Path: SearchURL(v.Query), NoIndex: v.Query != ""}, v.Chrome, v.Query, true) {
+		<main class="search">
+			@ResultsView(v.Results)
+			<details class="syntax-panel">
+				<summary>Query syntax</summary>
+				@SyntaxContent(v.Syntax)
+			</details>
+		</main>
+	}
+}
+
+// ResultsView is the part of the page that a new query replaces.
+templ ResultsView(r Results) {
+	<div id="results">
+		if r.Err != nil {
+			<div class="error" role="alert">
+				<p>{ r.Err.Msg }</p>
+				if r.Err.At != "" || r.Err.Before != "" {
+					<p class="mark"><code>{ r.Err.Before }<mark>{ r.Err.At }</mark>{ r.Err.After }</code></p>
+				}
+				if r.Err.Suggest != "" {
+					<p>Did you mean <code>{ r.Err.Suggest }</code>?</p>
+				}
+			</div>
+		} else {
+			<div class="summary">
+				<p class="count"><strong>{ commas(r.Total) }</strong> { plural(r.Total, "deck", "decks") }</p>
+				<form class="sort" action="/" method="get">
+					<label>
+						Sort
+						<select name="sort" data-on:change={ sortAction }>
+							for _, s := range r.Sorts {
+								<option value={ s.Key } selected?={ s.Selected }>{ s.Label }</option>
+							}
+						</select>
+					</label>
+					<noscript><button type="submit">Sort</button></noscript>
+				</form>
+			</div>
+			if len(r.Sets) > 0 || len(r.Houses) > 0 {
+				<div class="facets">
+					@chips("Sets", r.Sets)
+					@chips("Houses", r.Houses)
+				</div>
+			}
+			if r.Total == 0 {
+				<p class="empty">No deck matches the query.</p>
+			}
+			<ol id="rows" class="rows">
+				@Rows(r.Rows)
+			</ol>
+			@Sentinel(r.Next)
+		}
+	</div>
+}
+
+templ chips(label string, cs []Chip) {
+	if len(cs) > 0 {
+		<div class="chips" role="group" aria-label={ label }>
+			for _, c := range cs {
+				<a
+					href={ templ.SafeURL(c.URL) }
+					rel="nofollow"
+					class={ "chip", templ.KV("active", c.Active) }
+					aria-pressed={ boolString(c.Active) }
+					data-on:click__prevent={ action("toggle", "term", c.Term) }
+				>
+					@icon(c.Icon)
+					<span class="chip-label">{ c.Label }</span>
+					<span class="n">{ commas(c.N) }</span>
+				</a>
+			}
+		</div>
+	}
+}
+
+// Rows is a run of deck rows. A batch appends it to the list.
+templ Rows(rows []Row) {
+	for _, r := range rows {
+		<li>
+			<a class="row" href={ templ.SafeURL(r.URL) }>
+				<span class="row-name">{ r.Name }</span>
+				<span class="row-set" title={ r.Set.Name }>
+					@icon(r.Set.Icon)
+					<span>{ r.Set.Code }</span>
+				</span>
+				<span class="row-houses">
+					for _, h := range r.Houses {
+						@icon(h)
+					}
+				</span>
+				<span class="row-acc">
+					if r.Accolades > 0 {
+						<span class="badge" title={ itoa(r.Accolades) + " " + plural(r.Accolades, "accolade", "accolades") }>
+							@trophyIcon()
+							{ itoa(r.Accolades) }
+						</span>
+					}
+				</span>
+			</a>
+		</li>
+	}
+}
+
+// Sentinel asks for the next batch when it comes near the screen. With no
+// next batch, it is an empty marker.
+templ Sentinel(next string) {
+	if next != "" {
+		<div id="sentinel" class="sentinel" data-on-intersect__once={ "@get('" + next + "')" }>
+			<a href={ templ.SafeURL(next) } rel="nofollow" class="more">Loading more decks…</a>
+		</div>
+	} else {
+		<div id="sentinel"></div>
+	}
+}
+
+// SyntaxPage is the query syntax as its own page.
+templ SyntaxPage(c Chrome, fields []SyntaxField) {
+	@page(Meta{Title: "Query syntax · " + siteTitle, Description: "The deck query syntax of decks.keyforge.cards.", Path: "/syntax"}, c, "", false) {
+		<main class="syntax-page">
+			<h1>Query syntax</h1>
+			@SyntaxContent(fields)
+		</main>
+	}
+}
+
+// SyntaxContent explains the query language. The fields come from the deck
+// query schema of keyforge-data.
+templ SyntaxContent(fields []SyntaxField) {
+	<div class="syntax">
+		<p>Type terms in the query box. Terms next to each other must all match. The deck query language is the language of the card gallery, plus the deck fields below. A deck ID or a Master Vault or Decks of KeyForge link opens the deck.</p>
+		<table>
+			<thead><tr><th>Query</th><th>Meaning</th></tr></thead>
+			<tbody>
+				@syntaxRow("ooze", "A bare word searches the deck name.")
+				@syntaxRow("a b", "Both terms match.")
+				@syntaxRow("a or b", "One of the terms matches.")
+				@syntaxRow("-a", "The term does not match.")
+				@syntaxRow("(house:dis or house:mars) set:WoE", "Group terms with parentheses.")
+				@syntaxRow("power>=60, power:50..70", "Compare a number with = != < <= > >=, or give a range.")
+				@syntaxRow("house:brobnar,mars", "A comma list: one of the values matches.")
+			</tbody>
+		</table>
+		<h2>Fields</h2>
+		<table class="fields">
+			<thead><tr><th>Field</th><th>Alias</th><th>Takes</th><th>Examples</th><th>Notes</th></tr></thead>
+			<tbody>
+				for _, f := range fields {
+					<tr>
+						<td><code>{ f.Name }</code></td>
+						<td>
+							if f.Alias != "" {
+								<code>{ f.Alias }</code>
+							}
+						</td>
+						<td>{ f.Kind }</td>
+						<td class="examples">
+							for _, e := range f.Examples {
+								<a rel="nofollow" href={ templ.SafeURL(SearchURL(e)) }><code>{ e }</code></a>
+							}
+						</td>
+						<td>
+							{ f.Notes }
+							if len(f.Values) > 0 {
+								<span class="values">
+									Values:
+									for i, val := range f.Values {
+										if i > 0 {
+											,
+										}
+										<code>{ val }</code>
+									}
+									if f.More > 0 {
+										and { itoa(f.More) } more.
+									}
+								</span>
+							}
+						</td>
+					</tr>
+				}
+			</tbody>
+		</table>
+	</div>
+}
+
+templ syntaxRow(q, meaning string) {
+	<tr><td><code>{ q }</code></td><td>{ meaning }</td></tr>
+}

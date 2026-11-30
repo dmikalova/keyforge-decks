@@ -1,0 +1,544 @@
+package web
+
+import (
+	"cmp"
+	"net/url"
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/dmikalova/keyforge-data/card"
+	"github.com/dmikalova/keyforge-data/deckindex"
+	"github.com/dmikalova/keyforge-data/sets"
+)
+
+// FeedDecks is the number of decks in the Master Vault deck feed on
+// 2026-11-30. The banner compares the index with it while the full crawl
+// on den runs. Remove the banner when the crawl is done.
+const FeedDecks = 3_623_320
+
+// BatchSize is the number of decks that the page and each batch show.
+const BatchSize = 50
+
+// The links out of the site.
+const (
+	galleryBase      = "https://gallery.keyforge.cards/card/"
+	masterVaultBase  = "https://www.keyforgegame.com/deck-details/"
+	decksOfKFBase    = "https://decksofkeyforge.com/decks/"
+	dateLayout       = "2 Jan 2006"
+	siteTitle        = "KeyForge decks"
+	siteDescription  = "Search KeyForge decks by set, house, card, and accolade."
+	houseOther       = "other"
+	houseOtherLabel  = "Other cards"
+	statCreatures    = "type:creature"
+	statActions      = "type:action"
+	statArtifacts    = "type:artifact"
+	statUpgrades     = "type:upgrade"
+	statMavericks    = "mavericks"
+	statLegacies     = "legacies"
+	statAnomalies    = "anomalies"
+	statEnhanced     = "enhanced"
+	statAember       = "aember"
+	statPower        = "power"
+	statArmor        = "armor"
+	accoladeImageURL = "https://www.keyforgegame.com/"
+)
+
+// Chrome is what every page shows around its content.
+type Chrome struct {
+	// Decks is the number of decks in the index.
+	Decks int
+	// Feedback shows the feedback button.
+	Feedback bool
+}
+
+// Partial reports whether the page shows the banner of the running crawl.
+func (c Chrome) Partial() bool { return c.Decks < FeedDecks }
+
+// Banner is the text of the banner of the running crawl.
+func (c Chrome) Banner() string {
+	return commas(c.Decks) + " of about 3.6 million decks indexed — the full crawl is in progress"
+}
+
+// SearchView is the search page.
+type SearchView struct {
+	Chrome
+	Query   string
+	Results Results
+	Syntax  []SyntaxField
+}
+
+// Results is the part of the search page that a new query replaces.
+type Results struct {
+	Err    *ErrorView
+	Total  int
+	Rows   []Row
+	Next   string
+	Sets   []Chip
+	Houses []Chip
+	Sorts  []SortOption
+}
+
+// ErrorView is a parse error, with the query split at the error.
+type ErrorView struct {
+	Msg     string
+	Suggest string
+	Before  string
+	At      string
+	After   string
+}
+
+// Row is one deck in the result list.
+type Row struct {
+	URL       string
+	Name      string
+	Set       SetView
+	Houses    []Icon
+	Accolades int
+}
+
+// SetView is a set with its icon.
+type SetView struct {
+	Code string
+	Name string
+	Icon Icon
+}
+
+// Chip is one facet value. A click adds its term to the query, or removes
+// it when the query has it.
+type Chip struct {
+	Term string
+	// URL is the search page of the query with the term toggled.
+	URL    string
+	Label  string
+	N      int
+	Active bool
+	Icon   Icon
+}
+
+// SortOption is one choice of the sort select.
+type SortOption struct {
+	Key      string
+	Label    string
+	Selected bool
+}
+
+// sortLabels name the sort keys. A key without a label shows the key.
+var sortLabels = map[string]string{
+	"seen":      "Newest",
+	"name":      "Name",
+	"set":       "Set",
+	"random":    "Random",
+	"mavericks": "Mavericks",
+	"legacies":  "Legacies",
+	"anomalies": "Anomalies",
+	"enhanced":  "Enhanced cards",
+	"accolades": "Accolades",
+	"aember":    "Æmber",
+	"power":     "Power",
+	"armor":     "Armor",
+	"icons":     "Bonus icons",
+}
+
+// NewSorts makes the sort select. current is the sort key of the query, or
+// "" for the default order.
+func NewSorts(keys []string, current string) []SortOption {
+	if current == "" {
+		current = "seen"
+	}
+
+	out := make([]SortOption, len(keys))
+	for i, k := range keys {
+		label := sortLabels[k]
+		if label == "" {
+			label = k
+		}
+
+		out[i] = SortOption{Key: k, Label: label, Selected: k == current}
+	}
+
+	return out
+}
+
+// NewRows makes the rows of the decks of a result.
+func NewRows(decks []deckindex.Summary, houseName func(string) string) []Row {
+	out := make([]Row, len(decks))
+
+	for i, d := range decks {
+		r := Row{
+			URL:       DeckURL(d.ID),
+			Name:      d.Name,
+			Set:       NewSet(d.Set),
+			Accolades: d.Accolades,
+		}
+
+		for _, h := range d.Houses {
+			r.Houses = append(r.Houses, houseIcon(h, houseName(h)))
+		}
+
+		out[i] = r
+	}
+
+	return out
+}
+
+// houseIcon returns the icon of a house, or an icon without a URL that
+// shows the house name.
+func houseIcon(slug, name string) Icon {
+	if i := HouseIcon(slug, name); i.URL != "" {
+		return i
+	}
+
+	return Icon{Label: name}
+}
+
+// NewSet returns the view of a set.
+func NewSet(s sets.Set) SetView {
+	return SetView{Code: s.Code, Name: s.Name, Icon: SetIcon(s.Slug, s.Name)}
+}
+
+// DeckURL returns the path of a deck page.
+func DeckURL(id string) string { return "/d/" + id }
+
+// SearchURL returns the path of the search page of a query.
+func SearchURL(q string) string {
+	if q == "" {
+		return "/"
+	}
+
+	return "/?q=" + url.QueryEscape(q)
+}
+
+// BatchURL returns the URL of the batch at offset, or "" at the end.
+func BatchURL(q string, offset, total int) string {
+	if offset >= total {
+		return ""
+	}
+
+	return "/batch?q=" + url.QueryEscape(q) + "&offset=" + strconv.Itoa(offset)
+}
+
+// PageTitle returns the title of the search page of a query.
+func PageTitle(q string) string {
+	if q == "" {
+		return siteTitle
+	}
+
+	return q + " · " + siteTitle
+}
+
+// DeckView is the deck page.
+type DeckView struct {
+	Chrome
+	ID        string
+	Name      string
+	Set       SetView
+	Houses    []HouseGroup
+	Accolades []AccoladeView
+	Stats     []Stat
+	Fetched   time.Time
+	Seen      time.Time
+	Refresh   RefreshView
+}
+
+// HouseGroup is the cards of one house of a deck.
+type HouseGroup struct {
+	Slug  string
+	Name  string
+	Icon  Icon
+	Cards []CardRow
+}
+
+// CardRow is one card copy in a deck list.
+type CardRow struct {
+	Title      string
+	Number     string
+	Rarity     string
+	RarityIcon Icon
+	Type       string
+	Image      string
+	GalleryURL string
+	Maverick   bool
+	Legacy     bool
+	Anomaly    bool
+	Enhanced   bool
+	Token      bool
+	Bonus      []Bonus
+	// house is the house of the copy in the deck.
+	house string
+}
+
+// AccoladeView is one accolade of a deck.
+type AccoladeView struct {
+	Name  string
+	Image string
+}
+
+// Stat is one count or total of a deck.
+type Stat struct {
+	Label string
+	Value int
+}
+
+// MasterVaultURL is the deck's page on Master Vault.
+func (v DeckView) MasterVaultURL() string { return masterVaultBase + v.ID }
+
+// DecksOfKeyForgeURL is the deck's page on Decks of KeyForge.
+func (v DeckView) DecksOfKeyForgeURL() string { return decksOfKFBase + v.ID }
+
+// FetchedDate is the date of the deck's newest fetch.
+func (v DeckView) FetchedDate() string { return v.Fetched.Format(dateLayout) }
+
+// SeenDate is the date of the deck's first fetch.
+func (v DeckView) SeenDate() string { return v.Seen.Format(dateLayout) }
+
+// Description is the text of the link preview of the deck.
+func (v DeckView) Description() string {
+	var houses []string
+	for _, h := range v.Houses {
+		if h.Slug != houseOther {
+			houses = append(houses, h.Name)
+		}
+	}
+
+	return v.Set.Name + " deck: " + strings.Join(houses, ", ") + "."
+}
+
+// NewDeckView makes the deck page of a deck.
+func NewDeckView(c Chrome, d *deckindex.View, houseName func(string) string) DeckView {
+	v := DeckView{
+		Chrome:  c,
+		ID:      d.ID,
+		Name:    d.Name,
+		Set:     NewSet(d.Set),
+		Fetched: d.Fetched,
+		Seen:    d.Seen,
+		Stats:   deckStats(d.Stats),
+	}
+
+	groups := map[string]*HouseGroup{}
+
+	for _, h := range d.Houses {
+		name := houseName(h)
+		v.Houses = append(v.Houses, HouseGroup{Slug: h, Name: name, Icon: houseIcon(h, name)})
+	}
+
+	for i := range v.Houses {
+		groups[v.Houses[i].Slug] = &v.Houses[i]
+	}
+
+	var other []CardRow
+
+	for _, cp := range d.Cards {
+		row := NewCardRow(cp, houseName)
+		if g := groups[row.house]; g != nil && !row.Token {
+			g.Cards = append(g.Cards, row)
+		} else {
+			other = append(other, row)
+		}
+	}
+
+	for i := range v.Houses {
+		sortRows(v.Houses[i].Cards)
+	}
+
+	if len(other) > 0 {
+		sortRows(other)
+		v.Houses = append(
+			v.Houses,
+			HouseGroup{Slug: houseOther, Name: houseOtherLabel, Cards: other},
+		)
+	}
+
+	for _, a := range d.Accolades {
+		v.Accolades = append(v.Accolades, AccoladeView{Name: a.Name, Image: accoladeImage(a.Image)})
+	}
+
+	return v
+}
+
+// NewCardRow makes the row of one card copy.
+func NewCardRow(cp deckindex.Copy, houseName func(string) string) CardRow {
+	c := cp.Card
+	row := CardRow{
+		Title:      c.Title,
+		Type:       c.Type,
+		GalleryURL: galleryBase + url.PathEscape(c.ID),
+		Maverick:   cp.Print.Maverick,
+		Legacy:     cp.Legacy,
+		Anomaly:    cp.Print.Anomaly,
+		Enhanced:   cp.Print.Enhanced || len(cp.Bonus) > 0,
+		Token:      cp.Print.NonDeck,
+		house:      cp.Print.DeckHouse,
+	}
+
+	if p := cp.Printing; p != nil {
+		row.Number = p.Number
+		row.Rarity = p.Rarity
+		row.RarityIcon = RarityIcon(p.Rarity)
+
+		if p.Image != "" {
+			row.Image = card.ImageBase + p.Image
+		}
+	}
+
+	if row.Anomaly {
+		row.RarityIcon = RarityIcon("anomaly")
+	}
+
+	for _, b := range cp.Bonus {
+		row.Bonus = append(row.Bonus, NewBonus(b, houseName))
+	}
+
+	return row
+}
+
+// sortRows sorts card rows by collector number, then by title, as Master
+// Vault lists a house.
+func sortRows(rows []CardRow) {
+	slices.SortStableFunc(rows, func(a, b CardRow) int {
+		if c := cmp.Compare(numberKey(a.Number), numberKey(b.Number)); c != 0 {
+			return c
+		}
+
+		return cmp.Compare(a.Title, b.Title)
+	})
+}
+
+// numberKey makes a collector number sortable: "7" before "12", and the
+// numbers with a letter ("S01") after the plain numbers.
+func numberKey(n string) string {
+	digits := strings.TrimLeft(n, "0")
+	if _, err := strconv.Atoi(n); err == nil {
+		return "0" + strings.Repeat("0", max(0, 6-len(digits))) + digits
+	}
+
+	return "1" + n
+}
+
+// deckStats lists the counts and totals of a deck that a deck page shows.
+func deckStats(stats map[string]int) []Stat {
+	keys := []struct{ key, label string }{
+		{statCreatures, "Creatures"},
+		{statActions, "Actions"},
+		{statArtifacts, "Artifacts"},
+		{statUpgrades, "Upgrades"},
+		{statAember, "Æmber"},
+		{statPower, "Power"},
+		{statArmor, "Armor"},
+		{statMavericks, "Mavericks"},
+		{statLegacies, "Legacies"},
+		{statAnomalies, "Anomalies"},
+		{statEnhanced, "Enhanced"},
+	}
+
+	var out []Stat
+
+	for i, k := range keys {
+		v := stats[k.key]
+		// The card type counts and the totals show also at zero; the
+		// special cards show only when the deck has them.
+		if v == 0 && i >= 7 {
+			continue
+		}
+
+		out = append(out, Stat{Label: k.label, Value: v})
+	}
+
+	return out
+}
+
+// accoladeImage returns the absolute URL of an accolade image. Master Vault
+// gives a full URL or a path on its site.
+func accoladeImage(img string) string {
+	switch {
+	case img == "":
+		return ""
+	case strings.HasPrefix(img, "https://"), strings.HasPrefix(img, "http://"):
+		return img
+	default:
+		return accoladeImageURL + strings.TrimPrefix(img, "/")
+	}
+}
+
+// MissingView is the page of a deck that the index does not have.
+type MissingView struct {
+	Chrome
+	ID      string
+	Refresh RefreshView
+}
+
+// MasterVaultURL is the deck's page on Master Vault.
+func (v MissingView) MasterVaultURL() string { return masterVaultBase + v.ID }
+
+// The states of a refresh or a missing deck request.
+const (
+	// RefreshIdle shows the refresh button.
+	RefreshIdle = "idle"
+	// RefreshOff says that the server takes no requests.
+	RefreshOff = "off"
+	// RefreshQueued shows the hourglass and polls Poll.
+	RefreshQueued = "queued"
+	// RefreshTooSoon says that the deck was refreshed in the last 24 hours.
+	RefreshTooSoon = "toosoon"
+	// RefreshFull says that the queue is full.
+	RefreshFull = "full"
+	// RefreshMissing says that Master Vault has no deck with the ID.
+	RefreshMissing = "missing"
+	// RefreshFailed says that the fetch failed.
+	RefreshFailed = "failed"
+	// RefreshError says that the request did not go through.
+	RefreshError = "error"
+	// RefreshSlow says that the request takes long, and stops the polling.
+	RefreshSlow = "slow"
+)
+
+// RefreshView is the refresh part of a deck page, or the request part of a
+// missing deck page. The server replaces it as the request moves on.
+type RefreshView struct {
+	ID    string
+	State string
+	// Poll is the status URL that the hourglass polls.
+	Poll string
+	// Missing is true on the page of a deck that the index does not have.
+	Missing bool
+}
+
+// StatusURL returns the URL that the hourglass polls: since is the fetch
+// time that the page shows (0 for a missing deck), and start is the time of
+// the request.
+func StatusURL(id string, since, start time.Time) string {
+	s := int64(0)
+	if !since.IsZero() {
+		s = since.Unix()
+	}
+
+	return "/d/" + id + "/status?since=" + strconv.FormatInt(s, 10) +
+		"&start=" + strconv.FormatInt(start.Unix(), 10)
+}
+
+// commas writes n with thousands separators.
+func commas(n int) string {
+	s := strconv.Itoa(n)
+	if n < 0 {
+		return "-" + commas(-n)
+	}
+
+	for i := len(s) - 3; i > 0; i -= 3 {
+		s = s[:i] + "," + s[i:]
+	}
+
+	return s
+}
+
+// plural returns one or many by n.
+func plural(n int, one, many string) string {
+	if n == 1 {
+		return one
+	}
+
+	return many
+}
+
+func itoa(n int) string { return strconv.Itoa(n) }

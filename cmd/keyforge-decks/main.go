@@ -1,0 +1,203 @@
+// Command keyforge-decks serves the KeyForge deck search at
+// decks.keyforge.cards. It loads the deck index before it listens, so the
+// Cloud Run startup probe passes only when the index is ready
+// (keyforge-data ADR 0009).
+package main
+
+import (
+	"context"
+	"errors"
+	"flag"
+	"fmt"
+	"log/slog"
+	"net/http"
+	"os"
+	"os/signal"
+	"syscall"
+	"time"
+
+	"github.com/dmikalova/keyforge-data/deckdb"
+	"github.com/dmikalova/keyforge-data/deckindex"
+
+	"github.com/dmikalova/keyforge-decks/internal/catalog"
+	"github.com/dmikalova/keyforge-decks/internal/config"
+	"github.com/dmikalova/keyforge-decks/internal/feedback"
+	"github.com/dmikalova/keyforge-decks/internal/fixture"
+	"github.com/dmikalova/keyforge-decks/internal/refresh"
+	"github.com/dmikalova/keyforge-decks/internal/server"
+)
+
+const (
+	readHeaderTimeout = 10 * time.Second
+	shutdownTimeout   = 20 * time.Second
+	// loadTimeout bounds the snapshot download and the first delta apply.
+	loadTimeout = 2 * time.Minute
+	dbTimeout   = 30 * time.Second
+)
+
+func main() {
+	if err := run(); err != nil {
+		slog.Error("keyforge-decks stopped", "error", err)
+		os.Exit(1)
+	}
+}
+
+func run() error {
+	secretsPath := flag.String(
+		"secrets",
+		config.DefaultSecretsPath,
+		"path to the mounted config secret",
+	)
+	memoryQueue := flag.Bool(
+		"memory-queue", false,
+		"without a database, keep the refresh queue in memory, for local work",
+	)
+	flag.Parse()
+
+	log := slog.New(slog.NewJSONHandler(os.Stdout, nil))
+	slog.SetDefault(log)
+
+	cfg, err := config.Load(*secretsPath)
+	if err != nil {
+		return fmt.Errorf("load the configuration: %w", err)
+	}
+
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
+	loadCtx, cancelLoad := context.WithTimeout(ctx, loadTimeout)
+	defer cancelLoad()
+
+	x, err := loadIndex(loadCtx, cfg, log)
+	if err != nil {
+		return err
+	}
+
+	var (
+		delta catalog.Delta
+		queue refresh.Queue
+	)
+
+	if cfg.DatabaseURL != "" {
+		dbCtx, cancelDB := context.WithTimeout(ctx, dbTimeout)
+		db, err := deckdb.Open(dbCtx, cfg.DatabaseURL)
+		if err != nil {
+			cancelDB()
+
+			return err
+		}
+		defer db.Close()
+
+		// The crawler makes the tables too. Making them here removes the
+		// race with a crawler that has not started yet. A database that is
+		// down is not fatal: the snapshot serves, and the next apply tries
+		// again.
+		if err := db.Migrate(dbCtx); err != nil {
+			log.Warn("make the deck tables", "error", err)
+		}
+
+		cancelDB()
+
+		delta, queue = db, db
+	} else {
+		log.Warn("no DATABASE_URL_TRANSACTION: live deck updates and refreshes are off")
+
+		if *memoryQueue {
+			queue = refresh.NewMemory()
+		}
+	}
+
+	cat := catalog.New(x, delta, log)
+
+	// The first apply runs before the server listens, so the first page has
+	// the decks after the snapshot. A failed apply is not fatal: the next
+	// request tries again.
+	if cat.Live() {
+		if _, err := cat.Apply(loadCtx); err != nil {
+			log.Warn("first deck delta apply", "error", err)
+		}
+	}
+
+	fb := feedback.New(cfg.DiscordWebhook, log)
+	if !fb.Enabled() {
+		log.Warn("no DISCORD_WEBHOOK: the feedback form is off")
+	}
+
+	srv := &http.Server{
+		Addr: ":" + cfg.Port,
+		Handler: server.New(server.Options{
+			Catalog: cat, Queue: queue, Feedback: fb, Logger: log,
+		}).Handler(),
+		ReadHeaderTimeout: readHeaderTimeout,
+	}
+
+	return serve(ctx, srv, log, x.Header())
+}
+
+// loadIndex loads the deck index: DECK_INDEX_FILE, then DECK_INDEX_URL,
+// then the fixture for local work. A bucket without a snapshot is fatal.
+func loadIndex(ctx context.Context, cfg config.Config, log *slog.Logger) (*deckindex.Index, error) {
+	start := time.Now()
+
+	var (
+		x   *deckindex.Index
+		err error
+		src string
+	)
+
+	switch {
+	case cfg.IndexFile != "":
+		src = cfg.IndexFile
+		x, err = catalog.LoadFile(cfg.IndexFile)
+	case cfg.IndexURL != "":
+		src = cfg.IndexURL
+		x, _, err = catalog.LoadStore(ctx, cfg.IndexURL)
+	default:
+		src = "fixture"
+
+		log.Warn("neither " + config.IndexFileEnv + " nor " + config.IndexURLEnv +
+			" is set: using the fixture index")
+
+		x, err = fixture.Index()
+	}
+
+	if err != nil {
+		return nil, err
+	}
+
+	h := x.Header()
+	log.Info("deck index loaded",
+		"source", src, "version", h.Version, "decks", h.Decks, "seq", h.DeltaSeq,
+		"built", h.Built, "ms", time.Since(start).Milliseconds())
+
+	return x, nil
+}
+
+// serve listens until the context ends, then shuts the server down.
+func serve(ctx context.Context, srv *http.Server, log *slog.Logger, h deckindex.Header) error {
+	errs := make(chan error, 1)
+
+	go func() {
+		log.Info("listening", "addr", srv.Addr, "decks", h.Decks)
+
+		if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+			errs <- err
+		}
+	}()
+
+	select {
+	case err := <-errs:
+		return fmt.Errorf("serve: %w", err)
+	case <-ctx.Done():
+		log.Info("shutting down")
+	}
+
+	shutdownCtx, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
+	defer cancel()
+
+	if err := srv.Shutdown(shutdownCtx); err != nil {
+		return fmt.Errorf("shut down: %w", err)
+	}
+
+	return nil
+}

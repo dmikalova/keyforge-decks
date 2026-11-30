@@ -1,0 +1,56 @@
+# keyforge-decks
+
+Conventions for this repository. The vocabulary is in [CONTEXT.md](CONTEXT.md).
+The design is keyforge-data ADR 0009. The work plan is in
+[docs/todo.md](docs/todo.md).
+
+## Validation
+
+Run `mage ci:fix && mage ci:check` before you call work done. It must print
+`ALL GREEN`. The build step also fails if a `.templ` file changed without
+`mage templ`.
+
+Run `mage ui:check` before you push a change to a page, the CSS, or
+`decks.js`. It starts the site with the fixture index and a refresh queue in
+memory, and checks the pages in headless Chrome at a desk width and a phone
+width. It needs Chrome, so it is not part of `ci:check`. Look at the
+screenshots in `tmp/ui`.
+
+## Package layout
+
+| Path                 | Role                                                           |
+| -------------------- | -------------------------------------------------------------- |
+| `cmd/keyforge-decks` | The Cloud Run entrypoint: load the index, apply, serve         |
+| `internal/catalog`   | The index loader and the delta apply (single flight)           |
+| `internal/config`    | Reading `/secrets/config.json` and the environment             |
+| `internal/refresh`   | The refresh queue interface, and a queue in memory             |
+| `internal/fixture`   | The 2,000-deck index for tests and local work                  |
+| `internal/server`    | The routes, the search slots, the query edits                  |
+| `internal/web`       | templ pages, view models, and the embedded static files        |
+| `internal/feedback`  | The feedback form sender, copied from keyforge-chains          |
+| `uicheck`            | The browser checks of `mage ui:check` (its own Go module)      |
+
+## Rules
+
+- **The query is the state.** Every search page state is in `?q=`. The chips
+  and the sort select write terms. Do not add page state that the URL does
+  not hold.
+- **The query language is in keyforge-data.** Change the deck fields in
+  `deckindex` and the grammar in `query`.
+- **The site never calls Master Vault.** A missing deck or a refresh goes to
+  the `deck_refresh` queue, and the crawler on den fetches it.
+- **No JSON API.** Pages and Datastar event streams only (project-standards
+  ADR 0009). `/health` and `/admin/apply-delta` answer in plain text.
+- **The database is optional.** A database error is logged and never stops
+  the site. The snapshot still serves.
+- **Every search goes through `Server.search`.** It holds a slot of the
+  semaphore (GOMAXPROCS slots), applies the 5 second timeout, and writes the
+  one log line.
+- **Commit the generated templ code.** Run `mage templ` after you edit a
+  `.templ` file.
+- **Do not edit the theme files by hand.** Run `mage theme`.
+- **The Discord webhook URL is a credential.** It never appears in a log or
+  an error.
+- **Keep the fixture small.** Rebuild it with the command in
+  `internal/fixture/fixture.go` after a snapshot format change. Keep it under
+  2 MB.

@@ -1,0 +1,190 @@
+package web
+
+// DeckPage is the deck list of one deck, grouped by house as Master Vault
+// shows it. A hover over a card, or a tap on a phone, shows its image.
+templ DeckPage(v DeckView) {
+	@page(Meta{Title: v.Name + " · " + siteTitle, Description: v.Description(), Path: DeckURL(v.ID)}, v.Chrome, "", false) {
+		<main class="deck">
+			<section class="deck-head">
+				<h1>{ v.Name }</h1>
+				<p class="deck-meta">
+					<span class="deck-set">
+						@icon(v.Set.Icon)
+						{ v.Set.Name }
+					</span>
+					for _, h := range v.Houses {
+						if h.Slug != houseOther {
+							<span class="deck-house">
+								if h.Icon.URL != "" {
+									@icon(h.Icon)
+								}
+								{ h.Name }
+							</span>
+						}
+					}
+				</p>
+				<p class="deck-links">
+					<a class="button" href={ templ.SafeURL(v.MasterVaultURL()) } rel="noopener">Master Vault</a>
+					<a class="button" href={ templ.SafeURL(v.DecksOfKeyForgeURL()) } rel="noopener">Decks of KeyForge</a>
+				</p>
+				<p class="asof">Data as of { v.FetchedDate() }. First seen { v.SeenDate() }.</p>
+				@Refresh(v.Refresh)
+				<dl class="stats">
+					for _, s := range v.Stats {
+						<div>
+							<dt>{ s.Label }</dt>
+							<dd>{ itoa(s.Value) }</dd>
+						</div>
+					}
+				</dl>
+			</section>
+			<section class="decklist" aria-label="Cards">
+				for _, h := range v.Houses {
+					@houseColumn(h)
+				}
+			</section>
+			if len(v.Accolades) > 0 {
+				<section class="accolades">
+					<h2>
+						@trophyIcon()
+						Accolades
+					</h2>
+					<ul>
+						for _, a := range v.Accolades {
+							<li>
+								if a.Image != "" {
+									<img src={ a.Image } alt="" width="64" height="64" loading="lazy"/>
+								}
+								<span>{ a.Name }</span>
+							</li>
+						}
+					</ul>
+				</section>
+			}
+		</main>
+	}
+}
+
+templ houseColumn(h HouseGroup) {
+	<div class="house">
+		<h2>
+			if h.Icon.URL != "" {
+				@icon(h.Icon)
+			}
+			{ h.Name }
+		</h2>
+		<ul class="cards">
+			for _, c := range h.Cards {
+				@cardRow(c)
+			}
+		</ul>
+	</div>
+}
+
+templ cardRow(c CardRow) {
+	<li class="card-row" data-img={ c.Image } data-title={ c.Title }>
+		<span class="rarity">
+			@icon(c.RarityIcon)
+		</span>
+		<span class="num">{ c.Number }</span>
+		<a class="title" href={ templ.SafeURL(c.GalleryURL) }>{ c.Title }</a>
+		<span class="marks">
+			if c.Maverick {
+				<span class="mark-tag maverick" title="Maverick">M</span>
+			}
+			if c.Legacy {
+				<span class="mark-tag legacy" title="Legacy">L</span>
+			}
+			if c.Anomaly {
+				<span class="mark-tag anomaly" title="Anomaly">A</span>
+			}
+			if c.Token {
+				<span class="mark-tag token" title="Token creature">T</span>
+			}
+			for _, b := range c.Bonus {
+				@bonusPip(b)
+			}
+			if c.Enhanced && len(c.Bonus) == 0 {
+				<span class="mark-tag enhanced" title="Enhanced">E</span>
+			}
+		</span>
+	</li>
+}
+
+// bonusPip is one bonus icon of a card copy.
+templ bonusPip(b Bonus) {
+	<span class={ "pip", "pip-" + b.Kind } title={ b.Label } role="img" aria-label={ b.Label }>
+		if b.Icon.URL != "" {
+			<img src={ b.Icon.URL } alt="" width="14" height="14"/>
+		} else {
+			switch b.Kind {
+				case "capture":
+					<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4v8a6 6 0 0 0 12 0V4M10 4v6M14 4v6"></path></svg>
+				case "damage":
+					<svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M12 2l2.5 6.5L21 9l-5 4.5L17.5 21 12 17l-5.5 4L8 13.5 3 9l6.5-.5z"></path></svg>
+				case "draw":
+					<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"><rect x="6" y="3" width="12" height="18" rx="2"></rect><path d="M12 8v8M8 12h8"></path></svg>
+				case "discard":
+					<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"><rect x="6" y="3" width="12" height="18" rx="2"></rect><path d="M8 12h8"></path></svg>
+				default:
+					<span>?</span>
+			}
+		}
+	</span>
+}
+
+// Refresh is the refresh part of a deck page, and the request part of a
+// missing deck page. While a request is open, it polls its status URL.
+templ Refresh(r RefreshView) {
+	<div
+		id="refresh"
+		class={ "refresh", "refresh-" + r.State }
+		if r.State == RefreshQueued {
+			data-on-interval__duration.3s={ "@get('" + r.Poll + "')" }
+		}
+	>
+		switch r.State {
+			case RefreshIdle:
+				<button type="button" data-on:click={ "@post('/d/" + r.ID + "/refresh')" } title="Ask the crawler to fetch the deck again">Refresh accolades</button>
+			case RefreshQueued:
+				@hourglass()
+				if r.Missing {
+					<span>This deck is not indexed yet. It is queued: the page opens the deck when the crawler fetches it.</span>
+				} else {
+					<span>Refresh queued. The page reloads when the new data arrives.</span>
+				}
+			case RefreshTooSoon:
+				<span>This deck was refreshed in the last 24 hours.</span>
+			case RefreshFull:
+				<span>The refresh queue is full. Try again later.</span>
+			case RefreshMissing:
+				<span>Master Vault has no deck with this ID.</span>
+			case RefreshFailed:
+				<span>The crawler could not fetch this deck. Try again later.</span>
+			case RefreshSlow:
+				<span>The request is still queued. Come back later: the crawler fetches it soon.</span>
+			case RefreshError:
+				<span>The request did not go through. Try again later.</span>
+			case RefreshOff:
+				if r.Missing {
+					<span>This deck is not indexed yet, and this server takes no requests.</span>
+				}
+		}
+	</div>
+}
+
+// MissingPage is the page of a deck ID that the index does not have.
+templ MissingPage(v MissingView) {
+	@page(Meta{Title: "Deck not indexed · " + siteTitle, Description: "A deck that decks.keyforge.cards has not indexed yet.", Path: DeckURL(v.ID), NoIndex: true}, v.Chrome, "", false) {
+		<main class="deck missing">
+			<section class="deck-head">
+				<h1>Deck <code>{ v.ID }</code></h1>
+				@Refresh(v.Refresh)
+				<p class="deck-links">
+					<a class="button" href={ templ.SafeURL(v.MasterVaultURL()) } rel="noopener">Master Vault</a>
+					<a class="button" href="/">Search the decks</a>
+				</p>
+			</section>
+		</main>
+	}
+}

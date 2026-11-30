@@ -1,0 +1,227 @@
+package catalog
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/dmikalova/keyforge-data/deckindex"
+
+	"github.com/dmikalova/keyforge-decks/internal/fixture"
+)
+
+// fakeDelta serves rows after a sequence number, in batches.
+type fakeDelta struct {
+	mu    sync.Mutex
+	rows  []deckindex.DeltaRow
+	err   error
+	calls int
+}
+
+func (f *fakeDelta) DeltaAfter(
+	_ context.Context,
+	seq int64,
+	limit int,
+) ([]deckindex.DeltaRow, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	f.calls++
+	if f.err != nil {
+		return nil, f.err
+	}
+
+	var out []deckindex.DeltaRow
+
+	for _, r := range f.rows {
+		if r.Seq > seq && len(out) < limit {
+			out = append(out, r)
+		}
+	}
+
+	return out, nil
+}
+
+// newDeckRow makes a delta row of a new deck with the cards of an existing
+// deck of the index.
+func newDeckRow(t *testing.T, x *deckindex.Index, seq int64, id string) deckindex.DeltaRow {
+	t.Helper()
+
+	res, err := x.Search(context.Background(), "", 0, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	v, _ := x.Deck(res.Decks[0].ID)
+	d := deckindex.Deck{
+		ID: id, Name: "A Delta Deck", Expansion: v.Set.Expansion, Fetched: time.Now().UTC(),
+	}
+
+	for _, h := range v.Houses {
+		d.Houses = append(d.Houses, x.HouseName(h))
+	}
+
+	for _, c := range v.Cards {
+		d.Cards = append(d.Cards, c.Print.MVID)
+	}
+
+	return deckindex.DeltaRow{Seq: seq, Deck: d}
+}
+
+func TestApply(t *testing.T) {
+	x, err := fixture.Index()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	id := "11111111-2222-4333-8444-555555555555"
+	delta := &fakeDelta{}
+
+	for i := range deltaBatch + 5 {
+		delta.rows = append(delta.rows, deckindex.DeltaRow{Seq: int64(i + 1)})
+	}
+
+	delta.rows = append(delta.rows, newDeckRow(t, x, int64(deltaBatch+6), id))
+
+	c := New(x, delta, nil)
+	if !c.Live() {
+		t.Fatal("not live")
+	}
+
+	n, err := c.Apply(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if n != 1 || !x.Has(id) || x.DeltaSeq() != int64(deltaBatch+6) {
+		t.Errorf("applied %d, has %t, seq %d", n, x.Has(id), x.DeltaSeq())
+	}
+
+	if delta.calls != 2 {
+		t.Errorf("reads = %d, want 2 batches", delta.calls)
+	}
+}
+
+func TestApplyErrors(t *testing.T) {
+	x, err := fixture.Index()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := New(x, nil, nil).Apply(context.Background()); !errors.Is(err, ErrNoDelta) {
+		t.Errorf("no delta: %v", err)
+	}
+
+	if New(x, nil, nil).Kick(0) {
+		t.Error("a kick without a delta started an apply")
+	}
+
+	c := New(x, &fakeDelta{err: errors.New("no table")}, nil)
+	if _, err := c.Apply(context.Background()); err == nil {
+		t.Error("a delta error is not returned")
+	}
+
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+
+	slow := &blockingDelta{release: make(chan struct{})}
+	c = New(x, slow, nil)
+
+	if _, err := c.Apply(ctx); !errors.Is(err, context.Canceled) {
+		t.Errorf("canceled apply: %v", err)
+	}
+
+	close(slow.release)
+}
+
+// blockingDelta waits until release closes.
+type blockingDelta struct {
+	release chan struct{}
+}
+
+func (b *blockingDelta) DeltaAfter(context.Context, int64, int) ([]deckindex.DeltaRow, error) {
+	<-b.release
+
+	return nil, nil
+}
+
+func TestKick(t *testing.T) {
+	x, err := fixture.Index()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	b := &blockingDelta{release: make(chan struct{})}
+	c := New(x, b, nil)
+	now := time.Unix(1000, 0)
+	c.now = func() time.Time { return now }
+
+	if !c.Kick(time.Minute) {
+		t.Fatal("the first kick did not start an apply")
+	}
+
+	if c.Kick(0) {
+		t.Error("a kick during an apply started another")
+	}
+
+	close(b.release)
+
+	if _, err := c.Apply(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+
+	if c.Kick(time.Minute) {
+		t.Error("a kick within the age started an apply")
+	}
+
+	now = now.Add(2 * time.Minute)
+	if !c.Kick(time.Minute) {
+		t.Error("a kick after the age did not start an apply")
+	}
+
+	if _, err := c.Apply(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestLoadFile(t *testing.T) {
+	x, err := fixture.Index()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var buf bytes.Buffer
+	if err := x.Write(&buf); err != nil {
+		t.Fatal(err)
+	}
+
+	path := filepath.Join(t.TempDir(), "decks.kfdi.zst")
+	if err := os.WriteFile(path, buf.Bytes(), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	y, err := LoadFile(path)
+	if err != nil || y.Header().Decks != x.Header().Decks {
+		t.Fatalf("load: %v", err)
+	}
+
+	if _, err := LoadFile(filepath.Join(t.TempDir(), "none")); err == nil {
+		t.Error("a missing file loads")
+	}
+
+	if _, err := Read(strings.NewReader("not an index")); err == nil {
+		t.Error("a bad file loads")
+	}
+}
+
+func TestLoadStoreBadURL(t *testing.T) {
+	if _, _, err := LoadStore(context.Background(), "https://example.com/x"); err == nil {
+		t.Error("a non-gs URL opens")
+	}
+}

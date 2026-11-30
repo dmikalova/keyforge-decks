@@ -1,0 +1,137 @@
+package web
+
+import (
+	"strings"
+
+	"github.com/dmikalova/keyforge-data/query"
+)
+
+// maxValues is the most values that the syntax panel lists for one field.
+const maxValues = 24
+
+// SyntaxField is one row of the syntax panel.
+type SyntaxField struct {
+	Name     string
+	Alias    string
+	Kind     string
+	Values   []string
+	More     int
+	Examples []string
+	Notes    string
+}
+
+// syntaxNotes are the notes and examples of the deck fields. A field of the
+// schema without an entry gets a generated example.
+var syntaxNotes = map[string]struct {
+	notes    string
+	examples []string
+}{
+	"name": {
+		"The deck name. A bare word searches it too.",
+		[]string{`name:ooze`, `"the packleader"`},
+	},
+	"set":      {"The set, by its code, slug, or name.", []string{"set:WoE", `set:"Dark Tidings"`}},
+	"house":    {"One of the three houses.", []string{"house:brobnar house:mars"}},
+	"accolade": {"The name of an accolade.", []string{"accolade:champion"}},
+	"card": {
+		"A card query in parentheses, with the fields of the card gallery. All of its terms " +
+			"apply to the same copy. Inside, is:maverick, is:legacy, is:anomaly, is:enhanced, " +
+			"and bonus: test the copy in the deck. Add a count to ask for more copies.",
+		[]string{
+			`card("library access")`, "card(type:creature power>=5)>=3",
+			"card(is:maverick house:mars)", "-card(name:ghosthawk)",
+		},
+	},
+	"type": {
+		"The number of cards of a type.",
+		[]string{"type:creature>=20", "type:action<=8"},
+	},
+	"rarity": {"The number of cards of a rarity.", []string{"rarity:rare>=3"}},
+	"bonus": {
+		"The number of bonus icons of a kind.",
+		[]string{"bonus:draw>=3", "bonus:damage"},
+	},
+	"keyword": {"The number of cards with a keyword.", []string{"keyword:elusive>=3"}},
+	"trait":   {"The number of cards with a trait.", []string{"trait:knight>=4"}},
+	"is": {
+		"The deck has 1 or more such cards.",
+		[]string{"is:maverick", "is:anomaly", "-is:enhanced"},
+	},
+	"sort": {
+		"The order of the results. The default is the newest deck first.",
+		[]string{"sort:name", "sort:power", "sort:random seed:42"},
+	},
+	"order":     {"The direction of the sort.", []string{"sort:name order:desc"}},
+	"seed":      {"Fixes the order of sort:random.", []string{"sort:random seed:7"}},
+	"mavericks": {"The number of mavericks.", []string{"mavericks>=1"}},
+	"legacies":  {"The number of legacy cards.", []string{"legacies>=2"}},
+	"anomalies": {"The number of anomalies.", []string{"anomalies>=1"}},
+	"enhanced":  {"The number of enhanced cards.", []string{"enhanced>=6"}},
+	"accolades": {"The number of accolades.", []string{"accolades>=1", "sort:accolades"}},
+	"aember":    {"The printed æmber of all cards.", []string{"aember>=12"}},
+	"power":     {"The power of all creatures.", []string{"power>=80"}},
+	"armor":     {"The armor of all creatures.", []string{"armor>=6"}},
+	"icons":     {"The number of bonus icons.", []string{"icons>=10"}},
+}
+
+// kindNames name the value types of the fields.
+var kindNames = map[query.Kind]string{
+	query.KindText:      "text",
+	query.KindName:      "text",
+	query.KindEnum:      "value",
+	query.KindNumber:    "number",
+	query.KindKeyed:     "key and count",
+	query.KindFlag:      "flag",
+	query.KindDirective: "directive",
+	query.KindSub:       "card query",
+}
+
+// NewSyntax makes the rows of the syntax panel from the deck query schema.
+func NewSyntax(schema query.Schema) []SyntaxField {
+	fields := schema.Fields()
+	out := make([]SyntaxField, 0, len(fields))
+
+	for _, f := range fields {
+		row := SyntaxField{Name: f.Name, Alias: f.Alias, Kind: kindNames[f.Kind]}
+
+		if f.Kind != query.KindSub && f.Kind != query.KindName {
+			row.Values = f.Values
+			if len(row.Values) > maxValues {
+				row.More = len(row.Values) - maxValues
+				row.Values = row.Values[:maxValues]
+			}
+		}
+
+		if n, ok := syntaxNotes[f.Name]; ok {
+			row.Notes = n.notes
+			row.Examples = n.examples
+		} else {
+			row.Examples = []string{example(f)}
+		}
+
+		out = append(out, row)
+	}
+
+	return out
+}
+
+// example makes an example term of a field without a written one.
+func example(f query.FieldInfo) string {
+	v := "x"
+	if len(f.Values) > 0 {
+		v = f.Values[0]
+	}
+
+	switch f.Kind {
+	case query.KindNumber:
+		return f.Name + ">=1"
+	case query.KindKeyed:
+		return f.Name + ":" + v + ">=1"
+	default:
+		if strings.ContainsRune(v, ' ') {
+			v = `"` + v + `"`
+		}
+
+		return f.Name + ":" + v
+	}
+}
