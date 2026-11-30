@@ -93,3 +93,7 @@ func StaticHandler() http.Handler {
 		}),
 	)
 }
+
+// ogImage is the link preview image of every page: KeyForge cards and the
+// site name, 1200×630, in static/img/og.jpg.
+var ogImage = "https://decks.keyforge.cards" + Asset("img/og.jpg")
