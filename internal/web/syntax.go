@@ -51,8 +51,18 @@ var syntaxNotes = map[string]struct {
 	},
 	"rarity": {"The number of cards of a rarity.", []string{"rarity:rare>=3"}},
 	"bonus": {
-		"The number of bonus icons of a kind.",
-		[]string{"bonus:draw>=3", "bonus:damage"},
+		"The number of bonus icons of a kind. A copy can have more than one icon of a kind, " +
+			"but at most one house icon.",
+		[]string{"bonus:draw>=3", "bonus:damage", "sort:bonus:damage"},
+	},
+	"pod": {
+		"A card query for one pod: the copies in one of the deck's houses. pod(...)>=n " +
+			"matches a deck with n or more matching copies in one house.",
+		[]string{"pod(type:creature)>=8", "pod(bonus:capture)>=3"},
+	},
+	"podbonus": {
+		"The most bonus icons of a kind in one pod. It counts icons, not copies.",
+		[]string{"podbonus:damage>=6", "sort:podbonus:damage"},
 	},
 	"keyword": {"The number of cards with a keyword.", []string{"keyword:elusive>=3"}},
 	"trait":   {"The number of cards with a trait.", []string{"trait:knight>=4"}},

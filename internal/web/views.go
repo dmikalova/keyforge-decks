@@ -128,10 +128,7 @@ func NewSorts(keys []string, current string) []SortOption {
 
 	out := make([]SortOption, len(keys))
 	for i, k := range keys {
-		label := sortLabels[k]
-		if label == "" {
-			label = k
-		}
+		label := sortLabel(k)
 
 		out[i] = SortOption{Key: k, Label: label, Selected: k == current}
 	}
@@ -537,3 +534,42 @@ func addBonus(totals []BonusCount, bonus []Bonus) []BonusCount {
 
 // URL returns the path of the deck page.
 func (v DeckView) URL() string { return DeckURL(v.ID) }
+
+// sortLabel names a sort key: a fixed label, or a label made from a keyed
+// sort such as "bonus:damage" (Damage icons) or "podbonus:geistoid"
+// (Geistoid icons in one pod).
+func sortLabel(k string) string {
+	if label := sortLabels[k]; label != "" {
+		return label
+	}
+
+	field, value, ok := strings.Cut(k, ":")
+	if !ok {
+		return k
+	}
+
+	name := titleWords(value)
+
+	switch field {
+	case "type":
+		return name + " cards"
+	case "rarity":
+		return name + " cards"
+	case "bonus":
+		return name + " icons"
+	case "podbonus":
+		return name + " icons in one pod"
+	}
+
+	return k
+}
+
+// titleWords capitalizes each word: "star alliance" is "Star Alliance".
+func titleWords(s string) string {
+	words := strings.Fields(s)
+	for i, w := range words {
+		words[i] = strings.ToUpper(w[:1]) + w[1:]
+	}
+
+	return strings.Join(words, " ")
+}
