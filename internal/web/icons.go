@@ -119,10 +119,11 @@ func NewBonus(kind string, houseName func(string) string) Bonus {
 		}
 	}
 
-	if houseIcons[k] {
-		name := houseName(k)
+	// Master Vault writes a house with spaces: "star alliance".
+	if slug := strings.NewReplacer(" ", "", "-", "").Replace(k); houseIcons[slug] {
+		name := houseName(slug)
 
-		return Bonus{Kind: "house", Label: name, Icon: HouseIcon(k, name)}
+		return Bonus{Kind: "house", Label: name, Icon: HouseIcon(slug, name)}
 	}
 
 	return Bonus{Kind: "other", Label: kind}
