@@ -52,30 +52,6 @@ func canonical(x *deckindex.Index, src string) string {
 	return q.String()
 }
 
-// topTerms returns the terms at the top level of a query: the children of
-// the root AND, or the root.
-func topTerms(q *query.Query) []*query.Term {
-	var nodes []query.Node
-
-	switch n := q.Root.(type) {
-	case nil:
-	case *query.And:
-		nodes = n.Children
-	default:
-		nodes = []query.Node{n}
-	}
-
-	var out []*query.Term
-
-	for _, n := range nodes {
-		if t, ok := n.(*query.Term); ok {
-			out = append(out, t)
-		}
-	}
-
-	return out
-}
-
 // facetTerm returns the term of a facet value: "set:WoE", "house:brobnar".
 func facetTerm(field, value string) string {
 	if strings.ContainsAny(value, " \"") {
@@ -83,68 +59,6 @@ func facetTerm(field, value string) string {
 	}
 
 	return field + ":" + value
-}
-
-// findTerm returns the top-level term of a query that equals a facet term,
-// or nil. The set field accepts the code, the slug, and the name of a set,
-// so a set term matches any of them.
-func findTerm(x *deckindex.Index, q *query.Query, field, value string) *query.Term {
-	names := []string{value}
-
-	if field == deckindex.FieldSet {
-		for _, s := range x.Sets() {
-			if strings.EqualFold(s.Code, value) {
-				names = []string{s.Code, s.Slug, s.Name}
-			}
-		}
-	}
-
-	for _, t := range topTerms(q) {
-		if t.Field != field || t.Op != query.OpHas {
-			continue
-		}
-
-		if slices.ContainsFunc(names, func(n string) bool {
-			return query.Normalize(n) == query.Normalize(t.Value.Text)
-		}) {
-			return t
-		}
-	}
-
-	return nil
-}
-
-// hasTerm reports whether a query has a facet term at its top level.
-func hasTerm(x *deckindex.Index, src, field, value string) bool {
-	q, err := x.Parse(src)
-	if err != nil {
-		return false
-	}
-
-	return findTerm(x, q, field, value) != nil
-}
-
-// toggleTerm removes a facet term ("set:WoE") from the top level of a query,
-// or adds it when the query does not have it. The result is canonical. A
-// query that does not parse gets the term at its end.
-func toggleTerm(x *deckindex.Index, src, term string) string {
-	field, value, ok := strings.Cut(term, ":")
-	if !ok {
-		return src
-	}
-
-	value = strings.Trim(value, `"`)
-
-	q, err := x.Parse(src)
-	if err != nil {
-		return strings.TrimSpace(src + " " + term)
-	}
-
-	if t := findTerm(x, q, field, value); t != nil {
-		return canonical(x, cut(src, []query.Span{t.Pos}))
-	}
-
-	return canonical(x, src+" "+facetTerm(field, value))
 }
 
 // withSort sets the sort of a query: it removes the sort, order, and seed

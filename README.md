@@ -19,9 +19,9 @@ is a fan project and is not affiliated with Ghost Galaxy.
 
 | Route                          | Purpose                                                       |
 | ------------------------------ | ------------------------------------------------------------- |
-| `GET /?q=`                     | The search page with the facets and the first batch           |
-| `GET /results`                 | A search bar operation (type, Enter, chip, sort), as events   |
-| `GET /batch`                   | The next batch of decks, as events                            |
+| `GET /?q=`                     | The search page: the sidebar and the first deck previews      |
+| `GET /results`                 | A search bar or sidebar operation, as events                  |
+| `GET /batch`                   | The next batch of deck previews, as events                    |
 | `GET /syntax`                  | The query syntax                                              |
 | `GET /d/{id}`                  | A deck, or the request page of a deck that is not indexed     |
 | `POST /d/{id}/refresh`         | Ask the crawler for new accolades, as events                  |

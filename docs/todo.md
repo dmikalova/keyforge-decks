@@ -7,8 +7,8 @@ The work plan for decks.keyforge.cards. The design is keyforge-data ADR 0009.
 - [x] Load the snapshot before `ListenAndServe`. Apply the delta at boot, on
   requests (every 30 seconds at most), on the warming ping, and on
   `/admin/apply-delta`.
-- [x] The search page: the query box, the parse errors, the set and house
-  chips, the sort select, the infinite scroll, and the syntax panel.
+- [x] The search page: the query box, the parse errors, the sidebar of query
+  controls, the deck previews, the infinite scroll, and the syntax panel.
 - [x] The deck page: the cards by house, the markers, the bonus icons, the
   peek, the links to the gallery, Master Vault, and Decks of KeyForge, and the
   refresh button.
@@ -19,6 +19,7 @@ The work plan for decks.keyforge.cards. The design is keyforge-data ADR 0009.
 
 ## Next
 
+- Card name completions in the "Contains cards" box.
 - Remove the crawl banner when the full crawl is done (`web.FeedDecks`).
 - Completions in the query box, as in the card gallery.
 - A link from the keyforge.cards landing page.

@@ -133,53 +133,37 @@ func (s *Server) searchPage(w http.ResponseWriter, r *http.Request) {
 	}))
 }
 
-// results makes the results part of the page: the error, or the count, the
-// facets, the sort, and the first rows.
+// results makes the results part of the page: the sidebar, and the error or
+// the count and the first decks.
 func (s *Server) results(src string, res *deckindex.Result, err error) web.Results {
 	if err != nil {
-		return web.Results{Err: errorView(src, err)}
+		return web.Results{Err: errorView(src, err), Controls: s.controls(src, nil)}
 	}
 
-	x := s.index()
 	q := res.Query.String()
 
-	out := web.Results{
-		Total: res.Total,
-		Rows:  web.NewRows(res.Decks, x.HouseName),
-		Next:  web.BatchURL(q, len(res.Decks), res.Total),
-		Sorts: web.NewSorts(x.SortKeys(), sortKey(x, q)),
+	return web.Results{
+		Total:    res.Total,
+		Decks:    s.previews(res.Decks),
+		Next:     web.BatchURL(q, len(res.Decks), res.Total),
+		Controls: s.controls(q, res),
 	}
+}
 
-	for _, c := range res.Sets {
-		out.Sets = append(
-			out.Sets,
-			s.chip(q, deckindex.FieldSet, c, web.SetIcon(setSlug(x, c.Value), c.Label)),
-		)
-	}
+// previews makes the deck previews of a page of decks. A deck that a delta
+// removed between the search and the read is left out.
+func (s *Server) previews(decks []deckindex.Summary) []web.DeckView {
+	x := s.index()
+	c := s.chrome()
+	out := make([]web.DeckView, 0, len(decks))
 
-	for _, c := range res.Houses {
-		out.Houses = append(
-			out.Houses,
-			s.chip(q, deckindex.FieldHouse, c, web.HouseIcon(c.Value, c.Label)),
-		)
+	for _, d := range decks {
+		if v, ok := x.Deck(d.ID); ok {
+			out = append(out, web.NewDeckView(c, v, x.HouseName))
+		}
 	}
 
 	return out
-}
-
-// chip makes the chip of a facet value.
-func (s *Server) chip(q, field string, c deckindex.Count, icon web.Icon) web.Chip {
-	x := s.index()
-	term := facetTerm(field, c.Value)
-
-	return web.Chip{
-		Term:   term,
-		URL:    web.SearchURL(toggleTerm(x, q, term)),
-		Label:  c.Label,
-		N:      c.N,
-		Active: hasTerm(x, q, field, c.Value),
-		Icon:   icon,
-	}
 }
 
 // setSlug returns the slug of a set code.
@@ -243,6 +227,11 @@ const (
 	opCommit = "commit"
 	opToggle = "toggle"
 	opSort   = "sort"
+	opOrder  = "order"
+	opName   = "name"
+	opRange  = "range"
+	opCard   = "card"
+	opDrop   = "drop"
 )
 
 // live runs one search bar operation and sends the new results and URL.
@@ -257,6 +246,7 @@ func (s *Server) live(w http.ResponseWriter, r *http.Request) {
 	}
 
 	x := s.index()
+	p := r.URL.Query()
 	op := r.URL.Query().Get("op")
 	q := strings.TrimSpace(sig.Q)
 	keep := false
@@ -277,7 +267,18 @@ func (s *Server) live(w http.ResponseWriter, r *http.Request) {
 
 		q = canonical(x, q)
 	case opToggle:
-		q = toggleTerm(x, q, r.URL.Query().Get("term"))
+		q = toggleFacet(x, q, p.Get("term"))
+	case opOrder:
+		q = withOrder(x, q, p.Get("value"))
+	case opName:
+		q = setName(x, q, p.Get("value"))
+	case opRange:
+		q = setRange(x, q, p.Get("field"), p.Get("key"), p.Get("min"), p.Get("max"))
+	case opCard:
+		copies, _ := strconv.Atoi(p.Get("copies"))
+		q = addCard(x, q, p.Get("name"), copies)
+	case opDrop:
+		q = dropTerm(x, q, p.Get("term"))
 	case opSort:
 		q = withSort(x, q, r.URL.Query().Get("key"), s.seed())
 	default: // opType
@@ -343,8 +344,8 @@ func (s *Server) batch(w http.ResponseWriter, r *http.Request) {
 	sse := datastar.NewSSE(w, r)
 
 	if !s.send(sse.PatchElementTempl(
-		web.Rows(web.NewRows(res.Decks, s.index().HouseName)),
-		datastar.WithSelectorID("rows"),
+		web.Previews(s.previews(res.Decks)),
+		datastar.WithSelectorID("decks"),
 		datastar.WithModeAppend(),
 	), "a batch") {
 		return

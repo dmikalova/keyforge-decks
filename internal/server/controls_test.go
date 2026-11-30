@@ -1,0 +1,145 @@
+package server
+
+import (
+	"net/url"
+	"strings"
+	"testing"
+
+	"github.com/dmikalova/keyforge-decks/internal/fixture"
+)
+
+func TestToggleFacet(t *testing.T) {
+	x, err := fixture.Index()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	cases := []struct{ src, term, want string }{
+		{"", "set:WoE", "set:woe"},
+		{"set:woe", "set:WoE", ""},
+		{"set:windsofexchange house:mars", "-set:WoE", "house:mars -set:woe"},
+		{"-set:woe", "-set:WoE", ""},
+		{"-set:woe", "set:WoE", ""},
+		{"house:Mars", "house:mars", ""},
+		{`house:"Star Alliance"`, "house:staralliance", ""},
+		{"", "-is:maverick", "-is:maverick"},
+		{"hous:x", "set:WoE", "hous:x set:WoE"},
+		{"house:mars", "nocolon", "house:mars"},
+	}
+
+	for _, c := range cases {
+		if got := toggleFacet(x, c.src, c.term); got != c.want {
+			t.Errorf("toggleFacet(%q, %q) = %q, want %q", c.src, c.term, got, c.want)
+		}
+	}
+}
+
+func TestEdits(t *testing.T) {
+	x, err := fixture.Index()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	check := func(label, got, want string) {
+		t.Helper()
+
+		if got != want {
+			t.Errorf("%s = %q, want %q", label, got, want)
+		}
+	}
+
+	check(
+		"name",
+		setName(x, `name:ooze house:mars -name:x`, ` the "big" one `),
+		`house:mars name:"the big one"`,
+	)
+	check("name off", setName(x, `name:ooze house:mars`, ""), "house:mars")
+	check("name of an error", setName(x, "hous:x", "a"), "hous:x")
+
+	check(
+		"range",
+		setRange(x, "power>=3 power<9 house:mars", "power", "", "50", "70"),
+		"house:mars power:50..70",
+	)
+	check("range lo", setRange(x, "", "type", "creature", "12", ""), "type:creature>=12")
+	check("range hi", setRange(x, "type:creature>=12", "type", "creature", "", "x"), "")
+	check("range hi only", setRange(x, "", "aember", "", "", "9"), "aember<=9")
+	check("range of another field", setRange(x, "", "name", "", "1", "2"), "")
+	check("range of an error", setRange(x, "hous:x", "power", "", "1", "2"), "hous:x")
+
+	check("card", addCard(x, "house:mars", ` "Bumpsy" `, 2), `house:mars card("Bumpsy")>=2`)
+	check("card once", addCard(x, "", "bumpsy", 1), `card("bumpsy")`)
+	check("card empty", addCard(x, "house:mars", " ", 1), "house:mars")
+	check("drop", dropTerm(x, `card("bumpsy")>=2 house:mars`, `cards("bumpsy")>=2`), "house:mars")
+	check("drop of an error", dropTerm(x, "hous:x", "a"), "hous:x")
+
+	check("order", withOrder(x, "sort:name order:asc", "desc"), "sort:name order:desc")
+	check("order default", withOrder(x, "sort:name order:asc", ""), "sort:name")
+	check("order of an error", withOrder(x, "hous:x", "asc"), "hous:x")
+
+	for src, want := range map[string]string{
+		"power:50..70":      "50-70",
+		"power>=5 power<=9": "5-9",
+		"power>4 power<10":  "5-9",
+		"power=7":           "7-7",
+		"house:mars":        "-",
+	} {
+		q, err := x.Parse(src)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		lo, hi := rangeOf(q, "power", "")
+		if got := lo + "-" + hi; got != want {
+			t.Errorf("rangeOf(%q) = %q, want %q", src, got, want)
+		}
+	}
+}
+
+func TestControls(t *testing.T) {
+	e := newEnv(t, Options{})
+
+	src := `name:ooze -set:dt house:mars is:enhanced card("bumpsy")>=2 power:50..70 sort:name order:asc`
+	body := e.get("/?q=" + url.QueryEscape(src)).Body.String()
+
+	expectContains(t, "controls", body,
+		`id="c-name" type="search" value="ooze"`,
+		`class="excluded zero"`, `data-term="set:DT"`,
+		`card(&#34;bumpsy&#34;)&gt;=2`,
+		`data-field="power"`, `value="50"`, `value="70"`,
+		`<option value="name" selected>`, `<option value="asc" selected>`,
+	)
+
+	if n := strings.Count(body, `class="active"`); n != 2 {
+		t.Errorf("%d active values, want house:mars and is:enhanced", n)
+	}
+
+	expectContains(
+		t,
+		"error",
+		e.get("/?q=hous:x").Body.String(),
+		"Fix the query to use the filters",
+	)
+}
+
+func TestLiveControls(t *testing.T) {
+	e := newEnv(t, Options{})
+
+	cases := map[string]string{
+		"/results?op=toggle&term=" + url.QueryEscape("-house:mars"):  `"q":"-house:mars"`,
+		"/results?op=name&value=ooze":                                `"q":"name:ooze"`,
+		"/results?op=range&field=power&min=50&max=":                  `"q":"power\u003e=50"`,
+		"/results?op=card&name=bumpsy&copies=2":                      `"q":"card(\"bumpsy\")\u003e=2"`,
+		"/results?op=drop&term=" + url.QueryEscape(`card("bumpsy")`): `"q":""`,
+		"/results?op=order&value=asc":                                `"q":"order:asc"`,
+	}
+
+	for target, want := range cases {
+		src := ""
+		if strings.Contains(target, "op=drop") {
+			src = `card("bumpsy")`
+		}
+
+		expectContains(t, target, e.live(target, src), want)
+	}
+}

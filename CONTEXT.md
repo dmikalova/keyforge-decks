@@ -22,14 +22,23 @@ ping (`/health`) and `/admin/apply-delta` always start one.
 
 **Query**:
 The text that describes a search. The query is the page state, and the URL
-holds it (`?q=`). The chips and the sort select write terms to the query.
+holds it (`?q=`). The sidebar controls write terms to the query.
 
-**Chip**:
-One facet value (a set or a house) with its deck count. A click adds its term
-to the query, or removes the term.
+**Sidebar**:
+The query controls left of the results: the deck name, the sort, the sets,
+the houses, the cards, the flags, and the number ranges. Each control writes
+terms to the query, and the server renders the controls from the query.
+
+**Facet value**:
+One set, house, or flag in the sidebar, with its deck count. A click adds its
+term or removes it. An Alt-click or a long press excludes it (`-set:WoE`).
+
+**Preview**:
+One deck in the results: the name, the set, the accolades, the cards of each
+house, and the stats, as Decks of KeyForge shows a deck.
 
 **Batch**:
-The group of 50 decks that the server sends at one time. The list asks for the
+The group of 12 deck previews that the server sends at one time. The list asks for the
 next batch when the sentinel comes near the screen.
 
 **Refresh**:

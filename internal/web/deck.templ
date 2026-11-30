@@ -92,46 +92,41 @@ templ cardRow(c CardRow) {
 		<span class="num">{ c.Number }</span>
 		<a class="title" href={ templ.SafeURL(c.GalleryURL) }>{ c.Title }</a>
 		<span class="marks">
-			if c.Maverick {
-				<span class="mark-tag maverick" title="Maverick">M</span>
-			}
-			if c.Legacy {
-				<span class="mark-tag legacy" title="Legacy">L</span>
-			}
-			if c.Anomaly {
-				<span class="mark-tag anomaly" title="Anomaly">A</span>
-			}
-			if c.Token {
-				<span class="mark-tag token" title="Token creature">T</span>
-			}
-			for _, b := range c.Bonus {
-				@bonusPip(b)
-			}
-			if c.Enhanced && len(c.Bonus) == 0 {
-				<span class="mark-tag enhanced" title="Enhanced">E</span>
-			}
+			@cardMarks(c)
 		</span>
 	</li>
+}
+
+// cardMarks are the markers of a card copy: maverick, legacy, anomaly,
+// token, and the bonus icons.
+templ cardMarks(c CardRow) {
+	if c.Maverick {
+		<span class="mark-tag maverick" title="Maverick">M</span>
+	}
+	if c.Legacy {
+		<span class="mark-tag legacy" title="Legacy">L</span>
+	}
+	if c.Anomaly {
+		<span class="mark-tag anomaly" title="Anomaly">A</span>
+	}
+	if c.Token {
+		<span class="mark-tag token" title="Token creature">T</span>
+	}
+	for _, b := range c.Bonus {
+		@bonusPip(b)
+	}
+	if c.Enhanced && len(c.Bonus) == 0 {
+		<span class="mark-tag enhanced" title="Enhanced">E</span>
+	}
 }
 
 // bonusPip is one bonus icon of a card copy.
 templ bonusPip(b Bonus) {
 	<span class={ "pip", "pip-" + b.Kind } title={ b.Label } role="img" aria-label={ b.Label }>
 		if b.Icon.URL != "" {
-			<img src={ b.Icon.URL } alt="" width="14" height="14"/>
+			<img src={ b.Icon.URL } alt="" width="16" height="16"/>
 		} else {
-			switch b.Kind {
-				case "capture":
-					<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4v8a6 6 0 0 0 12 0V4M10 4v6M14 4v6"></path></svg>
-				case "damage":
-					<svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M12 2l2.5 6.5L21 9l-5 4.5L17.5 21 12 17l-5.5 4L8 13.5 3 9l6.5-.5z"></path></svg>
-				case "draw":
-					<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"><rect x="6" y="3" width="12" height="18" rx="2"></rect><path d="M12 8v8M8 12h8"></path></svg>
-				case "discard":
-					<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"><rect x="6" y="3" width="12" height="18" rx="2"></rect><path d="M8 12h8"></path></svg>
-				default:
-					<span>?</span>
-			}
+			<span>?</span>
 		}
 	</span>
 }

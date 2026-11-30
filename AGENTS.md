@@ -32,8 +32,8 @@ screenshots in `tmp/ui`.
 
 ## Rules
 
-- **The query is the state.** Every search page state is in `?q=`. The chips
-  and the sort select write terms. Do not add page state that the URL does
+- **The query is the state.** Every search page state is in `?q=`. The sidebar
+  controls write terms and read them back. Do not add page state that the URL does
   not hold.
 - **The query language is in keyforge-data.** Change the deck fields in
   `deckindex` and the grammar in `query`.

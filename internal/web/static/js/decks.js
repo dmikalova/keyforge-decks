@@ -13,7 +13,80 @@
       }
       document.title = title;
     },
+    // facetURL returns the live search URL of a sidebar value: its term,
+    // negated for an Alt-click or a long press, as in the card gallery.
+    facetURL(el, evt) {
+      const exclude = evt.altKey || pressed === el;
+      pressed = null;
+      const term = (exclude ? "-" : "") + el.dataset.term;
+      return "/results?" + new URLSearchParams({ op: "toggle", term });
+    },
+    // rangeURL returns the live search URL of a number range row.
+    rangeURL(el) {
+      const row = el.closest(".range");
+      return "/results?" + new URLSearchParams({
+        op: "range",
+        field: row.dataset.field,
+        key: row.dataset.key || "",
+        min: row.querySelector("[data-min]").value,
+        max: row.querySelector("[data-max]").value,
+      });
+    },
+    // cardURL returns the live search URL that adds a card subquery.
+    // It empties the boxes for the next card.
+    cardURL(el) {
+      const box = el.closest(".card-picker");
+      const name = box.querySelector("[data-card-name]");
+      const copies = box.querySelector("[data-card-copies]");
+      const url = "/results?" + new URLSearchParams({
+        op: "card",
+        name: name.value,
+        copies: copies.value,
+      });
+      name.value = "";
+      copies.value = "1";
+      return url;
+    },
   };
+
+  // A long press on a sidebar value excludes it: its click then sends the
+  // negated term. A long press opens no context menu there.
+  let pressed = null;
+  let pressTimer = 0;
+  const pressable = ".facet a[data-term]";
+  document.addEventListener("pointerdown", (e) => {
+    const b = e.target.closest?.(pressable);
+    clearTimeout(pressTimer);
+    pressed = null;
+    if (!b || e.pointerType === "mouse") return;
+    pressTimer = setTimeout(() => {
+      pressed = b;
+    }, 500);
+  });
+  for (const t of ["pointerup", "pointercancel"]) {
+    document.addEventListener(t, () => clearTimeout(pressTimer));
+  }
+  document.addEventListener("contextmenu", (e) => {
+    if (e.target.closest?.(pressable)) e.preventDefault();
+  });
+
+  // Enter in the card name box adds the card.
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "Enter") return;
+    const box = e.target.closest?.(".card-picker");
+    if (!box) return;
+    e.preventDefault();
+    box.querySelector("button")?.click();
+  });
+
+  // The filters button shows the sidebar on a phone. The class is on the
+  // body, so a new result keeps it.
+  document.addEventListener("click", (e) => {
+    const b = e.target.closest?.("#filters-toggle");
+    if (!b) return;
+    const open = document.body.classList.toggle("filters-open");
+    b.setAttribute("aria-expanded", String(open));
+  });
 
   // A back or forward step loads the page of that query.
   addEventListener("popstate", () => location.reload());

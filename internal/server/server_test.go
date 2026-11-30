@@ -170,7 +170,7 @@ func TestSearchPage(t *testing.T) {
 	}
 
 	body := w.Body.String()
-	if n := strings.Count(body, `class="row"`); n != 50 {
+	if n := strings.Count(body, `class="preview"`); n != 12 {
 		t.Errorf("%d rows", n)
 	}
 
@@ -198,7 +198,15 @@ func TestSearchQuery(t *testing.T) {
 	e := newEnv(t, Options{})
 
 	body := e.get("/?q=" + url.QueryEscape("house:Mars  set:woe")).Body.String()
-	expectContains(t, "query", body, `value="house:mars set:woe"`, `noindex`, `chip active`)
+	expectContains(
+		t,
+		"query",
+		body,
+		`value="house:mars set:woe"`,
+		`noindex`,
+		`class="active"`,
+		`data-term="set:WoE"`,
+	)
 
 	body = e.get("/?q=" + url.QueryEscape("hous:mars")).Body.String()
 	expectContains(
@@ -237,12 +245,12 @@ func TestSearchRedirects(t *testing.T) {
 func TestBatch(t *testing.T) {
 	e := newEnv(t, Options{})
 
-	body := e.get("/batch?q=&offset=50").Body.String()
-	if n := strings.Count(body, `class="row"`); n != 50 {
+	body := e.get("/batch?q=&offset=12").Body.String()
+	if n := strings.Count(body, `class="preview"`); n != 12 {
 		t.Errorf("%d rows", n)
 	}
 
-	expectContains(t, "batch", body, "selector #rows", "mode append", "offset=100")
+	expectContains(t, "batch", body, "selector #decks", "mode append", "offset=24")
 
 	body = e.get("/batch?q=&offset=1990").Body.String()
 	if strings.Contains(body, "offset=2000") ||

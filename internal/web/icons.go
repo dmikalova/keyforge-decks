@@ -86,37 +86,37 @@ func SetIcon(slug, label string) Icon {
 	return Icon{URL: iconBase + "set/" + slug + ".svg", Mask: true, Label: label}
 }
 
-// Bonus is one bonus icon of a card copy. The aember and house icons are
-// published images. The other kinds (capture, damage, draw, discard) have no
-// published icon, so the page draws its own glyph by Kind.
+// Bonus is one bonus icon of a card copy, with the icon that keyforge-data
+// publishes for it: a full-color image, not a mask.
 type Bonus struct {
 	Kind  string
 	Label string
 	Icon  Icon
 }
 
-// bonusLabels name the bonus icon kinds for people.
+// bonusLabels name the bonus icon kinds that have a published stat icon.
 var bonusLabels = map[string]string{
 	"aember":  "Æmber",
-	"amber":   "Æmber",
 	"capture": "Capture",
 	"damage":  "Damage",
 	"draw":    "Draw",
 	"discard": "Discard",
 }
 
-// NewBonus returns the bonus icon of a kind. houseName names a house slug.
+// NewBonus returns the bonus icon of a kind. Master Vault names the æmber
+// icon "amber". A house name is the house enhancement of the newer sets, and
+// houseName names the house slug.
 func NewBonus(kind string, houseName func(string) string) Bonus {
 	k := strings.ToLower(kind)
+	if k == "amber" {
+		k = "aember"
+	}
 
-	switch k {
-	case "aember", "amber":
+	if label, ok := bonusLabels[k]; ok {
 		return Bonus{
-			Kind: "aember", Label: "Æmber",
-			Icon: Icon{URL: iconBase + "stat/aember.webp", Label: "Æmber"},
+			Kind: k, Label: label,
+			Icon: Icon{URL: iconBase + "stat/" + k + ".svg", Label: label},
 		}
-	case "capture", "damage", "draw", "discard":
-		return Bonus{Kind: k, Label: bonusLabels[k]}
 	}
 
 	if houseIcons[k] {

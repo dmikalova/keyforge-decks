@@ -18,8 +18,9 @@ import (
 // on den runs. Remove the banner when the crawl is done.
 const FeedDecks = 3_623_320
 
-// BatchSize is the number of decks that the page and each batch show.
-const BatchSize = 50
+// BatchSize is the number of decks that the page and each batch show. Each
+// deck shows its whole list, so a batch stays small.
+const BatchSize = 12
 
 // The links out of the site.
 const (
@@ -71,13 +72,11 @@ type SearchView struct {
 
 // Results is the part of the search page that a new query replaces.
 type Results struct {
-	Err    *ErrorView
-	Total  int
-	Rows   []Row
-	Next   string
-	Sets   []Chip
-	Houses []Chip
-	Sorts  []SortOption
+	Err      *ErrorView
+	Total    int
+	Decks    []DeckView
+	Next     string
+	Controls Controls
 }
 
 // ErrorView is a parse error, with the query split at the error.
@@ -89,32 +88,11 @@ type ErrorView struct {
 	After   string
 }
 
-// Row is one deck in the result list.
-type Row struct {
-	URL       string
-	Name      string
-	Set       SetView
-	Houses    []Icon
-	Accolades int
-}
-
 // SetView is a set with its icon.
 type SetView struct {
 	Code string
 	Name string
 	Icon Icon
-}
-
-// Chip is one facet value. A click adds its term to the query, or removes
-// it when the query has it.
-type Chip struct {
-	Term string
-	// URL is the search page of the query with the term toggled.
-	URL    string
-	Label  string
-	N      int
-	Active bool
-	Icon   Icon
 }
 
 // SortOption is one choice of the sort select.
@@ -156,28 +134,6 @@ func NewSorts(keys []string, current string) []SortOption {
 		}
 
 		out[i] = SortOption{Key: k, Label: label, Selected: k == current}
-	}
-
-	return out
-}
-
-// NewRows makes the rows of the decks of a result.
-func NewRows(decks []deckindex.Summary, houseName func(string) string) []Row {
-	out := make([]Row, len(decks))
-
-	for i, d := range decks {
-		r := Row{
-			URL:       DeckURL(d.ID),
-			Name:      d.Name,
-			Set:       NewSet(d.Set),
-			Accolades: d.Accolades,
-		}
-
-		for _, h := range d.Houses {
-			r.Houses = append(r.Houses, houseIcon(h, houseName(h)))
-		}
-
-		out[i] = r
 	}
 
 	return out
@@ -239,10 +195,14 @@ type DeckView struct {
 	// UnnamedAccolades is the number of accolades whose names the index does
 	// not know. A refresh of the deck fetches them.
 	UnnamedAccolades int
-	Stats            []Stat
-	Fetched          time.Time
-	Seen             time.Time
-	Refresh          RefreshView
+	// AccoladeCount is the number of accolades, for the badge.
+	AccoladeCount int
+	// BonusTotals count the bonus icons of the deck by kind.
+	BonusTotals []BonusCount
+	Stats       []Stat
+	Fetched     time.Time
+	Seen        time.Time
+	Refresh     RefreshView
 }
 
 // HouseGroup is the cards of one house of a deck.
@@ -333,8 +293,12 @@ func NewDeckView(c Chrome, d *deckindex.View, houseName func(string) string) Dec
 
 	var other []CardRow
 
+	v.AccoladeCount = d.Summary.Accolades
+
 	for _, cp := range d.Cards {
 		row := NewCardRow(cp, houseName)
+		v.BonusTotals = addBonus(v.BonusTotals, row.Bonus)
+
 		if g := groups[row.house]; g != nil && !row.Token {
 			g.Cards = append(g.Cards, row)
 		} else {
@@ -548,3 +512,28 @@ func plural(n int, one, many string) string {
 }
 
 func itoa(n int) string { return strconv.Itoa(n) }
+
+// BonusCount is the number of bonus icons of one kind in a deck.
+type BonusCount struct {
+	Bonus
+	N int
+}
+
+// addBonus adds the bonus icons of a card to the totals, in the order that
+// they first appear.
+func addBonus(totals []BonusCount, bonus []Bonus) []BonusCount {
+	for _, b := range bonus {
+		i := slices.IndexFunc(totals, func(t BonusCount) bool { return t.Label == b.Label })
+		if i < 0 {
+			totals = append(totals, BonusCount{Bonus: b})
+			i = len(totals) - 1
+		}
+
+		totals[i].N++
+	}
+
+	return totals
+}
+
+// URL returns the path of the deck page.
+func (v DeckView) URL() string { return DeckURL(v.ID) }

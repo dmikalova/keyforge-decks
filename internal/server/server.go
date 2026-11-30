@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"runtime"
 	"slices"
+	"sync"
 	"time"
 
 	"github.com/a-h/templ"
@@ -63,6 +64,11 @@ type Server struct {
 	seed     func() uint64
 	slots    chan struct{}
 	timeout  time.Duration
+
+	// all caches the sets and the houses of every deck, for the sidebar.
+	mu       sync.Mutex
+	all      *deckindex.Result
+	allDecks int
 }
 
 // New returns a Server.

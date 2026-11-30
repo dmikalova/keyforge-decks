@@ -1,0 +1,235 @@
+package web
+
+// SearchPage is the query page: the sidebar of query controls, and the deck
+// previews with the infinite scroll.
+templ SearchPage(v SearchView) {
+	@page(Meta{Title: PageTitle(v.Query), Description: siteDescription, Path: SearchURL(v.Query), NoIndex: v.Query != ""}, v.Chrome, v.Query, true) {
+		<main class="search">
+			<button type="button" id="filters-toggle" class="filters-toggle" aria-controls="controls" aria-expanded="false">
+				<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 6h16M7 12h10M10 18h4"></path></svg>
+				Filters
+			</button>
+			@ResultsView(v.Results)
+			<details class="syntax-panel">
+				<summary>Query syntax</summary>
+				@SyntaxContent(v.Syntax)
+			</details>
+		</main>
+	}
+}
+
+// ResultsView is the part of the page that a new query replaces: the
+// sidebar, which reads the query, and the results.
+templ ResultsView(r Results) {
+	<div id="results" class="layout">
+		@controlsView(r.Controls)
+		<section class="results">
+			if r.Err != nil {
+				<div class="error" role="alert">
+					<p>{ r.Err.Msg }</p>
+					if r.Err.At != "" || r.Err.Before != "" {
+						<p class="mark"><code>{ r.Err.Before }<mark>{ r.Err.At }</mark>{ r.Err.After }</code></p>
+					}
+					if r.Err.Suggest != "" {
+						<p>Did you mean <code>{ r.Err.Suggest }</code>?</p>
+					}
+				</div>
+			} else {
+				<p class="count"><strong>{ commas(r.Total) }</strong> { plural(r.Total, "deck", "decks") }</p>
+				if r.Total == 0 {
+					<p class="empty">No deck matches the query.</p>
+				}
+				<div id="decks" class="previews">
+					@Previews(r.Decks)
+				</div>
+				@Sentinel(r.Next)
+			}
+		</section>
+	</div>
+}
+
+// controlsView is the sidebar. Every control writes terms to the query.
+templ controlsView(c Controls) {
+	<aside id="controls" class={ "controls", templ.KV("disabled", c.Disabled) }>
+		if c.Disabled {
+			<p class="hint">Fix the query to use the filters.</p>
+		}
+		<section class="control">
+			<h2><label for="c-name">Deck name</label></h2>
+			<input id="c-name" type="search" value={ c.Name } placeholder="ooze" autocomplete="off" disabled?={ c.Disabled } data-on:change={ nameAction }/>
+		</section>
+		<section class="control">
+			<h2>Sort</h2>
+			<div class="sort-row">
+				<select aria-label="Sort" disabled?={ c.Disabled } data-on:change={ sortAction }>
+					for _, s := range c.Sorts {
+						<option value={ s.Key } selected?={ s.Selected }>{ s.Label }</option>
+					}
+				</select>
+				<select aria-label="Order" disabled?={ c.Disabled } data-on:change={ orderAction }>
+					for _, s := range c.Orders {
+						<option value={ s.Key } selected?={ s.Selected }>{ s.Label }</option>
+					}
+				</select>
+			</div>
+		</section>
+		@facetList("Sets", c.Sets)
+		@facetList("Houses", c.Houses)
+		<section class="control">
+			<h2><label for="c-card">Contains cards</label></h2>
+			<div class="card-picker">
+				<input id="c-card" type="text" placeholder="Card name" autocomplete="off" disabled?={ c.Disabled } data-card-name/>
+				<input type="number" min="1" max="6" value="1" aria-label="Copies at least" title="Copies at least" disabled?={ c.Disabled } data-card-copies/>
+				<button type="button" disabled?={ c.Disabled } data-on:click={ cardAction }>Add</button>
+			</div>
+			if len(c.Cards) > 0 {
+				<ul class="terms">
+					for _, t := range c.Cards {
+						<li>
+							<code>{ t }</code>
+							<button type="button" class="drop" aria-label={ "Remove " + t } title="Remove" data-on:click={ dropAction(t) }>
+								@closeIcon()
+							</button>
+						</li>
+					}
+				</ul>
+			}
+		</section>
+		@facetList("Flags", c.Flags)
+		<section class="control">
+			<h2>Numbers</h2>
+			<table class="ranges">
+				<tbody>
+					for _, r := range c.Ranges {
+						<tr class="range" data-field={ r.Field } data-key={ r.Key }>
+							<th scope="row">{ r.Label }</th>
+							<td><input type="number" min="0" inputmode="numeric" value={ r.Min } placeholder="min" aria-label={ r.Label + " at least" } disabled?={ c.Disabled } data-min data-on:change={ rangeAction }/></td>
+							<td><input type="number" min="0" inputmode="numeric" value={ r.Max } placeholder="max" aria-label={ r.Label + " at most" } disabled?={ c.Disabled } data-max data-on:change={ rangeAction }/></td>
+						</tr>
+					}
+				</tbody>
+			</table>
+		</section>
+	</aside>
+}
+
+templ facetList(label string, fs []Facet) {
+	if len(fs) > 0 {
+		<section class="control facet">
+			<h2>{ label }</h2>
+			<ul>
+				for _, f := range fs {
+					<li>
+						<a
+							href={ templ.SafeURL(f.URL) }
+							rel="nofollow"
+							class={ templ.KV("active", f.Active), templ.KV("excluded", f.Excluded), templ.KV("zero", f.N == 0 && !f.Active) }
+							aria-pressed={ boolString(f.Active || f.Excluded) }
+							title={ f.Title() }
+							data-term={ f.Term }
+							data-on:click__prevent={ facetAction }
+						>
+							<span class="box" aria-hidden="true"></span>
+							<span class="label">
+								@icon(f.Icon)
+								{ f.Label }
+							</span>
+							if f.N >= 0 {
+								<span class="n">{ commas(f.N) }</span>
+							}
+						</a>
+					</li>
+				}
+			</ul>
+		</section>
+	}
+}
+
+// Previews is a run of deck previews. A batch appends it to the list.
+templ Previews(decks []DeckView) {
+	for _, d := range decks {
+		@preview(d)
+	}
+}
+
+// preview is one deck in the results: the name, the set, the accolades,
+// the cards of each house, and the stats, as Decks of KeyForge shows a deck.
+templ preview(d DeckView) {
+	<article class="preview">
+		<header class="preview-head">
+			<a class="preview-name" href={ templ.SafeURL(d.URL()) }>{ d.Name }</a>
+			<span class="preview-set" title={ d.Set.Name }>
+				@icon(d.Set.Icon)
+				<span>{ d.Set.Code }</span>
+			</span>
+			if d.AccoladeCount > 0 {
+				<span class="badge" title={ itoa(d.AccoladeCount) + " " + plural(d.AccoladeCount, "accolade", "accolades") }>
+					@trophyIcon()
+					{ itoa(d.AccoladeCount) }
+				</span>
+			}
+		</header>
+		<div class="preview-body">
+			for _, h := range d.Houses {
+				if h.Slug != houseOther {
+					<div class="preview-house">
+						<h3>
+							if h.Icon.URL != "" {
+								@icon(h.Icon)
+							}
+							<span>{ h.Name }</span>
+						</h3>
+						<ul class="cards compact">
+							for _, c := range h.Cards {
+								@compactRow(c)
+							}
+						</ul>
+					</div>
+				}
+			}
+			<dl class="preview-stats">
+				for _, s := range d.Stats {
+					<div>
+						<dt>{ s.Label }</dt>
+						<dd>{ itoa(s.Value) }</dd>
+					</div>
+				}
+				for _, b := range d.BonusTotals {
+					<div class="bonus-total">
+						<dt>
+							@bonusPip(b.Bonus)
+							<span class="sr">{ b.Label }</span>
+						</dt>
+						<dd>{ itoa(b.N) }</dd>
+					</div>
+				}
+			</dl>
+		</div>
+	</article>
+}
+
+// compactRow is one card copy in a deck preview: the rarity, the name, and
+// the markers. A hover or a tap shows the card image.
+templ compactRow(c CardRow) {
+	<li class="card-row" data-img={ c.Image } data-title={ c.Title }>
+		<span class="rarity">
+			@icon(c.RarityIcon)
+		</span>
+		<a class="title" href={ templ.SafeURL(c.GalleryURL) }>{ c.Title }</a>
+		<span class="marks">
+			@cardMarks(c)
+		</span>
+	</li>
+}
+
+// Sentinel asks for the next batch when it comes near the screen. With no
+// next batch, it is an empty marker.
+templ Sentinel(next string) {
+	if next != "" {
+		<div id="sentinel" class="sentinel" data-on-intersect__once={ "@get('" + next + "')" }>
+			<a href={ templ.SafeURL(next) } rel="nofollow" class="more">Loading more decks…</a>
+		</div>
+	} else {
+		<div id="sentinel"></div>
+	}
+}

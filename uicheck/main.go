@@ -162,6 +162,15 @@ func (c *checker) shot(name string) {
 	c.must(os.WriteFile(filepath.Join(c.out, c.w.name+"-"+name+".jpg"), b, 0o600))
 }
 
+// viewShot saves a screenshot of the screen only, at the scroll place.
+func (c *checker) viewShot(name string) {
+	var b []byte
+	c.must(
+		chromedp.Run(c.ctx, chromedp.Sleep(400*time.Millisecond), chromedp.CaptureScreenshot(&b)),
+	)
+	c.must(os.WriteFile(filepath.Join(c.out, c.w.name+"-"+name+".png"), b, 0o600))
+}
+
 func (c *checker) count(sel string) int {
 	n, _ := strconv.Atoi(
 		c.eval(`String(document.querySelectorAll(` + strconv.Quote(sel) + `).length)`),
@@ -196,23 +205,27 @@ func (c *checker) noSideScroll(label string) {
 	c.expect(label+": no horizontal scroll", a <= b, got)
 }
 
-// search checks the search page: the rows, the banner, the infinite
-// scroll, the live search, a facet chip, and a parse error.
+// search checks the search page: the deck previews, the banner, the
+// infinite scroll, the live search, the sidebar controls, the preview
+// peek, and a parse error.
 func (c *checker) search() {
 	c.open("/")
 
-	rows := c.count("#rows .row")
-	c.expect("search page rows", rows == 50, strconv.Itoa(rows))
+	decks := c.count("#decks .preview")
+	c.expect("search page previews", decks == 12, strconv.Itoa(decks))
+	c.expect("preview cards", c.count("#decks .preview .card-row") >= 12*36,
+		strconv.Itoa(c.count("#decks .preview .card-row")))
 	c.expect("banner", strings.Contains(c.text(".banner"), "decks indexed"), c.text(".banner"))
-	c.expect("facet chips", c.count(".chip") > 3, strconv.Itoa(c.count(".chip")))
+	c.expect("sidebar sets and houses", c.count(".facet a[data-term]") > 10,
+		strconv.Itoa(c.count(".facet a[data-term]")))
 	c.noSideScroll("search page")
 	c.shot("search")
 
 	c.eval(`(() => { document.getElementById('sentinel').scrollIntoView(); return '' })()`)
 	c.wait(1500 * time.Millisecond)
 
-	more := c.count("#rows .row")
-	c.expect("infinite scroll", more == 100, strconv.Itoa(more))
+	more := c.count("#decks .preview")
+	c.expect("infinite scroll", more == 24, strconv.Itoa(more))
 
 	c.open("/")
 	c.must(chromedp.Run(c.ctx,
@@ -225,21 +238,79 @@ func (c *checker) search() {
 	c.expect("live search", !strings.HasPrefix(count, "2,000") && strings.Contains(url, "mars"),
 		count+" "+url)
 
-	if c.jsClick(".chip:not(.active)") {
-		c.wait(1500 * time.Millisecond)
-		c.expect("chip adds a term", c.count(".chip.active") >= 2, c.eval(`location.search`))
-	}
+	c.sidebar()
 
 	c.open("/?q=" + "hous:mars")
 	c.expect("parse error", c.count(".error mark") == 1, c.text(".error"))
 	c.shot("error")
 }
 
+// sidebar uses the controls: a house, an exclusion, a number range, a card,
+// and the sort. Each one must write the query.
+func (c *checker) sidebar() {
+	if c.w.mobile {
+		c.expect(
+			"sidebar hidden on a phone",
+			c.eval(`getComputedStyle(document.getElementById('controls')).display`) == "none",
+			c.eval(`getComputedStyle(document.getElementById('controls')).display`),
+		)
+		c.jsClick("#filters-toggle")
+		c.wait(300 * time.Millisecond)
+		c.expect(
+			"filters button opens the sidebar",
+			c.eval(`getComputedStyle(document.getElementById('controls')).display`) != "none",
+			c.eval(`getComputedStyle(document.getElementById('controls')).display`),
+		)
+	}
+
+	q := func() string { return c.eval(`new URLSearchParams(location.search).get('q') ?? ''`) }
+
+	if c.jsClick(`.facet a[data-term="house:brobnar"]`) {
+		c.wait(1200 * time.Millisecond)
+		c.expect("house checkbox adds a term", strings.Contains(q(), "house:brobnar"), q())
+	}
+
+	c.eval(
+		`(() => { document.querySelector('.facet a[data-term="set:DT"]').dispatchEvent(new MouseEvent('click', {bubbles: true, cancelable: true, altKey: true})); return '' })()`,
+	)
+	c.wait(1200 * time.Millisecond)
+	c.expect("alt-click excludes a set", strings.Contains(q(), "-set:dt"), q())
+
+	c.eval(
+		`(() => { const i = document.querySelector('.range[data-field="power"] [data-min]'); i.value = '60'; i.dispatchEvent(new Event('change', {bubbles: true})); return '' })()`,
+	)
+	c.wait(1200 * time.Millisecond)
+	c.expect("power range writes a term", strings.Contains(q(), "power>=60"), q())
+
+	c.eval(
+		`(() => { document.querySelector('[data-card-name]').value = 'bumpsy'; document.querySelector('[data-card-copies]').value = '2'; document.querySelector('.card-picker button').click(); return '' })()`,
+	)
+	c.wait(1200 * time.Millisecond)
+	c.expect("card picker adds a subquery", strings.Contains(q(), `card("bumpsy")>=2`), q())
+	c.expect("card term listed", c.count(".terms li") == 1, strconv.Itoa(c.count(".terms li")))
+
+	c.eval(
+		`(() => { const s = document.querySelector('.sort-row select'); s.value = 'power'; s.dispatchEvent(new Event('change', {bubbles: true})); return '' })()`,
+	)
+	c.wait(1200 * time.Millisecond)
+	c.expect("sort select writes a directive", strings.Contains(q(), "sort:power"), q())
+	c.expect(
+		"sidebar reads the query back",
+		c.eval(`document.querySelector('.range[data-field="power"] [data-min]').value`) == "60",
+		c.eval(`document.querySelector('.range[data-field="power"] [data-min]').value`),
+	)
+	c.shot("sidebar")
+	c.eval(`window.scrollTo(0, 0); ""`)
+	c.viewShot("sidebar-top")
+
+	c.peekIn(".preview .card-row a.title", "preview-peek")
+}
+
 // deck checks a deck page: the houses, the cards with images, the gallery
 // links, and the peek.
 func (c *checker) deck() {
 	c.open("/")
-	href := c.eval(`document.querySelector('#rows .row')?.getAttribute('href') ?? ''`)
+	href := c.eval(`document.querySelector('.preview-name')?.getAttribute('href') ?? ''`)
 	c.open(href)
 
 	c.expect("deck houses", c.count(".house") >= 3, strconv.Itoa(c.count(".house")))
@@ -251,7 +322,7 @@ func (c *checker) deck() {
 	c.noSideScroll("deck page")
 	c.shot("deck")
 
-	c.peek()
+	c.peekIn(".card-row a.title", "peek")
 
 	if c.jsClick("#refresh button") {
 		c.wait(1200 * time.Millisecond)
@@ -260,10 +331,17 @@ func (c *checker) deck() {
 	}
 }
 
-// peek shows a card image: a hover on a desk, a tap on a phone.
-func (c *checker) peek() {
+// peekIn shows a card image of the first match of sel: a hover on a desk, a tap on a phone.
+func (c *checker) peekIn(sel, name string) {
+	c.eval(
+		`document.querySelector(` + strconv.Quote(sel) + `).scrollIntoView({block: "center"}); ""`,
+	)
+	c.wait(300 * time.Millisecond)
+
 	xy := c.eval(
-		`(() => { const r = document.querySelector('.card-row a.title').getBoundingClientRect(); ` +
+		`(() => { const r = document.querySelector(` + strconv.Quote(
+			sel,
+		) + `).getBoundingClientRect(); ` +
 			`return (r.x + 10) + ',' + (r.y + r.height / 2) })()`,
 	)
 
@@ -285,10 +363,10 @@ func (c *checker) peek() {
 	img := c.eval(`(() => { const p = document.getElementById('peek'); ` +
 		`const i = p && !p.hidden && p.querySelector('img'); ` +
 		`return i ? (i.complete && i.naturalWidth > 0 ? 'loaded ' + i.src : 'broken ' + i.src) : 'hidden' })()`)
-	c.expect("peek shows the card image", strings.HasPrefix(img, "loaded"), img)
+	c.expect(name+" shows the card image", strings.HasPrefix(img, "loaded"), img)
 
 	if c.w.mobile {
-		c.shot("peek")
+		c.shot(name)
 		c.must(chromedp.Run(c.ctx, chromedp.MouseClickXY(5, 5)))
 	} else {
 		c.must(chromedp.Run(c.ctx, input.DispatchMouseEvent(input.MouseMoved, 1, 1)))
@@ -296,7 +374,7 @@ func (c *checker) peek() {
 
 	c.wait(300 * time.Millisecond)
 	hidden := c.eval(`String(document.getElementById('peek')?.hidden)`)
-	c.expect("the peek hides", hidden == "true", hidden)
+	c.expect(name+" hides", hidden == "true", hidden)
 }
 
 // missing checks the page of a deck that the index does not have.

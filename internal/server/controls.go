@@ -1,0 +1,431 @@
+package server
+
+import (
+	"context"
+	"slices"
+	"strconv"
+	"strings"
+
+	"github.com/dmikalova/keyforge-data/deckindex"
+	"github.com/dmikalova/keyforge-data/query"
+
+	"github.com/dmikalova/keyforge-decks/internal/web"
+)
+
+// The sidebar writes the query and reads it back (gallery ADR 0001): each
+// control edits the top-level terms of its field, and the server renders
+// the controls from the parsed query. A term that no control shows stays in
+// the text.
+
+// The states of a facet value in a query.
+const (
+	stateNone = iota
+	stateActive
+	stateExcluded
+)
+
+// topNodes returns the nodes at the top level of a query: the children of
+// the root AND, or the root.
+func topNodes(q *query.Query) []query.Node {
+	switch n := q.Root.(type) {
+	case nil:
+		return nil
+	case *query.And:
+		return n.Children
+	default:
+		return []query.Node{n}
+	}
+}
+
+// facetState returns how a query uses a facet value at its top level, and
+// the span of the term that uses it.
+func facetState(x *deckindex.Index, q *query.Query, field, value string) (int, query.Span) {
+	match := matcher(x, field, value)
+
+	for _, n := range topNodes(q) {
+		switch t := n.(type) {
+		case *query.Term:
+			if match(t) {
+				return stateActive, t.Pos
+			}
+		case *query.Not:
+			if c, ok := t.Child.(*query.Term); ok && match(c) {
+				return stateExcluded, t.Pos
+			}
+		}
+	}
+
+	return stateNone, query.Span{}
+}
+
+// matcher returns a test of a term against a facet value. The set field
+// accepts the code, the slug, and the name of a set; the house field the
+// slug and the name of a house.
+func matcher(x *deckindex.Index, field, value string) func(*query.Term) bool {
+	names := []string{value}
+
+	switch field {
+	case deckindex.FieldSet:
+		for _, s := range x.Sets() {
+			if strings.EqualFold(s.Code, value) || strings.EqualFold(s.Slug, value) {
+				names = []string{s.Code, s.Slug, s.Name}
+			}
+		}
+	case deckindex.FieldHouse:
+		names = append(names, x.HouseName(value))
+	}
+
+	return func(t *query.Term) bool {
+		if t.Field != field || t.Op != query.OpHas {
+			return false
+		}
+
+		return slices.ContainsFunc(names, func(n string) bool {
+			return query.Normalize(n) == query.Normalize(t.Value.Text)
+		})
+	}
+}
+
+// toggleFacet edits a facet value in a query, as the gallery facets do. A
+// term ("set:WoE") removes the value when the query has it or excludes it,
+// and adds it otherwise. A negated term ("-set:WoE") removes an exclusion,
+// and turns a filter or nothing into an exclusion. The result is canonical.
+// A query that does not parse gets the term at its end.
+func toggleFacet(x *deckindex.Index, src, term string) string {
+	neg := strings.HasPrefix(term, "-")
+	field, value, ok := strings.Cut(strings.TrimPrefix(term, "-"), ":")
+
+	if !ok || value == "" {
+		return src
+	}
+
+	value = strings.Trim(value, `"`)
+
+	q, err := x.Parse(src)
+	if err != nil {
+		return strings.TrimSpace(src + " " + term)
+	}
+
+	state, span := facetState(x, q, field, value)
+	if state != stateNone {
+		src = cut(src, []query.Span{span})
+	}
+
+	// A click on a used value removes it. Only a negated click on a filter
+	// turns it into an exclusion.
+	if state == stateExcluded || state == stateActive && !neg {
+		return canonical(x, src)
+	}
+
+	prefix := ""
+	if neg {
+		prefix = "-"
+	}
+
+	return canonical(x, src+" "+prefix+facetTerm(field, value))
+}
+
+// toggleTerm is toggleFacet for a term without a negation.
+func toggleTerm(x *deckindex.Index, src, term string) string {
+	return toggleFacet(x, src, strings.TrimPrefix(term, "-"))
+}
+
+// hasTerm reports whether a query filters on a facet value at its top level.
+func hasTerm(x *deckindex.Index, src, field, value string) bool {
+	q, err := x.Parse(src)
+	if err != nil {
+		return false
+	}
+
+	state, _ := facetState(x, q, field, value)
+
+	return state == stateActive
+}
+
+// spansOf returns the spans of the top-level terms of a field (and key),
+// with their negations.
+func spansOf(q *query.Query, field, key string) []query.Span {
+	var out []query.Span
+
+	for _, n := range topNodes(q) {
+		t := n
+		if not, ok := n.(*query.Not); ok {
+			t = not.Child
+		}
+
+		if term, ok := t.(*query.Term); ok && term.Field == field && term.Key == key {
+			out = append(out, n.Span())
+		}
+	}
+
+	return out
+}
+
+// setName replaces the name terms of a query with one term for the text.
+func setName(x *deckindex.Index, src, name string) string {
+	q, err := x.Parse(src)
+	if err != nil {
+		return src
+	}
+
+	out := cut(src, spansOf(q, deckindex.FieldName, ""))
+	if name = strings.TrimSpace(name); name != "" {
+		out += " " + facetTerm(deckindex.FieldName, strings.ReplaceAll(name, `"`, ""))
+	}
+
+	return canonical(x, out)
+}
+
+// setRange replaces the terms of a number field (or a keyed field and key,
+// as type:creature) with the bounds lo and hi. An empty bound is open.
+func setRange(x *deckindex.Index, src, field, key, lo, hi string) string {
+	if !slices.ContainsFunc(web.RangeFields, func(f web.RangeField) bool {
+		return f.Field == field && f.Key == key
+	}) {
+		return src
+	}
+
+	q, err := x.Parse(src)
+	if err != nil {
+		return src
+	}
+
+	name := field
+	if key != "" {
+		name += ":" + key
+	}
+
+	out := cut(src, spansOf(q, field, key))
+	lo, hi = bound(lo), bound(hi)
+
+	switch {
+	case lo != "" && hi != "":
+		out += " " + name + ":" + lo + ".." + hi
+	case lo != "":
+		out += " " + name + ">=" + lo
+	case hi != "":
+		out += " " + name + "<=" + hi
+	}
+
+	return canonical(x, out)
+}
+
+// bound returns a number bound, or "" for an empty or bad one.
+func bound(s string) string {
+	n, err := strconv.Atoi(strings.TrimSpace(s))
+	if err != nil || n < 0 {
+		return ""
+	}
+
+	return strconv.Itoa(n)
+}
+
+// rangeOf reads the bounds of a range field from a query.
+func rangeOf(q *query.Query, field, key string) (string, string) {
+	lo, hi := "", ""
+
+	for _, n := range topNodes(q) {
+		t, ok := n.(*query.Term)
+		if !ok || t.Field != field || t.Key != key || t.Value.X {
+			continue
+		}
+
+		v := t.Value.Num
+
+		switch {
+		case t.Value.Range:
+			lo, hi = strconv.Itoa(v), strconv.Itoa(t.Value.Hi)
+		case t.Op == query.OpGe:
+			lo = strconv.Itoa(v)
+		case t.Op == query.OpGt:
+			lo = strconv.Itoa(v + 1)
+		case t.Op == query.OpLe:
+			hi = strconv.Itoa(v)
+		case t.Op == query.OpLt:
+			hi = strconv.Itoa(max(v-1, 0))
+		case t.Op == query.OpHas || t.Op == query.OpEq:
+			lo, hi = strconv.Itoa(v), strconv.Itoa(v)
+		}
+	}
+
+	return lo, hi
+}
+
+// addCard adds a card subquery for a card name: card("name"), or
+// card("name")>=n for more copies.
+func addCard(x *deckindex.Index, src, name string, copies int) string {
+	name = strings.TrimSpace(strings.ReplaceAll(name, `"`, ""))
+	if name == "" {
+		return src
+	}
+
+	term := deckindex.FieldCard + "(" + strconv.Quote(name) + ")"
+	if copies > 1 {
+		term += ">=" + strconv.Itoa(copies)
+	}
+
+	return canonical(x, src+" "+term)
+}
+
+// dropTerm removes the top-level nodes whose canonical form is the
+// canonical form of term.
+func dropTerm(x *deckindex.Index, src, term string) string {
+	want := canonical(x, term)
+
+	q, err := x.Parse(src)
+	if err != nil {
+		return src
+	}
+
+	var spans []query.Span
+
+	for _, n := range topNodes(q) {
+		sp := n.Span()
+		if canonical(x, src[sp.Start:sp.End]) == want {
+			spans = append(spans, sp)
+		}
+	}
+
+	return canonical(x, cut(src, spans))
+}
+
+// withOrder sets the order directive of a query: asc, desc, or "" for the
+// default of the sort.
+func withOrder(x *deckindex.Index, src, order string) string {
+	q, err := x.Parse(src)
+	if err != nil {
+		return src
+	}
+
+	var spans []query.Span
+
+	for _, d := range q.Directives {
+		if d.Name == deckindex.DirOrder {
+			spans = append(spans, d.Pos)
+		}
+	}
+
+	out := cut(src, spans)
+	if order == "asc" || order == "desc" {
+		out += " " + deckindex.DirOrder + ":" + order
+	}
+
+	return canonical(x, out)
+}
+
+// controls makes the sidebar of a query. sets and houses count the decks of
+// the result; all lists every value of the index.
+func (s *Server) controls(src string, res *deckindex.Result) web.Controls {
+	x := s.index()
+	q, err := x.Parse(src)
+
+	c := web.Controls{Sorts: web.NewSorts(x.SortKeys(), ""), Orders: web.NewOrders("")}
+	if err != nil {
+		c.Disabled = true
+
+		return c
+	}
+
+	sortKeyOf, _ := q.Directive(deckindex.DirSort)
+	order, _ := q.Directive(deckindex.DirOrder)
+	c.Sorts = web.NewSorts(x.SortKeys(), sortKeyOf)
+	c.Orders = web.NewOrders(order)
+
+	for _, n := range topNodes(q) {
+		switch t := n.(type) {
+		case *query.Term:
+			if t.Field == deckindex.FieldName {
+				c.Name = strings.TrimSpace(c.Name + " " + t.Value.Text)
+			}
+		case *query.Sub:
+			if t.Field == deckindex.FieldCard {
+				sp := t.Span()
+				c.Cards = append(c.Cards, canonical(x, src[sp.Start:sp.End]))
+			}
+		}
+	}
+
+	counts := map[string]int{}
+	if res != nil {
+		for _, v := range res.Sets {
+			counts["set:"+v.Value] = v.N
+		}
+
+		for _, v := range res.Houses {
+			counts["house:"+v.Value] = v.N
+		}
+	}
+
+	all := s.allFacets()
+
+	for _, v := range all.Sets {
+		c.Sets = append(c.Sets, s.facet(q, deckindex.FieldSet, v, counts,
+			web.SetIcon(setSlug(x, v.Value), v.Label)))
+	}
+
+	for _, v := range all.Houses {
+		c.Houses = append(c.Houses, s.facet(q, deckindex.FieldHouse, v, counts,
+			web.HouseIcon(v.Value, v.Label)))
+	}
+
+	for _, f := range web.FlagFields {
+		state, _ := facetState(x, q, query.FlagField, f.Value)
+		c.Flags = append(c.Flags, web.Facet{
+			Term: query.FlagField + ":" + f.Value, Label: f.Label, N: -1,
+			Active: state == stateActive, Excluded: state == stateExcluded,
+			URL: web.SearchURL(toggleFacet(x, src, query.FlagField+":"+f.Value)),
+		})
+	}
+
+	for _, f := range web.RangeFields {
+		lo, hi := rangeOf(q, f.Field, f.Key)
+		c.Ranges = append(c.Ranges, web.Range{RangeField: f, Min: lo, Max: hi})
+	}
+
+	return c
+}
+
+// facet makes the sidebar row of a set or a house.
+func (s *Server) facet(
+	q *query.Query,
+	field string,
+	v deckindex.Count,
+	counts map[string]int,
+	icon web.Icon,
+) web.Facet {
+	x := s.index()
+	term := facetTerm(field, v.Value)
+	state, _ := facetState(x, q, field, v.Value)
+
+	return web.Facet{
+		Term:     term,
+		URL:      web.SearchURL(toggleFacet(x, q.Source, term)),
+		Label:    v.Label,
+		N:        counts[field+":"+v.Value],
+		Active:   state == stateActive,
+		Excluded: state == stateExcluded,
+		Icon:     icon,
+	}
+}
+
+// allFacets returns the sets and the houses of every deck. It caches them
+// by the deck count, so a delta that adds decks counts again.
+func (s *Server) allFacets() *deckindex.Result {
+	n := s.index().Header().Decks
+
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	if s.all != nil && s.allDecks == n {
+		return s.all
+	}
+
+	res, err := s.index().Search(context.Background(), "", 0, 0)
+	if err != nil {
+		return &deckindex.Result{}
+	}
+
+	s.all, s.allDecks = res, n
+
+	return res
+}
