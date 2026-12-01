@@ -14,7 +14,7 @@ type Controls struct {
 	// Cards are the card subqueries of the query, in canonical form.
 	Cards  []string
 	Ranges []Range
-	Sorts  []SortOption
+	Sorts  []SortGroup
 	Orders []SortOption
 }
 

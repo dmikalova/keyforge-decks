@@ -119,21 +119,52 @@ var sortLabels = map[string]string{
 	"icons":     "Bonus icons",
 }
 
+// SortGroup is one group of the sort select.
+type SortGroup struct {
+	Label   string
+	Options []SortOption
+}
+
+// sortGroups name the groups of the sort select by the field of a keyed
+// sort key ("keyword:elusive"). The keys without a field are the deck group.
+var sortGroups = []struct{ field, label string }{
+	{"", "Deck"},
+	{"type", "Card types"},
+	{"rarity", "Rarities"},
+	{"keyword", "Keywords"},
+	{"bonus", "Bonus icons"},
+	{"podbonus", "Bonus icons in one pod"},
+}
+
 // NewSorts makes the sort select. current is the sort key of the query, or
-// "" for the default order.
-func NewSorts(keys []string, current string) []SortOption {
+// "" for the default order. A key of an unknown field goes in the deck
+// group.
+func NewSorts(keys []string, current string) []SortGroup {
 	if current == "" {
 		current = "seen"
 	}
 
-	out := make([]SortOption, len(keys))
-	for i, k := range keys {
-		label := sortLabel(k)
-
-		out[i] = SortOption{Key: k, Label: label, Selected: k == current}
+	out := make([]SortGroup, len(sortGroups))
+	for i, g := range sortGroups {
+		out[i].Label = g.label
 	}
 
-	return out
+	for _, k := range keys {
+		field, _, _ := strings.Cut(k, ":")
+		if !strings.Contains(k, ":") {
+			field = ""
+		}
+
+		i := slices.IndexFunc(sortGroups, func(g struct{ field, label string }) bool {
+			return g.field == field
+		})
+		i = max(i, 0)
+		out[i].Options = append(out[i].Options, SortOption{
+			Key: k, Label: sortLabel(k), Selected: k == current,
+		})
+	}
+
+	return slices.DeleteFunc(out, func(g SortGroup) bool { return len(g.Options) == 0 })
 }
 
 // houseIcon returns the icon of a house, or an icon without a URL that
@@ -197,9 +228,12 @@ type DeckView struct {
 	// BonusTotals count the bonus icons of the deck by kind.
 	BonusTotals []BonusCount
 	Stats       []Stat
-	Fetched     time.Time
-	Seen        time.Time
-	Refresh     RefreshView
+	// Keywords count the cards of the deck with each keyword, the most
+	// first. The token creature and the reference cards do not count.
+	Keywords []Stat
+	Fetched  time.Time
+	Seen     time.Time
+	Refresh  RefreshView
 }
 
 // HouseGroup is the cards of one house of a deck.
@@ -243,6 +277,8 @@ type AccoladeView struct {
 
 // Stat is one count or total of a deck.
 type Stat struct {
+	// Key is the keyword of a keyword count.
+	Key   string
 	Label string
 	Value int
 }
@@ -298,12 +334,18 @@ func NewDeckView(c Chrome, d *deckindex.View, houseName func(string) string) Dec
 
 	v.AccoladeCount = d.Summary.Accolades
 
+	keywords := map[string]int{}
+
 	for _, cp := range d.Cards {
 		row := NewCardRow(cp, houseName)
 		v.BonusTotals = addBonus(v.BonusTotals, row.Bonus)
 
 		if g := groups[row.house]; g != nil && !row.Token && !row.Reference {
 			g.Cards = append(g.Cards, row)
+
+			for k := range cp.Card.Keywords {
+				keywords[k]++
+			}
 		} else {
 			k := extraKey(row)
 			extras[k] = append(extras[k], row)
@@ -322,6 +364,8 @@ func NewDeckView(c Chrome, d *deckindex.View, houseName func(string) string) Dec
 			})
 		}
 	}
+
+	v.Keywords = keywordStats(keywords)
 
 	for _, a := range d.Accolades {
 		if a.Name == deckindex.UnknownAccolade {
@@ -421,6 +465,24 @@ func deckStats(stats map[string]int) []Stat {
 
 		out = append(out, Stat{Label: k.label, Value: v})
 	}
+
+	return out
+}
+
+// keywordStats lists the keyword counts, the most first, then by name.
+func keywordStats(counts map[string]int) []Stat {
+	out := make([]Stat, 0, len(counts))
+	for k, n := range counts {
+		out = append(out, Stat{Key: k, Label: titleWords(k), Value: n})
+	}
+
+	slices.SortFunc(out, func(a, b Stat) int {
+		if c := cmp.Compare(b.Value, a.Value); c != 0 {
+			return c
+		}
+
+		return cmp.Compare(a.Label, b.Label)
+	})
 
 	return out
 }
@@ -568,6 +630,8 @@ func sortLabel(k string) string {
 		return name + " icons"
 	case "podbonus":
 		return name + " icons in one pod"
+	case "keyword":
+		return name + " cards"
 	}
 
 	return k

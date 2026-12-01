@@ -62,8 +62,12 @@ templ controlsView(c Controls) {
 			<h2>Sort</h2>
 			<div class="sort-row">
 				<select aria-label="Sort" disabled?={ c.Disabled } data-on:change={ sortAction }>
-					for _, s := range c.Sorts {
-						<option value={ s.Key } selected?={ s.Selected }>{ s.Label }</option>
+					for _, g := range c.Sorts {
+						<optgroup label={ g.Label }>
+							for _, s := range g.Options {
+								<option value={ s.Key } selected?={ s.Selected }>{ s.Label }</option>
+							}
+						</optgroup>
 					}
 				</select>
 				<select aria-label="Order" disabled?={ c.Disabled } data-on:change={ orderAction }>
@@ -222,6 +226,12 @@ templ preview(d DeckView) {
 							<span class="sr">{ b.Label }</span>
 						</dt>
 						<dd>{ itoa(b.N) }</dd>
+					</div>
+				}
+				for _, k := range d.Keywords {
+					<div class="keyword-total">
+						<dt>{ k.Label }</dt>
+						<dd>{ itoa(k.Value) }</dd>
 					</div>
 				}
 			</dl>

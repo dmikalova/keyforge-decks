@@ -211,9 +211,31 @@ func TestCardRowMarks(t *testing.T) {
 }
 
 func TestSorts(t *testing.T) {
-	s := NewSorts([]string{"seen", "name", "zzz"}, "")
-	if !s[0].Selected || s[2].Label != "zzz" {
-		t.Errorf("sorts = %+v", s)
+	g := NewSorts([]string{"seen", "name", "zzz", "keyword:elusive", "bonus:damage"}, "")
+	if len(g) != 3 || g[0].Label != "Deck" || g[1].Label != "Keywords" ||
+		g[2].Label != "Bonus icons" {
+		t.Fatalf("groups = %+v", g)
+	}
+
+	if s := g[0].Options; !s[0].Selected || s[2].Label != "zzz" {
+		t.Errorf("deck sorts = %+v", s)
+	}
+
+	if s := g[1].Options; s[0].Label != "Elusive cards" {
+		t.Errorf("keyword sorts = %+v", s)
+	}
+}
+
+func TestKeywordStats(t *testing.T) {
+	got := keywordStats(map[string]int{"taunt": 2, "elusive": 4, "assault": 2})
+	want := []Stat{
+		{Key: "elusive", Label: "Elusive", Value: 4},
+		{Key: "assault", Label: "Assault", Value: 2},
+		{Key: "taunt", Label: "Taunt", Value: 2},
+	}
+
+	if !slices.Equal(got, want) {
+		t.Errorf("keywordStats = %+v, want %+v", got, want)
 	}
 }
 

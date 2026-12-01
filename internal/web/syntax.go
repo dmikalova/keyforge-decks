@@ -64,8 +64,11 @@ var syntaxNotes = map[string]struct {
 		"The most bonus icons of a kind in one pod. It counts icons, not copies.",
 		[]string{"podbonus:damage>=6", "sort:podbonus:damage"},
 	},
-	"keyword": {"The number of cards with a keyword.", []string{"keyword:elusive>=3"}},
-	"trait":   {"The number of cards with a trait.", []string{"trait:knight>=4"}},
+	"keyword": {
+		"The number of cards with a keyword. A card counts once, also with assault 3.",
+		[]string{"keyword:elusive>=3", "sort:keyword:taunt"},
+	},
+	"trait": {"The number of cards with a trait.", []string{"trait:knight>=4"}},
 	"is": {
 		"The deck has 1 or more such cards.",
 		[]string{"is:maverick", "is:anomaly", "-is:enhanced"},

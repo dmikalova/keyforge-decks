@@ -37,6 +37,19 @@ templ DeckPage(v DeckView) {
 						</div>
 					}
 				</dl>
+				if len(v.Keywords) > 0 {
+					<h2 class="stats-head">Keywords</h2>
+					<dl class="stats keywords">
+						for _, k := range v.Keywords {
+							<div>
+								<dt>
+									<a href={ templ.SafeURL(SearchURL("sort:keyword:" + k.Key)) }>{ k.Label }</a>
+								</dt>
+								<dd>{ itoa(k.Value) }</dd>
+							</div>
+						}
+					</dl>
+				}
 			</section>
 			<section class="decklist" aria-label="Cards">
 				for _, h := range v.Houses {

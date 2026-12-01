@@ -1131,3 +1131,20 @@ dialog.modal::backdrop {
 .fine {
   font-size: 0.78rem;
 }
+
+/* The keyword counts of a deck preview start under a line. */
+.preview-stats div:not(.keyword-total) + .keyword-total {
+  margin-top: 0.2rem;
+  padding-top: 0.2rem;
+  border-top: 1px solid var(--line);
+}
+
+.stats-head {
+  margin: 0.6rem 0 0.3rem;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.stats.keywords a {
+  color: inherit;
+}
