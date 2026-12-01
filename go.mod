@@ -8,7 +8,7 @@ tool github.com/a-h/templ/cmd/templ
 
 require (
 	github.com/a-h/templ v0.3.1118
-	github.com/dmikalova/keyforge-data v1.45.0
+	github.com/dmikalova/keyforge-data v1.46.1
 	github.com/dmikalova/project-standards v1.39.1
 	github.com/jackc/pgx/v5 v5.13.0
 	github.com/magefile/mage v1.17.2
