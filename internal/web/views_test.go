@@ -124,7 +124,7 @@ func TestBonus(t *testing.T) {
 }
 
 func TestIcons(t *testing.T) {
-	if RarityIcon("Token Creature").URL != "/icons/type/tokencreature.svg" ||
+	if RarityIcon("Token Creature").URL != iconBase+"type/tokencreature.svg" ||
 		RarityIcon("x").URL != "" {
 		t.Error("rarity icons")
 	}

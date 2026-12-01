@@ -109,13 +109,13 @@ func New(o Options) *Server {
 	return s
 }
 
-// limits are the per-IP request limits (project-standards ADR 0010). A page
-// loads many icons, so the icon proxy is exempt.
+// limits are the per-IP request limits (project-standards ADR 0010). The icons
+// come from the public bucket, not from this site.
 var limits = ratelimit.Config{
 	PerSecond: ratelimit.Default.PerSecond,
 	Burst:     ratelimit.Default.Burst,
 	PerHour:   ratelimit.Default.PerHour,
-	Exempt:    slices.Concat(ratelimit.Default.Exempt, []string{"/icons/", "/favicon.svg"}),
+	Exempt:    slices.Concat(ratelimit.Default.Exempt, []string{"/favicon.svg"}),
 }
 
 // Handler returns the routes.
@@ -135,7 +135,6 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /favicon.svg", favicon)
 	mux.HandleFunc("GET /robots.txt", handleRobots)
 	mux.Handle("GET /static/", web.StaticHandler())
-	mux.Handle("GET /icons/{path...}", newIconProxy(IconOrigin))
 
 	if s.feedback.Enabled() {
 		mux.Handle("POST /api/feedback", s.feedback)

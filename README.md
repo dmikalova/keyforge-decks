@@ -29,7 +29,7 @@ is a fan project and is not affiliated with Ghost Galaxy.
 | `GET, POST /admin/apply-delta` | Apply the `deck_delta` rows now                               |
 | `GET /health`                  | The index version and deck count; starts a delta apply        |
 | `POST /api/feedback`           | The feedback form, to Discord                                 |
-| `GET /static/*`, `/icons/*`    | The embedded files, and the published icons from this origin  |
+| `GET /static/*`                | The embedded files                                            |
 
 The site has no JSON API (project-standards ADR 0009).
 
