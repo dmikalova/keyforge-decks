@@ -171,7 +171,7 @@ templ preview(d DeckView) {
 		</header>
 		<div class="preview-body">
 			for _, h := range d.Houses {
-				if h.Slug != houseOther {
+				if !h.Extra {
 					<div class="preview-house">
 						<h3>
 							if h.Icon.URL != "" {
@@ -186,6 +186,27 @@ templ preview(d DeckView) {
 						</ul>
 					</div>
 				}
+			}
+			if d.HasExtras() {
+				<div class="preview-extras">
+					for _, h := range d.Houses {
+						if h.Extra {
+							<div class="preview-extra">
+								<h3>
+									if h.Icon.URL != "" {
+										@icon(h.Icon)
+									}
+									<span>{ h.Name }</span>
+								</h3>
+								<ul class="cards compact">
+									for _, c := range h.Cards {
+										@compactRow(c)
+									}
+								</ul>
+							</div>
+						}
+					}
+				</div>
 			}
 			<dl class="preview-stats">
 				for _, s := range d.Stats {

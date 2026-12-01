@@ -208,6 +208,9 @@ type HouseGroup struct {
 	Name  string
 	Icon  Icon
 	Cards []CardRow
+	// Extra is true for a group of cards outside the deck's three houses:
+	// the prophecies, the archon power, the tide, the token creature.
+	Extra bool
 }
 
 // CardRow is one card copy in a deck list.
@@ -224,7 +227,10 @@ type CardRow struct {
 	Anomaly    bool
 	Enhanced   bool
 	Token      bool
-	Bonus      []Bonus
+	// Reference is true for a reference card, such as a prophecy, an archon
+	// power, or the tide.
+	Reference bool
+	Bonus     []Bonus
 	// house is the house of the copy in the deck.
 	house string
 }
@@ -257,7 +263,7 @@ func (v DeckView) SeenDate() string { return v.Seen.Format(dateLayout) }
 func (v DeckView) Description() string {
 	var houses []string
 	for _, h := range v.Houses {
-		if h.Slug != houseOther {
+		if !h.Extra {
 			houses = append(houses, h.Name)
 		}
 	}
@@ -288,7 +294,7 @@ func NewDeckView(c Chrome, d *deckindex.View, houseName func(string) string) Dec
 		groups[v.Houses[i].Slug] = &v.Houses[i]
 	}
 
-	var other []CardRow
+	extras := map[string][]CardRow{}
 
 	v.AccoladeCount = d.Summary.Accolades
 
@@ -296,10 +302,11 @@ func NewDeckView(c Chrome, d *deckindex.View, houseName func(string) string) Dec
 		row := NewCardRow(cp, houseName)
 		v.BonusTotals = addBonus(v.BonusTotals, row.Bonus)
 
-		if g := groups[row.house]; g != nil && !row.Token {
+		if g := groups[row.house]; g != nil && !row.Token && !row.Reference {
 			g.Cards = append(g.Cards, row)
 		} else {
-			other = append(other, row)
+			k := extraKey(row)
+			extras[k] = append(extras[k], row)
 		}
 	}
 
@@ -307,12 +314,13 @@ func NewDeckView(c Chrome, d *deckindex.View, houseName func(string) string) Dec
 		sortRows(v.Houses[i].Cards)
 	}
 
-	if len(other) > 0 {
-		sortRows(other)
-		v.Houses = append(
-			v.Houses,
-			HouseGroup{Slug: houseOther, Name: houseOtherLabel, Cards: other},
-		)
+	for _, g := range extraGroups {
+		if rows := extras[g.key]; len(rows) > 0 {
+			sortRows(rows)
+			v.Houses = append(v.Houses, HouseGroup{
+				Slug: g.key, Name: g.label, Icon: g.icon, Cards: rows, Extra: true,
+			})
+		}
 	}
 
 	for _, a := range d.Accolades {
@@ -336,7 +344,8 @@ func NewCardRow(cp deckindex.Copy, houseName func(string) string) CardRow {
 		Legacy:     cp.Legacy,
 		Anomaly:    cp.Print.Anomaly,
 		Enhanced:   cp.Print.Enhanced || len(cp.Bonus) > 0,
-		Token:      cp.Print.NonDeck,
+		Token:      c.HasFlag("tokencreature") || strings.EqualFold(c.Type, "token creature"),
+		Reference:  c.HasFlag("reference"),
 		house:      cp.Print.DeckHouse,
 	}
 
@@ -572,4 +581,50 @@ func titleWords(s string) string {
 	}
 
 	return strings.Join(words, " ")
+}
+
+// extraGroup is a group of cards outside the deck's houses, in the order
+// that a deck shows them.
+type extraGroup struct {
+	key   string
+	label string
+	icon  Icon
+}
+
+var extraGroups = []extraGroup{
+	{"prophecy", "Prophecies", referenceIcon("Prophecies")},
+	{"archonpower", "Archon Power", referenceIcon("Archon Power")},
+	{"thetide", "The Tide", referenceIcon("The Tide")},
+	{"token", "Token creature", RarityIcon("Token Creature")},
+	{houseOther, houseOtherLabel, Icon{URL: iconBase + "house/other.svg", Label: houseOtherLabel}},
+}
+
+func referenceIcon(label string) Icon {
+	return Icon{URL: iconBase + "house/reference.svg", Label: label}
+}
+
+// extraKey returns the extra group of a card outside the deck's houses.
+func extraKey(row CardRow) string {
+	if row.Token {
+		return "token"
+	}
+
+	for _, g := range extraGroups {
+		if g.key == row.house {
+			return g.key
+		}
+	}
+
+	return houseOther
+}
+
+// HasExtras reports whether the deck has cards outside its three houses.
+func (v DeckView) HasExtras() bool {
+	for _, h := range v.Houses {
+		if h.Extra {
+			return true
+		}
+	}
+
+	return false
 }

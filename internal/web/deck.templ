@@ -13,7 +13,7 @@ templ DeckPage(v DeckView) {
 						{ v.Set.Name }
 					</span>
 					for _, h := range v.Houses {
-						if h.Slug != houseOther {
+						if !h.Extra {
 							<span class="deck-house">
 								if h.Icon.URL != "" {
 									@icon(h.Icon)

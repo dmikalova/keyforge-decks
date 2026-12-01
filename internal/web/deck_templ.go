@@ -81,7 +81,7 @@ func DeckPage(v DeckView) templ.Component {
 				return templ_7745c5c3_Err
 			}
 			for _, h := range v.Houses {
-				if h.Slug != houseOther {
+				if !h.Extra {
 					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 5, "<span class=\"deck-house\">")
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
