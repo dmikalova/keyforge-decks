@@ -450,16 +450,17 @@ main {
   display: flex;
   align-items: center;
   gap: 0.6rem;
-  padding-bottom: 0.45rem;
-  margin-bottom: 0.45rem;
-  border-bottom: 1px solid var(--line);
+  margin: -0.6rem -0.7rem 0.5rem;
+  padding: 0.45rem 0.7rem;
+  border-radius: var(--radius) var(--radius) 0 0;
+  background: var(--secondary-container);
 }
 
 .preview-name {
   flex: 1;
   min-width: 0;
   font-weight: 700;
-  color: var(--on-surface);
+  color: var(--primary);
   text-decoration: none;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -475,7 +476,7 @@ main {
   display: inline-flex;
   align-items: center;
   gap: 0.25rem;
-  color: var(--muted);
+  color: var(--on-secondary-container);
   font-size: 0.82rem;
   flex: none;
 }
@@ -746,6 +747,10 @@ main {
 }
 
 .deck-head h1 {
+  padding: 0.4rem 0.8rem;
+  border-radius: var(--radius);
+  background: var(--secondary-container);
+  color: var(--primary);
   font-size: 1.6rem;
   line-height: 1.2;
   word-break: break-word;
