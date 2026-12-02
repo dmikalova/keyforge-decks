@@ -38,11 +38,13 @@ var syntaxNotes = map[string]struct {
 			"apply to the same copy. Inside, is:maverick, is:legacy, is:anomaly, is:enhanced, " +
 			"deckhouse:, and bonus: test the copy in the deck. house: is the house of the card, and " +
 			"deckhouse: is the house that the copy is in: a maverick is in another house. bonus:mars " +
-			"finds a copy with the Mars house bonus icon. Add a count to ask for more copies.",
+			"finds a copy with the Mars house bonus icon, and bonus:house a house icon of any " +
+			"house. icons: counts the printed æmber of the card with the bonus icons of the copy: " +
+			"icons:amber>=2 matches 1 printed and 1 bonus æmber. Add a count to ask for more copies.",
 		[]string{
 			`card("library access")`, "card(type:creature power>=5)>=3",
 			`card("arise" is:maverick deckhouse:logos)`, "card(bonus:capture>=2)",
-			"-card(name:ghosthawk)",
+			"-card(name:ghosthawk)", `card("whirlpool" bonus:house)`, "card(icons:amber>=2)",
 		},
 	},
 	"type": {
@@ -52,8 +54,8 @@ var syntaxNotes = map[string]struct {
 	"rarity": {"The number of cards of a rarity.", []string{"rarity:rare>=3"}},
 	"bonus": {
 		"The number of bonus icons of a kind. A copy can have more than one icon of a kind, " +
-			"but at most one house icon.",
-		[]string{"bonus:draw>=3", "bonus:damage", "sort:bonus:damage"},
+			"but at most one house icon. bonus:house counts the house icons of every house.",
+		[]string{"bonus:draw>=3", "bonus:damage", "bonus:house>=4", "sort:bonus:damage"},
 	},
 	"pod": {
 		"A card query for one pod: the copies in one of the deck's houses. pod(...)>=n " +
