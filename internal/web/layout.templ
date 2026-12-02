@@ -50,9 +50,7 @@ templ page(m Meta, c Chrome, q string, live bool) {
 		</head>
 		<body data-signals={ SignalsJSON(q) }>
 			@header(c, q, live)
-			if c.Partial() {
-				<p class="banner" role="status">{ c.Banner() }</p>
-			}
+			<p class="banner" role="status">{ c.Banner() }</p>
 			{ children... }
 			if c.Feedback {
 				@feedbackDialog()

@@ -28,8 +28,10 @@ func TestChrome(t *testing.T) {
 		t.Errorf("banner %t %q", c.Partial(), c.Banner())
 	}
 
-	if (Chrome{Decks: FeedDecks}).Partial() {
-		t.Error("a full index shows the banner")
+	full := Chrome{Decks: 3623466}
+	if full.Partial() || full.Banner() != "3,623,466 decks. Most come from a snapshot of "+
+		"18 Nov 2026 until the crawl fetches them again. Refresh a deck to get its accolades." {
+		t.Errorf("full banner %t %q", full.Partial(), full.Banner())
 	}
 }
 

@@ -15,7 +15,8 @@ import (
 
 // FeedDecks is the number of decks in the Master Vault deck feed on
 // 2026-11-30. The banner compares the index with it while the full crawl
-// on den runs. Remove the banner when the crawl is done.
+// on den runs. Remove the banner when the crawl has fetched every deck
+// again.
 const FeedDecks = 3_623_320
 
 // BatchSize is the number of decks that the page and each batch show. Each
@@ -57,9 +58,18 @@ type Chrome struct {
 // Partial reports whether the page shows the banner of the running crawl.
 func (c Chrome) Partial() bool { return c.Decks < FeedDecks }
 
-// Banner is the text of the banner of the running crawl.
+// Banner is the text of the banner of the running crawl. With the deck
+// dump, the index has about every deck, but most come from the dump: they
+// have no accolades until the crawl or a refresh fetches them again.
 func (c Chrome) Banner() string {
-	return commas(c.Decks) + " of about 3.6 million decks indexed — the full crawl is in progress"
+	if c.Partial() {
+		return commas(
+			c.Decks,
+		) + " of about 3.6 million decks indexed — the full crawl is in progress"
+	}
+
+	return commas(c.Decks) + " decks. Most come from a snapshot of 18 Nov 2026 " +
+		"until the crawl fetches them again. Refresh a deck to get its accolades."
 }
 
 // SearchView is the search page.
