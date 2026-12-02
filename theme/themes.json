@@ -109,6 +109,9 @@
       "accent": "#1f7f58"
     }
   ],
+  "emoji": {
+    "url": "https://storage.googleapis.com/mklv-keyforge-cards-public/fonts/noto-color-emoji/v50/"
+  },
   "out": {
     "css": "../internal/web/static/css/theme.css",
     "script": "../internal/web/static/js/theme.js"
