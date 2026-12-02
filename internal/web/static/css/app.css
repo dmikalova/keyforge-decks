@@ -185,17 +185,6 @@ button:disabled {
   }
 }
 
-.banner {
-  width: calc(100% - 32px);
-  max-width: calc(var(--width) - 32px);
-  margin: 0.25rem 16px 0.5rem;
-  padding: 0.45rem 0.9rem;
-  border-radius: var(--radius);
-  background: var(--secondary-container);
-  color: var(--on-secondary-container);
-  font-size: 0.9rem;
-}
-
 main {
   width: 100%;
   max-width: var(--width);

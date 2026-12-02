@@ -21,20 +21,6 @@ func TestCommas(t *testing.T) {
 	}
 }
 
-func TestChrome(t *testing.T) {
-	c := Chrome{Decks: 42967}
-	if !c.Partial() ||
-		c.Banner() != "42,967 of about 3.6 million decks indexed — the full crawl is in progress" {
-		t.Errorf("banner %t %q", c.Partial(), c.Banner())
-	}
-
-	full := Chrome{Decks: 3623466}
-	if full.Partial() || full.Banner() != "3,623,466 decks. Most come from a snapshot of "+
-		"18 Nov 2026 until the crawl fetches them again. Refresh a deck to get its accolades." {
-		t.Errorf("full banner %t %q", full.Partial(), full.Banner())
-	}
-}
-
 func TestSortRows(t *testing.T) {
 	rows := []CardRow{
 		{Number: "S01", Title: "s"},
@@ -152,7 +138,7 @@ func TestDeckView(t *testing.T) {
 	}
 
 	d, _ := x.Deck(res.Decks[0].ID)
-	v := NewDeckView(Chrome{Decks: 10}, d, x.HouseName)
+	v := NewDeckView(Chrome{}, d, x.HouseName)
 
 	if len(v.Houses) < 3 || v.Houses[0].Name == "" || len(v.Accolades) == 0 {
 		t.Fatalf("view = %+v", v)

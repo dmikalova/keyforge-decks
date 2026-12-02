@@ -166,7 +166,7 @@ func (s *Server) index() *deckindex.Index { return s.cat.Index() }
 
 // chrome returns the parts that every page shows.
 func (s *Server) chrome() web.Chrome {
-	return web.Chrome{Decks: s.index().Header().Decks, Feedback: s.feedback.Enabled()}
+	return web.Chrome{Feedback: s.feedback.Enabled()}
 }
 
 func (s *Server) syntaxPage(w http.ResponseWriter, r *http.Request) {

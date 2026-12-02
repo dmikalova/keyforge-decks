@@ -205,7 +205,7 @@ func (c *checker) noSideScroll(label string) {
 	c.expect(label+": no horizontal scroll", a <= b, got)
 }
 
-// search checks the search page: the deck previews, the banner, the
+// search checks the search page: the deck previews, no banner, the
 // infinite scroll, the live search, the sidebar controls, the preview
 // peek, and a parse error.
 func (c *checker) search() {
@@ -215,7 +215,7 @@ func (c *checker) search() {
 	c.expect("search page previews", decks == 12, strconv.Itoa(decks))
 	c.expect("preview cards", c.count("#decks .preview .card-row") >= 12*36,
 		strconv.Itoa(c.count("#decks .preview .card-row")))
-	c.expect("banner", strings.Contains(c.text(".banner"), "decks indexed"), c.text(".banner"))
+	c.expect("no banner", c.count(".banner") == 0, strconv.Itoa(c.count(".banner")))
 	c.expect("sidebar sets and houses", c.count(".facet a[data-term]") > 10,
 		strconv.Itoa(c.count(".facet a[data-term]")))
 	c.noSideScroll("search page")

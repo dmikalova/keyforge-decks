@@ -174,12 +174,15 @@ func TestSearchPage(t *testing.T) {
 		t.Errorf("%d rows", n)
 	}
 
+	if strings.Contains(body, `class="banner"`) {
+		t.Error("the search page has the banner of the crawl")
+	}
+
 	expectContains(
 		t,
 		"search page",
 		body,
 		"2,000</strong> decks",
-		"decks indexed — the full crawl is in progress",
 		"Winds of Exchange",
 		`data-on-intersect__once`,
 		"Query syntax",
