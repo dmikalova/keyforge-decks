@@ -1,7 +1,7 @@
 // Package refresh is the deck refresh queue as the site sees it: a person
 // asks for a deck that the index does not have, or for new accolades of a
-// deck, and the crawler on den fetches it (keyforge-data ADR 0009). The site
-// never calls Master Vault.
+// deck, and data.keyforge.cards fetches it (keyforge-data ADR 0009). The site
+// never calls Master Vault: it only wakes the service (Waking).
 package refresh
 
 import (

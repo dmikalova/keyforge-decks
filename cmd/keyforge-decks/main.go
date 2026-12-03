@@ -33,6 +33,8 @@ const (
 	// loadTimeout bounds the snapshot download and the first delta apply.
 	loadTimeout = 2 * time.Minute
 	dbTimeout   = 30 * time.Second
+	// dataAudience is the ID token audience of data.keyforge.cards.
+	dataAudience = "https://data.keyforge.cards"
 )
 
 func main() {
@@ -99,6 +101,10 @@ func run() error {
 		cancelDB()
 
 		delta, queue = db, db
+
+		if url := os.Getenv(refresh.RunURLEnv); url != "" {
+			queue = refresh.NewWaking(ctx, queue, url, dataAudience, log)
+		}
 	} else {
 		log.Warn("no DATABASE_URL_TRANSACTION: live deck updates and refreshes are off")
 
