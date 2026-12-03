@@ -28,13 +28,16 @@
     // rangeURL returns the live search URL of a number range row.
     rangeURL(el) {
       const row = el.closest(".range");
-      return "/results?" + new URLSearchParams({
-        op: "range",
-        field: row.dataset.field,
-        key: row.dataset.key || "",
-        min: row.querySelector("[data-min]").value,
-        max: row.querySelector("[data-max]").value,
-      });
+      return (
+        "/results?" +
+        new URLSearchParams({
+          op: "range",
+          field: row.dataset.field,
+          key: row.dataset.key || "",
+          min: row.querySelector("[data-min]").value,
+          max: row.querySelector("[data-max]").value,
+        })
+      );
     },
     // cardURL returns the live search URL that adds a card subquery.
     // It empties the boxes for the next card.
@@ -42,11 +45,13 @@
       const box = el.closest(".card-picker");
       const name = box.querySelector("[data-card-name]");
       const copies = box.querySelector("[data-card-copies]");
-      const url = "/results?" + new URLSearchParams({
-        op: "card",
-        name: name.value,
-        copies: copies.value,
-      });
+      const url =
+        "/results?" +
+        new URLSearchParams({
+          op: "card",
+          name: name.value,
+          copies: copies.value,
+        });
       name.value = "";
       copies.value = "1";
       return url;
@@ -151,9 +156,13 @@
     if (row && row !== current) show(row, false);
     if (!row && current) hide();
   });
-  addEventListener("scroll", () => {
-    if (!touch.matches) hide();
-  }, { passive: true });
+  addEventListener(
+    "scroll",
+    () => {
+      if (!touch.matches) hide();
+    },
+    { passive: true },
+  );
 
   document.addEventListener("click", (e) => {
     if (!touch.matches) return;

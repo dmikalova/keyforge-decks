@@ -33,8 +33,8 @@ body {
   background: var(--page);
   color: var(--on-surface);
   font-family:
-    "Noto Color Emoji First", -apple-system, BlinkMacSystemFont, "Segoe UI",
-    Roboto, Oxygen, Ubuntu, "Noto Color Emoji", sans-serif;
+    "Noto Color Emoji First", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen, Ubuntu,
+    "Noto Color Emoji", sans-serif;
   line-height: 1.4;
   min-height: 100vh;
   display: flex;
@@ -652,7 +652,6 @@ main {
   white-space: pre-wrap;
   word-break: break-word;
 }
-
 
 .syntax-page h1 {
   margin: 0.5rem 0 1rem;
