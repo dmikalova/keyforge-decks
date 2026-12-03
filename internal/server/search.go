@@ -129,7 +129,6 @@ func (s *Server) searchPage(w http.ResponseWriter, r *http.Request) {
 		Chrome:  s.chrome(),
 		Query:   canonical(x, q),
 		Results: s.results(q, res, err),
-		Syntax:  web.NewSyntax(x.Schema()),
 	}))
 }
 

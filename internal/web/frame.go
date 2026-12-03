@@ -1,0 +1,112 @@
+package web
+
+import (
+	"encoding/json"
+	"strings"
+
+	"github.com/a-h/templ"
+	"github.com/dmikalova/mklv-ui/layout"
+)
+
+// Meta is the head of a page.
+type Meta struct {
+	Title       string
+	Description string
+	// Canonical is the absolute canonical URL of the page, from Canonical.
+	// og:url uses the same value. An error page has none.
+	Canonical string
+	// NoIndex keeps search engines off the page: a query, a missing deck.
+	NoIndex bool
+	// OGType is the og:type of the page. The default is "website".
+	OGType string
+	// LD is the structured data of the page, in addition to the WebSite.
+	LD []map[string]any
+}
+
+// frame returns the part of the page shell that the page gives: the head,
+// the search bar in the header, and the Datastar signals of the bar. q is
+// the query of the bar, and live makes the bar update the results as the
+// user types (the search page).
+func frame(m Meta, q string, live bool) layout.Page {
+	return layout.Page{
+		FullTitle:   m.Title,
+		Description: m.Description,
+		Path:        strings.TrimPrefix(m.Canonical, Origin),
+		NoIndex:     m.NoIndex,
+		OG: layout.OG{
+			Type:     m.OGType,
+			Image:    ogImage,
+			ImageAlt: "KeyForge cards and the name KeyForge decks",
+		},
+		Body:   templ.Attributes{"data-signals": SignalsJSON(q)},
+		Head:   jsonLD(append([]map[string]any{webSite()}, m.LD...)),
+		Middle: searchBar(q, live),
+		Wide:   true,
+	}
+}
+
+// webSite is the structured data of the site: a WebSite with a
+// SearchAction, so a search engine can offer the deck search.
+func webSite() map[string]any {
+	return map[string]any{
+		"@context": "https://schema.org",
+		"@type":    "WebSite",
+		"name":     siteTitle,
+		"url":      Origin + "/",
+		"potentialAction": map[string]any{
+			"@type":       "SearchAction",
+			"target":      Origin + "/?q={search_term_string}",
+			"query-input": "required name=search_term_string",
+		},
+	}
+}
+
+// breadcrumbs is the structured data of a deck page: the search, then the
+// deck.
+func breadcrumbs(v DeckView) map[string]any {
+	return map[string]any{
+		"@context": "https://schema.org",
+		"@type":    "BreadcrumbList",
+		"itemListElement": []map[string]any{
+			{"@type": "ListItem", "position": 1, "name": siteTitle, "item": Origin + "/"},
+			{
+				"@type":    "ListItem",
+				"position": 2,
+				"name":     v.Name,
+				"item":     Canonical(DeckURL(v.ID), nil),
+			},
+		},
+	}
+}
+
+// jsonLD writes each block of structured data in its own script element.
+func jsonLD(blocks []map[string]any) templ.Component {
+	var b strings.Builder
+
+	for _, block := range blocks {
+		j, err := json.Marshal(block)
+		if err != nil {
+			continue
+		}
+
+		// json.Marshal escapes <, > and &, so the text cannot end the
+		// script.
+		b.WriteString(`<script type="application/ld+json">` + string(j) + `</script>`)
+	}
+
+	return templ.Raw(b.String())
+}
+
+// deckMeta is the head of a deck page: the deck name, its houses and its
+// set, so a search result and a link preview tell which deck it is.
+func deckMeta(v DeckView) Meta {
+	houses := strings.Join(v.HouseNames(), ", ")
+
+	return Meta{
+		Title:       v.Name + " · " + houses + " · " + v.Set.Name + " · " + siteTitle,
+		Description: v.Description(),
+		Canonical:   Canonical(DeckURL(v.ID), nil),
+		OGType:      "article",
+		LD:          []map[string]any{breadcrumbs(v)},
+	}
+}

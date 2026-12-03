@@ -26,8 +26,7 @@ screenshots in `tmp/ui`.
 | `internal/refresh`   | The refresh queue interface, and a queue in memory             |
 | `internal/fixture`   | The 2,000-deck index for tests and local work                  |
 | `internal/server`    | The routes, the search slots, the query edits                  |
-| `internal/web`       | templ pages, view models, and the embedded static files        |
-| `internal/feedback`  | The feedback form sender, copied from keyforge-chains          |
+| `internal/web`       | templ pages, view models, the site frame, the static files     |
 | `uicheck`            | The browser checks of `mage ui:check` (its own Go module)      |
 
 ## Rules
@@ -54,9 +53,19 @@ screenshots in `tmp/ui`.
 - **The sitemap has `/` and `/syntax` only.** Do not add the deck pages. Do
   not add a `lastmod`, because the pages have no content date. robots.txt is
   the mklv-ui policy with the `Sitemap:` line.
+- **The frame and the themes come from keyforge-ui and mklv-ui.** Do not
+  add a header, a footer, a dialog, a theme file or a local copy of a
+  shared package here. `web.Site` gets them from `kfui.NewSite`. Change the
+  house themes and the texts in keyforge-ui, and the components and the
+  middleware in mklv-ui.
+- **Each page has one h1.** The search page has a hidden h1 with the page
+  title. The deck name is the h1 of a deck page. A deck page has its own
+  title and description (the name, the houses and the set), `og:type`
+  `article`, and the breadcrumbs. Every page has the WebSite JSON-LD.
+- **A tap target is 24px tall or more.** `mage ui:check` measures the links
+  and buttons on the first screen of the search, deck and syntax pages.
 - **Commit the generated templ code.** Run `mage templ` after you edit a
   `.templ` file.
-- **Do not edit the theme files by hand.** Run `mage theme`.
 - **The Discord webhook URL is a credential.** It never appears in a log or
   an error.
 - **Keep the fixture small.** Rebuild it with the command in

@@ -155,3 +155,13 @@ func example(f query.FieldInfo) string {
 		return f.Name + ":" + v
 	}
 }
+
+// listSep is the text after value i of n in a list: a comma, or nothing
+// after the last value.
+func listSep(i, n int) string {
+	if i < n-1 {
+		return ", "
+	}
+
+	return ""
+}

@@ -369,7 +369,7 @@ func DeckPage(v DeckView) templ.Component {
 			}
 			return nil
 		})
-		templ_7745c5c3_Err = page(Meta{Title: v.Name + " · " + siteTitle, Description: v.Description(), Canonical: Canonical(DeckURL(v.ID), nil)}, v.Chrome, "", false).Render(templ.WithChildren(ctx, templ_7745c5c3_Var2), templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = page(deckMeta(v), v.Chrome, "", false).Render(templ.WithChildren(ctx, templ_7745c5c3_Var2), templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

@@ -10,18 +10,19 @@ import (
 	"log/slog"
 	"net/http"
 	"runtime"
-	"slices"
 	"sync"
 	"time"
 
 	"github.com/a-h/templ"
 	"github.com/dmikalova/keyforge-data/deckindex"
+	"github.com/dmikalova/mklv-ui/feedback"
+	"github.com/dmikalova/mklv-ui/httpx"
+	"github.com/dmikalova/mklv-ui/ratelimit"
+	"github.com/dmikalova/mklv-ui/robots"
 	"github.com/dmikalova/mklv-ui/sitemap"
 	"github.com/dmikalova/project-standards/web/compress"
-	"github.com/dmikalova/project-standards/web/ratelimit"
 
 	"github.com/dmikalova/keyforge-decks/internal/catalog"
-	"github.com/dmikalova/keyforge-decks/internal/feedback"
 	"github.com/dmikalova/keyforge-decks/internal/refresh"
 	"github.com/dmikalova/keyforge-decks/internal/web"
 )
@@ -110,16 +111,9 @@ func New(o Options) *Server {
 	return s
 }
 
-// limits are the per-IP request limits (project-standards ADR 0010). The icons
-// come from the public bucket, not from this site.
-var limits = ratelimit.Config{
-	PerSecond: ratelimit.Default.PerSecond,
-	Burst:     ratelimit.Default.Burst,
-	PerHour:   ratelimit.Default.PerHour,
-	Exempt:    slices.Concat(ratelimit.Default.Exempt, []string{"/favicon.svg"}),
-}
-
-// Handler returns the routes.
+// Handler returns the routes. The per-IP request limits (project-standards
+// ADR 0010) skip the static files and the favicons. The icons come from the
+// public bucket, not from this site.
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
 
@@ -127,13 +121,15 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /results", s.live)
 	mux.HandleFunc("GET /batch", s.batch)
 	mux.HandleFunc("GET /syntax", s.syntaxPage)
+	// The Help dialog loads the search examples from here.
+	mux.HandleFunc("GET /syntax/content", s.syntaxHelp)
 	mux.HandleFunc("GET /d/{id}", s.deckPage)
 	mux.HandleFunc("POST /d/{id}/refresh", s.refreshDeck)
 	mux.HandleFunc("GET /d/{id}/status", s.status)
 	mux.HandleFunc("GET /admin/apply-delta", s.applyDelta)
 	mux.HandleFunc("POST /admin/apply-delta", s.applyDelta)
 	mux.HandleFunc("GET /health", s.health)
-	mux.HandleFunc("GET /favicon.svg", favicon)
+	mux.Handle("GET /favicon.svg", web.FaviconHandler())
 	mux.Handle("GET /robots.txt", robotsHandler())
 
 	sm := sitemapHandler()
@@ -143,9 +139,37 @@ func (s *Server) Handler() http.Handler {
 
 	if s.feedback.Enabled() {
 		mux.Handle("POST /api/feedback", s.feedback)
+	} else {
+		mux.HandleFunc("POST /api/feedback", func(w http.ResponseWriter, _ *http.Request) {
+			http.Error(w, "feedback is off", http.StatusServiceUnavailable)
+		})
 	}
 
-	return ratelimit.Wrap(compress.Wrap(securityHeaders(s.kick(mux)), compress.Default), limits)
+	// Every other path gets the 404 page in the page shell.
+	mux.Handle("GET /", web.NotFoundHandler(s.feedback.Enabled()))
+
+	h := httpx.Headers(
+		httpx.TrimSlash(s.kick(mux)),
+		httpx.WithFunc("X-Robots-Tag", func(r *http.Request) string {
+			return robots.Tag(r, noIndex...)
+		}),
+	)
+
+	return ratelimit.Wrap(compress.Wrap(h, compress.Default))
+}
+
+// noIndex is the path prefixes that search engines skip, with a query too:
+// the live results, the batches, the help text, and the admin routes.
+var noIndex = []string{"/results", "/batch", "/syntax/content", "/admin/", "/api/"}
+
+// Feedback returns the feedback form handler, which posts to the Discord
+// webhook. An empty webhook turns the form off.
+func Feedback(webhook string, log *slog.Logger) *feedback.Handler {
+	return feedback.New(feedback.Config{
+		Site:   "decks.keyforge.cards",
+		Sender: feedback.NewDiscord(webhook),
+		Logger: log,
+	})
 }
 
 // kick starts a background delta apply on any request when the last one is
@@ -153,16 +177,6 @@ func (s *Server) Handler() http.Handler {
 func (s *Server) kick(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		s.cat.Kick(catalog.ApplyEvery)
-		next.ServeHTTP(w, r)
-	})
-}
-
-func securityHeaders(next http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		h := w.Header()
-		h.Set("X-Content-Type-Options", "nosniff")
-		h.Set("Referrer-Policy", "strict-origin-when-cross-origin")
-		h.Set("X-Frame-Options", "DENY")
 		next.ServeHTTP(w, r)
 	})
 }
@@ -176,6 +190,12 @@ func (s *Server) chrome() web.Chrome {
 
 func (s *Server) syntaxPage(w http.ResponseWriter, r *http.Request) {
 	s.render(w, r, http.StatusOK, web.SyntaxPage(s.chrome(), web.NewSyntax(s.index().Schema())))
+}
+
+// syntaxHelp sends the search examples alone, for the Help dialog.
+func (s *Server) syntaxHelp(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "public, max-age=3600")
+	s.render(w, r, http.StatusOK, web.SyntaxHelp(web.NewSyntax(s.index().Schema())))
 }
 
 // health reports the index. The mklv warming service pings it every 10
@@ -222,10 +242,4 @@ func (s *Server) render(w http.ResponseWriter, r *http.Request, status int, c te
 	if err := c.Render(r.Context(), w); err != nil {
 		s.log.Error("render a page", "error", err, "path", r.URL.Path)
 	}
-}
-
-// favicon serves the key logo that every keyforge.cards site shares.
-func favicon(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Cache-Control", "public, max-age=86400")
-	http.ServeFileFS(w, r, web.Static, "img/favicon.svg")
 }

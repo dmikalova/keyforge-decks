@@ -1,0 +1,275 @@
+package main
+
+import (
+	"fmt"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/chromedp/cdproto/emulation"
+	"github.com/chromedp/cdproto/network"
+	"github.com/chromedp/chromedp"
+)
+
+// The checks of the mklv-ui page frame: the header, the menu, the dialogs,
+// the themes and the modes, and the SEO parts of the page.
+
+// scheme sets the system color scheme of the browser: "dark" or "light".
+func (c *checker) scheme(mode string) {
+	c.must(chromedp.Run(c.ctx, emulation.SetEmulatedMedia().WithFeatures(
+		[]*emulation.MediaFeature{{Name: "prefers-color-scheme", Value: mode}},
+	)))
+}
+
+// clearCookies removes the theme cookies, so the page has the defaults.
+func (c *checker) clearCookies() {
+	c.must(chromedp.Run(c.ctx, network.ClearBrowserCookies()))
+}
+
+// key sends a key press to the page.
+func (c *checker) key(k string) {
+	c.eval(`(() => { document.body.dispatchEvent(new KeyboardEvent('keydown', {key: ` +
+		strconv.Quote(k) + `, bubbles: true})); return '' })()`)
+	c.wait(300 * time.Millisecond)
+}
+
+// header checks the parts of the header, left to right, and that it stays
+// at the top.
+func (c *checker) header() {
+	c.clearCookies()
+	c.open("/")
+
+	got := c.eval(`(() => {
+		const h = document.getElementById('mk-header');
+		if (!h) return 'no header';
+		const mark = h.querySelector('a.mk-mark');
+		const svg = mark?.querySelector('svg rect');
+		const logo = h.querySelector('.mk-brand img.mk-logo');
+		const name = h.querySelector('.mk-brand .mk-name')?.textContent.trim();
+		const parts = [
+			mark?.href === 'https://keyforge.cards/' ? 'mark' : 'no mark link',
+			svg && svg.getAttribute('fill') === 'var(--primary-container)' ? 'themed svg' : 'no themed svg',
+			logo && logo.complete && logo.naturalWidth > 0 ? 'logo' : 'no logo',
+			name === 'Decks' ? 'Decks' : 'name ' + name,
+			h.querySelector('.mk-brand')?.getAttribute('href') === '/' ? 'home' : 'no home',
+			h.querySelector('.mk-middle #q[data-mk-search]') ? 'search' : 'no search',
+			h.querySelector('.mk-middle #bar button[type=submit]') ? 'button' : 'no button',
+			h.querySelector('#mk-menu-button') ? 'menu' : 'no menu',
+			getComputedStyle(h).position,
+		];
+		return parts.join(' ');
+	})()`)
+	c.expect("header has the mark, logo, name, search, button and menu",
+		got == "mark themed svg logo Decks home search button menu sticky", got)
+
+	c.click("#mk-menu-button")
+	items := c.eval(
+		`(() => { const m = document.getElementById('mk-menu'); return m.matches(':popover-open') + ' ' + [...m.querySelectorAll('.mk-item')].filter(e => e.offsetParent !== null).map(e => e.textContent.trim()).join('|') })()`,
+	)
+	c.expect("the menu has About, Theme and Search examples",
+		items == "true Feedback|About|Theme|Search examples" ||
+			items == "true About|Theme|Search examples",
+		items)
+	c.shot("menu")
+	c.eval(`(() => { document.getElementById('mk-menu').hidePopover(); return '' })()`)
+
+	c.eval(`(() => { window.scrollTo(0, 1500); return '' })()`)
+	c.wait(500 * time.Millisecond)
+	top := c.eval(
+		`(() => { const r = document.getElementById('mk-header').getBoundingClientRect(); return Math.abs(r.top) < 1 && r.height > 0 ? 'top' : 'moved ' + r.top })()`,
+	)
+	c.expect("the header stays at the top after a scroll", top == "top", top)
+	c.viewShot("scrolled")
+
+	if c.w.mobile {
+		line := c.eval(
+			`(() => { const q = document.getElementById('q').getBoundingClientRect(); const m = document.getElementById('mk-menu-button').getBoundingClientRect(); return Math.abs((q.top + q.bottom) / 2 - (m.top + m.bottom) / 2) < 8 ? 'one line' : 'apart' })()`,
+		)
+		c.expect("the scrolled phone header is one line", line == "one line", line)
+	}
+
+	c.eval(`(() => { window.scrollTo(0, 0); return '' })()`)
+	c.wait(400 * time.Millisecond)
+
+	if !c.w.mobile {
+		c.headerOneLine()
+	}
+}
+
+// headerOneLine checks that the desk header is one line at each width.
+func (c *checker) headerOneLine() {
+	for _, w := range []int64{740, 860, 1000, 1280} {
+		c.must(chromedp.Run(c.ctx, emulation.SetDeviceMetricsOverride(w, c.w.h, 2, false)))
+		c.open("/")
+		got := c.eval(
+			`(() => { const mid = (e) => { const r = e.getBoundingClientRect(); return r.width ? (r.top + r.bottom) / 2 : null }; const els = [document.querySelector('.mk-mark'), document.querySelector('.mk-brand'), document.getElementById('q'), document.querySelector('#bar button[type=submit]'), document.getElementById('mk-menu-button')].filter(e => e && mid(e) !== null); const ms = els.map(mid); const off = els.filter((e, i) => Math.abs(ms[i] - ms[2]) > 8).map(e => e.id || e.className); return els.length === 5 && !off.length ? 'one line' : 'off: ' + off.join(' ') + ' of ' + els.length })()`,
+		)
+		c.expect(fmt.Sprintf("header is one line at %dpx", w), got == "one line", got)
+	}
+
+	c.must(chromedp.Run(c.ctx, emulation.SetDeviceMetricsOverride(c.w.w, c.w.h, 2, c.w.mobile)))
+}
+
+// themeDialog checks that t opens the theme dialog, a tile applies its
+// theme at once, and the mode switch works.
+func (c *checker) themeDialog() {
+	c.clearCookies()
+	c.open("/")
+	c.key("t")
+
+	open := c.eval(`String(document.getElementById('mk-theme').open)`)
+	tiles := c.count("#mk-theme .mk-tile")
+	c.expect("t opens the theme dialog with the tiles", open == "true" && tiles > 10,
+		open+" "+strconv.Itoa(tiles))
+
+	c.jsClick(`#mk-theme .mk-tile[data-mk-tile="mars"]`)
+	got := c.eval(
+		`[document.documentElement.dataset.theme, document.getElementById('mk-theme').open, document.cookie.includes('kf-theme=mars')].join(' ')`,
+	)
+	c.expect("a tile applies its theme, and the dialog stays open", got == "mars true true", got)
+
+	c.jsClick(`#mk-theme input[data-mk-mode][value="light"]`)
+	mode := c.eval(`document.documentElement.dataset.mode`)
+	c.expect("the mode switch sets light mode", mode == "light", mode)
+	c.shot("theme-dialog")
+
+	c.jsClick(`#mk-theme [data-mk-close]`)
+	c.clearCookies()
+}
+
+// aboutDialog checks the About dialog: the footer text moved there.
+func (c *checker) aboutDialog() {
+	c.open("/")
+	c.click("#mk-menu-button")
+	c.jsClick(`#mk-menu [data-mk-open="mk-about"]`)
+
+	got := c.eval(
+		`(() => { const d = document.getElementById('mk-about'); if (!d.open) return 'closed'; const t = d.innerText; return ['Ghost Galaxy', 'The deck data comes from Master Vault', 'kf-theme-mode', 'does not track', 'Source code', 'Search examples'].filter(w => !t.includes(w)).join(',') || 'all' })()`,
+	)
+	c.expect("About shows the credits, privacy, disclaimer and source", got == "all", got)
+	c.shot("about")
+	c.eval(`(() => { document.getElementById('mk-about').close(); return '' })()`)
+
+	foot := c.count("footer")
+	c.expect("the page has no footer", foot == 0, strconv.Itoa(foot))
+}
+
+// helpDialog checks that ? opens the search examples, and that a dialog
+// hides the card peek.
+func (c *checker) helpDialog() {
+	c.open("/")
+	c.key("?")
+	c.waitFor("help loads", `document.querySelector('#mk-help .syntax table') !== null`)
+	got := c.eval(
+		`(() => { const d = document.getElementById('mk-help'); return d.open + ' ' + d.querySelector('#mk-help-title')?.textContent.trim() })()`,
+	)
+	c.expect("? opens the search examples", got == "true Search examples", got)
+	c.shot("help")
+	c.eval(`(() => { document.getElementById('mk-help').close(); return '' })()`)
+
+	c.key("/")
+	focus := c.eval(`document.activeElement?.id || ''`)
+	c.expect("/ goes to the search bar", focus == "q", focus)
+	c.eval(`(() => { document.activeElement.blur(); return '' })()`)
+}
+
+// modes renders the pages in dark and in light with no cookie: the System
+// default follows the browser. It takes the screenshots of both modes.
+func (c *checker) modes() {
+	for _, mode := range []string{"dark", "light"} {
+		c.clearCookies()
+		c.scheme(mode)
+		c.open("/")
+
+		got := c.eval(
+			`document.documentElement.dataset.mode + ' ' + String(document.querySelectorAll('#decks .preview').length > 0)`,
+		)
+		c.expect(fmt.Sprintf("system %s mode renders the decks", mode), got == mode+" true", got)
+
+		bg := c.eval(
+			`(() => { const kind = (el) => { const [r, g, b] = getComputedStyle(el).backgroundColor.match(/\d+/g).map(Number); return (r + g + b) / 3 < 128 ? 'dark' : 'light' }; return kind(document.body) + ' ' + kind(document.getElementById('mk-header')) + ' ' + kind(document.querySelector('.preview')) })()`,
+		)
+		c.expect(
+			fmt.Sprintf("%s mode has %s surfaces", mode, mode),
+			bg == mode+" "+mode+" "+mode,
+			bg,
+		)
+		c.viewShot("search-" + mode)
+
+		href := c.eval(`document.querySelector('.preview-name')?.getAttribute('href') ?? ''`)
+		c.open(href)
+		c.viewShot("deck-" + mode)
+		c.open("/d/" + missingID)
+		c.viewShot("missing-" + mode)
+	}
+
+	c.scheme("dark")
+	c.clearCookies()
+}
+
+// notFound checks the 404 page: the shell, the header and a way home.
+func (c *checker) notFound() {
+	c.open("/no-such-page")
+	got := c.eval(
+		`[document.querySelector('#mk-header') !== null, document.querySelector('.mk-not-found h1')?.textContent].join(' ')`,
+	)
+	c.expect("the 404 page has the header and the text", got == "true Page not found", got)
+	c.shot("404")
+
+	c.open("/syntax/")
+	path := c.eval(`location.pathname`)
+	c.expect("a trailing slash moves to the path without it", path == "/syntax", path)
+}
+
+// seo checks the parts of a page for search engines: one h1, the JSON-LD,
+// and the deck title and type.
+func (c *checker) seo() {
+	c.open("/")
+	got := c.eval(
+		`(() => { const ld = [...document.querySelectorAll('script[type="application/ld+json"]')].map(s => JSON.parse(s.textContent)['@type']).join(','); return document.querySelectorAll('h1').length + ' ' + ld })()`,
+	)
+	c.expect("the search page has one h1 and a WebSite", got == "1 WebSite", got)
+
+	href := c.eval(`document.querySelector('.preview-name')?.getAttribute('href') ?? ''`)
+	name := c.eval(`document.querySelector('.preview-name')?.textContent.trim() ?? ''`)
+	c.open(href)
+	got = c.eval(
+		`(() => { const ld = [...document.querySelectorAll('script[type="application/ld+json"]')].map(s => JSON.parse(s.textContent)['@type']).join(','); const og = document.querySelector('meta[property="og:type"]')?.content; return document.querySelectorAll('h1').length + ' ' + document.querySelector('h1').textContent.trim() + ' | ' + ld + ' ' + og })()`,
+	)
+	c.expect("the deck name is the one h1, with the breadcrumbs",
+		got == "1 "+name+" | WebSite,BreadcrumbList article", got)
+	title := c.eval(`document.title`)
+	c.expect("the deck title has the name, the houses and the set",
+		strings.HasPrefix(title, name+" · ") && strings.Count(title, " · ") == 3, title)
+}
+
+// tapTargets checks that the links and buttons on the first screen of a
+// page are 24px tall or more (WCAG 2.5.8).
+func (c *checker) tapTargets(path string) {
+	c.open(path)
+
+	got := c.eval(`(() => {
+		const small = [];
+		let n = 0;
+		for (const e of document.querySelectorAll('a[href], button, input, select, summary')) {
+			if (e.offsetParent === null || e.closest('dialog, [popover], .mk-sr')) continue;
+			const r = e.getBoundingClientRect();
+			if (r.bottom < 0 || r.top > innerHeight || r.width === 0) continue;
+			n++;
+			if (r.height < 23.5) small.push((e.className || e.tagName) + ' ' + Math.round(r.width) + 'x' + Math.round(r.height));
+		}
+		return small.length + ' of ' + n + (small.length ? ': ' + small.slice(0, 5).join(', ') : '');
+	})()`)
+	c.expect(
+		"tap targets on the first screen of "+path+" are 24px tall",
+		strings.HasPrefix(got, "0 of "),
+		got,
+	)
+}
+
+// firstDeckPath returns the path of the first deck of the search page.
+func (c *checker) firstDeckPath() string {
+	c.open("/")
+
+	return c.eval(`document.querySelector('.preview-name')?.getAttribute('href') ?? '/'`)
+}

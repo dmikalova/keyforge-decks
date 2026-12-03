@@ -107,6 +107,21 @@ func run(base, out string, w width) bool {
 	c.deck()
 	c.missing()
 
+	// The mklv-ui frame and the SEO parts.
+	c.header()
+	c.themeDialog()
+	c.aboutDialog()
+	c.helpDialog()
+	c.modes()
+	c.notFound()
+	c.seo()
+
+	for _, p := range []string{"/", "/syntax"} {
+		c.tapTargets(p)
+	}
+
+	c.tapTargets(c.firstDeckPath())
+
 	return !c.failed
 }
 
@@ -391,4 +406,26 @@ func (c *checker) missing() {
 		strings.HasSuffix(c.eval(`location.pathname`), missingID),
 		c.eval(`location.pathname`),
 	)
+}
+
+// click clicks the element with a real mouse event and waits.
+func (c *checker) click(sel string) {
+	c.must(chromedp.Run(c.ctx, chromedp.Click(sel, chromedp.ByQuery)))
+	c.wait(500 * time.Millisecond)
+}
+
+// waitFor waits up to 5 seconds until the script is true.
+func (c *checker) waitFor(label, js string) {
+	for range 50 {
+		var ok bool
+		c.must(chromedp.Run(c.ctx, chromedp.Evaluate(js, &ok)))
+
+		if ok {
+			return
+		}
+
+		c.wait(100 * time.Millisecond)
+	}
+
+	c.fail(label, "timed out: "+js)
 }

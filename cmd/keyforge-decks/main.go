@@ -21,7 +21,6 @@ import (
 
 	"github.com/dmikalova/keyforge-decks/internal/catalog"
 	"github.com/dmikalova/keyforge-decks/internal/config"
-	"github.com/dmikalova/keyforge-decks/internal/feedback"
 	"github.com/dmikalova/keyforge-decks/internal/fixture"
 	"github.com/dmikalova/keyforge-decks/internal/refresh"
 	"github.com/dmikalova/keyforge-decks/internal/server"
@@ -124,7 +123,7 @@ func run() error {
 		}
 	}
 
-	fb := feedback.New(cfg.DiscordWebhook, log)
+	fb := server.Feedback(cfg.DiscordWebhook, log)
 	if !fb.Enabled() {
 		log.Warn("no DISCORD_WEBHOOK: the feedback form is off")
 	}

@@ -3,7 +3,7 @@ package web
 // DeckPage is the deck list of one deck, grouped by house as Master Vault
 // shows it. A hover over a card, or a tap on a phone, shows its image.
 templ DeckPage(v DeckView) {
-	@page(Meta{Title: v.Name + " · " + siteTitle, Description: v.Description(), Canonical: Canonical(DeckURL(v.ID), nil)}, v.Chrome, "", false) {
+	@page(deckMeta(v), v.Chrome, "", false) {
 		<main class="deck">
 			<section class="deck-head">
 				<h1>{ v.Name }</h1>

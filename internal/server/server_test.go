@@ -16,9 +16,9 @@ import (
 
 	"github.com/dmikalova/keyforge-data/deckdb"
 	"github.com/dmikalova/keyforge-data/deckindex"
+	"github.com/dmikalova/mklv-ui/ratelimit"
 
 	"github.com/dmikalova/keyforge-decks/internal/catalog"
-	"github.com/dmikalova/keyforge-decks/internal/feedback"
 	"github.com/dmikalova/keyforge-decks/internal/fixture"
 	"github.com/dmikalova/keyforge-decks/internal/refresh"
 )
@@ -185,20 +185,30 @@ func TestSearchPage(t *testing.T) {
 		"2,000</strong> decks",
 		"Winds of Exchange",
 		`data-on-intersect__once`,
-		"Search examples",
-		"card(type:creature power&gt;=5)&gt;=3",
+		`data-mk-src="/syntax/content"`,
 		"<title>KeyForge decks</title>",
+		`<h1 class="mk-sr">KeyForge decks</h1>`,
 		`rel="icon"`,
-		"theme.css",
-		`style="fill: var(--primary-container)"`,
+		"mklv-theme/theme.css",
+		`id="mk-header"`,
+		`<span class="mk-name">Decks</span>`,
+		`fill="var(--primary-container)"`,
+		`"@type":"SearchAction"`,
+		`"target":"https://decks.keyforge.cards/?q={search_term_string}"`,
+		"Ghost Galaxy",
+		"The deck data comes from Master Vault",
 	)
 
-	if strings.Contains(body, `<img src="/favicon.svg"`) {
-		t.Error("the header key is an image of the default theme")
+	if n := strings.Count(body, "<h1"); n != 1 {
+		t.Errorf("%d h1 elements, want 1", n)
 	}
 
-	if strings.Contains(body, "feedback-open") {
-		t.Error("the feedback button shows without a webhook")
+	if strings.Contains(body, "<footer") {
+		t.Error("the page has a footer")
+	}
+
+	if strings.Contains(body, `id="mk-feedback"`) {
+		t.Error("the feedback form shows without a webhook")
 	}
 }
 
@@ -595,12 +605,14 @@ func TestStaticAndMeta(t *testing.T) {
 	e := newEnv(t, Options{})
 
 	for target, ctype := range map[string]string{
-		"/favicon.svg":          "image/svg+xml",
-		"/robots.txt":           "text/plain",
-		"/static/js/decks.js":   "javascript",
-		"/static/css/app.css":   "text/css",
-		"/static/css/theme.css": "text/css",
-		"/syntax":               "text/html",
+		"/favicon.svg":                 "image/svg+xml",
+		"/robots.txt":                  "text/plain",
+		"/static/js/decks.js":          "javascript",
+		"/static/css/app.css":          "text/css",
+		"/static/mklv-theme/theme.css": "text/css",
+		"/static/mklv-ui/js/ui.js":     "javascript",
+		"/syntax":                      "text/html",
+		"/syntax/content":              "text/html",
 	} {
 		w := e.get(target)
 		if w.Code != http.StatusOK || !strings.Contains(w.Header().Get("Content-Type"), ctype) {
@@ -629,14 +641,15 @@ func TestFeedbackRoute(t *testing.T) {
 	}))
 	defer discord.Close()
 
-	e := newEnv(t, Options{Feedback: feedback.New(discord.URL, nil)})
+	e := newEnv(t, Options{Feedback: Feedback(discord.URL, nil)})
 
 	expectContains(
 		t,
-		"feedback button",
+		"feedback dialog",
 		e.get("/").Body.String(),
-		"feedback-open",
+		`data-mk-open="mk-feedback"`,
 		`id="feedback-form"`,
+		"A feedback message goes to the maintainer",
 	)
 
 	w := e.do(http.MethodPost, "/api/feedback", strings.NewReader(`{"message":"hi"}`))
@@ -649,8 +662,8 @@ func TestFeedbackRoute(t *testing.T) {
 		http.MethodPost,
 		"/api/feedback",
 		strings.NewReader(`{"message":"hi"}`),
-	); w.Code == http.StatusNoContent {
-		t.Errorf("feedback without a webhook: %d", w.Code)
+	); w.Code != http.StatusServiceUnavailable {
+		t.Errorf("feedback without a webhook: %d, want 503", w.Code)
 	}
 }
 
@@ -691,7 +704,7 @@ func TestLimit(t *testing.T) {
 		return w.Code
 	}
 
-	for range limits.Burst {
+	for range ratelimit.Config().Burst {
 		send("/robots.txt?x", "203.0.113.1")
 		send("/favicon.svg?x", "203.0.113.1")
 		send("/syntax", "203.0.113.1")

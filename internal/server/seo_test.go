@@ -1,9 +1,11 @@
 package server
 
 import (
+	"bytes"
 	"encoding/xml"
 	"html"
 	"net/http"
+	"net/http/httptest"
 	"net/url"
 	"regexp"
 	"slices"
@@ -144,4 +146,114 @@ func TestRobots(t *testing.T) {
 		"Content-Signal: search=yes, ai-train=no, ai-input=no",
 		"Disallow: /*?",
 	)
+}
+
+// TestDeckPageMeta checks the head of a deck page: a title and a
+// description with the deck name, its houses and its set, og:type, one h1
+// with the deck name, and the breadcrumbs.
+func TestDeckPageMeta(t *testing.T) {
+	e := newEnv(t, Options{})
+	id := e.firstDeck("")
+
+	d, ok := e.x.Deck(id)
+	if !ok {
+		t.Fatal("no deck")
+	}
+
+	body := e.get("/d/" + id).Body.String()
+	name := html.EscapeString(d.Name)
+
+	expectContains(t, "deck page", body,
+		"<title>"+name+" · ",
+		`<meta property="og:type" content="article">`,
+		"KeyForge deck of ",
+		`"@type":"BreadcrumbList"`,
+		`"item":"https://decks.keyforge.cards/d/`+id+`"`,
+		`"@type":"SearchAction"`,
+	)
+
+	if n := strings.Count(body, "<h1"); n != 1 {
+		t.Errorf("%d h1 elements, want 1", n)
+	}
+
+	if !strings.Contains(body, "<h1>"+name+"</h1>") {
+		t.Errorf("the h1 is not the deck name %q", d.Name)
+	}
+}
+
+// TestOneH1 checks that each page has one h1.
+func TestOneH1(t *testing.T) {
+	e := newEnv(t, Options{})
+
+	for _, target := range []string{"/", "/?q=house:mars", "/syntax", "/d/" + unknownID, "/nothing"} {
+		if n := bytes.Count(e.get(target).Body.Bytes(), []byte("<h1")); n != 1 {
+			t.Errorf("%s: %d h1 elements, want 1", target, n)
+		}
+	}
+}
+
+// TestNotFound checks the 404 page in the page shell.
+func TestNotFound(t *testing.T) {
+	e := newEnv(t, Options{})
+
+	w := e.get("/nothing/here")
+	if w.Code != http.StatusNotFound {
+		t.Fatalf("status %d", w.Code)
+	}
+
+	expectContains(t, "404", w.Body.String(), `id="mk-header"`, "Page not found")
+
+	if got := canonicalOf(t, w.Body.String()); got != "" {
+		t.Errorf("404 page has the canonical %q", got)
+	}
+}
+
+// TestTrailingSlash checks that a path with a trailing slash moves to the
+// path without it, with the query.
+func TestTrailingSlash(t *testing.T) {
+	e := newEnv(t, Options{})
+
+	for from, to := range map[string]string{
+		"/syntax/":              "/syntax",
+		"/syntax/?q=house:x":    "/syntax?q=house:x",
+		"/d/" + unknownID + "/": "/d/" + unknownID,
+	} {
+		w := e.get(from)
+		if w.Code != http.StatusMovedPermanently || w.Header().Get("Location") != to {
+			t.Errorf("%s: %d %q, want 301 %q", from, w.Code, w.Header().Get("Location"), to)
+		}
+	}
+
+	if w := e.get("/"); w.Code != http.StatusOK {
+		t.Errorf("/: %d", w.Code)
+	}
+}
+
+// TestSecurityHeaders checks the shared headers, HSTS on HTTPS, and the
+// robot tag of a query.
+func TestSecurityHeaders(t *testing.T) {
+	e := newEnv(t, Options{})
+
+	r := httptest.NewRequest(http.MethodGet, "/?q=house:mars", nil)
+	r.Header.Set("X-Forwarded-Proto", "https")
+	r.Header.Set("X-Forwarded-For", "203.0.113.9")
+
+	w := httptest.NewRecorder()
+	e.h.ServeHTTP(w, r)
+
+	for k, v := range map[string]string{
+		"X-Content-Type-Options":    "nosniff",
+		"Referrer-Policy":           "strict-origin-when-cross-origin",
+		"X-Frame-Options":           "DENY",
+		"Strict-Transport-Security": "max-age=63072000; includeSubDomains",
+		"X-Robots-Tag":              "noindex, nofollow, noai, noimageai",
+	} {
+		if got := w.Header().Get(k); got != v {
+			t.Errorf("%s = %q, want %q", k, got, v)
+		}
+	}
+
+	if got := e.get("/").Header().Get("Strict-Transport-Security"); got != "" {
+		t.Errorf("HSTS on plain HTTP: %q", got)
+	}
 }

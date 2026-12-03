@@ -39,8 +39,8 @@ body {
   min-height: 100vh;
   display: flex;
   flex-direction: column;
-  align-items: center;
-  overflow-x: hidden;
+  /* clip, not hidden: the sticky header needs the page to scroll. */
+  overflow-x: clip;
 }
 
 a {
@@ -60,7 +60,10 @@ textarea {
   color: inherit;
 }
 
-button,
+/* The buttons of the site. The buttons of the mklv-ui frame (mk-*) keep
+   their own style. :where keeps the weight of a plain button selector, so
+   a class rule, such as .filters-toggle, still wins. */
+button:where(:not([class*="mk-"])),
 a.button {
   cursor: pointer;
   background: var(--card);
@@ -84,111 +87,72 @@ a.button.primary {
   color: var(--on-primary);
 }
 
-button.round,
-a.button.round {
-  width: 2.2rem;
-  height: 2.2rem;
-  padding: 0;
-}
-
 button:disabled {
   opacity: 0.45;
   cursor: default;
 }
 
-/* Header */
-
-.top {
-  width: 100%;
-  max-width: var(--width);
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  padding: 0.6rem 16px;
-}
-
-.brand {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  flex: none;
-}
-
-.brand .home {
-  display: grid;
-  place-items: center;
-}
-
-.brand .name {
-  font-family: "TeutonFett", serif;
-  font-size: 1.45rem;
-  color: var(--primary);
-  text-decoration: none;
-  white-space: nowrap;
-}
-
-.actions {
-  display: flex;
-  gap: 0.4rem;
-  flex: none;
-}
-
-.mark {
-  font-weight: 800;
-}
+/* The search bar in the middle of the mklv-ui header: the query input,
+   the error line under it, and the Search button. */
 
 .query {
-  flex: 1;
-  min-width: 0;
   display: flex;
-  flex-wrap: wrap;
-  gap: 0.4rem;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 0.5rem;
 }
 
-.query input {
-  flex: 1;
+.qwrap {
+  position: relative;
+  flex: 1 1 0;
   min-width: 0;
+}
+
+.qwrap input {
+  width: 100%;
+  min-height: 2.25rem;
   background: var(--surface-container-highest);
   border: 1px solid var(--outline);
   border-radius: 999px;
   padding: 0.45rem 0.95rem;
 }
 
-.query input:focus {
+.qwrap input:focus {
   outline: 2px solid var(--primary);
   outline-offset: 1px;
 }
 
+.query button {
+  min-height: 2.25rem;
+}
+
+/* The error line floats under the search bar, so it moves nothing. */
+.qdrop {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  z-index: 30;
+}
+
 .qerror {
-  flex-basis: 100%;
-  color: var(--error);
+  padding: 0.35rem 0.8rem;
+  border-radius: var(--radius);
+  background: var(--error-container);
+  color: var(--on-error-container);
   font-size: 0.85rem;
-  padding-left: 1rem;
+  box-shadow: var(--mk-shadow);
 }
 
 .qerror:empty {
   display: none;
 }
 
-@media (width <= 720px) {
-  .top {
-    flex-wrap: wrap;
-  }
-
-  .brand {
-    flex: 1;
-  }
-
-  .query {
-    order: 3;
-    flex-basis: 100%;
-  }
-}
-
 main {
   width: 100%;
   max-width: var(--width);
-  padding: 0.5rem 16px 2rem;
+  margin: 0 auto;
+  padding: 0.75rem 16px 2rem;
   flex: 1;
 }
 
@@ -686,20 +650,6 @@ main {
   word-break: break-word;
 }
 
-/* Search examples */
-
-.syntax-panel {
-  margin-top: 1.5rem;
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  padding: 0.6rem 0.9rem;
-  background: var(--surface-container);
-}
-
-.syntax-panel summary {
-  cursor: pointer;
-  font-weight: 700;
-}
 
 .syntax-page h1 {
   margin: 0.5rem 0 1rem;
@@ -726,9 +676,21 @@ main {
   border-bottom: 1px solid var(--line);
 }
 
+/* A long example breaks at a space, so the notes keep room in the Help
+   dialog and on a phone. */
 .syntax .examples a {
   display: block;
-  white-space: nowrap;
+  overflow-wrap: break-word;
+}
+
+@media (width > 600px) {
+  .syntax .fields td:last-child {
+    min-width: 14rem;
+  }
+}
+
+.syntax .values code {
+  overflow-wrap: anywhere;
 }
 
 .syntax .values {
@@ -1038,95 +1000,6 @@ main {
   pointer-events: auto;
 }
 
-/* Dialogs */
-
-dialog.modal {
-  margin: auto;
-  border: none;
-  padding: 0;
-  background: transparent;
-  color: var(--on-surface);
-  max-width: calc(100% - 16px);
-}
-
-dialog.modal::backdrop {
-  background: rgb(0 0 0 / 75%);
-}
-
-.modal-card {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  gap: 0.6rem;
-  width: min(520px, calc(100vw - 16px));
-  padding: 1rem;
-  border-radius: var(--radius);
-  background: var(--surface);
-}
-
-.modal-card .close {
-  position: absolute;
-  top: 0.6rem;
-  right: 0.6rem;
-  width: 2rem;
-  height: 2rem;
-  padding: 0;
-}
-
-.modal-card textarea {
-  background: var(--surface-container-highest);
-  border: 1px solid var(--outline);
-  border-radius: var(--radius);
-  padding: 0.5rem;
-}
-
-.feedback-help {
-  color: var(--muted);
-  font-size: 0.9rem;
-}
-
-.feedback-actions {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem;
-}
-
-/* Footer */
-
-.site {
-  width: 100%;
-  max-width: var(--width);
-  padding: 1rem 16px 1.5rem;
-  color: var(--muted);
-  font-size: 0.85rem;
-  display: flex;
-  flex-direction: column;
-  gap: 0.35rem;
-}
-
-.site p {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.4rem;
-  align-items: center;
-}
-
-.theme-picker {
-  margin-left: auto;
-}
-
-.theme-picker select {
-  background: var(--surface-container-highest);
-  border: 1px solid var(--outline);
-  border-radius: 6px;
-  padding: 0.15rem 0.3rem;
-}
-
-.fine {
-  font-size: 0.78rem;
-}
-
 /* The keyword counts of a deck preview start under a line. */
 .preview-stats div:not(.keyword-total) + .keyword-total {
   margin-top: 0.2rem;
@@ -1142,4 +1015,37 @@ dialog.modal::backdrop {
 
 .stats.keywords a {
   color: inherit;
+}
+
+/* Tap targets: each link is 24px tall or more (WCAG 2.5.8). */
+.card-row .title,
+.preview-name,
+.syntax .examples a {
+  display: block;
+  min-height: 24px;
+  line-height: 24px;
+}
+
+.cards.compact .card-row {
+  padding-block: 0;
+}
+
+.stats.keywords a {
+  display: inline-block;
+  line-height: 24px;
+}
+
+.stats.keywords div {
+  padding-block: 0;
+  align-items: center;
+}
+
+/* On a phone the stats of a preview are one wrapped row, so the keyword
+   counts get no line of their own. */
+@media (width <= 720px) {
+  .preview-stats div:not(.keyword-total) + .keyword-total {
+    margin-top: 0;
+    padding-top: 0;
+    border-top: none;
+  }
 }

@@ -5,20 +5,14 @@ The done work is in the git history.
 
 ## Before the share-out
 
-- Move to the shared header from keyforge-ui, after the gallery pilot. Remove
-  the footer. Keep the header in place when the page scrolls.
-- Review the search page, the deck page, and the missing deck page. Check the
-  phone and desk layouts, in dark and light mode.
-- Card name completions in the "Contains cards" box.
-- Completions in the query box, as in the card gallery.
-- Remove the crawl banner when the full crawl is done (`web.FeedDecks`).
+- Card name completions in the "Contains cards" box. The deck index has no
+  exported list of card names. Add one in keyforge-data `deckindex` first.
+- Completions in the query box, as in the card gallery. The completion
+  script is in keyforge-gallery `search.js`. Move it to mklv-ui as a shared
+  component, then use it here with the fields of the deck schema.
 
 ## Shared UI
 
-- Use the mklv-ui packages in place of the local copies: `static`,
-  `ratelimit`, `feedback`, and `icons`. The mklv-ui v0.7.0 migration notes
-  give the steps for decks.
-- Replace the hard-coded colors with theme roles, so light mode looks right.
 - Make the deck link preview image with the shared preview generator.
 - Add an `/admin` page for feedback, with the shared admin layout.
 

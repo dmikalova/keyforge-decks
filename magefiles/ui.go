@@ -66,18 +66,6 @@ func (UI) Check() error {
 	return sh.RunV("go", "-C", "uicheck", "run", ".", "-base", base, "-out", out+"/tmp/ui")
 }
 
-// Theme builds the theme files from theme/themes.json, a copy of the
-// keyforge.cards themes, with mklv-ui.
-func Theme() error {
-	return sh.RunV(
-		"go",
-		"run",
-		"github.com/dmikalova/mklv-ui/cmd/mklv-theme@v0.6.0",
-		"build",
-		"theme/themes.json",
-	)
-}
-
 // freePort returns a TCP port that no program listens on.
 func freePort() (int, error) {
 	l, err := net.Listen("tcp", "localhost:0")

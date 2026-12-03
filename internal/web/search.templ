@@ -10,6 +10,12 @@ templ SyntaxPage(c Chrome, fields []SyntaxField) {
 	}
 }
 
+// SyntaxHelp is the search examples in the Help dialog. The dialog loads
+// it on the first open.
+templ SyntaxHelp(fields []SyntaxField) {
+	@SyntaxContent(fields)
+}
+
 // SyntaxContent explains the query language. The fields come from the deck
 // query schema of keyforge-data.
 templ SyntaxContent(fields []SyntaxField) {
@@ -51,10 +57,7 @@ templ SyntaxContent(fields []SyntaxField) {
 								<span class="values">
 									Values:
 									for i, val := range f.Values {
-										if i > 0 {
-											,
-										}
-										<code>{ val }</code>
+										<code>{ val }</code>{ listSep(i, len(f.Values)) }
 									}
 									if f.More > 0 {
 										and { itoa(f.More) } more.
