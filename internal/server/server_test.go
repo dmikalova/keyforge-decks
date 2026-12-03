@@ -190,7 +190,12 @@ func TestSearchPage(t *testing.T) {
 		"<title>KeyForge decks</title>",
 		`rel="icon"`,
 		"theme.css",
+		`style="fill: var(--primary-container)"`,
 	)
+
+	if strings.Contains(body, `<img src="/favicon.svg"`) {
+		t.Error("the header key is an image of the default theme")
+	}
 
 	if strings.Contains(body, "feedback-open") {
 		t.Error("the feedback button shows without a webhook")
