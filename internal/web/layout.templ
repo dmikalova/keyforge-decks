@@ -4,8 +4,9 @@ package web
 type Meta struct {
 	Title       string
 	Description string
-	// Path is the path of the page, for og:url.
-	Path string
+	// Canonical is the absolute canonical URL of the page, from Canonical.
+	// og:url uses the same value. An error page has none.
+	Canonical string
 	// NoIndex keeps search engines off the page: a query, a missing deck.
 	NoIndex bool
 }
@@ -29,7 +30,10 @@ templ page(m Meta, c Chrome, q string, live bool) {
 			<meta property="og:title" content={ m.Title }/>
 			<meta property="og:description" content={ m.Description }/>
 			<meta property="og:site_name" content="keyforge.cards"/>
-			<meta property="og:url" content={ "https://decks.keyforge.cards" + m.Path }/>
+			if m.Canonical != "" {
+				<link rel="canonical" href={ m.Canonical }/>
+				<meta property="og:url" content={ m.Canonical }/>
+			}
 			<meta property="og:image" content={ ogImage }/>
 			<meta property="og:image:type" content="image/jpeg"/>
 			<meta property="og:image:width" content="1200"/>

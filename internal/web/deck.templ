@@ -3,7 +3,7 @@ package web
 // DeckPage is the deck list of one deck, grouped by house as Master Vault
 // shows it. A hover over a card, or a tap on a phone, shows its image.
 templ DeckPage(v DeckView) {
-	@page(Meta{Title: v.Name + " · " + siteTitle, Description: v.Description(), Path: DeckURL(v.ID)}, v.Chrome, "", false) {
+	@page(Meta{Title: v.Name + " · " + siteTitle, Description: v.Description(), Canonical: Canonical(DeckURL(v.ID), nil)}, v.Chrome, "", false) {
 		<main class="deck">
 			<section class="deck-head">
 				<h1>{ v.Name }</h1>
@@ -186,7 +186,7 @@ templ Refresh(r RefreshView) {
 
 // MissingPage is the page of a deck ID that the index does not have.
 templ MissingPage(v MissingView) {
-	@page(Meta{Title: "Deck not indexed · " + siteTitle, Description: "A deck that decks.keyforge.cards has not indexed yet.", Path: DeckURL(v.ID), NoIndex: true}, v.Chrome, "", false) {
+	@page(Meta{Title: "Deck not indexed · " + siteTitle, Description: "A deck that decks.keyforge.cards has not indexed yet.", Canonical: v.Canonical(), NoIndex: true}, v.Chrome, "", false) {
 		<main class="deck missing">
 			<section class="deck-head">
 				<h1>Deck <code>{ v.ID }</code></h1>

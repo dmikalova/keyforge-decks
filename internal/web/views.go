@@ -170,6 +170,38 @@ func NewSet(s sets.Set) SetView {
 // DeckURL returns the path of a deck page.
 func DeckURL(id string) string { return "/d/" + id }
 
+// Origin is the production origin of the site. The canonical link and
+// og:url use it. They never use the request host, so a Cloud Run host does
+// not leak.
+const Origin = "https://decks.keyforge.cards"
+
+// contentParams are the query params that pick the content of a page. The
+// canonical URL keeps them and drops all other params.
+var contentParams = []string{"q"}
+
+// Canonical returns the canonical URL of a page: Origin, the path as
+// routed, and the params of q that pick the content, sorted by name.
+func Canonical(path string, q url.Values) string {
+	keep := url.Values{}
+
+	for _, k := range contentParams {
+		if v := q.Get(k); v != "" {
+			keep.Set(k, v)
+		}
+	}
+
+	if len(keep) == 0 {
+		return Origin + path
+	}
+
+	return Origin + path + "?" + keep.Encode()
+}
+
+// SearchCanonical returns the canonical URL of the search page of a query.
+func SearchCanonical(q string) string {
+	return Canonical("/", url.Values{"q": {q}})
+}
+
 // SearchURL returns the path of the search page of a query.
 func SearchURL(q string) string {
 	if q == "" {
@@ -490,6 +522,16 @@ type MissingView struct {
 	Chrome
 	ID      string
 	Refresh RefreshView
+}
+
+// Canonical returns the canonical URL of the page, or "" if the page is a
+// 404 (Master Vault has no such deck).
+func (v MissingView) Canonical() string {
+	if v.Refresh.State == RefreshMissing {
+		return ""
+	}
+
+	return Canonical(DeckURL(v.ID), nil)
 }
 
 // MasterVaultURL is the deck's page on Master Vault.

@@ -16,6 +16,7 @@ import (
 
 	"github.com/a-h/templ"
 	"github.com/dmikalova/keyforge-data/deckindex"
+	"github.com/dmikalova/mklv-ui/sitemap"
 	"github.com/dmikalova/project-standards/web/compress"
 	"github.com/dmikalova/project-standards/web/ratelimit"
 
@@ -133,7 +134,11 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /admin/apply-delta", s.applyDelta)
 	mux.HandleFunc("GET /health", s.health)
 	mux.HandleFunc("GET /favicon.svg", favicon)
-	mux.HandleFunc("GET /robots.txt", handleRobots)
+	mux.Handle("GET /robots.txt", robotsHandler())
+
+	sm := sitemapHandler()
+	mux.Handle("GET "+sitemap.Path, sm)
+	mux.Handle("GET "+sitemap.PartPattern, sm)
 	mux.Handle("GET /static/", web.StaticHandler())
 
 	if s.feedback.Enabled() {

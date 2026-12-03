@@ -15,7 +15,7 @@ The done work is in the git history.
 
 ## Shared UI
 
-- Use the mklv-ui packages in place of the local copies: `static`, `robots`,
+- Use the mklv-ui packages in place of the local copies: `static`,
   `ratelimit`, `feedback`, and `icons`. The mklv-ui v0.7.0 migration notes
   give the steps for decks.
 - Replace the hard-coded colors with theme roles, so light mode looks right.

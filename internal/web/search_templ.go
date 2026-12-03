@@ -55,7 +55,7 @@ func SyntaxPage(c Chrome, fields []SyntaxField) templ.Component {
 			}
 			return nil
 		})
-		templ_7745c5c3_Err = page(Meta{Title: "Search examples · " + siteTitle, Description: "Search examples for decks.keyforge.cards.", Path: "/syntax"}, c, "", false).Render(templ.WithChildren(ctx, templ_7745c5c3_Var2), templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = page(Meta{Title: "Search examples · " + siteTitle, Description: "Search examples for decks.keyforge.cards.", Canonical: Canonical("/syntax", nil)}, c, "", false).Render(templ.WithChildren(ctx, templ_7745c5c3_Var2), templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

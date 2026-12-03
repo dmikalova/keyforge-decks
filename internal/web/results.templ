@@ -3,7 +3,7 @@ package web
 // SearchPage is the query page: the sidebar of query controls, and the deck
 // previews with the infinite scroll.
 templ SearchPage(v SearchView) {
-	@page(Meta{Title: PageTitle(v.Query), Description: siteDescription, Path: SearchURL(v.Query), NoIndex: v.Query != ""}, v.Chrome, v.Query, true) {
+	@page(Meta{Title: PageTitle(v.Query), Description: siteDescription, Canonical: SearchCanonical(v.Query), NoIndex: v.Query != ""}, v.Chrome, v.Query, true) {
 		<main class="search">
 			<button type="button" id="filters-toggle" class="filters-toggle" aria-controls="controls" aria-expanded="false">
 				<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 6h16M7 12h10M10 18h4"></path></svg>

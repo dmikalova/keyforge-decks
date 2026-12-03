@@ -64,7 +64,7 @@ func SearchPage(v SearchView) templ.Component {
 			}
 			return nil
 		})
-		templ_7745c5c3_Err = page(Meta{Title: PageTitle(v.Query), Description: siteDescription, Path: SearchURL(v.Query), NoIndex: v.Query != ""}, v.Chrome, v.Query, true).Render(templ.WithChildren(ctx, templ_7745c5c3_Var2), templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = page(Meta{Title: PageTitle(v.Query), Description: siteDescription, Canonical: SearchCanonical(v.Query), NoIndex: v.Query != ""}, v.Chrome, v.Query, true).Render(templ.WithChildren(ctx, templ_7745c5c3_Var2), templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

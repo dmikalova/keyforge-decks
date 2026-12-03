@@ -46,6 +46,14 @@ screenshots in `tmp/ui`.
 - **Every search goes through `Server.search`.** It holds a slot of the
   semaphore (GOMAXPROCS slots), applies the 5 second timeout, and writes the
   one log line.
+- **Every HTML page has a canonical link.** Make it with `web.Canonical`. The
+  URL is `web.Origin`, the path as routed, and only the `q` param. The helper
+  drops all other params (`utm_*`, `fbclid`, `theme`). Do not use the request
+  host. A deck page is its own canonical. A search page keeps its noindex. A
+  404 page has no canonical. `og:url` has the same value.
+- **The sitemap has `/` and `/syntax` only.** Do not add the deck pages. Do
+  not add a `lastmod`, because the pages have no content date. robots.txt is
+  the mklv-ui policy with the `Sitemap:` line.
 - **Commit the generated templ code.** Run `mage templ` after you edit a
   `.templ` file.
 - **Do not edit the theme files by hand.** Run `mage theme`.

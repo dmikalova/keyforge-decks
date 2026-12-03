@@ -2,7 +2,7 @@ package web
 
 // SyntaxPage is the search examples as their own page.
 templ SyntaxPage(c Chrome, fields []SyntaxField) {
-	@page(Meta{Title: "Search examples · " + siteTitle, Description: "Search examples for decks.keyforge.cards.", Path: "/syntax"}, c, "", false) {
+	@page(Meta{Title: "Search examples · " + siteTitle, Description: "Search examples for decks.keyforge.cards.", Canonical: Canonical("/syntax", nil)}, c, "", false) {
 		<main class="syntax-page">
 			<h1>Search examples</h1>
 			@SyntaxContent(fields)
