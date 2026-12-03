@@ -704,10 +704,12 @@ func TestLimit(t *testing.T) {
 		return w.Code
 	}
 
+	// A bad batch request is fast, so the bucket does not refill during the
+	// loop on a slow CI runner. The exempt paths take no token.
 	for range ratelimit.Config().Burst {
 		send("/robots.txt?x", "203.0.113.1")
 		send("/favicon.svg?x", "203.0.113.1")
-		send("/syntax", "203.0.113.1")
+		send("/batch?offset=x", "203.0.113.1")
 	}
 
 	if got := send("/syntax", "203.0.113.1"); got != http.StatusTooManyRequests {
