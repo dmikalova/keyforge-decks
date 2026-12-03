@@ -1,28 +1,29 @@
 # Todo
 
 The work plan for decks.keyforge.cards. The design is keyforge-data ADR 0009.
+The done work is in the git history.
 
-## v1
+## Before the share-out
 
-- [x] Load the snapshot before `ListenAndServe`. Apply the delta at boot, on
-  requests (every 30 seconds at most), on the warming ping, and on
-  `/admin/apply-delta`.
-- [x] The search page: the query box, the parse errors, the sidebar of query
-  controls, the deck previews, the infinite scroll, and the syntax panel.
-- [x] The deck page: the cards by house, the markers, the bonus icons, the
-  peek, the links to the gallery, Master Vault, and Decks of KeyForge, and the
-  refresh button.
-- [x] The missing deck page with the hourglass.
-- [x] The banner of the running crawl.
-- [x] The feedback form, the themes, the favicon, and the link preview tags.
-- [x] The search slots, the timeout, and the log line of each search.
-
-## Next
-
+- Move to the shared header from keyforge-ui, after the gallery pilot. Remove
+  the footer. Keep the header in place when the page scrolls.
+- Review the search page, the deck page, and the missing deck page. Check the
+  phone and desk layouts, in dark and light mode.
 - Card name completions in the "Contains cards" box.
-- Remove the crawl banner when the full crawl is done (`web.FeedDecks`).
 - Completions in the query box, as in the card gallery.
-- A link from the keyforge.cards landing page.
+- Remove the crawl banner when the full crawl is done (`web.FeedDecks`).
+
+## Shared UI
+
+- Use the mklv-ui packages in place of the local copies: `static`, `robots`,
+  `ratelimit`, `feedback`, and `icons`. The mklv-ui v0.7.0 migration notes
+  give the steps for decks.
+- Replace the hard-coded colors with theme roles, so light mode looks right.
+- Make the deck link preview image with the shared preview generator.
+- Add an `/admin` page for feedback, with the shared admin layout.
+
+## Later
+
 - Statistics per query (ADR 0009, statistics cache).
 - A mage target that reads the search log lines into the benchmark list.
-- A link preview image of a deck.
+- User decks, after the login service is live (keyforge-data ADR 0009).
