@@ -273,3 +273,18 @@ func (c *checker) firstDeckPath() string {
 
 	return c.eval(`document.querySelector('.preview-name')?.getAttribute('href') ?? '/'`)
 }
+
+// statsRight checks that the stats of each deck preview are right of its
+// houses on a desk, and under them on a phone.
+func (c *checker) statsRight() {
+	c.open("/")
+
+	got := c.eval(
+		`(() => { const bad = [...document.querySelectorAll('#decks .preview')].filter(p => {
+		const s = p.querySelector('.preview-stats').getBoundingClientRect();
+		const h = [...p.querySelectorAll('.preview-house')].map(e => e.getBoundingClientRect());
+		return h.some(r => innerWidth > 720 ? r.right > s.left + 1 : r.bottom > s.top + 1);
+	}); return bad.length + ' of ' + document.querySelectorAll('#decks .preview').length })()`,
+	)
+	c.expect("the preview stats are after the houses", strings.HasPrefix(got, "0 of "), got)
+}

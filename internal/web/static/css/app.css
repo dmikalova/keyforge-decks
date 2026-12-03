@@ -183,7 +183,7 @@ main {
 
 .layout {
   display: grid;
-  grid-template-columns: 250px minmax(0, 1fr);
+  grid-template-columns: 270px minmax(0, 1fr);
   gap: 1.25rem;
   align-items: start;
 }
@@ -521,6 +521,9 @@ main {
 .preview-stats {
   display: flex;
   flex-direction: column;
+  /* A definite column: with a definite row only, the grid puts the stats
+     in the first column of a deck without extra cards. */
+  grid-column: 4;
   grid-row: 1 / span 2;
   gap: 0.1rem;
   padding-left: 0.5rem;

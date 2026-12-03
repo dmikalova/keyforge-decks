@@ -115,6 +115,7 @@ func run(base, out string, w width) bool {
 	c.modes()
 	c.notFound()
 	c.seo()
+	c.statsRight()
 
 	for _, p := range []string{"/", "/syntax"} {
 		c.tapTargets(p)
