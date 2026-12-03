@@ -11,7 +11,7 @@ import (
 	templruntime "github.com/a-h/templ/runtime"
 )
 
-// SyntaxPage is the query syntax as its own page.
+// SyntaxPage is the search examples as their own page.
 func SyntaxPage(c Chrome, fields []SyntaxField) templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
@@ -41,7 +41,7 @@ func SyntaxPage(c Chrome, fields []SyntaxField) templ.Component {
 				}()
 			}
 			ctx = templ.InitializeContext(ctx)
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<main class=\"syntax-page\"><h1>Query syntax</h1>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<main class=\"syntax-page\"><h1>Search examples</h1>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -55,7 +55,7 @@ func SyntaxPage(c Chrome, fields []SyntaxField) templ.Component {
 			}
 			return nil
 		})
-		templ_7745c5c3_Err = page(Meta{Title: "Query syntax · " + siteTitle, Description: "The deck query syntax of decks.keyforge.cards.", Path: "/syntax"}, c, "", false).Render(templ.WithChildren(ctx, templ_7745c5c3_Var2), templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = page(Meta{Title: "Search examples · " + siteTitle, Description: "Search examples for decks.keyforge.cards.", Path: "/syntax"}, c, "", false).Render(templ.WithChildren(ctx, templ_7745c5c3_Var2), templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

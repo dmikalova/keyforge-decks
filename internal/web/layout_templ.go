@@ -309,7 +309,7 @@ func header(c Chrome, q string, live bool) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 22, "<nav class=\"actions\"><a class=\"button round\" href=\"/syntax\" title=\"Query syntax\" aria-label=\"Query syntax\"><span class=\"mark\">?</span></a> ")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 22, "<nav class=\"actions\"><a class=\"button round\" href=\"/syntax\" title=\"Search examples\" aria-label=\"Search examples\"><span class=\"mark\">?</span></a> ")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

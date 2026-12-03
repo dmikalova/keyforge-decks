@@ -1,10 +1,10 @@
 package web
 
-// SyntaxPage is the query syntax as its own page.
+// SyntaxPage is the search examples as their own page.
 templ SyntaxPage(c Chrome, fields []SyntaxField) {
-	@page(Meta{Title: "Query syntax · " + siteTitle, Description: "The deck query syntax of decks.keyforge.cards.", Path: "/syntax"}, c, "", false) {
+	@page(Meta{Title: "Search examples · " + siteTitle, Description: "Search examples for decks.keyforge.cards.", Path: "/syntax"}, c, "", false) {
 		<main class="syntax-page">
-			<h1>Query syntax</h1>
+			<h1>Search examples</h1>
 			@SyntaxContent(fields)
 		</main>
 	}

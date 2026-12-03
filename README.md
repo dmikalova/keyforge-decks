@@ -22,7 +22,7 @@ is a fan project and is not affiliated with Ghost Galaxy.
 | `GET /?q=`                     | The search page: the sidebar and the first deck previews      |
 | `GET /results`                 | A search bar or sidebar operation, as events                  |
 | `GET /batch`                   | The next batch of deck previews, as events                    |
-| `GET /syntax`                  | The query syntax                                              |
+| `GET /syntax`                  | The search examples                                           |
 | `GET /d/{id}`                  | A deck, or the request page of a deck that is not indexed     |
 | `POST /d/{id}/refresh`         | Ask the crawler for new accolades, as events                  |
 | `GET /d/{id}/status`           | The poll of the hourglass, as events                          |

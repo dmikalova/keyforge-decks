@@ -185,7 +185,7 @@ func TestSearchPage(t *testing.T) {
 		"2,000</strong> decks",
 		"Winds of Exchange",
 		`data-on-intersect__once`,
-		"Query syntax",
+		"Search examples",
 		"card(type:creature power&gt;=5)&gt;=3",
 		"<title>KeyForge decks</title>",
 		`rel="icon"`,
@@ -194,6 +194,27 @@ func TestSearchPage(t *testing.T) {
 
 	if strings.Contains(body, "feedback-open") {
 		t.Error("the feedback button shows without a webhook")
+	}
+}
+
+// TestSearchExamplesPage checks that the old /syntax path still serves the
+// page, under its new name.
+func TestSearchExamplesPage(t *testing.T) {
+	e := newEnv(t, Options{})
+
+	w := e.get("/syntax")
+	if w.Code != http.StatusOK {
+		t.Fatalf("status %d", w.Code)
+	}
+
+	body := w.Body.String()
+	expectContains(t, "search examples page", body,
+		"<title>Search examples · KeyForge decks</title>",
+		"<h1>Search examples</h1>",
+	)
+
+	if strings.Contains(body, "Query syntax") {
+		t.Error("the page still says Query syntax")
 	}
 }
 
