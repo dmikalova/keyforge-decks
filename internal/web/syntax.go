@@ -72,8 +72,10 @@ var syntaxNotes = map[string]struct {
 	},
 	"trait": {"The number of cards with a trait.", []string{"trait:knight>=4"}},
 	"is": {
-		"The deck has 1 or more such cards.",
-		[]string{"is:maverick", "is:anomaly", "-is:enhanced"},
+		"The deck has 1 or more such cards. is:mverror finds a deck with a Master Vault data " +
+			"error: wrong or blank art, a maverick without a house or in its own house, or a card " +
+			"outside the deck's houses. card(is:mverror) tests one copy.",
+		[]string{"is:maverick", "is:anomaly", "-is:enhanced", "is:mverror"},
 	},
 	"sort": {
 		"The order of the results. The default is the newest deck first.",
