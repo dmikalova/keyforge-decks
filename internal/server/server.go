@@ -15,6 +15,7 @@ import (
 
 	"github.com/a-h/templ"
 	"github.com/dmikalova/keyforge-data/deckindex"
+	"github.com/dmikalova/keyforge-ui/decklist"
 	"github.com/dmikalova/mklv-ui/feedback"
 	"github.com/dmikalova/mklv-ui/httpx"
 	"github.com/dmikalova/mklv-ui/ratelimit"
@@ -54,6 +55,9 @@ type Options struct {
 	// Seed gives the seed of a "sort:random" from the sort select. Nil
 	// means a seed from the clock.
 	Seed func() uint64
+	// Icons gives the icons of the deck list images. Nil means the public
+	// bucket.
+	Icons decklist.Source
 }
 
 // Server serves the pages.
@@ -66,6 +70,8 @@ type Server struct {
 	seed     func() uint64
 	slots    chan struct{}
 	timeout  time.Duration
+	// images draws and caches the deck list images (decklist.go).
+	images *images
 
 	// all caches the sets and the houses of every deck, for the sidebar.
 	mu       sync.Mutex
@@ -109,6 +115,13 @@ func New(o Options) *Server {
 		s.timeout = DefaultTimeout
 	}
 
+	icons := o.Icons
+	if icons == nil {
+		icons = decklist.BucketSource(&http.Client{Timeout: iconTimeout})
+	}
+
+	s.images = newImages(icons, imageCacheBytes)
+
 	n := o.Slots
 	if n == 0 {
 		n = runtime.GOMAXPROCS(0)
@@ -138,6 +151,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /d/{id}", s.deckPage)
 	mux.HandleFunc("POST /d/{id}/refresh", s.refreshDeck)
 	mux.HandleFunc("GET /d/{id}/status", s.status)
+	mux.HandleFunc("GET /d/{id}/decklist.jpg", s.decklistImage(web.DecklistJPEG))
+	mux.HandleFunc("GET /d/{id}/decklist.png", s.decklistImage(web.DecklistPNG))
 	mux.HandleFunc("GET /admin/apply-delta", s.applyDelta)
 	mux.HandleFunc("POST /admin/apply-delta", s.applyDelta)
 	mux.HandleFunc("GET /health", s.health)

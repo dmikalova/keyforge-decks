@@ -103,12 +103,19 @@ func NotFoundHandler(feedback bool) http.Handler {
 	return layout.NotFoundHandler(WithFeedback(feedback))
 }
 
-// ogOf returns the link preview of a page of the og:type: the Decks preview
-// of keyforge-ui, at its versioned URL. Every page has the same image.
-func ogOf(typ string) layout.OG {
-	a, _ := kfui.AppByID(kfui.Decks)
-	o := a.OG()
-	o.Type = typ
+// ogOf returns the link preview of a page of the og:type: o, or the Decks
+// preview of keyforge-ui at its versioned URL.
+func ogOf(o *layout.OG, typ string) layout.OG {
+	if o != nil {
+		out := *o
+		out.Type = typ
 
-	return o
+		return out
+	}
+
+	a, _ := kfui.AppByID(kfui.Decks)
+	out := a.OG()
+	out.Type = typ
+
+	return out
 }

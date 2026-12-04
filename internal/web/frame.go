@@ -21,6 +21,9 @@ type Meta struct {
 	OGType string
 	// LD is the structured data of the page, in addition to the WebSite.
 	LD []map[string]any
+	// OG is the link preview of the page. Nil is the Decks preview of
+	// keyforge-ui.
+	OG *layout.OG
 }
 
 // frame returns the part of the page shell that the page gives: the head,
@@ -33,7 +36,7 @@ func frame(m Meta, c Chrome, q string, live bool) layout.Page {
 		Description: m.Description,
 		Path:        strings.TrimPrefix(m.Canonical, Origin),
 		NoIndex:     m.NoIndex,
-		OG:          ogOf(m.OGType),
+		OG:          ogOf(m.OG, m.OGType),
 		Body:        templ.Attributes{"data-signals": SignalsJSON(q)},
 		Head:        jsonLD(append([]map[string]any{webSite()}, m.LD...)),
 		Middle:      searchBar(q, live, c.Complete.Query),
@@ -104,5 +107,6 @@ func deckMeta(v DeckView) Meta {
 		Canonical:   Canonical(DeckURL(v.ID), nil),
 		OGType:      "article",
 		LD:          []map[string]any{breadcrumbs(v)},
+		OG:          DecklistOG(v.Decklist()),
 	}
 }

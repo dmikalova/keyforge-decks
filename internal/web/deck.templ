@@ -26,6 +26,7 @@ templ DeckPage(v DeckView) {
 				<p class="deck-links">
 					<a class="button" href={ templ.SafeURL(v.MasterVaultURL()) } rel="noopener">Master Vault</a>
 					<a class="button" href={ templ.SafeURL(v.DecksOfKeyForgeURL()) } rel="noopener">Decks of KeyForge</a>
+					<a class="button" href={ templ.SafeURL(v.DecklistImage()) } download={ v.DecklistFile() } title="The deck list as an image, to print or share">Decklist image</a>
 				</p>
 				<p class="asof">Data as of { v.FetchedDate() }. First seen { v.SeenDate() }.</p>
 				@Refresh(v.Refresh)

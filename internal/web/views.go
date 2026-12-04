@@ -11,6 +11,7 @@ import (
 	"github.com/dmikalova/keyforge-data/card"
 	"github.com/dmikalova/keyforge-data/deckindex"
 	"github.com/dmikalova/keyforge-data/sets"
+	"github.com/dmikalova/mklv-ui/layout"
 )
 
 // BatchSize is the number of decks that the page and each batch show. Each
@@ -54,6 +55,8 @@ type SearchView struct {
 	Chrome
 	Query   string
 	Results Results
+	// OG is the link preview of the page, or nil for the Decks preview.
+	OG *layout.OG
 }
 
 // Results is the part of the search page that a new query replaces.
@@ -284,6 +287,9 @@ type CardRow struct {
 	// power, or the tide.
 	Reference bool
 	Bonus     []Bonus
+	// bonus are the bonus icons as the index gives them, for the deck
+	// list image.
+	bonus []string
 	// house is the house of the copy in the deck.
 	house string
 }
@@ -440,6 +446,8 @@ func NewCardRow(cp deckindex.Copy, houseName func(string) string) CardRow {
 	if row.Anomaly {
 		row.RarityIcon = RarityIcon("anomaly")
 	}
+
+	row.bonus = cp.Bonus
 
 	for _, b := range cp.Bonus {
 		row.Bonus = append(row.Bonus, NewBonus(b, houseName))

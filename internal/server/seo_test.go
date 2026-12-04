@@ -210,8 +210,10 @@ func TestDeckPageMeta(t *testing.T) {
 		`"@type":"BreadcrumbList"`,
 		`"item":"https://decks.keyforge.cards/d/`+id+`"`,
 		`"@type":"SearchAction"`,
-		`<meta property="og:image" content="https://decks.keyforge.cards/static/kfui/previews/decks.jpg?v=`,
+		`<meta property="og:image" content="https://decks.keyforge.cards/d/`+id+`/decklist.jpg?v=`,
+		`<meta name="twitter:image" content="https://decks.keyforge.cards/d/`+id+`/decklist.jpg?v=`,
 		`<meta property="og:image:width" content="1200">`,
+		`href="/d/`+id+`/decklist.png?v=`,
 	)
 
 	if n := strings.Count(body, "<h1"); n != 1 {

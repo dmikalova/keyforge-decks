@@ -3,7 +3,7 @@ package web
 // SearchPage is the query page: the sidebar of query controls, and the deck
 // previews with the infinite scroll.
 templ SearchPage(v SearchView) {
-	@page(Meta{Title: PageTitle(v.Query), Description: siteDescription, Canonical: SearchCanonical(v.Query), NoIndex: v.Query != ""}, v.Chrome, v.Query, true) {
+	@page(Meta{Title: PageTitle(v.Query), Description: siteDescription, Canonical: SearchCanonical(v.Query), NoIndex: v.Query != "", OG: v.OG}, v.Chrome, v.Query, true) {
 		<main class="search">
 			@filtersToggle()
 			<h1 class="mk-sr">{ PageTitle(v.Query) }</h1>
