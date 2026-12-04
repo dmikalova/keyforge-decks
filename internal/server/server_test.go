@@ -191,7 +191,8 @@ func TestSearchPage(t *testing.T) {
 		"<title>KeyForge decks</title>",
 		`<h1 class="mk-sr">KeyForge decks</h1>`,
 		`rel="icon"`,
-		"mklv-theme/theme.css",
+		// The theme CSS is in the page (mklv-ui layout).
+		"--primary:",
 		`id="mk-header"`,
 		`<span class="mk-name">Decks</span>`,
 		`fill="var(--primary-container)"`,
