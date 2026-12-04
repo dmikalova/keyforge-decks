@@ -8,6 +8,7 @@ import (
 	"github.com/dmikalova/keyforge-data/deckindex"
 	"github.com/dmikalova/keyforge-data/query"
 	"github.com/dmikalova/keyforge-data/sets"
+	"github.com/dmikalova/mklv-ui/robots"
 
 	"github.com/dmikalova/keyforge-decks/internal/web"
 )
@@ -144,13 +145,30 @@ func browseQuery(x *deckindex.Index, st *browseSet, h *browseHouse) string {
 // browsePath returns the browse page of a query that is only one set term,
 // one house term, or both: "set:woe house:brobnar" gives
 // /set/windsofexchange/house/brobnar. The empty query gives the home page.
-// A sidebar link to such a query links to the page.
+// The search page of such a query moves to the page.
 func (s *Server) browsePath(src string) (string, bool) {
+	path, _, ok := s.browseTarget(src)
+
+	return path, ok
+}
+
+// browseLink returns the browse page of a query for a link, as browsePath
+// does, but only a page for an index: a thin page of a house in a set gets
+// the search link with its nofollow.
+func (s *Server) browseLink(src string) (string, bool) {
+	path, thin, ok := s.browseTarget(src)
+
+	return path, ok && !thin
+}
+
+// browseTarget returns the browse page of a query, and whether the page is
+// thin (see thinDecks).
+func (s *Server) browseTarget(src string) (string, bool, bool) {
 	x := s.index()
 
 	q, err := x.Parse(src)
 	if err != nil || len(q.Directives) > 0 {
-		return "", false
+		return "", false, false
 	}
 
 	var setV, houseV string
@@ -158,7 +176,7 @@ func (s *Server) browsePath(src string) (string, bool) {
 	for _, n := range topNodes(q) {
 		t, ok := n.(*query.Term)
 		if !ok || t.Op != query.OpHas || t.Key != "" {
-			return "", false
+			return "", false, false
 		}
 
 		switch {
@@ -167,12 +185,12 @@ func (s *Server) browsePath(src string) (string, bool) {
 		case t.Field == deckindex.FieldHouse && houseV == "":
 			houseV = t.Value.Text
 		default:
-			return "", false
+			return "", false, false
 		}
 	}
 
 	if setV == "" && houseV == "" {
-		return "/", true
+		return "/", false, true
 	}
 
 	b := s.browse()
@@ -183,27 +201,37 @@ func (s *Server) browsePath(src string) (string, bool) {
 	if setV != "" {
 		var ok bool
 		if st, ok = b.findSet(setV); !ok {
-			return "", false
+			return "", false, false
 		}
 
 		hs = st.houses
 	}
 
 	if houseV == "" {
-		return web.SetURL(st.set.Slug), true
+		return web.SetURL(st.set.Slug), false, true
 	}
 
 	h, ok := findHouse(hs, houseV)
 	if !ok {
-		return "", false
+		return "", false, false
 	}
 
 	if setV == "" {
-		return web.HouseURL(h.slug), true
+		return web.HouseURL(h.slug), false, true
 	}
 
-	return web.SetHouseURL(st.set.Slug, h.slug), true
+	return web.SetHouseURL(st.set.Slug, h.slug), h.thin(), true
 }
+
+// thinDecks is the limit of a thin page of a house in a set. A page with
+// thinDecks decks or fewer is thin: it serves with a noindex, the sitemap
+// leaves it out, and the sidebar links to the search page instead. The
+// house pages and the set pages are never thin.
+const thinDecks = 100
+
+// thin reports whether the page of a house in a set, with h the house of
+// the set, is thin.
+func (h browseHouse) thin() bool { return h.n <= thinDecks }
 
 func (s *Server) housePage(w http.ResponseWriter, r *http.Request) {
 	h, ok := findHouse(s.browse().houses, r.PathValue("house"))
@@ -254,6 +282,7 @@ func (s *Server) browsePage(w http.ResponseWriter, r *http.Request, st *browseSe
 	case st != nil && h != nil:
 		v.Path = web.SetHouseURL(st.set.Slug, h.slug)
 		v.Set, v.SetCode, v.House, v.Total = st.set.Name, st.set.Code, h.name, h.n
+		v.NoIndex = h.thin()
 	case st != nil:
 		v.Path = web.SetURL(st.set.Slug)
 		v.Set, v.SetCode, v.Total = st.set.Name, st.set.Code, st.n
@@ -285,6 +314,12 @@ func (s *Server) browsePage(w http.ResponseWriter, r *http.Request, st *browseSe
 
 	if err == nil {
 		v.Total = res.Total
+	}
+
+	// A thin page keeps its canonical, as a search page does, and gets the
+	// noindex of the robots tag too.
+	if v.NoIndex {
+		w.Header().Set("X-Robots-Tag", robots.TagNoIndex)
 	}
 
 	s.render(w, r, http.StatusOK, web.BrowsePage(v))

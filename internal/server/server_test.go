@@ -239,12 +239,12 @@ func TestSearchExamplesPage(t *testing.T) {
 func TestSearchQuery(t *testing.T) {
 	e := newEnv(t, Options{})
 
-	body := e.get("/?q=" + url.QueryEscape("house:Mars  set:woe")).Body.String()
+	body := e.get("/?q=" + url.QueryEscape("house:Mars  set:woe sort:name")).Body.String()
 	expectContains(
 		t,
 		"query",
 		body,
-		`value="house:mars set:woe"`,
+		`value="house:mars set:woe sort:name"`,
 		`noindex`,
 		`class="active"`,
 		`data-term="set:WoE"`,
@@ -688,7 +688,7 @@ func TestSearchLimits(t *testing.T) {
 	// Hold the only slot: the next search waits, then gives up.
 	e.srv.slots <- struct{}{}
 
-	body := e.get("/?q=house%3Amars").Body.String()
+	body := e.get("/?q=house%3Amars+sort%3Aname").Body.String()
 	expectContains(t, "busy", body, "The server is busy")
 
 	<-e.srv.slots

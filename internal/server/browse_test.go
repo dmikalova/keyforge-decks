@@ -1,9 +1,11 @@
 package server
 
 import (
+	"bytes"
 	"context"
 	"html"
 	"net/http"
+	"net/url"
 	"regexp"
 	"slices"
 	"strconv"
@@ -200,7 +202,7 @@ func TestBrowseLinks(t *testing.T) {
 		`<a class="deck-house" href="/house/mars">`,
 	)
 
-	expectContains(t, "query", e.get("/?q=house:mars").Body.String(), "noindex")
+	expectContains(t, "query", e.get("/?q=house:mars+sort:name").Body.String(), "noindex")
 }
 
 // TestBrowsePathOf checks which queries have a browse page.
@@ -227,5 +229,95 @@ func TestBrowsePathOf(t *testing.T) {
 		if got != want || ok != (want != "") {
 			t.Errorf("%q: %q %v, want %q", q, got, ok, want)
 		}
+	}
+}
+
+// TestThinBrowsePage checks a page of a house in a set with thinDecks decks
+// or fewer: it serves, with a noindex in the head and the robots tag, and
+// its canonical. The sitemap leaves it out, and the sidebar links to the
+// search page with a nofollow.
+func TestThinBrowsePage(t *testing.T) {
+	e := newEnv(t, Options{})
+
+	const thin = "/set/darktidings/house/logos"
+
+	w := e.get(thin)
+	if w.Code != http.StatusOK {
+		t.Fatalf("status %d", w.Code)
+	}
+
+	body := w.Body.String()
+	expectContains(t, "thin page", body, `<meta name="robots" content="noindex`)
+
+	if got := w.Header().Get("X-Robots-Tag"); !strings.Contains(got, "noindex") {
+		t.Errorf("X-Robots-Tag %q", got)
+	}
+
+	if got := canonicalOf(t, body); got != "https://decks.keyforge.cards"+thin {
+		t.Errorf("canonical %q", got)
+	}
+
+	if bytes.Contains(e.get("/sitemap.xml").Body.Bytes(), []byte(thin)) {
+		t.Error("the sitemap lists the thin page")
+	}
+
+	set := e.get("/set/darktidings").Body.String()
+	expectContains(t, "set page", set, `href="/?q=set%3Adt+house%3Alogos" rel="nofollow"`)
+
+	if strings.Contains(set, `href="`+thin+`"`) {
+		t.Error("the sidebar links to the thin page")
+	}
+
+	// A page above the limit is for an index.
+	big := e.get("/set/windsofexchange/house/mars")
+	if bytes.Contains(big.Body.Bytes(), []byte("noindex")) ||
+		strings.Contains(big.Header().Get("X-Robots-Tag"), "noindex") {
+		t.Error("a page above the limit has a noindex")
+	}
+}
+
+// TestSearchToBrowse checks that the search page of a browse query moves to
+// the browse page with a 301, in any form the parser reads as the same
+// query, with the other params. A query with more than the terms of a page
+// stays a search page.
+func TestSearchToBrowse(t *testing.T) {
+	e := newEnv(t, Options{})
+
+	for from, to := range map[string]string{
+		"/?q=house:brobnar": "/house/brobnar",
+		"/?q=HOUSE:Brobnar": "/house/brobnar",
+		"/?q=" + url.QueryEscape(`house:"Star Alliance"`): "/house/staralliance",
+		"/?q=set:WoE": "/set/windsofexchange",
+		"/?q=set:woe": "/set/windsofexchange",
+		"/?q=" + url.QueryEscape("set:woe house:mars"):      "/set/windsofexchange/house/mars",
+		"/?q=" + url.QueryEscape("  house:Mars   set:WoE "): "/set/windsofexchange/house/mars",
+		"/?q=house:mars&utm_source=x":                       "/house/mars?utm_source=x",
+		// A thin page exists, so its query moves to it too.
+		"/?q=" + url.QueryEscape("set:dt house:logos"): "/set/darktidings/house/logos",
+	} {
+		w := e.get(from)
+		if w.Code != http.StatusMovedPermanently || w.Header().Get("Location") != to {
+			t.Errorf("%s: %d %q, want 301 %q", from, w.Code, w.Header().Get("Location"), to)
+		}
+	}
+
+	for _, target := range []string{
+		"/",
+		"/?q=",
+		"/?q=" + url.QueryEscape("house:mars sort:name"),
+		"/?q=" + url.QueryEscape("house:mars house:brobnar"),
+		"/?q=" + url.QueryEscape("-house:mars"),
+		"/?q=" + url.QueryEscape("house:mars ooze"),
+		"/?q=house:geistoid",
+		"/?q=" + url.QueryEscape("set:dt house:mars"),
+	} {
+		if w := e.get(target); w.Code != http.StatusOK {
+			t.Errorf("%s: %d %q, want 200", target, w.Code, w.Header().Get("Location"))
+		}
+	}
+
+	// ?sort= moves into the query first, so the page stays a search page.
+	if w := e.get("/?q=house:mars&sort=name"); w.Code != http.StatusSeeOther {
+		t.Errorf("sort param: %d", w.Code)
 	}
 }

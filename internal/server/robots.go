@@ -29,7 +29,8 @@ func (s *Server) sitemapHandler() http.Handler {
 }
 
 // sitemapURLs lists the pages of the sitemap: the home page, the search
-// examples, each house, each set, and each house of each set.
+// examples, each house, each set, and each house of each set that is not
+// thin.
 func (s *Server) sitemapURLs() []sitemap.URL {
 	b := s.browse()
 	urls := []sitemap.URL{
@@ -47,6 +48,10 @@ func (s *Server) sitemapURLs() []sitemap.URL {
 
 	for _, st := range b.sets {
 		for _, h := range st.houses {
+			if h.thin() {
+				continue
+			}
+
 			urls = append(urls, sitemap.URL{
 				Loc: web.Canonical(web.SetHouseURL(st.set.Slug, h.slug), nil),
 			})

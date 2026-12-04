@@ -55,11 +55,16 @@ screenshots in `tmp/ui`.
   query (`house:brobnar`). Each one has its own title, a visible h1, a count
   line, and its own canonical, and no noindex. The slugs are the dataset
   slugs (`staralliance`, `windsofexchange`). Another form of a slug (`WoE`,
-  `Star-Alliance`) moves to the slug with a 301. A slug without decks is a
-  1. A sidebar value or a deck page links to a browse page when one
-  matches its query.
-- **The sitemap has `/`, `/syntax` and the browse pages only.** Do not add
-  the deck pages. Do not add a `lastmod`, because the pages have no content
+  `Star-Alliance`) moves to the slug with a 301. The search page of a
+  browse query (`/?q=set:woe`) moves to the browse page with a 301. The
+  server sends a 404 for a slug without decks. A sidebar value or a deck
+  page links to a browse page when one matches its query.
+- **A thin page is not for an index.** A page of a house in a set with
+  `thinDecks` (100) decks or fewer serves with a noindex and keeps its
+  canonical, as a search page does. The sitemap leaves it out, and the
+  sidebar links to its search page with a nofollow.
+- **The sitemap has `/`, `/syntax` and the browse pages that are not thin
+  only.** Do not add the deck pages. Do not add a `lastmod`, because the pages have no content
   date. robots.txt is the mklv-ui policy with the `Sitemap:` line.
 - **The frame and the themes come from keyforge-ui and mklv-ui.** Do not
   add a header, a footer, a dialog, a theme file or a local copy of a

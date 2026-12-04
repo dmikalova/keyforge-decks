@@ -123,6 +123,22 @@ func (s *Server) searchPage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// A query of a browse page moves to the page. ?sort= moved into the
+	// query above, so only q picks what the page shows. The other params,
+	// such as utm_source, go along.
+	if path, ok := s.browsePath(q); ok && path != "/" {
+		rest := r.URL.Query()
+		rest.Del("q")
+
+		if len(rest) > 0 {
+			path += "?" + rest.Encode()
+		}
+
+		http.Redirect(w, r, path, http.StatusMovedPermanently)
+
+		return
+	}
+
 	res, err := s.search(r.Context(), q, 0, web.BatchSize)
 
 	s.render(w, r, http.StatusOK, web.SearchPage(web.SearchView{

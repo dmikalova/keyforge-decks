@@ -30,7 +30,10 @@ type BrowseView struct {
 	SetPath string
 	House   string
 	// Total is the number of decks of the page.
-	Total   int
+	Total int
+	// NoIndex marks a thin page of a house in a set: it keeps its
+	// canonical, as a search page does.
+	NoIndex bool
 	Results Results
 }
 
@@ -61,8 +64,8 @@ func (v BrowseView) Intro() string {
 	return "The catalog has " + n + " with the house " + v.House + ", newest first."
 }
 
-// Meta is the head of the page. A browse page is for an index: it has no
-// noindex, and it is its own canonical.
+// Meta is the head of the page. A browse page is its own canonical. Only a
+// thin page has a noindex.
 func (v BrowseView) Meta() Meta {
 	canon := Canonical(v.Path, nil)
 	crumbs := []map[string]any{
@@ -84,6 +87,7 @@ func (v BrowseView) Meta() Meta {
 		Title:       v.Heading() + " · " + siteTitle,
 		Description: v.description(),
 		Canonical:   canon,
+		NoIndex:     v.NoIndex,
 		LD: []map[string]any{{
 			"@context":        "https://schema.org",
 			"@type":           "BreadcrumbList",

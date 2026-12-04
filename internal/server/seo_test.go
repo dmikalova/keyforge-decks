@@ -57,8 +57,8 @@ func TestCanonical(t *testing.T) {
 		"/d/" + id:                          "https://decks.keyforge.cards/d/" + id,
 		"/d/" + id + "?utm_source=x&q=mars": "https://decks.keyforge.cards/d/" + id,
 		"/d/" + unknownID + "?utm_source=x": "https://decks.keyforge.cards/d/" + unknownID,
-		"/?q=" + url.QueryEscape("house:Mars  set:woe") + "&utm_source=x&theme=dark": "https://decks.keyforge.cards/?q=" +
-			url.QueryEscape("house:mars set:woe"),
+		"/?q=" + url.QueryEscape("house:Mars  set:woe sort:name") + "&utm_source=x&theme=dark": "https://decks.keyforge.cards/?q=" +
+			url.QueryEscape("house:mars set:woe sort:name"),
 	} {
 		w := e.get(target)
 		if w.Code != http.StatusOK {
@@ -73,7 +73,7 @@ func TestCanonical(t *testing.T) {
 	}
 
 	// The search page keeps its noindex with the canonical.
-	expectContains(t, "query", e.get("/?q=house:mars").Body.String(), "noindex")
+	expectContains(t, "query", e.get("/?q=house:mars+sort:name").Body.String(), "noindex")
 }
 
 func TestCanonicalNotOnErrors(t *testing.T) {
@@ -229,7 +229,7 @@ func TestDeckPageMeta(t *testing.T) {
 func TestOneH1(t *testing.T) {
 	e := newEnv(t, Options{})
 
-	for _, target := range []string{"/", "/?q=house:mars", "/syntax", "/d/" + unknownID, "/nothing"} {
+	for _, target := range []string{"/", "/?q=house:mars+sort:name", "/syntax", "/d/" + unknownID, "/nothing"} {
 		if n := bytes.Count(e.get(target).Body.Bytes(), []byte("<h1")); n != 1 {
 			t.Errorf("%s: %d h1 elements, want 1", target, n)
 		}

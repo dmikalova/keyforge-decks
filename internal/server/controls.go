@@ -403,8 +403,8 @@ func (s *Server) facet(
 	next := toggleFacet(x, q.Source, term)
 
 	// A value that leads to a browse page links to the page, so a crawler
-	// finds the pages from the home page.
-	link, browse := s.browsePath(next)
+	// finds the pages from the home page. A thin page gets the search link.
+	link, browse := s.browseLink(next)
 	if !browse {
 		link = web.SearchURL(next)
 	}
