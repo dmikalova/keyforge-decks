@@ -116,10 +116,12 @@ func (c *Catalog) Index() *deckindex.Index { return c.x }
 func (c *Catalog) Live() bool { return c.delta != nil }
 
 // Apply applies every deck_delta row that the database had when the call
-// started, and returns the number of rows that the apply it waited for
+// started, and returns the number of rows that the applies it waited for
 // applied. Only one apply runs at a time. An apply that runs at the call
 // may have read the rows before a row that the caller wrote, so the call
 // waits for it, then starts or joins an apply that started after the call.
+// The first apply can also apply the row of the caller, so the count
+// includes its rows.
 func (c *Catalog) Apply(ctx context.Context) (int, error) {
 	if c.delta == nil {
 		return 0, ErrNoDelta
@@ -129,9 +131,12 @@ func (c *Catalog) Apply(ctx context.Context) (int, error) {
 	prev := c.cur
 	c.mu.Unlock()
 
+	before := 0
+
 	if prev != nil {
 		select {
 		case <-prev.done:
+			before = prev.n
 		case <-ctx.Done():
 			return 0, ctx.Err()
 		}
@@ -143,7 +148,7 @@ func (c *Catalog) Apply(ctx context.Context) (int, error) {
 
 	select {
 	case <-r.done:
-		return r.n, r.err
+		return before + r.n, r.err
 	case <-ctx.Done():
 		return 0, ctx.Err()
 	}

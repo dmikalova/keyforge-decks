@@ -298,3 +298,51 @@ func TestApplyAfterRunningApply(t *testing.T) {
 		t.Error("Apply returned without the row that was written before the call")
 	}
 }
+
+// TestApplyCountsTheRunningApply checks that an Apply call counts the rows
+// of the running apply that it waited for: that apply can apply the row of
+// the caller, and the next apply then finds no row.
+func TestApplyCountsTheRunningApply(t *testing.T) {
+	x, err := fixture.Index()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	g := &gatedDelta{
+		fakeDelta: &fakeDelta{}, started: make(chan struct{}), release: make(chan struct{}),
+	}
+	g.rows = append(
+		g.rows,
+		newDeckRow(t, x, x.DeltaSeq()+1, "11111111-2222-4333-8444-777777777777"),
+	)
+	c := New(x, g, nil)
+
+	if !c.Kick(0) {
+		t.Fatal("Kick did not start an apply")
+	}
+
+	<-g.started
+
+	type result struct {
+		n   int
+		err error
+	}
+
+	done := make(chan result, 1)
+
+	go func() {
+		n, err := c.Apply(context.Background())
+		done <- result{n, err}
+	}()
+
+	close(g.release)
+
+	r := <-done
+	if r.err != nil {
+		t.Fatal(r.err)
+	}
+
+	if r.n != 1 {
+		t.Errorf("Apply = %d rows, want 1", r.n)
+	}
+}
