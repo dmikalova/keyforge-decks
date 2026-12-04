@@ -57,7 +57,6 @@ var Site = func() *layout.Site {
 			Page:  "/syntax",
 		},
 		Search: true,
-		Fonts:  []layout.Font{{Name: "font/TeutonFett-Regular.woff", Type: "font/woff"}},
 		Styles: []string{complete.CSS, "css/app.css"},
 		Scripts: []string{
 			complete.JS,

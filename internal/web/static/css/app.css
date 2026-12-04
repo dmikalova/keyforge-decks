@@ -1,11 +1,3 @@
-@font-face {
-  font-family: "TeutonFett";
-  src: url("../font/TeutonFett-Regular.woff") format("woff");
-  /* optional, not swap: a late font never moves the page (layout shift). The
-     page preloads it, so it is ready on almost every load. */
-  font-display: optional;
-}
-
 /* The theme (theme.css, from mklv-ui) sets the color roles. This file maps
    them to the parts of the page. */
 :root {
@@ -469,8 +461,8 @@ main {
   display: flex;
   align-items: center;
   gap: 0.3rem;
-  font-family: "TeutonFett", serif;
-  font-weight: 400;
+  font-family: var(--mk-font-heading);
+  font-weight: var(--mk-font-heading-weight, 400);
   font-size: 0.95rem;
   color: var(--primary);
   margin-bottom: 0.2rem;
@@ -883,8 +875,8 @@ main {
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  font-family: "TeutonFett", serif;
-  font-weight: 400;
+  font-family: var(--mk-font-heading);
+  font-weight: var(--mk-font-heading-weight, 400);
   font-size: 1.25rem;
   color: var(--primary);
   margin-bottom: 0.4rem;
