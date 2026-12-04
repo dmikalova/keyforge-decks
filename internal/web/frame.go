@@ -27,7 +27,7 @@ type Meta struct {
 // the search bar in the header, and the Datastar signals of the bar. q is
 // the query of the bar, and live makes the bar update the results as the
 // user types (the search page).
-func frame(m Meta, q string, live bool) layout.Page {
+func frame(m Meta, c Chrome, q string, live bool) layout.Page {
 	return layout.Page{
 		FullTitle:   m.Title,
 		Description: m.Description,
@@ -36,7 +36,7 @@ func frame(m Meta, q string, live bool) layout.Page {
 		OG:          ogOf(m.OGType),
 		Body:        templ.Attributes{"data-signals": SignalsJSON(q)},
 		Head:        jsonLD(append([]map[string]any{webSite()}, m.LD...)),
-		Middle:      searchBar(q, live),
+		Middle:      searchBar(q, live, c.Complete.Query),
 		Wide:        true,
 	}
 }

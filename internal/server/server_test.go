@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -21,6 +22,7 @@ import (
 	"github.com/dmikalova/keyforge-decks/internal/catalog"
 	"github.com/dmikalova/keyforge-decks/internal/fixture"
 	"github.com/dmikalova/keyforge-decks/internal/refresh"
+	"github.com/dmikalova/keyforge-decks/internal/web"
 )
 
 // unknownID is a deck ID that the fixture does not have.
@@ -524,6 +526,18 @@ func TestMissingDeck(t *testing.T) {
 
 	expectContains(t, "missing page", w.Body.String(), "Master Vault has no deck")
 
+	// More visits do not queue the bad ID again: it waits out its backoff.
+	for range 3 {
+		if w := e.get("/d/" + unknownID); w.Code != http.StatusNotFound {
+			t.Errorf("visit of a missing deck: %d", w.Code)
+		}
+	}
+
+	if r, _ := e.queue.Request(context.Background(), unknownID); r.Status != deckdb.StatusMissing ||
+		r.Misses != 1 {
+		t.Errorf("a visit queued the missing deck again: %+v", r)
+	}
+
 	e.queue.Finish(unknownID, deckdb.StatusFailed)
 	expectContains(t, "failed", e.get(status).Body.String(), "could not fetch")
 	expectContains(t, "failed page", e.get("/d/"+unknownID).Body.String(), "could not fetch")
@@ -719,4 +733,60 @@ func TestLimit(t *testing.T) {
 	if got := send("/syntax", "203.0.113.2"); got != http.StatusOK {
 		t.Errorf("another IP: %d", got)
 	}
+}
+
+// TestCompletions checks the completion data of the search bar and the
+// card box, and the card name list that they load.
+func TestCompletions(t *testing.T) {
+	e := newEnv(t, Options{})
+
+	body := e.get("/").Body.String()
+	expectContains(
+		t,
+		"search page",
+		body,
+		`role="combobox"`,
+		`aria-controls="q-ac"`,
+		`data-mk-complete="q-ac-data"`,
+		`<ul id="q-ac" class="mk-ac" role="listbox"`,
+		`<script type="application/json" id="q-ac-data">`,
+		`"name":"house"`,
+		`"name":"card","alias":"cards"`,
+		`"sub":true`,
+		`aria-controls="c-card-ac"`,
+		`"mode":"names"`,
+		`/complete/cards.txt?v=`,
+		`role="button" aria-pressed=`,
+		`<h2 class="preview-name"><a href="/d/`,
+	)
+
+	names := e.x.CardNames()
+	if len(names) < 100 {
+		t.Fatalf("the fixture has %d card names", len(names))
+	}
+
+	_, list := e.srv.completionsFor()
+
+	w := e.get(list.URL(web.NamesPath))
+	if w.Code != http.StatusOK || !strings.Contains(w.Header().Get("Cache-Control"), "immutable") {
+		t.Errorf("names: %d %q", w.Code, w.Header().Get("Cache-Control"))
+	}
+
+	if got := strings.Split(
+		strings.TrimSuffix(w.Body.String(), "\n"),
+		"\n",
+	); !slices.Equal(
+		got,
+		names,
+	) {
+		t.Errorf("names: %d lines, want %d", len(got), len(names))
+	}
+
+	// The deck page has the completions of the search bar too.
+	expectContains(
+		t,
+		"deck page",
+		e.get("/d/"+e.firstDeck("")).Body.String(),
+		`aria-controls="q-ac"`,
+	)
 }

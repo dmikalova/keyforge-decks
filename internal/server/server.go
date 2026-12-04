@@ -71,6 +71,9 @@ type Server struct {
 	mu       sync.Mutex
 	all      *deckindex.Result
 	allDecks int
+	// complete caches the completion data (complete.go).
+	cmu      sync.Mutex
+	complete *completeCache
 }
 
 // New returns a Server.
@@ -123,6 +126,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /syntax", s.syntaxPage)
 	// The Help dialog loads the search examples from here.
 	mux.HandleFunc("GET /syntax/content", s.syntaxHelp)
+	mux.HandleFunc("GET "+web.NamesPath, s.cardNames)
 	mux.HandleFunc("GET /d/{id}", s.deckPage)
 	mux.HandleFunc("POST /d/{id}/refresh", s.refreshDeck)
 	mux.HandleFunc("GET /d/{id}/status", s.status)
@@ -185,7 +189,7 @@ func (s *Server) index() *deckindex.Index { return s.cat.Index() }
 
 // chrome returns the parts that every page shows.
 func (s *Server) chrome() web.Chrome {
-	return web.Chrome{Feedback: s.feedback.Enabled()}
+	return web.Chrome{Feedback: s.feedback.Enabled(), Complete: s.completions()}
 }
 
 func (s *Server) syntaxPage(w http.ResponseWriter, r *http.Request) {

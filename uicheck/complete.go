@@ -1,0 +1,91 @@
+package main
+
+import (
+	"strings"
+	"time"
+
+	"github.com/chromedp/chromedp"
+	"github.com/chromedp/chromedp/kb"
+)
+
+// complete uses the completion list of the search bar with the keys: a
+// value after a field, a card name in card(...), Esc, and the card box.
+// It also checks that the placeholder fits in the bar.
+func (c *checker) complete() {
+	c.open("/")
+
+	fits := c.eval(`(() => {
+		const q = document.getElementById('q');
+		const s = getComputedStyle(q);
+		const ctx = document.createElement('canvas').getContext('2d');
+		ctx.font = s.font;
+		const room = q.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight);
+		return ctx.measureText(q.placeholder).width <= room ? 'yes' : q.placeholder + ' in ' + room + 'px';
+	})()`)
+	c.expect("placeholder fits", fits == "yes", fits)
+
+	c.must(chromedp.Run(c.ctx, chromedp.Focus("#q"), chromedp.SendKeys("#q", "house:bro")))
+	c.wait(300 * time.Millisecond)
+	c.expect("value list", c.text("#q-ac [role=option] .mk-ac-text") == "brobnar",
+		c.text("#q-ac"))
+	c.expect(
+		"combobox expanded",
+		c.eval(`document.getElementById('q').getAttribute('aria-expanded')`) == "true",
+		"aria-expanded",
+	)
+	c.viewShot("complete-values")
+
+	c.must(chromedp.Run(c.ctx, chromedp.SendKeys("#q", kb.ArrowDown)))
+	c.expect(
+		"active option",
+		c.eval(
+			`document.getElementById('q').getAttribute('aria-activedescendant') ?? ''`,
+		) == "q-ac-0",
+		"aria-activedescendant",
+	)
+	c.must(chromedp.Run(c.ctx, chromedp.SendKeys("#q", kb.Enter)))
+	c.wait(300 * time.Millisecond)
+	c.expect(
+		"Enter takes the value",
+		c.eval(`document.getElementById('q').value`) == "house:brobnar",
+		c.eval(`document.getElementById('q').value`),
+	)
+
+	c.must(chromedp.Run(c.ctx, chromedp.SendKeys("#q", ` card("lib`)))
+	c.wait(800 * time.Millisecond)
+
+	first := c.text("#q-ac [role=option] .mk-ac-text")
+	c.expect("card names", strings.HasPrefix(strings.ToLower(first), "lib"), c.text("#q-ac"))
+	c.viewShot("complete-names")
+
+	c.must(chromedp.Run(c.ctx, chromedp.SendKeys("#q", kb.Tab)))
+	c.wait(200 * time.Millisecond)
+
+	v := c.eval(`document.getElementById('q').value`)
+	c.expect("Tab takes the name", v == `house:brobnar card("`+first+`"`, v)
+
+	c.must(chromedp.Run(c.ctx, chromedp.SendKeys("#q", ") h")))
+	c.wait(200 * time.Millisecond)
+	c.must(chromedp.Run(c.ctx, chromedp.SendKeys("#q", kb.Escape)))
+	c.wait(200 * time.Millisecond)
+	c.expect(
+		"Esc closes the list",
+		c.eval(`String(document.getElementById('q-ac').hidden)`) == "true",
+		"list open",
+	)
+	c.expect(
+		"Esc keeps the text",
+		strings.HasSuffix(c.eval(`document.getElementById('q').value`), " h"),
+		c.eval(`document.getElementById('q').value`),
+	)
+
+	if c.w.mobile {
+		return
+	}
+
+	// The card box of the sidebar completes card names.
+	c.open("/")
+	c.must(chromedp.Run(c.ctx, chromedp.Focus("#c-card"), chromedp.SendKeys("#c-card", "lib")))
+	c.wait(800 * time.Millisecond)
+	c.expect("card box names", c.count("#c-card-ac [role=option]") > 0, c.text("#c-card-ac"))
+}

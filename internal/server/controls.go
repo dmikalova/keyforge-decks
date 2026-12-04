@@ -319,7 +319,11 @@ func (s *Server) controls(src string, res *deckindex.Result) web.Controls {
 	x := s.index()
 	q, err := x.Parse(src)
 
-	c := web.Controls{Sorts: web.NewSorts(x.SortKeys(), ""), Orders: web.NewOrders("")}
+	c := web.Controls{
+		Sorts:    web.NewSorts(x.SortKeys(), ""),
+		Orders:   web.NewOrders(""),
+		Complete: s.completions().Cards,
+	}
 	if err != nil {
 		c.Disabled = true
 

@@ -196,7 +196,7 @@ func (c *checker) modes() {
 		)
 		c.viewShot("search-" + mode)
 
-		href := c.eval(`document.querySelector('.preview-name')?.getAttribute('href') ?? ''`)
+		href := c.eval(`document.querySelector('.preview-name a')?.getAttribute('href') ?? ''`)
 		c.open(href)
 		c.viewShot("deck-" + mode)
 		c.open("/d/" + missingID)
@@ -230,8 +230,8 @@ func (c *checker) seo() {
 	)
 	c.expect("the search page has one h1 and a WebSite", got == "1 WebSite", got)
 
-	href := c.eval(`document.querySelector('.preview-name')?.getAttribute('href') ?? ''`)
-	name := c.eval(`document.querySelector('.preview-name')?.textContent.trim() ?? ''`)
+	href := c.eval(`document.querySelector('.preview-name a')?.getAttribute('href') ?? ''`)
+	name := c.eval(`document.querySelector('.preview-name a')?.textContent.trim() ?? ''`)
 	c.open(href)
 	got = c.eval(
 		`(() => { const ld = [...document.querySelectorAll('script[type="application/ld+json"]')].map(s => JSON.parse(s.textContent)['@type']).join(','); const og = document.querySelector('meta[property="og:type"]')?.content; return document.querySelectorAll('h1').length + ' ' + document.querySelector('h1').textContent.trim() + ' | ' + ld + ' ' + og })()`,
@@ -271,7 +271,7 @@ func (c *checker) tapTargets(path string) {
 func (c *checker) firstDeckPath() string {
 	c.open("/")
 
-	return c.eval(`document.querySelector('.preview-name')?.getAttribute('href') ?? '/'`)
+	return c.eval(`document.querySelector('.preview-name a')?.getAttribute('href') ?? '/'`)
 }
 
 // statsRight checks that the stats of each deck preview are right of its

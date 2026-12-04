@@ -45,6 +45,8 @@ const (
 type Chrome struct {
 	// Feedback shows the feedback button.
 	Feedback bool
+	// Complete is the completion data of the search bar and the card box.
+	Complete Completions
 }
 
 // SearchView is the search page.

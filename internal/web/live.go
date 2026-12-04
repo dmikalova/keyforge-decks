@@ -6,8 +6,13 @@ import (
 	"strings"
 )
 
-// placeholder is the hint of the search bar.
-const placeholder = `house:brobnar card("library access"), or a deck link`
+// placeholder is the hint of the search bar. It fits the bar on a 390px
+// phone. placeholderLong takes its place when the bar has room for it
+// (decks.js).
+const (
+	placeholder     = `house:dis card("troll")`
+	placeholderLong = `house:brobnar card("library access"), or a deck link`
+)
 
 // SignalsJSON returns the Datastar signals of the search bar: the query.
 func SignalsJSON(q string) string {

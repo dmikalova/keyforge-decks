@@ -79,7 +79,8 @@ templ controlsView(c Controls) {
 		<section class="control">
 			<h2><label for="c-card">Contains cards</label></h2>
 			<div class="card-picker">
-				<input id="c-card" type="text" placeholder="Card name" autocomplete="off" disabled?={ c.Disabled } data-card-name/>
+				<input id="c-card" type="text" placeholder="Card name" disabled?={ c.Disabled } data-card-name { cardBox(c.Complete).Attrs()... }/>
+				@cardBox(c.Complete).List()
 				<input type="number" min="1" max="6" value="1" aria-label="Copies at least" title="Copies at least" disabled?={ c.Disabled } data-card-copies/>
 				<button type="button" disabled?={ c.Disabled } data-on:click={ cardAction }>Add</button>
 			</div>
@@ -125,6 +126,7 @@ templ facetList(label string, fs []Facet) {
 							href={ templ.SafeURL(f.URL) }
 							rel="nofollow"
 							class={ templ.KV("active", f.Active), templ.KV("excluded", f.Excluded), templ.KV("zero", f.N == 0 && !f.Active) }
+							role="button"
 							aria-pressed={ boolString(f.Active || f.Excluded) }
 							title={ f.Title() }
 							data-term={ f.Term }
@@ -158,7 +160,7 @@ templ Previews(decks []DeckView) {
 templ preview(d DeckView) {
 	<article class="preview">
 		<header class="preview-head">
-			<a class="preview-name" href={ templ.SafeURL(d.URL()) }>{ d.Name }</a>
+			<h2 class="preview-name"><a href={ templ.SafeURL(d.URL()) }>{ d.Name }</a></h2>
 			<span class="preview-set" title={ d.Set.Name }>
 				@icon(d.Set.Icon)
 				<span>{ d.Set.Code }</span>

@@ -104,6 +104,7 @@ func run(base, out string, w width) bool {
 	}
 
 	c.search()
+	c.complete()
 	c.deck()
 	c.missing()
 
@@ -326,7 +327,7 @@ func (c *checker) sidebar() {
 // links, and the peek.
 func (c *checker) deck() {
 	c.open("/")
-	href := c.eval(`document.querySelector('.preview-name')?.getAttribute('href') ?? ''`)
+	href := c.eval(`document.querySelector('.preview-name a')?.getAttribute('href') ?? ''`)
 	c.open(href)
 
 	c.expect("deck houses", c.count(".house") >= 3, strconv.Itoa(c.count(".house")))

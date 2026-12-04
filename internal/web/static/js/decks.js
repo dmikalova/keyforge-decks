@@ -79,6 +79,34 @@
     if (e.target.closest?.(pressable)) e.preventDefault();
   });
 
+  // A sidebar value is a link with the button role, so it works without
+  // JavaScript. Space presses it, as it presses a button. Enter follows it,
+  // as it follows a link and presses a button.
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== " " || e.metaKey || e.ctrlKey || e.altKey) return;
+    const b = e.target.closest?.('a[role="button"]');
+    if (!b) return;
+    e.preventDefault();
+    b.click();
+  });
+
+  // The search bar shows the long hint when it has room for it, and the
+  // short one of the page on a phone.
+  const bar = document.getElementById("q");
+  const short = bar?.placeholder;
+  const fitHint = () => {
+    const long = bar?.dataset.placeholderLong;
+    if (!bar || !long) return;
+    const s = getComputedStyle(bar);
+    const ctx = document.createElement("canvas").getContext("2d");
+    if (!ctx) return;
+    ctx.font = s.font;
+    const room = bar.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight);
+    bar.placeholder = ctx.measureText(long).width <= room ? long : short;
+  };
+  fitHint();
+  addEventListener("resize", fitHint);
+
   // Enter in the card name box adds the card.
   document.addEventListener("keydown", (e) => {
     if (e.key !== "Enter") return;

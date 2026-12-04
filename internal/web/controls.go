@@ -1,9 +1,13 @@
 package web
 
+import "github.com/dmikalova/mklv-ui/complete"
+
 // Controls is the sidebar of the search page. Each control writes terms to
 // the query, and the server renders the controls from the query, so the
 // text query stays the state (gallery ADR 0001).
 type Controls struct {
+	// Complete is the completion data of the card name box.
+	Complete complete.Data
 	// Disabled is true for a query that does not parse: the controls cannot
 	// read it, so they wait for the fix.
 	Disabled bool

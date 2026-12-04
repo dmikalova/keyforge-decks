@@ -1,6 +1,7 @@
 package web
 
 import (
+	"github.com/dmikalova/mklv-ui/complete"
 	"github.com/dmikalova/mklv-ui/icons"
 	"github.com/dmikalova/mklv-ui/layout"
 )
@@ -10,7 +11,7 @@ import (
 // header's search bar, and live makes the bar update the results as the
 // user types (the search page).
 templ page(m Meta, c Chrome, q string, live bool) {
-	@layout.Shell(WithFeedback(c.Feedback), frame(m, q, live)) {
+	@layout.Shell(WithFeedback(c.Feedback), frame(m, c, q, live)) {
 		{ children... }
 		<div id="peek" class="peek" hidden></div>
 	}
@@ -20,7 +21,7 @@ templ page(m Meta, c Chrome, q string, live bool) {
 // user types, and Enter writes the query in canonical form. On the other
 // pages and without JavaScript, the form sends the query to the search
 // page. A deck ID or a Master Vault link opens the deck.
-templ searchBar(q string, live bool) {
+templ searchBar(q string, live bool, cd complete.Data) {
 	<form
 		id="bar"
 		class="query"
@@ -38,12 +39,13 @@ templ searchBar(q string, live bool) {
 				type="search"
 				value={ q }
 				placeholder={ placeholder }
-				autocomplete="off"
+				data-placeholder-long={ placeholderLong }
 				autocapitalize="off"
 				spellcheck="false"
 				enterkeyhint="search"
 				aria-label="Query"
 				data-mk-search
+				{ queryBox(cd).Attrs()... }
 				if live {
 					data-bind:q
 					data-on:input__debounce.300ms={ action("type") }
@@ -52,6 +54,7 @@ templ searchBar(q string, live bool) {
 			<div class="qdrop">
 				<p id="qerror" class="qerror" role="status"></p>
 			</div>
+			@queryBox(cd).List()
 		</div>
 		<button type="submit" class="primary">Search</button>
 	</form>

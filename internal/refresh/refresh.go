@@ -24,7 +24,8 @@ type Queue interface {
 	Request(ctx context.Context, deckID string) (deckdb.Request, error)
 }
 
-// Memory is a queue in memory with the rules of deckdb.DB. Nothing works
+// Memory is a queue in memory with the rules of deckdb.DB, with the backoff
+// of a missing deck (deckdb.Request.Wait). Nothing works
 // on it, so a request stays queued until Finish.
 type Memory struct {
 	// Max is the most open requests. Zero means deckdb.MaxQueued.
@@ -53,7 +54,7 @@ func (m *Memory) Enqueue(_ context.Context, deckID string, priority int) (deckdb
 		m.reqs[deckID] = cur
 
 		return cur, nil
-	case ok && !cur.Done.IsZero() && m.now().Sub(cur.Done) < deckdb.RefreshEvery:
+	case ok && cur.TooSoon(m.now()):
 		return cur, deckdb.ErrTooSoon
 	}
 
@@ -76,6 +77,7 @@ func (m *Memory) Enqueue(_ context.Context, deckID string, priority int) (deckdb
 
 	r := deckdb.Request{
 		DeckID: deckID, Priority: priority, Status: deckdb.StatusQueued, Requested: m.now(),
+		Misses: cur.Misses,
 	}
 	m.reqs[deckID] = r
 
@@ -95,13 +97,15 @@ func (m *Memory) Request(_ context.Context, deckID string) (deckdb.Request, erro
 	return r, nil
 }
 
-// Finish sets the state of a request, as the crawler does.
+// Finish sets the state of a request, as the crawler does: a missing deck
+// counts one more miss, so it waits longer before the next request.
 func (m *Memory) Finish(deckID, status string) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 
 	r := m.reqs[deckID]
 	r.DeckID = deckID
+	r.Misses = deckdb.MissesAfter(r.Misses, status)
 	r.Status = status
 	r.Done = m.now()
 	m.reqs[deckID] = r
