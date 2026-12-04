@@ -225,3 +225,76 @@ func TestLoadStoreBadURL(t *testing.T) {
 		t.Error("a non-gs URL opens")
 	}
 }
+
+// gatedDelta holds the first DeltaAfter call until release closes. It
+// reports the call on started.
+type gatedDelta struct {
+	*fakeDelta
+	once    sync.Once
+	started chan struct{}
+	release chan struct{}
+}
+
+func (g *gatedDelta) DeltaAfter(
+	ctx context.Context,
+	seq int64,
+	limit int,
+) ([]deckindex.DeltaRow, error) {
+	first := false
+	g.once.Do(func() { first = true })
+
+	if first {
+		// Read before the new row, as a background apply that started
+		// earlier, then wait.
+		rows, err := g.fakeDelta.DeltaAfter(ctx, seq, limit)
+		close(g.started)
+		<-g.release
+
+		return rows, err
+	}
+
+	return g.fakeDelta.DeltaAfter(ctx, seq, limit)
+}
+
+// TestApplyAfterRunningApply checks the interleaving of a background apply
+// that read the rows before a new row, and an Apply call after the row: the
+// call must not return the old apply's result without the new row.
+func TestApplyAfterRunningApply(t *testing.T) {
+	x, err := fixture.Index()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	id := "11111111-2222-4333-8444-666666666666"
+	g := &gatedDelta{
+		fakeDelta: &fakeDelta{}, started: make(chan struct{}), release: make(chan struct{}),
+	}
+	c := New(x, g, nil)
+
+	if !c.Kick(0) {
+		t.Fatal("Kick did not start an apply")
+	}
+
+	<-g.started
+
+	g.mu.Lock()
+	g.rows = append(g.rows, newDeckRow(t, x, x.DeltaSeq()+1, id))
+	g.mu.Unlock()
+
+	done := make(chan error, 1)
+
+	go func() {
+		_, err := c.Apply(context.Background())
+		done <- err
+	}()
+
+	close(g.release)
+
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+
+	if _, ok := c.Index().Deck(id); !ok {
+		t.Error("Apply returned without the row that was written before the call")
+	}
+}

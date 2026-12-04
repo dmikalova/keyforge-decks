@@ -115,12 +115,26 @@ func (c *Catalog) Index() *deckindex.Index { return c.x }
 // Live reports whether the catalog applies the deck_delta rows.
 func (c *Catalog) Live() bool { return c.delta != nil }
 
-// Apply applies every deck_delta row after the cursor and returns the number
-// of rows that it applied. Only one apply runs at a time: a call during an
-// apply waits for that apply and returns its result.
+// Apply applies every deck_delta row that the database had when the call
+// started, and returns the number of rows that the apply it waited for
+// applied. Only one apply runs at a time. An apply that runs at the call
+// may have read the rows before a row that the caller wrote, so the call
+// waits for it, then starts or joins an apply that started after the call.
 func (c *Catalog) Apply(ctx context.Context) (int, error) {
 	if c.delta == nil {
 		return 0, ErrNoDelta
+	}
+
+	c.mu.Lock()
+	prev := c.cur
+	c.mu.Unlock()
+
+	if prev != nil {
+		select {
+		case <-prev.done:
+		case <-ctx.Done():
+			return 0, ctx.Err()
+		}
 	}
 
 	c.mu.Lock()
