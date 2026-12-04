@@ -186,7 +186,7 @@ templ Previews(decks []DeckView) {
 // preview is one deck in the results: the name, the set, the accolades,
 // the cards of each house, and the stats, as Decks of KeyForge shows a deck.
 templ preview(d DeckView) {
-	<article class="preview">
+	<article class="preview" data-mk-peek-group>
 		<header class="preview-head">
 			<h2 class="preview-name"><a href={ templ.SafeURL(d.URL()) }>{ d.Name }</a></h2>
 			<span class="preview-set" title={ d.Set.Name }>
@@ -267,9 +267,9 @@ templ preview(d DeckView) {
 }
 
 // compactRow is one card copy in a deck preview: the rarity, the name, and
-// the markers. A hover or a tap shows the card image.
+// the markers. A hover or a tap shows the card view.
 templ compactRow(c CardRow) {
-	<li class="card-row" data-img={ c.Image } data-title={ c.Title }>
+	<li class="card-row" data-mk-peek={ c.Peek } data-mk-peek-img={ c.Image } data-mk-peek-title={ c.Title } data-mk-peek-touch="tap">
 		<span class="rarity">
 			@icon(c.RarityIcon)
 		</span>

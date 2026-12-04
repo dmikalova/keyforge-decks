@@ -12,6 +12,7 @@ import (
 	"github.com/dmikalova/keyforge-data/card"
 	"github.com/dmikalova/keyforge-data/deckindex"
 	"github.com/dmikalova/keyforge-data/sets"
+	kfui "github.com/dmikalova/keyforge-ui"
 	"github.com/dmikalova/mklv-ui/layout"
 )
 
@@ -282,11 +283,13 @@ type CardRow struct {
 	Type       string
 	Image      string
 	GalleryURL string
-	Maverick   bool
-	Legacy     bool
-	Anomaly    bool
-	Enhanced   bool
-	Token      bool
+	// Peek is the URL of the card view of the card, from the gallery.
+	Peek     string
+	Maverick bool
+	Legacy   bool
+	Anomaly  bool
+	Enhanced bool
+	Token    bool
 	// Reference is true for a reference card, such as a prophecy, an archon
 	// power, or the tide.
 	Reference bool
@@ -428,6 +431,7 @@ func NewCardRow(cp deckindex.Copy, houseName func(string) string) CardRow {
 		Title:      c.Title,
 		Type:       c.Type,
 		GalleryURL: galleryBase + url.PathEscape(c.ID),
+		Peek:       kfui.PeekURL(c.ID, PeekSections),
 		Maverick:   cp.Print.Maverick,
 		Legacy:     cp.Legacy,
 		Anomaly:    cp.Print.Anomaly,
@@ -775,3 +779,7 @@ func (r RefreshView) retryAttrs() templ.Attributes {
 		"data-on-interval__duration." + strconv.Itoa(r.RetryIn) + "s": "@post('" + r.Retry + "')",
 	}
 }
+
+// PeekSections are the sections of the card view of a card row: the
+// image, the name, the house, the type, the rarity and the gallery link.
+const PeekSections = kfui.Compact

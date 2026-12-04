@@ -13,7 +13,7 @@ import (
 templ page(m Meta, c Chrome, q string, live bool) {
 	@layout.Shell(WithFeedback(c.Feedback), frame(m, c, q, live)) {
 		{ children... }
-		<div id="peek" class="peek" hidden></div>
+		<div id="decks-js" hidden></div>
 	}
 }
 

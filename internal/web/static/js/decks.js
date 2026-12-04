@@ -1,9 +1,9 @@
-// decks.keyforge.cards: the URL of the live search, the sidebar controls,
-// and the card image peek of the deck list. Datastar does the rest. The
+// decks.keyforge.cards: the URL of the live search and the sidebar controls.
+// Datastar does the rest. The card peek is peek.js of mklv-ui, and the
 // mklv-ui frame (ui.js) has the menu, the dialogs and the keys / ? t Esc.
 (() => {
   // A page without the site markup, such as the 404 page, needs nothing.
-  if (!document.getElementById("peek")) return;
+  if (!document.getElementById("decks-js")) return;
 
   // The live search sends the new URL and title after each operation.
   globalThis.kfdecks = {
@@ -138,91 +138,6 @@
 
   // A back or forward step loads the page of that query.
   addEventListener("popstate", () => location.reload());
-
-  // The peek shows the image of a card row: on a hover with a mouse, and on
-  // a tap of the title on a touch screen. A tap on the peek's link opens
-  // the card in the gallery.
-  const peek = document.getElementById("peek");
-  const touch = matchMedia("(hover: none)");
-  let current = null;
-
-  const hide = () => {
-    if (!peek) return;
-    peek.hidden = true;
-    peek.replaceChildren();
-    current = null;
-  };
-
-  const show = (row, tapped) => {
-    const src = row.dataset.img;
-    if (!peek || !src) return;
-    current = row;
-    const img = new Image();
-    img.src = src;
-    img.alt = row.dataset.title || "";
-    img.width = 300;
-    img.height = 420;
-    peek.replaceChildren(img);
-    peek.classList.toggle("tapped", tapped);
-    if (tapped) {
-      const link = row.querySelector("a.title");
-      if (link) {
-        const open = document.createElement("a");
-        open.href = link.href;
-        open.className = "button primary";
-        open.textContent = "Open in the card gallery";
-        peek.append(open);
-      }
-    }
-    peek.hidden = false;
-    if (tapped) {
-      peek.style.left = "";
-      peek.style.top = "";
-      return;
-    }
-    const r = row.getBoundingClientRect();
-    const w = peek.offsetWidth;
-    const h = peek.offsetHeight;
-    const left = r.right + 12 + w < innerWidth ? r.right + 12 : Math.max(8, r.left - 12 - w);
-    const top = Math.min(Math.max(8, r.top - h / 3), Math.max(8, innerHeight - h - 8));
-    peek.style.left = left + "px";
-    peek.style.top = top + "px";
-  };
-
-  document.addEventListener("mouseover", (e) => {
-    if (touch.matches) return;
-    const row = e.target.closest?.(".card-row");
-    if (row && row !== current) show(row, false);
-    if (!row && current) hide();
-  });
-  addEventListener(
-    "scroll",
-    () => {
-      if (!touch.matches) hide();
-    },
-    { passive: true },
-  );
-
-  document.addEventListener("click", (e) => {
-    if (!touch.matches) return;
-    if (e.target.closest?.("#peek a")) return;
-    const row = e.target.closest?.(".card-row");
-    if (row && row.dataset.img) {
-      e.preventDefault();
-      if (row === current) hide();
-      else show(row, true);
-      return;
-    }
-    if (current) hide();
-  });
-
-  // Esc hides the peek. ui.js of mklv-ui handles the other keys. A dialog
-  // of the frame hides the peek before it opens.
-  document.addEventListener("keydown", (e) => {
-    if (e.defaultPrevented) return;
-    if (e.key === "Escape" && current) hide();
-  });
-  document.addEventListener("mklv:open", hide);
 })();
 
 // The deck list popover of a deck page opens on a hover with a mouse, after

@@ -360,10 +360,20 @@ func TestDeckPage(t *testing.T) {
 	}
 
 	body := w.Body.String()
-	expectContains(t, "deck", body,
-		"https://www.keyforgegame.com/deck-details/"+id, "https://decksofkeyforge.com/decks/"+id,
-		"https://gallery.keyforge.cards/card/", "data-img=\"https://storage.googleapis.com/",
-		"Data as of", "Refresh accolades", "Accolades", `class="house"`)
+	expectContains(
+		t,
+		"deck",
+		body,
+		"https://www.keyforgegame.com/deck-details/"+id,
+		"https://decksofkeyforge.com/decks/"+id,
+		"https://gallery.keyforge.cards/card/",
+		"data-mk-peek-img=\"https://storage.googleapis.com/",
+		"data-mk-peek=\"https://gallery.keyforge.cards/peek/",
+		"Data as of",
+		"Refresh accolades",
+		"Accolades",
+		`class="house"`,
+	)
 
 	if n := strings.Count(body, `class="card-row"`); n < 36 {
 		t.Errorf("%d card rows", n)

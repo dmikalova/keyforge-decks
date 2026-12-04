@@ -1015,35 +1015,6 @@ main {
   word-break: break-all;
 }
 
-/* The card image peek: next to the row on a hover, centered after a tap. */
-
-.peek {
-  position: fixed;
-  z-index: 30;
-  width: 240px;
-  pointer-events: none;
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-}
-
-.peek img {
-  width: 100%;
-  height: auto;
-  border-radius: 12px;
-  box-shadow: 0 10px 30px rgb(0 0 0 / 55%);
-  -webkit-touch-callout: none;
-  user-select: none;
-}
-
-.peek.tapped {
-  left: 50% !important;
-  top: 50% !important;
-  transform: translate(-50%, -50%);
-  width: min(300px, calc(100vw - 32px));
-  pointer-events: auto;
-}
-
 /* The keyword counts of a deck preview start under a line. */
 .preview-stats div:not(.keyword-total) + .keyword-total {
   margin-top: 0.2rem;

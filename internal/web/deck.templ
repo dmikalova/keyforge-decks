@@ -1,7 +1,7 @@
 package web
 
 // DeckPage is the deck list of one deck, grouped by house as Master Vault
-// shows it. A hover over a card, or a tap on a phone, shows its image.
+// shows it. A hover over a card, or a tap on a phone, shows its card view (mklv-ui peek).
 templ DeckPage(v DeckView) {
 	@page(deckMeta(v), v.Chrome, "", false) {
 		<main class="deck">
@@ -53,7 +53,7 @@ templ DeckPage(v DeckView) {
 					</dl>
 				}
 			</section>
-			<section class="decklist" aria-label="Cards">
+			<section class="decklist" aria-label="Cards" data-mk-peek-group>
 				for _, h := range v.Houses {
 					@houseColumn(h)
 				}
@@ -100,7 +100,7 @@ templ houseColumn(h HouseGroup) {
 }
 
 templ cardRow(c CardRow) {
-	<li class="card-row" data-img={ c.Image } data-title={ c.Title }>
+	<li class="card-row" data-mk-peek={ c.Peek } data-mk-peek-img={ c.Image } data-mk-peek-title={ c.Title } data-mk-peek-touch="tap">
 		<span class="rarity">
 			@icon(c.RarityIcon)
 		</span>

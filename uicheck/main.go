@@ -349,7 +349,8 @@ func (c *checker) deck() {
 	}
 }
 
-// peekIn shows a card image of the first match of sel: a hover on a desk, a tap on a phone.
+// peekIn shows the card view of the first match of sel (mklv-ui peek): the
+// hover peek on a desk, and the dialog after a tap on a phone.
 func (c *checker) peekIn(sel, name string) {
 	c.eval(
 		`document.querySelector(` + strconv.Quote(sel) + `).scrollIntoView({block: "center"}); ""`,
@@ -378,20 +379,26 @@ func (c *checker) peekIn(sel, name string) {
 
 	c.wait(1500 * time.Millisecond)
 
-	img := c.eval(`(() => { const p = document.getElementById('peek'); ` +
-		`const i = p && !p.hidden && p.querySelector('img'); ` +
+	view := `document.querySelector(".mk-peek:not([hidden])")`
+	if c.w.mobile {
+		view = `document.querySelector(".mk-peek-dialog[open]")`
+	}
+
+	img := c.eval(`(() => { const p = ` + view + `; ` +
+		`const i = p && p.querySelector('.mk-card-image img'); ` +
 		`return i ? (i.complete && i.naturalWidth > 0 ? 'loaded ' + i.src : 'broken ' + i.src) : 'hidden' })()`)
 	c.expect(name+" shows the card image", strings.HasPrefix(img, "loaded"), img)
 
+	c.shot(name)
+
 	if c.w.mobile {
-		c.shot(name)
 		c.must(chromedp.Run(c.ctx, chromedp.MouseClickXY(5, 5)))
 	} else {
 		c.must(chromedp.Run(c.ctx, input.DispatchMouseEvent(input.MouseMoved, 1, 1)))
 	}
 
 	c.wait(300 * time.Millisecond)
-	hidden := c.eval(`String(document.getElementById('peek')?.hidden)`)
+	hidden := c.eval(`String(` + view + ` === null)`)
 	c.expect(name+" hides", hidden == "true", hidden)
 }
 

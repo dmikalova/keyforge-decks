@@ -8,6 +8,7 @@ import (
 	"slices"
 
 	kfui "github.com/dmikalova/keyforge-ui"
+	"github.com/dmikalova/mklv-ui/assets"
 	"github.com/dmikalova/mklv-ui/complete"
 	"github.com/dmikalova/mklv-ui/layout"
 )
@@ -57,9 +58,10 @@ var Site = func() *layout.Site {
 			Page:  "/syntax",
 		},
 		Search: true,
-		Styles: []string{complete.CSS, "css/app.css"},
+		Styles: []string{complete.CSS, assets.PeekCSS, "css/app.css"},
 		Scripts: []string{
 			complete.JS,
+			assets.Peek,
 			"js/decks.js",
 		},
 		Datastar: true,
