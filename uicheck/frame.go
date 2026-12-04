@@ -44,12 +44,12 @@ func (c *checker) header() {
 		if (!h) return 'no header';
 		const mark = h.querySelector('a.mk-mark');
 		const svg = mark?.querySelector('svg rect');
-		const logo = h.querySelector('.mk-brand img.mk-logo');
+		const logo = h.querySelector('.mk-brand .mk-logo-text');
 		const name = h.querySelector('.mk-brand .mk-name')?.textContent.trim();
 		const parts = [
 			mark?.href === 'https://keyforge.cards/' ? 'mark' : 'no mark link',
 			svg && svg.getAttribute('fill') === 'var(--primary-container)' ? 'themed svg' : 'no themed svg',
-			logo && logo.complete && logo.naturalWidth > 0 ? 'logo' : 'no logo',
+			logo && logo.textContent === 'KeyForge' && getComputedStyle(logo).fontFamily.includes('TeutonFett') ? 'logo' : 'no logo',
 			name === 'Decks' ? 'Decks' : 'name ' + name,
 			h.querySelector('.mk-brand')?.getAttribute('href') === '/' ? 'home' : 'no home',
 			h.querySelector('.mk-middle #q[data-mk-search]') ? 'search' : 'no search',
