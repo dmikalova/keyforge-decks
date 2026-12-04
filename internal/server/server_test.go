@@ -791,3 +791,96 @@ func TestCompletions(t *testing.T) {
 		`aria-controls="q-ac"`,
 	)
 }
+
+// flakyQueue fails until up is set, as a database that is down for a while.
+type flakyQueue struct {
+	refresh.Queue
+	up *bool
+}
+
+func (q flakyQueue) Enqueue(ctx context.Context, id string, p int) (deckdb.Request, error) {
+	if !*q.up {
+		return failingQueue{}.Enqueue(ctx, id, p)
+	}
+
+	return q.Queue.Enqueue(ctx, id, p)
+}
+
+// TestRefreshRetriesDatabase checks that a refresh that the database did
+// not take tries again with a growing wait, goes through when the database
+// is back, and gives up after maxRetries.
+func TestRefreshRetriesDatabase(t *testing.T) {
+	e := newEnv(t, Options{})
+	id := e.firstDeck("")
+	fetched, _ := e.x.Fetched(id)
+	up := false
+	e.srv.queue = flakyQueue{Queue: e.queue, up: &up}
+	since := itoa64(fetched.Unix())
+
+	body := e.do(http.MethodPost, "/d/"+id+"/refresh", nil).Body.String()
+	expectContains(t, "first try", body, "refresh-retry", "tries again",
+		"data-on-interval__duration.3s", "/d/"+id+"/retry?since="+since+"&amp;attempt=2")
+
+	body = e.do(http.MethodPost, "/d/"+id+"/retry?since="+since+"&attempt=2", nil).Body.String()
+	expectContains(t, "second try", body, "data-on-interval__duration.6s", "attempt=3")
+
+	body = e.do(http.MethodPost, "/d/"+id+"/retry?since="+since+"&attempt=9", nil).Body.String()
+	expectContains(t, "late try", body, "data-on-interval__duration.60s")
+
+	last := "/d/" + id + "/retry?since=" + since + "&attempt=" + strconv.Itoa(maxRetries)
+	body = e.do(http.MethodPost, last, nil).Body.String()
+	expectContains(t, "last try", body, "refresh-error", "Try again later")
+
+	if strings.Contains(body, "data-on-interval") {
+		t.Errorf("the last try polls: %s", body)
+	}
+
+	up = true
+	body = e.do(http.MethodPost, "/d/"+id+"/retry?since="+since+"&attempt=4", nil).Body.String()
+	expectContains(t, "database back", body, "Refresh queued", "/d/"+id+"/status?since="+since)
+
+	if r, err := e.queue.Request(context.Background(), id); err != nil ||
+		r.Priority != deckdb.PriorityRefresh {
+		t.Errorf("queue: %+v %v", r, err)
+	}
+}
+
+// TestMissingDeckRetriesDatabase checks the page of a deck that the index
+// does not have while the database is down: it tries again, and when
+// Master Vault has no such deck, the page says so with a 404.
+func TestMissingDeckRetriesDatabase(t *testing.T) {
+	e := newEnv(t, Options{})
+	up := false
+	e.srv.queue = flakyQueue{Queue: e.queue, up: &up}
+
+	w := e.get("/d/" + unknownID)
+	if w.Code != http.StatusOK {
+		t.Errorf("status %d while the database is down", w.Code)
+	}
+
+	expectContains(t, "down", w.Body.String(), "refresh-retry", "hourglass",
+		"/d/"+unknownID+"/retry?since=0&amp;attempt=2")
+
+	up = true
+	retry := "/d/" + unknownID + "/retry?since=0&attempt=2"
+	expectContains(t, "back", e.do(http.MethodPost, retry, nil).Body.String(),
+		"not indexed yet", "/d/"+unknownID+"/status?since=0")
+
+	e.queue.Finish(unknownID, deckdb.StatusMissing)
+
+	w = e.get("/d/" + unknownID)
+	if w.Code != http.StatusNotFound {
+		t.Errorf("missing deck status %d", w.Code)
+	}
+
+	expectContains(t, "missing page", w.Body.String(), "Master Vault has no deck")
+
+	// A deck that the index has now reloads the page.
+	id := e.firstDeck("")
+	expectContains(t, "indexed", e.do(http.MethodPost, "/d/"+id+"/retry?since=0&attempt=2", nil).
+		Body.String(), "location.reload()")
+
+	if w := e.do(http.MethodPost, "/d/x/retry", nil); w.Code != http.StatusNotFound {
+		t.Errorf("retry of a bad ID: %d", w.Code)
+	}
+}

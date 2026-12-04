@@ -22,6 +22,12 @@ const (
 	pollApplyAge = 5 * time.Second
 	// maxWait is how long the hourglass polls before it gives up.
 	maxWait = 15 * time.Minute
+	// maxRetries is the most tries of a request that the database did not
+	// take. The waits between them add up to about 15 minutes.
+	maxRetries = 20
+	// firstRetry and lastRetry bound the wait between two tries, in seconds.
+	firstRetry = 3
+	lastRetry  = 60
 )
 
 // deckID returns the canonical deck ID of the path, and false for a path
@@ -74,7 +80,7 @@ func (s *Server) missingPage(w http.ResponseWriter, r *http.Request, id string) 
 	v := web.MissingView{
 		Chrome:  s.chrome(),
 		ID:      id,
-		Refresh: s.enqueue(r.Context(), id, deckdb.PriorityMissing, time.Time{}),
+		Refresh: s.enqueue(r.Context(), id, deckdb.PriorityMissing, time.Time{}, 1),
 	}
 
 	status := http.StatusOK
@@ -102,19 +108,22 @@ func (s *Server) refreshDeck(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	v := s.enqueue(r.Context(), id, deckdb.PriorityRefresh, fetched)
+	v := s.enqueue(r.Context(), id, deckdb.PriorityRefresh, fetched, 1)
 
 	sse := datastar.NewSSE(w, r)
 	s.send(sse.PatchElementTempl(web.Refresh(v)), "the refresh state")
 }
 
 // enqueue adds a request to the queue and returns the state to show. since
-// is the fetch time that the page shows, or zero for a missing deck.
+// is the fetch time that the page shows, or zero for a missing deck. attempt
+// is the number of the try: when the database fails, the page tries again
+// after a wait, up to maxRetries times.
 func (s *Server) enqueue(
 	ctx context.Context,
 	id string,
 	priority int,
 	since time.Time,
+	attempt int,
 ) web.RefreshView {
 	v := web.RefreshView{ID: id, Missing: priority == deckdb.PriorityMissing}
 
@@ -137,8 +146,15 @@ func (s *Server) enqueue(
 	case errors.Is(err, deckdb.ErrTooSoon):
 		v.State = tooSoonState(req, v.Missing)
 	default:
-		s.log.Error("enqueue a deck", "error", err, "deck", id, "priority", priority)
+		s.log.Error("enqueue a deck", "error", err, "deck", id, "priority", priority,
+			"attempt", attempt)
+
 		v.State = web.RefreshError
+		if attempt < maxRetries {
+			v.State = web.RefreshRetry
+			v.Retry = web.RetryURL(id, since, attempt+1)
+			v.RetryIn = retryWait(attempt)
+		}
 	}
 
 	if v.State == web.RefreshQueued {
@@ -213,4 +229,46 @@ func (s *Server) status(w http.ResponseWriter, r *http.Request) {
 	if v.State != "" {
 		s.send(sse.PatchElementTempl(web.Refresh(v)), "the refresh state")
 	}
+}
+
+// retryWait is the wait in seconds after a try that the database did not
+// take: it doubles from firstRetry up to lastRetry.
+func retryWait(attempt int) int {
+	w := firstRetry
+	for range min(attempt-1, 8) {
+		w *= 2
+	}
+
+	return min(w, lastRetry)
+}
+
+// retryDeck tries a request again that the database did not take. A missing
+// deck that the index has now reloads the page.
+func (s *Server) retryDeck(w http.ResponseWriter, r *http.Request) {
+	id, ok := deckID(r)
+	if !ok {
+		http.NotFound(w, r)
+
+		return
+	}
+
+	sinceUnix, _ := strconv.ParseInt(r.URL.Query().Get("since"), 10, 64)
+	attempt, _ := strconv.Atoi(r.URL.Query().Get("attempt"))
+	attempt = max(attempt, 1)
+
+	sse := datastar.NewSSE(w, r)
+
+	priority, since := deckdb.PriorityMissing, time.Time{}
+	if sinceUnix > 0 {
+		priority, since = deckdb.PriorityRefresh, time.Unix(sinceUnix, 0)
+	}
+
+	if fetched, ok := s.index().Fetched(id); ok && fetched.Unix() > sinceUnix {
+		s.send(sse.ExecuteScript("location.reload()"), "the reload")
+
+		return
+	}
+
+	v := s.enqueue(r.Context(), id, priority, since, attempt)
+	s.send(sse.PatchElementTempl(web.Refresh(v)), "the refresh state")
 }

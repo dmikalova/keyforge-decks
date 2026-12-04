@@ -799,6 +799,7 @@ main {
 .refresh-missing,
 .refresh-failed,
 .refresh-slow,
+.refresh-retry,
 .refresh-error {
   padding: 0.45rem 0.8rem;
   border-radius: var(--radius);

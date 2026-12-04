@@ -150,6 +150,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /set/{set}/house/{house}", s.setHousePage)
 	mux.HandleFunc("GET /d/{id}", s.deckPage)
 	mux.HandleFunc("POST /d/{id}/refresh", s.refreshDeck)
+	mux.HandleFunc("POST /d/{id}/retry", s.retryDeck)
 	mux.HandleFunc("GET /d/{id}/status", s.status)
 	mux.HandleFunc("GET /d/{id}/decklist.jpg", s.decklistImage(web.DecklistJPEG))
 	mux.HandleFunc("GET /d/{id}/decklist.png", s.decklistImage(web.DecklistPNG))

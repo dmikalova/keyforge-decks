@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/a-h/templ"
 	"github.com/dmikalova/keyforge-data/card"
 	"github.com/dmikalova/keyforge-data/deckindex"
 	"github.com/dmikalova/keyforge-data/sets"
@@ -578,7 +579,11 @@ const (
 	RefreshMissing = "missing"
 	// RefreshFailed says that the fetch failed.
 	RefreshFailed = "failed"
-	// RefreshError says that the request did not go through.
+	// RefreshRetry says that the request did not go through yet, and posts
+	// Retry after RetryIn seconds.
+	RefreshRetry = "retry"
+	// RefreshError says that the request did not go through, and that the
+	// retries gave up.
 	RefreshError = "error"
 	// RefreshSlow says that the request takes long, and stops the polling.
 	RefreshSlow = "slow"
@@ -593,6 +598,9 @@ type RefreshView struct {
 	Poll string
 	// Missing is true on the page of a deck that the index does not have.
 	Missing bool
+	// Retry is the URL that a RefreshRetry posts, after RetryIn seconds.
+	Retry   string
+	RetryIn int
 }
 
 // StatusURL returns the URL that the hourglass polls: since is the fetch
@@ -743,4 +751,24 @@ func (v DeckView) HasExtras() bool {
 	}
 
 	return false
+}
+
+// RetryURL returns the URL that posts a request again after a failure: since
+// is the fetch time that the page shows (0 for a missing deck), and attempt
+// is the number of the try.
+func RetryURL(id string, since time.Time, attempt int) string {
+	s := int64(0)
+	if !since.IsZero() {
+		s = since.Unix()
+	}
+
+	return "/d/" + id + "/retry?since=" + strconv.FormatInt(s, 10) +
+		"&attempt=" + strconv.Itoa(attempt)
+}
+
+// retryAttrs are the attributes that post the retry after its wait.
+func (r RefreshView) retryAttrs() templ.Attributes {
+	return templ.Attributes{
+		"data-on-interval__duration." + strconv.Itoa(r.RetryIn) + "s": "@post('" + r.Retry + "')",
+	}
 }

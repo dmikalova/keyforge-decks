@@ -154,6 +154,9 @@ templ Refresh(r RefreshView) {
 		if r.State == RefreshQueued {
 			data-on-interval__duration.3s={ "@get('" + r.Poll + "')" }
 		}
+		if r.State == RefreshRetry {
+			{ r.retryAttrs()... }
+		}
 	>
 		switch r.State {
 			case RefreshIdle:
@@ -175,6 +178,9 @@ templ Refresh(r RefreshView) {
 				<span>The crawler could not fetch this deck. Try again later.</span>
 			case RefreshSlow:
 				<span>The request is still queued. Come back later: the crawler fetches it soon.</span>
+			case RefreshRetry:
+				@hourglass()
+				<span>The request did not go through yet. The page tries again.</span>
 			case RefreshError:
 				<span>The request did not go through. Try again later.</span>
 			case RefreshOff:
