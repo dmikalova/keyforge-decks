@@ -9,6 +9,17 @@
   globalThis.kfdecks = {
     update({ url, title, push }) {
       if (location.pathname + location.search !== url) {
+        // The h1 of a browse page names its query. A new query makes it
+        // the hidden h1 of the search page, with the new title.
+        const head = document.getElementById("browse-head");
+        if (head) {
+          head.querySelector(".intro")?.remove();
+          const h1 = head.querySelector("h1");
+          h1.className = "mk-sr";
+          h1.textContent = title;
+          head.removeAttribute("id");
+          head.removeAttribute("class");
+        }
         if (push) {
           history.pushState(null, "", url);
         } else {

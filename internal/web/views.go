@@ -76,6 +76,7 @@ type ErrorView struct {
 
 // SetView is a set with its icon.
 type SetView struct {
+	Slug string
 	Code string
 	Name string
 	Icon Icon
@@ -165,7 +166,7 @@ func houseIcon(slug, name string) Icon {
 
 // NewSet returns the view of a set.
 func NewSet(s sets.Set) SetView {
-	return SetView{Code: s.Code, Name: s.Name, Icon: SetIcon(s.Slug, s.Name)}
+	return SetView{Slug: s.Slug, Code: s.Code, Name: s.Name, Icon: SetIcon(s.Slug, s.Name)}
 }
 
 // DeckURL returns the path of a deck page.

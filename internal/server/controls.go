@@ -400,10 +400,19 @@ func (s *Server) facet(
 	x := s.index()
 	term := facetTerm(field, v.Value)
 	state, _ := facetState(x, q, field, v.Value)
+	next := toggleFacet(x, q.Source, term)
+
+	// A value that leads to a browse page links to the page, so a crawler
+	// finds the pages from the home page.
+	link, browse := s.browsePath(next)
+	if !browse {
+		link = web.SearchURL(next)
+	}
 
 	return web.Facet{
 		Term:     term,
-		URL:      web.SearchURL(toggleFacet(x, q.Source, term)),
+		URL:      link,
+		Browse:   browse,
 		Label:    v.Label,
 		N:        counts[field+":"+v.Value],
 		Active:   state == stateActive,

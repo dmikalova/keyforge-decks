@@ -50,9 +50,17 @@ screenshots in `tmp/ui`.
   drops all other params (`utm_*`, `fbclid`, `theme`). Do not use the request
   host. A deck page is its own canonical. A search page keeps its noindex. A
   404 page has no canonical. `og:url` has the same value.
-- **The sitemap has `/` and `/syntax` only.** Do not add the deck pages. Do
-  not add a `lastmod`, because the pages have no content date. robots.txt is
-  the mklv-ui policy with the `Sitemap:` line.
+- **The browse pages are the pages for search engines.** `/house/{house}`,
+  `/set/{set}` and `/set/{set}/house/{house}` show the results of their
+  query (`house:brobnar`). Each one has its own title, a visible h1, a count
+  line, and its own canonical, and no noindex. The slugs are the dataset
+  slugs (`staralliance`, `windsofexchange`). Another form of a slug (`WoE`,
+  `Star-Alliance`) moves to the slug with a 301. A slug without decks is a
+  1. A sidebar value or a deck page links to a browse page when one
+  matches its query.
+- **The sitemap has `/`, `/syntax` and the browse pages only.** Do not add
+  the deck pages. Do not add a `lastmod`, because the pages have no content
+  date. robots.txt is the mklv-ui policy with the `Sitemap:` line.
 - **The frame and the themes come from keyforge-ui and mklv-ui.** Do not
   add a header, a footer, a dialog, a theme file or a local copy of a
   shared package here. `web.Site` gets them from `kfui.NewSite`. Change the

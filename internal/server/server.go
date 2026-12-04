@@ -74,6 +74,11 @@ type Server struct {
 	// complete caches the completion data (complete.go).
 	cmu      sync.Mutex
 	complete *completeCache
+	// browsed caches the houses and the sets of the browse pages
+	// (browse.go).
+	bmu          sync.Mutex
+	browsed      *browseList
+	browsedDecks int
 }
 
 // New returns a Server.
@@ -127,6 +132,9 @@ func (s *Server) Handler() http.Handler {
 	// The Help dialog loads the search examples from here.
 	mux.HandleFunc("GET /syntax/content", s.syntaxHelp)
 	mux.HandleFunc("GET "+web.NamesPath, s.cardNames)
+	mux.HandleFunc("GET /house/{house}", s.housePage)
+	mux.HandleFunc("GET /set/{set}", s.setPage)
+	mux.HandleFunc("GET /set/{set}/house/{house}", s.setHousePage)
 	mux.HandleFunc("GET /d/{id}", s.deckPage)
 	mux.HandleFunc("POST /d/{id}/refresh", s.refreshDeck)
 	mux.HandleFunc("GET /d/{id}/status", s.status)
@@ -136,7 +144,7 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("GET /favicon.svg", web.FaviconHandler())
 	mux.Handle("GET /robots.txt", robotsHandler())
 
-	sm := sitemapHandler()
+	sm := s.sitemapHandler()
 	mux.Handle("GET "+sitemap.Path, sm)
 	mux.Handle("GET "+sitemap.PartPattern, sm)
 	mux.Handle("GET /static/", web.StaticHandler())

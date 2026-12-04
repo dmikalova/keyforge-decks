@@ -288,3 +288,38 @@ func (c *checker) statsRight() {
 	)
 	c.expect("the preview stats are after the houses", strings.HasPrefix(got, "0 of "), got)
 }
+
+// browse checks a browse page: the one visible h1, the count line, the
+// deck previews, and the canonical link. A sidebar click runs a new query,
+// and the h1 becomes the hidden h1 of the search page.
+func (c *checker) browse() {
+	c.open("/house/mars")
+
+	got := c.eval(
+		`(() => { const h = document.querySelectorAll('h1'); return h.length + ' ' + h[0].textContent.trim() + ' | ' + document.querySelector('link[rel=canonical]')?.href })()`,
+	)
+	c.expect("a house page has one h1 and its canonical link",
+		got == "1 Mars decks | https://decks.keyforge.cards/house/mars", got)
+	c.expect("a house page has the count line",
+		strings.HasPrefix(c.text(".browse-head .intro"), "The catalog has "),
+		c.text(".browse-head .intro"))
+	c.expect("a house page shows the decks", c.count("#decks .preview") == 12,
+		strconv.Itoa(c.count("#decks .preview")))
+	c.noSideScroll("house page")
+	c.viewShot("browse-house")
+
+	c.open("/set/windsofexchange/house/mars")
+	c.noSideScroll("set house page")
+	c.viewShot("browse-set-house")
+
+	c.open("/house/mars")
+
+	if c.jsClick(`.facet a[data-term="house:brobnar"]`) {
+		c.wait(1200 * time.Millisecond)
+		got = c.eval(
+			`document.querySelectorAll('h1').length + ' ' + document.querySelector('h1').className + ' ' + location.search`,
+		)
+		c.expect("a new query hides the browse h1",
+			strings.HasPrefix(got, "1 mk-sr ?q=") && c.count(".browse-head") == 0, got)
+	}
+}

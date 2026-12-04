@@ -1,0 +1,296 @@
+package server
+
+import (
+	"context"
+	"net/http"
+	"strings"
+
+	"github.com/dmikalova/keyforge-data/deckindex"
+	"github.com/dmikalova/keyforge-data/query"
+	"github.com/dmikalova/keyforge-data/sets"
+
+	"github.com/dmikalova/keyforge-decks/internal/web"
+)
+
+// The browse pages are fixed pages for search engines: /house/{house},
+// /set/{set}, and /set/{set}/house/{house}. Each one shows the results of
+// its query ("house:brobnar") and has its own title, h1 and canonical
+// link. The sitemap lists them.
+
+// browseList is the houses and the sets that have decks, and the houses of
+// each set.
+type browseList struct {
+	houses []browseHouse
+	sets   []browseSet
+}
+
+// browseHouse is a house with its deck count.
+type browseHouse struct {
+	slug, name string
+	n          int
+}
+
+// browseSet is a set with its deck count and its houses.
+type browseSet struct {
+	set    sets.Set
+	n      int
+	houses []browseHouse
+}
+
+// browse returns the browse list. It caches the list by the deck count, as
+// allFacets does: a delta that adds decks counts again. The counts come
+// from the set and house bitmaps of the index, one facet count for each
+// set.
+func (s *Server) browse() *browseList {
+	x := s.index()
+	n := x.Header().Decks
+
+	s.bmu.Lock()
+	defer s.bmu.Unlock()
+
+	if s.browsed != nil && s.browsedDecks == n {
+		return s.browsed
+	}
+
+	all := s.allFacets()
+	b := &browseList{houses: housesOf(all.Houses)}
+
+	for _, c := range all.Sets {
+		st, ok := setOfCode(x, c.Value)
+		if !ok {
+			continue
+		}
+
+		res, err := x.Search(context.Background(), facetTerm(deckindex.FieldSet, st.Code), 0, 0)
+		if err != nil {
+			continue
+		}
+
+		b.sets = append(b.sets, browseSet{set: st, n: c.N, houses: housesOf(res.Houses)})
+	}
+
+	s.browsed, s.browsedDecks = b, n
+
+	return b
+}
+
+func housesOf(counts []deckindex.Count) []browseHouse {
+	out := make([]browseHouse, 0, len(counts))
+
+	for _, c := range counts {
+		if c.Value != "" && c.N > 0 {
+			out = append(out, browseHouse{slug: c.Value, name: c.Label, n: c.N})
+		}
+	}
+
+	return out
+}
+
+func setOfCode(x *deckindex.Index, code string) (sets.Set, bool) {
+	for _, st := range x.Sets() {
+		if st.Code == code {
+			return st, true
+		}
+	}
+
+	return sets.Set{}, false
+}
+
+// findHouse returns the house of a path value: the slug, the name, or any
+// case or punctuation of them ("Star-Alliance").
+func findHouse(hs []browseHouse, v string) (browseHouse, bool) {
+	want := query.Normalize(v)
+
+	for _, h := range hs {
+		if query.Normalize(h.slug) == want || query.Normalize(h.name) == want {
+			return h, true
+		}
+	}
+
+	return browseHouse{}, false
+}
+
+// findSet returns the set of a path value: the slug, the code, the name, or
+// any case or punctuation of them ("WoE", "winds-of-exchange").
+func (b *browseList) findSet(v string) (browseSet, bool) {
+	want := query.Normalize(v)
+
+	for _, st := range b.sets {
+		if query.Normalize(st.set.Slug) == want || query.Normalize(st.set.Code) == want ||
+			query.Normalize(st.set.Name) == want {
+			return st, true
+		}
+	}
+
+	return browseSet{}, false
+}
+
+// browseQuery returns the query of a browse page. A nil set or house
+// leaves that term out.
+func browseQuery(x *deckindex.Index, st *browseSet, h *browseHouse) string {
+	var terms []string
+
+	if st != nil {
+		terms = append(terms, facetTerm(deckindex.FieldSet, st.set.Code))
+	}
+
+	if h != nil {
+		terms = append(terms, facetTerm(deckindex.FieldHouse, h.slug))
+	}
+
+	return canonical(x, strings.Join(terms, " "))
+}
+
+// browsePath returns the browse page of a query that is only one set term,
+// one house term, or both: "set:woe house:brobnar" gives
+// /set/windsofexchange/house/brobnar. The empty query gives the home page.
+// A sidebar link to such a query links to the page.
+func (s *Server) browsePath(src string) (string, bool) {
+	x := s.index()
+
+	q, err := x.Parse(src)
+	if err != nil || len(q.Directives) > 0 {
+		return "", false
+	}
+
+	var setV, houseV string
+
+	for _, n := range topNodes(q) {
+		t, ok := n.(*query.Term)
+		if !ok || t.Op != query.OpHas || t.Key != "" {
+			return "", false
+		}
+
+		switch {
+		case t.Field == deckindex.FieldSet && setV == "":
+			setV = t.Value.Text
+		case t.Field == deckindex.FieldHouse && houseV == "":
+			houseV = t.Value.Text
+		default:
+			return "", false
+		}
+	}
+
+	if setV == "" && houseV == "" {
+		return "/", true
+	}
+
+	b := s.browse()
+	hs := b.houses
+
+	var st browseSet
+
+	if setV != "" {
+		var ok bool
+		if st, ok = b.findSet(setV); !ok {
+			return "", false
+		}
+
+		hs = st.houses
+	}
+
+	if houseV == "" {
+		return web.SetURL(st.set.Slug), true
+	}
+
+	h, ok := findHouse(hs, houseV)
+	if !ok {
+		return "", false
+	}
+
+	if setV == "" {
+		return web.HouseURL(h.slug), true
+	}
+
+	return web.SetHouseURL(st.set.Slug, h.slug), true
+}
+
+func (s *Server) housePage(w http.ResponseWriter, r *http.Request) {
+	h, ok := findHouse(s.browse().houses, r.PathValue("house"))
+	if !ok {
+		s.notFound(w, r)
+
+		return
+	}
+
+	s.browsePage(w, r, nil, &h)
+}
+
+func (s *Server) setPage(w http.ResponseWriter, r *http.Request) {
+	st, ok := s.browse().findSet(r.PathValue("set"))
+	if !ok {
+		s.notFound(w, r)
+
+		return
+	}
+
+	s.browsePage(w, r, &st, nil)
+}
+
+func (s *Server) setHousePage(w http.ResponseWriter, r *http.Request) {
+	st, ok := s.browse().findSet(r.PathValue("set"))
+	if !ok {
+		s.notFound(w, r)
+
+		return
+	}
+
+	h, ok := findHouse(st.houses, r.PathValue("house"))
+	if !ok {
+		s.notFound(w, r)
+
+		return
+	}
+
+	s.browsePage(w, r, &st, &h)
+}
+
+// browsePage serves a browse page. A path in another form (a set code, a
+// capital letter) moves to the canonical path with a 301.
+func (s *Server) browsePage(w http.ResponseWriter, r *http.Request, st *browseSet, h *browseHouse) {
+	v := web.BrowseView{Chrome: s.chrome()}
+
+	switch {
+	case st != nil && h != nil:
+		v.Path = web.SetHouseURL(st.set.Slug, h.slug)
+		v.Set, v.SetCode, v.House, v.Total = st.set.Name, st.set.Code, h.name, h.n
+	case st != nil:
+		v.Path = web.SetURL(st.set.Slug)
+		v.Set, v.SetCode, v.Total = st.set.Name, st.set.Code, st.n
+	default:
+		v.Path = web.HouseURL(h.slug)
+		v.House, v.Total = h.name, h.n
+	}
+
+	if r.URL.Path != v.Path {
+		target := v.Path
+		if r.URL.RawQuery != "" {
+			target += "?" + r.URL.RawQuery
+		}
+
+		http.Redirect(w, r, target, http.StatusMovedPermanently)
+
+		return
+	}
+
+	if st != nil {
+		v.SetPath = web.SetURL(st.set.Slug)
+	}
+
+	q := browseQuery(s.index(), st, h)
+	res, err := s.search(r.Context(), q, 0, web.BatchSize)
+
+	v.Query = q
+	v.Results = s.results(q, res, err)
+
+	if err == nil {
+		v.Total = res.Total
+	}
+
+	s.render(w, r, http.StatusOK, web.BrowsePage(v))
+}
+
+// notFound serves the 404 page in the page shell.
+func (s *Server) notFound(w http.ResponseWriter, r *http.Request) {
+	web.NotFoundHandler(s.feedback.Enabled()).ServeHTTP(w, r)
+}

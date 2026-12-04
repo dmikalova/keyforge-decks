@@ -8,18 +8,18 @@ templ DeckPage(v DeckView) {
 			<section class="deck-head">
 				<h1>{ v.Name }</h1>
 				<p class="deck-meta">
-					<span class="deck-set">
+					<a class="deck-set" href={ templ.SafeURL(SetURL(v.Set.Slug)) }>
 						@icon(v.Set.Icon)
 						{ v.Set.Name }
-					</span>
+					</a>
 					for _, h := range v.Houses {
 						if !h.Extra {
-							<span class="deck-house">
+							<a class="deck-house" href={ templ.SafeURL(HouseURL(h.Slug)) }>
 								if h.Icon.URL != "" {
 									@icon(h.Icon)
 								}
 								{ h.Name }
-							</span>
+							</a>
 						}
 					}
 				</p>

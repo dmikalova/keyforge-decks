@@ -742,10 +742,45 @@ main {
   color: var(--muted);
 }
 
-.deck-meta span {
+.deck-meta span,
+.deck-meta a {
   display: inline-flex;
   align-items: center;
   gap: 0.3rem;
+}
+
+/* The set and the houses link to their browse pages. */
+.deck-meta a {
+  min-height: 24px;
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, currentColor 40%, transparent);
+  text-underline-offset: 0.2em;
+}
+
+.deck-meta a:hover {
+  color: var(--primary);
+  text-decoration-color: currentColor;
+}
+
+/* Browse pages: the h1 and the count line above the results. */
+.browse-head {
+  margin: 0.25rem 0 1rem;
+}
+
+.browse-head h1 {
+  font-size: 1.6rem;
+  line-height: 1.2;
+}
+
+.browse-head .intro {
+  color: var(--muted);
+  margin-top: 0.3rem;
+}
+
+.browse-head .intro a {
+  display: inline-block;
+  min-height: 24px;
 }
 
 .deck-links {

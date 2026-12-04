@@ -1,6 +1,7 @@
 package server
 
 import (
+	"context"
 	"net/http"
 
 	"github.com/dmikalova/mklv-ui/robots"
@@ -18,12 +19,39 @@ func robotsHandler() http.Handler {
 	return robots.Handler(robots.Sitemap(sitemapURL))
 }
 
-// sitemapHandler serves the sitemap. It holds the home page and the search
-// examples only. The deck pages are not in it. The pages have no date of
-// content, so the sitemap has no lastmod.
-func sitemapHandler() http.Handler {
-	return sitemap.Handler(sitemap.Static(
-		sitemap.URL{Loc: web.Canonical("/", nil)},
-		sitemap.URL{Loc: web.Canonical("/syntax", nil)},
-	))
+// sitemapHandler serves the sitemap: the home page, the search examples,
+// and the browse pages. The deck pages are not in it. The pages have no
+// date of content, so the sitemap has no lastmod.
+func (s *Server) sitemapHandler() http.Handler {
+	return sitemap.Handler(func(context.Context) ([]sitemap.URL, error) {
+		return s.sitemapURLs(), nil
+	})
+}
+
+// sitemapURLs lists the pages of the sitemap: the home page, the search
+// examples, each house, each set, and each house of each set.
+func (s *Server) sitemapURLs() []sitemap.URL {
+	b := s.browse()
+	urls := []sitemap.URL{
+		{Loc: web.Canonical("/", nil)},
+		{Loc: web.Canonical("/syntax", nil)},
+	}
+
+	for _, h := range b.houses {
+		urls = append(urls, sitemap.URL{Loc: web.Canonical(web.HouseURL(h.slug), nil)})
+	}
+
+	for _, st := range b.sets {
+		urls = append(urls, sitemap.URL{Loc: web.Canonical(web.SetURL(st.set.Slug), nil)})
+	}
+
+	for _, st := range b.sets {
+		for _, h := range st.houses {
+			urls = append(urls, sitemap.URL{
+				Loc: web.Canonical(web.SetHouseURL(st.set.Slug, h.slug), nil),
+			})
+		}
+	}
+
+	return urls
 }

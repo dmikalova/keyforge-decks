@@ -116,9 +116,10 @@ func run(base, out string, w width) bool {
 	c.modes()
 	c.notFound()
 	c.seo()
+	c.browse()
 	c.statsRight()
 
-	for _, p := range []string{"/", "/syntax"} {
+	for _, p := range []string{"/", "/syntax", "/house/mars", "/set/windsofexchange/house/mars"} {
 		c.tapTargets(p)
 	}
 

@@ -126,9 +126,46 @@ func TestSitemap(t *testing.T) {
 		}
 	}
 
+	// The home page and the search examples come first, then the browse
+	// pages: each house, each set, and each house of each set.
 	want := []string{"https://decks.keyforge.cards/", "https://decks.keyforge.cards/syntax"}
-	if !slices.Equal(locs, want) {
-		t.Errorf("urls %q, want %q", locs, want)
+	if len(locs) < len(want) || !slices.Equal(locs[:len(want)], want) {
+		t.Errorf("urls %q, want %q first", locs, want)
+	}
+
+	for _, w := range []string{
+		"https://decks.keyforge.cards/house/mars",
+		"https://decks.keyforge.cards/house/staralliance",
+		"https://decks.keyforge.cards/set/windsofexchange",
+		"https://decks.keyforge.cards/set/darktidings",
+		"https://decks.keyforge.cards/set/windsofexchange/house/mars",
+	} {
+		if !slices.Contains(locs, w) {
+			t.Errorf("no %s in the sitemap", w)
+		}
+	}
+
+	browse := regexp.MustCompile(
+		`^https://decks\.keyforge\.cards/(house/[a-z0-9]+|set/[a-z0-9]+(/house/[a-z0-9]+)?)$`,
+	)
+
+	for _, l := range locs[len(want):] {
+		if !browse.MatchString(l) {
+			t.Errorf("%s is not a browse page", l)
+		}
+
+		// Each page of the sitemap is a page for an index.
+		path := strings.TrimPrefix(l, "https://decks.keyforge.cards")
+		if w := e.get(path); w.Code != http.StatusOK ||
+			strings.Contains(w.Header().Get("X-Robots-Tag"), "noindex") {
+			t.Errorf("%s: %d %q", path, w.Code, w.Header().Get("X-Robots-Tag"))
+		}
+	}
+
+	// No set has decks of the house Geistoid in the fixture, so the
+	// sitemap does not list an empty page.
+	if slices.ContainsFunc(locs, func(l string) bool { return strings.HasSuffix(l, "/geistoid") }) {
+		t.Errorf("the sitemap lists a house without decks: %q", locs)
 	}
 
 	if w := e.get("/sitemaps/1.xml"); w.Code != http.StatusNotFound {

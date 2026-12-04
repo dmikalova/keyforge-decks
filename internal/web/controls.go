@@ -27,9 +27,12 @@ type Controls struct {
 type Facet struct {
 	Term string
 	// URL is the search page with the term toggled, for a page without
-	// JavaScript.
-	URL   string
-	Label string
+	// JavaScript. A query with a browse page links to the page.
+	URL string
+	// Browse is true when URL is a browse page, which search engines may
+	// follow.
+	Browse bool
+	Label  string
 	// N is the number of matching decks with the value, or -1 for no count.
 	N        int
 	Active   bool
