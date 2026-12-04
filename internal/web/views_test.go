@@ -97,6 +97,7 @@ func TestBonus(t *testing.T) {
 	cases := map[string]string{
 		"amber":   "aember",
 		"draw":    "draw",
+		"power":   "power",
 		"brobnar": "house",
 		"weird":   "other",
 	}
@@ -108,6 +109,11 @@ func TestBonus(t *testing.T) {
 
 	if b := NewBonus("brobnar", name); b.Label != "BROBNAR" || b.Icon.URL == "" {
 		t.Errorf("house bonus = %+v", b)
+	}
+
+	// The +1 power icon of Draconian Measures has its own bonus icon.
+	if b := NewBonus("power", name); b.Icon.URL != iconBase+"bonus/power.svg" {
+		t.Errorf("power bonus = %+v", b)
 	}
 }
 

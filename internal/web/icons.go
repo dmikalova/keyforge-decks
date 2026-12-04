@@ -95,13 +95,15 @@ type Bonus struct {
 	Icon  Icon
 }
 
-// bonusLabels name the bonus icon kinds that have a published stat icon.
+// bonusLabels name the bonus icon kinds that have a published bonus icon.
+// "power" is the +1 power icon of Draconian Measures.
 var bonusLabels = map[string]string{
 	"aember":  "Æmber",
 	"capture": "Capture",
 	"damage":  "Damage",
 	"draw":    "Draw",
 	"discard": "Discard",
+	"power":   "+1 Power",
 }
 
 // NewBonus returns the bonus icon of a kind. Master Vault names the æmber
@@ -116,7 +118,7 @@ func NewBonus(kind string, houseName func(string) string) Bonus {
 	if label, ok := bonusLabels[k]; ok {
 		return Bonus{
 			Kind: k, Label: label,
-			Icon: Icon{URL: iconBase + "stat/" + k + ".svg", Label: label},
+			Icon: Icon{URL: iconBase + "bonus/" + k + ".svg", Label: label},
 		}
 	}
 
