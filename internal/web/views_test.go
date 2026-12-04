@@ -117,6 +117,22 @@ func TestBonus(t *testing.T) {
 	}
 }
 
+// TestBonusIconsOrder checks that a copy shows its house icons first, then
+// the other icons in the Master Vault order.
+func TestBonusIconsOrder(t *testing.T) {
+	got := BonusIcons([]string{"power", "capture", "dis", "power", "amber"}, strings.ToUpper)
+
+	var kinds []string
+	for _, b := range got {
+		kinds = append(kinds, b.Kind)
+	}
+
+	want := []string{"house", "power", "capture", "power", "aember"}
+	if !slices.Equal(kinds, want) {
+		t.Errorf("BonusIcons = %v, want %v", kinds, want)
+	}
+}
+
 func TestIcons(t *testing.T) {
 	if RarityIcon("Token Creature").URL != iconBase+"type/tokencreature.svg" ||
 		RarityIcon("x").URL != "" {

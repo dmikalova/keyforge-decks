@@ -457,9 +457,7 @@ func NewCardRow(cp deckindex.Copy, houseName func(string) string) CardRow {
 
 	row.bonus = cp.Bonus
 
-	for _, b := range cp.Bonus {
-		row.Bonus = append(row.Bonus, NewBonus(b, houseName))
-	}
+	row.Bonus = BonusIcons(cp.Bonus, houseName)
 
 	return row
 }

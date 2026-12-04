@@ -1,6 +1,8 @@
 package web
 
 import (
+	"cmp"
+	"slices"
 	"strings"
 
 	"github.com/a-h/templ"
@@ -130,4 +132,28 @@ func NewBonus(kind string, houseName func(string) string) Bonus {
 	}
 
 	return Bonus{Kind: "other", Label: kind}
+}
+
+// BonusIcons returns the bonus icons of a copy in the order that the card
+// shows them: the house icons first, then the other icons in the Master
+// Vault order.
+func BonusIcons(kinds []string, houseName func(string) string) []Bonus {
+	out := make([]Bonus, 0, len(kinds))
+	for _, k := range kinds {
+		out = append(out, NewBonus(k, houseName))
+	}
+
+	slices.SortStableFunc(out, func(a, b Bonus) int {
+		return cmp.Compare(boolRank(a.Kind != "house"), boolRank(b.Kind != "house"))
+	})
+
+	return out
+}
+
+func boolRank(b bool) int {
+	if b {
+		return 1
+	}
+
+	return 0
 }
