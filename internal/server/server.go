@@ -154,6 +154,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /results", s.live)
 	mux.HandleFunc("GET /batch", s.batch)
 	mux.HandleFunc("GET /syntax", s.syntaxPage)
+	mux.HandleFunc("GET "+web.LabEnhancePath, s.labEnhance)
 	// The Help dialog loads the search examples from here.
 	mux.HandleFunc("GET /syntax/content", s.syntaxHelp)
 	mux.HandleFunc("GET "+web.NamesPath, s.cardNames)
@@ -199,8 +200,9 @@ func (s *Server) Handler() http.Handler {
 }
 
 // noIndex is the path prefixes that search engines skip, with a query too:
-// the live results, the batches, the help text, and the admin routes.
-var noIndex = []string{"/results", "/batch", "/syntax/content", "/admin/", "/api/"}
+// the live results, the batches, the help text, the admin routes and the lab
+// pages.
+var noIndex = []string{"/results", "/batch", "/syntax/content", "/admin/", "/api/", "/lab/"}
 
 // Feedback returns the feedback form handler, which posts to the Discord
 // webhook. An empty webhook turns the form off.
@@ -282,4 +284,9 @@ func (s *Server) render(w http.ResponseWriter, r *http.Request, status int, c te
 	if err := c.Render(r.Context(), w); err != nil {
 		s.log.Error("render a page", "error", err, "path", r.URL.Path)
 	}
+}
+
+// labEnhance serves the lab page of the enhanced card composer.
+func (s *Server) labEnhance(w http.ResponseWriter, r *http.Request) {
+	s.render(w, r, http.StatusOK, web.LabEnhancePage(s.chrome()))
 }

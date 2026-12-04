@@ -182,7 +182,30 @@ func TestRobots(t *testing.T) {
 		"User-agent: GPTBot",
 		"Content-Signal: search=yes, ai-train=no, ai-input=no",
 		"Disallow: /*?",
+		"Disallow: /lab/",
 	)
+}
+
+// TestLabEnhancePage checks the enhanced card lab: it serves, with a noindex
+// in the head and the robots tag, and the sitemap leaves it out.
+func TestLabEnhancePage(t *testing.T) {
+	e := newEnv(t, Options{})
+
+	w := e.get("/lab/enhance")
+	if w.Code != http.StatusOK {
+		t.Fatalf("status %d", w.Code)
+	}
+
+	expectContains(t, "lab page", w.Body.String(),
+		`<meta name="robots" content="noindex`, "js/enhance.js", "js/enhance-lab.js")
+
+	if got := w.Header().Get("X-Robots-Tag"); !strings.Contains(got, "noindex") {
+		t.Errorf("X-Robots-Tag %q", got)
+	}
+
+	if bytes.Contains(e.get("/sitemap.xml").Body.Bytes(), []byte("/lab/")) {
+		t.Error("the sitemap lists the lab page")
+	}
 }
 
 // TestDeckPageMeta checks the head of a deck page: a title and a

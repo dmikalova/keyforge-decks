@@ -110,3 +110,6 @@ func deckMeta(v DeckView) Meta {
 		OG:          DecklistOG(v.ID, v.Name, v.DecklistVersion),
 	}
 }
+
+// LabEnhancePath is the path of the lab page of the enhanced card composer.
+const LabEnhancePath = "/lab/enhance"

@@ -1,0 +1,40 @@
+package web
+
+// LabEnhancePage is the lab page of the enhanced card composer. It is not
+// for visitors: it has a noindex, robots.txt disallows /lab/, and the
+// sitemap leaves it out. enhance-lab.js fills it in the browser.
+templ LabEnhancePage(c Chrome) {
+	@page(Meta{Title: "Enhanced card lab · " + siteTitle, Description: "The lab page of the enhanced card composer.", Canonical: Canonical(LabEnhancePath, nil), NoIndex: true}, c, "", false) {
+		<main class="enh-lab">
+			<h1>Enhanced card lab</h1>
+			<p>
+				The browser draws each image: the Master Vault card image, a generated
+				enhancement plate, our bonus icons and the Master Vault house badges. The sizes
+				and the plate colors are measured on the card scans. Each image is a PNG with a
+				Download link.
+			</p>
+			<p id="enh-status" role="status">Loading the layout…</p>
+			<h2>Generated parts</h2>
+			<p>Each part at card size, zoomed 6 times with no smoothing, then at 4 times the card size.</p>
+			<section id="enh-sprites"></section>
+			<h2>Combinations</h2>
+			<section id="enh-cases"></section>
+			<h2>House circles of the card backs</h2>
+			<p>The house circles cut from the scanned card backs.</p>
+			<section id="enh-backs"></section>
+			<h2>Generated and scanned</h2>
+			<p>
+				Each scanned enhanced card, generated. The scans are not on this site. To compare,
+				choose the folder of the scan strips (keyforge-data tmp/scans/sprites/strips).
+				The page then shows the scan, the generated column and their difference.
+			</p>
+			<label class="enh-load">
+				Scan strips
+				<input id="enh-strips" type="file" accept="image/webp" multiple/>
+			</label>
+			<section id="enh-compare"></section>
+		</main>
+		<script src={ Asset("js/enhance.js") } defer></script>
+		<script src={ Asset("js/enhance-lab.js") } defer></script>
+	}
+}

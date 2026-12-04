@@ -973,3 +973,48 @@ main {
   display: inline-flex;
   align-items: center;
 }
+
+/* The lab page of the enhanced card composer. */
+.enh-lab {
+  padding: 1rem;
+  max-width: 100%;
+}
+.enh-lab h3 {
+  margin: 1.5rem 0 0.5rem;
+}
+.enh-grid,
+.enh-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  align-items: flex-start;
+}
+.enh-tile,
+.enh-fig {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+.enh-tile figcaption,
+.enh-fig figcaption {
+  font-size: 0.8rem;
+}
+.enh-fig img {
+  max-width: 300px;
+  height: auto;
+}
+.enh-title {
+  font-size: 0.8rem;
+  max-width: 300px;
+  margin: 0;
+}
+.enh-pixel {
+  image-rendering: pixelated;
+}
+.enh-sprite {
+  image-rendering: pixelated;
+}
+.enh-error {
+  color: var(--danger, #c00);
+}
