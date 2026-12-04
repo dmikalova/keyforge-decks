@@ -10,6 +10,7 @@ import (
 	kfui "github.com/dmikalova/keyforge-ui"
 	"github.com/dmikalova/mklv-ui/assets"
 	"github.com/dmikalova/mklv-ui/complete"
+	"github.com/dmikalova/mklv-ui/facets"
 	"github.com/dmikalova/mklv-ui/layout"
 )
 
@@ -47,6 +48,9 @@ var Site = func() *layout.Site {
 			},
 			kfui.CreditDatastar,
 		},
+		Storage: []layout.Entry{
+			{Name: facetStore, Purpose: "the order of the values in each list of the sidebar"},
+		},
 		Server: []string{
 			"A refresh or a deck that is not indexed yet puts the deck ID in the crawl queue.",
 		},
@@ -58,10 +62,11 @@ var Site = func() *layout.Site {
 			Page:  "/syntax",
 		},
 		Search: true,
-		Styles: []string{complete.CSS, assets.PeekCSS, "css/app.css"},
+		Styles: []string{complete.CSS, assets.PeekCSS, facets.CSS, "css/app.css"},
 		Scripts: []string{
 			complete.JS,
 			assets.Peek,
+			facets.JS,
 			"js/decks.js",
 		},
 		Datastar: true,

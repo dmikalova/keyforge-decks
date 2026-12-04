@@ -184,15 +184,15 @@ func TestBrowseLinks(t *testing.T) {
 	e := newEnv(t, Options{})
 
 	expectContains(t, "home", e.get("/").Body.String(),
-		`href="/house/mars" class=`,
-		`href="/set/windsofexchange" class=`,
+		`href="/house/mars" role="button"`,
+		`href="/set/windsofexchange" role="button"`,
 	)
 
 	house := e.get("/house/mars").Body.String()
 	expectContains(t, "house page", house,
-		`href="/set/windsofexchange/house/mars" class=`,
+		`href="/set/windsofexchange/house/mars" role="button"`,
 		// Removing the house leads to the home page.
-		`href="/" class=`,
+		`href="/" role="button"`,
 		`href="/?q=house%3Amars+house%3Abrobnar" rel="nofollow"`,
 	)
 

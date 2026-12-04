@@ -115,7 +115,7 @@ func NewOrders(current string) []SortOption {
 // The Datastar expressions of the sidebar controls. decks.js builds the
 // URLs from the control's values.
 const (
-	facetAction = "@get(kfdecks.facetURL(el, evt))"
+	facetAction = "@get('/results?op=toggle&term=' + encodeURIComponent(mkfacets.term(el, evt)))"
 	nameAction  = "@get('/results?op=name&value=' + encodeURIComponent(el.value))"
 	rangeAction = "@get(kfdecks.rangeURL(el))"
 	cardAction  = "@get(kfdecks.cardURL(el))"

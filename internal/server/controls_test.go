@@ -104,7 +104,7 @@ func TestControls(t *testing.T) {
 
 	expectContains(t, "controls", body,
 		`id="c-name" type="search" value="ooze"`,
-		`class="excluded zero"`, `data-term="set:DT"`,
+		`class="excluded"`, `data-term="set:DT"`,
 		`card(&#34;bumpsy&#34;)&gt;=2`,
 		`data-field="power"`, `value="50"`, `value="70"`,
 		`<option value="name" selected>`, `<option value="asc" selected>`,

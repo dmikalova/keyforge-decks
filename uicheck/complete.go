@@ -84,7 +84,14 @@ func (c *checker) complete() {
 	}
 
 	// The card box of the sidebar completes card names.
+	// The card box is in a fold that a click on its heading opens.
 	c.open("/")
+	c.must(
+		chromedp.Run(
+			c.ctx,
+			chromedp.Click(`[data-facet="Contains cards"] > summary`, chromedp.ByQuery),
+		),
+	)
 	c.must(chromedp.Run(c.ctx, chromedp.Focus("#c-card"), chromedp.SendKeys("#c-card", "lib")))
 	c.wait(800 * time.Millisecond)
 	c.expect("card box names", c.count("#c-card-ac [role=option]") > 0, c.text("#c-card-ac"))

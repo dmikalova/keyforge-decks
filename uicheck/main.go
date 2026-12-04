@@ -234,8 +234,8 @@ func (c *checker) search() {
 	c.expect("preview cards", c.count("#decks .preview .card-row") >= 12*36,
 		strconv.Itoa(c.count("#decks .preview .card-row")))
 	c.expect("no banner", c.count(".banner") == 0, strconv.Itoa(c.count(".banner")))
-	c.expect("sidebar sets and houses", c.count(".facet a[data-term]") > 10,
-		strconv.Itoa(c.count(".facet a[data-term]")))
+	c.expect("sidebar sets and houses", c.count(".mk-facet a[data-term]") > 10,
+		strconv.Itoa(c.count(".mk-facet a[data-term]")))
 	c.noSideScroll("search page")
 	c.shot("search")
 
@@ -267,29 +267,24 @@ func (c *checker) search() {
 // and the sort. Each one must write the query.
 func (c *checker) sidebar() {
 	if c.w.mobile {
-		c.expect(
-			"sidebar hidden on a phone",
-			c.eval(`getComputedStyle(document.getElementById('controls')).display`) == "none",
-			c.eval(`getComputedStyle(document.getElementById('controls')).display`),
+		// On a phone the sets, the houses and the flags sit in a strip of two
+		// columns above the results, as in the card gallery.
+		cols := c.eval(
+			`String(document.querySelector('#controls .mk-facets-strip')?.getBoundingClientRect().height || 0)`,
 		)
-		c.jsClick("#filters-toggle")
-		c.wait(300 * time.Millisecond)
-		c.expect(
-			"filters button opens the sidebar",
-			c.eval(`getComputedStyle(document.getElementById('controls')).display`) != "none",
-			c.eval(`getComputedStyle(document.getElementById('controls')).display`),
-		)
+		n, _ := strconv.Atoi(strings.Split(cols, ".")[0])
+		c.expect("phone sidebar strip shows and stays short", n > 0 && n <= 300, cols+"px")
 	}
 
 	q := func() string { return c.eval(`new URLSearchParams(location.search).get('q') ?? ''`) }
 
-	if c.jsClick(`.facet a[data-term="house:brobnar"]`) {
+	if c.jsClick(`.mk-facet a[data-term="house:brobnar"]`) {
 		c.wait(1200 * time.Millisecond)
 		c.expect("house checkbox adds a term", strings.Contains(q(), "house:brobnar"), q())
 	}
 
 	c.eval(
-		`(() => { document.querySelector('.facet a[data-term="set:DT"]').dispatchEvent(new MouseEvent('click', {bubbles: true, cancelable: true, altKey: true})); return '' })()`,
+		`(() => { document.querySelector('.mk-facet a[data-term="set:DT"]').dispatchEvent(new MouseEvent('click', {bubbles: true, cancelable: true, altKey: true})); return '' })()`,
 	)
 	c.wait(1200 * time.Millisecond)
 	c.expect("alt-click excludes a set", strings.Contains(q(), "-set:dt"), q())

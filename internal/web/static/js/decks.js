@@ -28,14 +28,6 @@
       }
       document.title = title;
     },
-    // facetURL returns the live search URL of a sidebar value: its term,
-    // negated for an Alt-click or a long press, as in the card gallery.
-    facetURL(el, evt) {
-      const exclude = evt.altKey || pressed === el;
-      pressed = null;
-      const term = (exclude ? "-" : "") + el.dataset.term;
-      return "/results?" + new URLSearchParams({ op: "toggle", term });
-    },
     // rangeURL returns the live search URL of a number range row.
     rangeURL(el) {
       const row = el.closest(".range");
@@ -69,38 +61,6 @@
     },
   };
 
-  // A long press on a sidebar value excludes it: its click then sends the
-  // negated term. A long press opens no context menu there.
-  let pressed = null;
-  let pressTimer = 0;
-  const pressable = ".facet a[data-term]";
-  document.addEventListener("pointerdown", (e) => {
-    const b = e.target.closest?.(pressable);
-    clearTimeout(pressTimer);
-    pressed = null;
-    if (!b || e.pointerType === "mouse") return;
-    pressTimer = setTimeout(() => {
-      pressed = b;
-    }, 500);
-  });
-  for (const t of ["pointerup", "pointercancel"]) {
-    document.addEventListener(t, () => clearTimeout(pressTimer));
-  }
-  document.addEventListener("contextmenu", (e) => {
-    if (e.target.closest?.(pressable)) e.preventDefault();
-  });
-
-  // A sidebar value is a link with the button role, so it works without
-  // JavaScript. Space presses it, as it presses a button. Enter follows it,
-  // as it follows a link and presses a button.
-  document.addEventListener("keydown", (e) => {
-    if (e.key !== " " || e.metaKey || e.ctrlKey || e.altKey) return;
-    const b = e.target.closest?.('a[role="button"]');
-    if (!b) return;
-    e.preventDefault();
-    b.click();
-  });
-
   // The search bar shows the long hint when it has room for it, and the
   // short one of the page on a phone.
   const bar = document.getElementById("q");
@@ -125,15 +85,6 @@
     if (!box) return;
     e.preventDefault();
     box.querySelector("button")?.click();
-  });
-
-  // The filters button shows the sidebar on a phone. The class is on the
-  // body, so a new result keeps it.
-  document.addEventListener("click", (e) => {
-    const b = e.target.closest?.("#filters-toggle");
-    if (!b) return;
-    const open = document.body.classList.toggle("filters-open");
-    b.setAttribute("aria-expanded", String(open));
   });
 
   // A back or forward step loads the page of that query.

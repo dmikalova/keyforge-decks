@@ -314,7 +314,7 @@ func (c *checker) browse() {
 
 	c.open("/house/mars")
 
-	if c.jsClick(`.facet a[data-term="house:brobnar"]`) {
+	if c.jsClick(`.mk-facet a[data-term="house:brobnar"]`) {
 		c.wait(1200 * time.Millisecond)
 		got = c.eval(
 			`document.querySelectorAll('h1').length + ' ' + document.querySelector('h1').className + ' ' + location.search`,

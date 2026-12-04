@@ -1,0 +1,63 @@
+package web
+
+// nameControl is the deck name box of the sidebar.
+templ nameControl(c Controls) {
+	<input id="c-name" type="search" value={ c.Name } placeholder="ooze" aria-label="Deck name" autocomplete="off" disabled?={ c.Disabled } data-on:change={ nameAction }/>
+}
+
+// sortControl is the sort key and the order of the sidebar.
+templ sortControl(c Controls) {
+	<div class="sort-row">
+		<select aria-label="Sort" disabled?={ c.Disabled } data-on:change={ sortAction }>
+			for _, g := range c.Sorts {
+				<optgroup label={ g.Label }>
+					for _, s := range g.Options {
+						<option value={ s.Key } selected?={ s.Selected }>{ s.Label }</option>
+					}
+				</optgroup>
+			}
+		</select>
+		<select aria-label="Order" disabled?={ c.Disabled } data-on:change={ orderAction }>
+			for _, s := range c.Orders {
+				<option value={ s.Key } selected?={ s.Selected }>{ s.Label }</option>
+			}
+		</select>
+	</div>
+}
+
+// cardControl adds a card subquery, and lists the ones of the query.
+templ cardControl(c Controls) {
+	<div class="card-picker">
+		<input id="c-card" type="text" placeholder="Card name" aria-label="Card name" disabled?={ c.Disabled } data-card-name { cardBox(c.Complete).Attrs()... }/>
+		@cardBox(c.Complete).List()
+		<input type="number" min="1" max="6" value="1" aria-label="Copies at least" title="Copies at least" disabled?={ c.Disabled } data-card-copies/>
+		<button type="button" disabled?={ c.Disabled } data-on:click={ cardAction }>Add</button>
+	</div>
+	if len(c.Cards) > 0 {
+		<ul class="terms">
+			for _, t := range c.Cards {
+				<li>
+					<code>{ t }</code>
+					<button type="button" class="drop" aria-label={ "Remove " + t } title="Remove" data-on:click={ dropAction(t) }>
+						@closeIcon()
+					</button>
+				</li>
+			}
+		</ul>
+	}
+}
+
+// rangeControl is the table of the number ranges.
+templ rangeControl(c Controls) {
+	<table class="ranges">
+		<tbody>
+			for _, r := range c.Ranges {
+				<tr class="range" data-field={ r.Field } data-key={ r.Key }>
+					<th scope="row">{ r.Label }</th>
+					<td><input type="number" min="0" inputmode="numeric" value={ r.Min } placeholder="min" aria-label={ r.Label + " at least" } disabled?={ c.Disabled } data-min data-on:change={ rangeAction }/></td>
+					<td><input type="number" min="0" inputmode="numeric" value={ r.Max } placeholder="max" aria-label={ r.Label + " at most" } disabled?={ c.Disabled } data-max data-on:change={ rangeAction }/></td>
+				</tr>
+			}
+		</tbody>
+	</table>
+}

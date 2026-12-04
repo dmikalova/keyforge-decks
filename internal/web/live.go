@@ -40,11 +40,3 @@ func action(op string, params ...string) string {
 
 // sortAction is the Datastar expression of the sort select.
 const sortAction = "@get('/results?op=sort&key=' + evt.target.value)"
-
-func boolString(b bool) string {
-	if b {
-		return "true"
-	}
-
-	return "false"
-}

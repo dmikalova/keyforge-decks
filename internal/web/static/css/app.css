@@ -56,7 +56,7 @@ textarea {
 
 /* The buttons of the site. The buttons of the mklv-ui frame (mk-*) keep
    their own style. :where keeps the weight of a plain button selector, so
-   a class rule, such as .filters-toggle, still wins. */
+   a class rule, such as .drop, still wins. */
 button:where(:not([class*="mk-"])),
 a.button {
   cursor: pointer;
@@ -182,33 +182,6 @@ main {
   align-items: start;
 }
 
-.filters-toggle {
-  display: none;
-}
-
-.controls {
-  display: flex;
-  flex-direction: column;
-  gap: 0.9rem;
-  font-size: 0.9rem;
-}
-
-.controls.disabled .control {
-  opacity: 0.5;
-}
-
-.controls .hint {
-  color: var(--error);
-}
-
-.control h2 {
-  font-size: 0.8rem;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: var(--muted);
-  margin-bottom: 0.3rem;
-}
-
 .controls input,
 .controls select {
   background: var(--surface-container-highest);
@@ -218,10 +191,6 @@ main {
   min-width: 0;
 }
 
-.controls > .control > input {
-  width: 100%;
-}
-
 .sort-row {
   display: flex;
   gap: 0.35rem;
@@ -229,97 +198,6 @@ main {
 
 .sort-row select {
   flex: 1;
-}
-
-.facet ul {
-  list-style: none;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.facet a {
-  display: flex;
-  align-items: center;
-  gap: 0.4rem;
-  padding: 0.12rem 0.3rem;
-  border-radius: 4px;
-  color: var(--on-surface);
-  text-decoration: none;
-  -webkit-touch-callout: none;
-  user-select: none;
-}
-
-@media (hover: hover) {
-  .facet a:hover {
-    background: var(--card);
-  }
-}
-
-.facet .box {
-  flex: none;
-  width: 0.95rem;
-  height: 0.95rem;
-  border: 1.5px solid var(--outline);
-  border-radius: 3px;
-  display: grid;
-  place-items: center;
-}
-
-.facet .label {
-  flex: 1;
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-  min-width: 0;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.facet .n {
-  color: var(--muted);
-  font-variant-numeric: tabular-nums;
-  font-size: 0.82rem;
-}
-
-.facet a.zero .label {
-  color: var(--muted);
-}
-
-.facet a.active {
-  background: color-mix(in srgb, var(--primary) 22%, transparent);
-}
-
-.facet a.active .box {
-  background: var(--primary);
-  border-color: var(--primary);
-}
-
-.facet a.active .box::after {
-  content: "";
-  width: 0.28rem;
-  height: 0.55rem;
-  border: solid var(--on-primary);
-  border-width: 0 2px 2px 0;
-  transform: translateY(-1px) rotate(45deg);
-}
-
-.facet a.excluded .box {
-  border-color: var(--error);
-  background: var(--error-container);
-}
-
-.facet a.excluded .box::after {
-  content: "";
-  width: 0.55rem;
-  height: 2px;
-  background: var(--error);
-}
-
-.facet a.excluded .label {
-  color: var(--muted);
-  text-decoration: line-through;
 }
 
 .card-picker {
@@ -338,6 +216,10 @@ main {
 
 .card-picker button {
   padding: 0.25rem 0.7rem;
+}
+
+.controls .mk-facet-wide > input {
+  width: 100%;
 }
 
 .terms {
@@ -585,22 +467,6 @@ main {
 @media (width <= 720px) {
   .layout {
     grid-template-columns: minmax(0, 1fr);
-  }
-
-  .filters-toggle {
-    display: inline-flex;
-    margin-bottom: 0.6rem;
-  }
-
-  .controls {
-    display: none;
-    padding: 0.75rem;
-    border-radius: var(--radius);
-    background: var(--surface-container);
-  }
-
-  .filters-open .controls {
-    display: flex;
   }
 
   .preview-body {
