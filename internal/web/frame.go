@@ -33,15 +33,11 @@ func frame(m Meta, q string, live bool) layout.Page {
 		Description: m.Description,
 		Path:        strings.TrimPrefix(m.Canonical, Origin),
 		NoIndex:     m.NoIndex,
-		OG: layout.OG{
-			Type:     m.OGType,
-			Image:    ogImage,
-			ImageAlt: "KeyForge cards and the name KeyForge decks",
-		},
-		Body:   templ.Attributes{"data-signals": SignalsJSON(q)},
-		Head:   jsonLD(append([]map[string]any{webSite()}, m.LD...)),
-		Middle: searchBar(q, live),
-		Wide:   true,
+		OG:          ogOf(m.OGType),
+		Body:        templ.Attributes{"data-signals": SignalsJSON(q)},
+		Head:        jsonLD(append([]map[string]any{webSite()}, m.LD...)),
+		Middle:      searchBar(q, live),
+		Wide:        true,
 	}
 }
 

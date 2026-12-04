@@ -101,6 +101,12 @@ func NotFoundHandler(feedback bool) http.Handler {
 	return layout.NotFoundHandler(WithFeedback(feedback))
 }
 
-// ogImage is the link preview image of every page: KeyForge cards and the
-// site name, 1200×630, in static/img/og.jpg.
-var ogImage = Origin + Asset("img/og.jpg")
+// ogOf returns the link preview of a page of the og:type: the Decks preview
+// of keyforge-ui, at its versioned URL. Every page has the same image.
+func ogOf(typ string) layout.OG {
+	a, _ := kfui.AppByID(kfui.Decks)
+	o := a.OG()
+	o.Type = typ
+
+	return o
+}

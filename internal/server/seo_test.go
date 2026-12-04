@@ -163,13 +163,18 @@ func TestDeckPageMeta(t *testing.T) {
 	body := e.get("/d/" + id).Body.String()
 	name := html.EscapeString(d.Name)
 
-	expectContains(t, "deck page", body,
+	expectContains(
+		t,
+		"deck page",
+		body,
 		"<title>"+name+" · ",
 		`<meta property="og:type" content="article">`,
 		"KeyForge deck of ",
 		`"@type":"BreadcrumbList"`,
 		`"item":"https://decks.keyforge.cards/d/`+id+`"`,
 		`"@type":"SearchAction"`,
+		`<meta property="og:image" content="https://decks.keyforge.cards/static/kfui/previews/decks.jpg?v=`,
+		`<meta property="og:image:width" content="1200">`,
 	)
 
 	if n := strings.Count(body, "<h1"); n != 1 {
