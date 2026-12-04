@@ -1066,8 +1066,14 @@ main {
 }
 
 /* The deck list image of a deck page, in a popover (deck.templ). The
-   popover is in the middle of the viewport, as wide as the image fits. */
+   popover is in the middle of the viewport, as wide as the image fits.
+   The reset at the top sets margin 0 on every element, so set the
+   popover position again. */
 .decklist-pop {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  height: fit-content;
   width: min(94vw, 1200px, calc((88vh - 4rem) * 1.905));
   max-width: none;
   padding: 0.5rem;
