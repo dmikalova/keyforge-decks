@@ -10,6 +10,7 @@ import (
 
 	"github.com/dmikalova/keyforge-ui/decklist"
 	"github.com/dmikalova/mklv-ui/layout"
+	"golang.org/x/image/font/opentype"
 	"golang.org/x/sync/semaphore"
 	"golang.org/x/sync/singleflight"
 
@@ -24,6 +25,8 @@ const (
 	renderTimeout = 15 * time.Second
 	// iconTimeout bounds one get of an icon from the bucket.
 	iconTimeout = 10 * time.Second
+	// fontTimeout bounds the get of the fallback fonts, about 5 MB.
+	fontTimeout = 30 * time.Second
 	// imageCacheBytes bounds the image cache.
 	imageCacheBytes = 48 << 20
 	// cacheImmutable is the Cache-Control of an image at its current
@@ -41,9 +44,14 @@ const HomeDeck = "70dd0a22-4966-4a3b-92cd-a5d150e74958"
 // images draws the deck list images, keeps the recent ones, and lets one
 // draw of an image serve every request that waits for it.
 type images struct {
+	icons *decklist.Icons
 	r     *decklist.Renderer
-	slots *semaphore.Weighted
-	group singleflight.Group
+	// fonts gets the fallback fonts of a deck name, once a name needs them.
+	fonts     func(context.Context) ([]*opentype.Font, error)
+	fmu       sync.Mutex
+	withFonts *decklist.Renderer
+	slots     *semaphore.Weighted
+	group     singleflight.Group
 
 	mu    sync.Mutex
 	lru   *list.List
@@ -57,9 +65,17 @@ type imageEntry struct {
 	b   []byte
 }
 
-func newImages(src decklist.Source, limit int) *images {
+func newImages(
+	src decklist.Source,
+	fonts func(context.Context) ([]*opentype.Font, error),
+	limit int,
+) *images {
+	icons := decklist.NewIcons(src)
+
 	return &images{
-		r:     decklist.New(decklist.NewIcons(src)),
+		icons: icons,
+		r:     decklist.New(icons),
+		fonts: fonts,
 		slots: semaphore.NewWeighted(renderSlots),
 		lru:   list.New(),
 		byKey: map[string]*list.Element{},
@@ -69,7 +85,7 @@ func newImages(src decklist.Source, limit int) *images {
 
 // get returns the image of d in the file type ext, from the cache or drawn.
 func (m *images) get(ctx context.Context, d decklist.Deck, ext string) ([]byte, error) {
-	key := d.ID + "/" + d.Version() + "." + ext
+	key := d.ID + "/" + m.version(d) + "." + ext
 
 	if b, ok := m.cached(key); ok {
 		return b, nil
@@ -106,11 +122,51 @@ func (m *images) get(ctx context.Context, d decklist.Deck, ext string) ([]byte, 
 }
 
 func (m *images) draw(ctx context.Context, d decklist.Deck, ext string) ([]byte, error) {
-	if ext == web.DecklistPNG {
-		return m.r.PNG(ctx, d, decklist.Print)
+	r, err := m.renderer(ctx, d)
+	if err != nil {
+		return nil, err
 	}
 
-	return m.r.JPEG(ctx, d, decklist.OG, decklist.OGLimit)
+	if ext == web.DecklistPNG {
+		return r.PNG(ctx, d, decklist.Print)
+	}
+
+	return r.JPEG(ctx, d, decklist.OG, decklist.OGLimit)
+}
+
+// version returns the version of the image of d: the deck, the layout and
+// the icon set.
+func (m *images) version(d decklist.Deck) string { return m.r.Version(d) }
+
+// renderer returns the renderer for d: with the fallback fonts if the deck
+// name needs them. It gets the fonts once. A failed get is not kept, so
+// the next image tries again, and no image without the fonts is cached.
+func (m *images) renderer(ctx context.Context, d decklist.Deck) (*decklist.Renderer, error) {
+	if !decklist.NeedsFallback(d.Name) {
+		return m.r, nil
+	}
+
+	m.fmu.Lock()
+	defer m.fmu.Unlock()
+
+	if m.withFonts == nil {
+		fonts, err := m.fonts(ctx)
+		if err != nil {
+			return nil, err
+		}
+
+		m.withFonts = decklist.New(m.icons, fonts...)
+	}
+
+	return m.withFonts, nil
+}
+
+// warm gets every icon that an image can show, so the image version
+// covers the icon set.
+func (m *images) warm(ctx context.Context) error {
+	houses, sets := web.IconSlugs()
+
+	return m.icons.Warm(ctx, decklist.IconPaths(houses, sets))
 }
 
 func (m *images) cached(key string) ([]byte, bool) {
@@ -172,6 +228,7 @@ func (s *Server) decklistImage(ext string) http.HandlerFunc {
 		}
 
 		d := web.NewDeckView(web.Chrome{}, dv, x.HouseName).Decklist()
+		ver := s.images.version(d)
 
 		b, err := s.images.get(r.Context(), d, ext)
 		if err != nil {
@@ -183,7 +240,7 @@ func (s *Server) decklistImage(ext string) http.HandlerFunc {
 		}
 
 		cc := cacheShort
-		if r.URL.Query().Get("v") == d.Version() {
+		if r.URL.Query().Get("v") == ver {
 			cc = cacheImmutable
 		}
 
@@ -195,7 +252,7 @@ func (s *Server) decklistImage(ext string) http.HandlerFunc {
 		w.Header().Set("Content-Type", typ)
 		w.Header().Set("Content-Length", strconv.Itoa(len(b)))
 		w.Header().Set("Cache-Control", cc)
-		w.Header().Set("ETag", `"`+d.Version()+`"`)
+		w.Header().Set("ETag", `"`+ver+`"`)
 		_, _ = w.Write(b)
 	}
 }
@@ -210,7 +267,9 @@ func (s *Server) homeOG() *layout.OG {
 		return nil
 	}
 
-	return web.DecklistOG(web.NewDeckView(web.Chrome{}, dv, x.HouseName).Decklist())
+	d := web.NewDeckView(web.Chrome{}, dv, x.HouseName).Decklist()
+
+	return web.DecklistOG(d.ID, d.Name, s.images.version(d))
 }
 
 // searchOG returns the link preview of a search page: the home deck list
@@ -221,4 +280,16 @@ func (s *Server) searchOG(q string) *layout.OG {
 	}
 
 	return s.homeOG()
+}
+
+// WarmImages gets the icons of the deck list images, so the image versions
+// cover the icon set. Run it once at the start, in the background. Until it
+// ends, the versions cover the deck and the layout only.
+func (s *Server) WarmImages(ctx context.Context) {
+	ctx, cancel := context.WithTimeout(ctx, time.Minute)
+	defer cancel()
+
+	if err := s.images.warm(ctx); err != nil {
+		s.log.Warn("get the deck list icons", "error", err)
+	}
 }

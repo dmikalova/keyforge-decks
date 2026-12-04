@@ -107,6 +107,6 @@ func deckMeta(v DeckView) Meta {
 		Canonical:   Canonical(DeckURL(v.ID), nil),
 		OGType:      "article",
 		LD:          []map[string]any{breadcrumbs(v)},
-		OG:          DecklistOG(v.Decklist()),
+		OG:          DecklistOG(v.ID, v.Name, v.DecklistVersion),
 	}
 }

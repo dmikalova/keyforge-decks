@@ -128,11 +128,14 @@ func run() error {
 		log.Warn("no DISCORD_WEBHOOK: the feedback form is off")
 	}
 
+	app := server.New(server.Options{
+		Catalog: cat, Queue: queue, Feedback: fb, Logger: log,
+	})
+	go app.WarmImages(ctx)
+
 	srv := &http.Server{
-		Addr: ":" + cfg.Port,
-		Handler: server.New(server.Options{
-			Catalog: cat, Queue: queue, Feedback: fb, Logger: log,
-		}).Handler(),
+		Addr:              ":" + cfg.Port,
+		Handler:           app.Handler(),
 		ReadHeaderTimeout: readHeaderTimeout,
 	}
 

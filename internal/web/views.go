@@ -257,6 +257,9 @@ type DeckView struct {
 	Fetched  time.Time
 	Seen     time.Time
 	Refresh  RefreshView
+	// DecklistVersion is the version of the deck list image, which the
+	// server sets on a deck page.
+	DecklistVersion string
 }
 
 // HouseGroup is the cards of one house of a deck.

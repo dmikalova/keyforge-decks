@@ -3,6 +3,7 @@ package server
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"image"
 	"image/jpeg"
@@ -14,6 +15,9 @@ import (
 	"testing"
 
 	"github.com/dmikalova/keyforge-ui/decklist"
+	"golang.org/x/image/font/opentype"
+
+	"github.com/dmikalova/keyforge-decks/internal/web"
 )
 
 // fakeIcons serves a circle for every icon, and counts the gets.
@@ -109,7 +113,7 @@ func TestDecklistImageMissing(t *testing.T) {
 }
 
 func TestImageCacheLimit(t *testing.T) {
-	m := newImages((&fakeIcons{}).get, 100)
+	m := newImages((&fakeIcons{}).get, nil, 100)
 	m.put("a", make([]byte, 60))
 	m.put("b", make([]byte, 60))
 
@@ -119,5 +123,83 @@ func TestImageCacheLimit(t *testing.T) {
 
 	if _, ok := m.cached("b"); !ok {
 		t.Error("the newest image is not in the cache")
+	}
+}
+
+// TestDecklistPopover checks the deck list popover of a deck page: the
+// button, the lazy image and the full size link, and no download link.
+func TestDecklistPopover(t *testing.T) {
+	e := newEnv(t, Options{Icons: (&fakeIcons{}).get})
+	id := e.firstDeck("")
+	body := e.get("/d/" + id).Body.String()
+
+	expectContains(t, "deck page", body,
+		`popovertarget="decklist"`,
+		`<div id="decklist" class="decklist-pop" popover`,
+		`loading="lazy"`,
+		`/d/`+id+`/decklist.jpg?v=`,
+		`target="_blank"`,
+		"Open full size",
+	)
+
+	if strings.Contains(body, " download=") {
+		t.Error("the deck page still has a download link")
+	}
+}
+
+// TestDecklistFonts checks that a deck name in Chinese gets the fallback
+// fonts once, and that a failed get serves no image and caches nothing.
+func TestDecklistFonts(t *testing.T) {
+	var calls atomic.Int64
+
+	fail := true
+	fonts := func(context.Context) ([]*opentype.Font, error) {
+		calls.Add(1)
+
+		if fail {
+			return nil, errors.New("no fonts")
+		}
+
+		return nil, nil
+	}
+
+	m := newImages((&fakeIcons{}).get, fonts, 1<<20)
+	d := decklist.Deck{ID: "x", Name: "来自原野的尤兰达"}
+
+	if _, err := m.get(t.Context(), d, web.DecklistJPEG); err == nil {
+		t.Fatal("an image without the fonts")
+	}
+
+	fail = false
+
+	for range 2 {
+		if _, err := m.get(t.Context(), d, web.DecklistJPEG); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	if calls.Load() != 2 {
+		t.Errorf("%d font gets, want 2", calls.Load())
+	}
+
+	latin := decklist.Deck{ID: "y", Name: "Lt. Lastbud"}
+	if _, err := m.get(t.Context(), latin, web.DecklistPNG); err != nil || calls.Load() != 2 {
+		t.Errorf("a Latin name got the fonts: %v %d", err, calls.Load())
+	}
+}
+
+// TestDecklistIconVersion checks that the image version changes after the
+// icons are warm.
+func TestDecklistIconVersion(t *testing.T) {
+	e := newEnv(t, Options{Icons: (&fakeIcons{}).get})
+	id := e.firstDeck("")
+
+	before := decklistRef.FindString(e.get("/d/" + id).Body.String())
+
+	e.srv.WarmImages(t.Context())
+
+	after := decklistRef.FindString(e.get("/d/" + id).Body.String())
+	if before == "" || before == after {
+		t.Errorf("the image URL did not change after the warm: %q", after)
 	}
 }

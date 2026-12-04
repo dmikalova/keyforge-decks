@@ -26,8 +26,9 @@ templ DeckPage(v DeckView) {
 				<p class="deck-links">
 					<a class="button" href={ templ.SafeURL(v.MasterVaultURL()) } rel="noopener">Master Vault</a>
 					<a class="button" href={ templ.SafeURL(v.DecksOfKeyForgeURL()) } rel="noopener">Decks of KeyForge</a>
-					<a class="button" href={ templ.SafeURL(v.DecklistImage()) } download={ v.DecklistFile() } title="The deck list as an image, to print or share">Decklist image</a>
+					<button type="button" class="decklist-toggle" popovertarget="decklist" aria-haspopup="dialog">Decklist</button>
 				</p>
+				@decklistPopover(v)
 				<p class="asof">Data as of { v.FetchedDate() }. First seen { v.SeenDate() }.</p>
 				@Refresh(v.Refresh)
 				<dl class="stats">
@@ -205,4 +206,26 @@ templ MissingPage(v MissingView) {
 			</section>
 		</main>
 	}
+}
+
+// decklistPopover is the deck list image of the deck in a popover. The
+// Decklist button opens it with a click or a tap, and decks.js opens it on a
+// hover. Esc or a click outside closes it. The image loads lazily: the
+// browser gets it when the popover first shows.
+templ decklistPopover(v DeckView) {
+	<div id="decklist" class="decklist-pop" popover role="dialog" aria-label={ "Deck list of " + v.Name }>
+		<img
+			src={ v.DecklistPreview() }
+			srcset={ v.DecklistPreview() + " 1200w, " + v.DecklistFull() + " 2400w" }
+			sizes="min(94vw, 1200px)"
+			alt={ "Deck list of " + v.Name + ": the cards of each house" }
+			width="1200"
+			height="630"
+			loading="lazy"
+		/>
+		<p class="decklist-links">
+			<a href={ templ.SafeURL(v.DecklistFull()) } target="_blank" rel="noopener">Open full size</a>
+			<button type="button" popovertarget="decklist" popovertargetaction="hide">Close</button>
+		</p>
+	</div>
 }

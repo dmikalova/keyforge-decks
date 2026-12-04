@@ -65,6 +65,7 @@ func (s *Server) deckPage(w http.ResponseWriter, r *http.Request) {
 	}
 
 	v := web.NewDeckView(s.chrome(), d, s.index().HouseName)
+	v.DecklistVersion = s.images.version(v.Decklist())
 
 	v.Refresh = web.RefreshView{ID: id, State: web.RefreshIdle}
 	if s.queue == nil {

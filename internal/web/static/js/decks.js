@@ -224,3 +224,62 @@
   });
   document.addEventListener("mklv:open", hide);
 })();
+
+// The deck list popover of a deck page opens on a hover with a mouse, after
+// a short pause, and closes when the pointer leaves the button and the
+// popover. A click pins a popover that a hover opened. A click, a tap or
+// the keyboard opens it with the popovertarget of the button.
+(() => {
+  const toggle = document.querySelector(".decklist-toggle");
+  const pop = document.getElementById("decklist");
+  if (!toggle || !pop?.showPopover) return;
+
+  const openDelay = 300;
+  const closeDelay = 250;
+  let timer = 0;
+  let byHover = false;
+
+  const later = (fn, ms) => {
+    clearTimeout(timer);
+    timer = setTimeout(fn, ms);
+  };
+  const isOpen = () => pop.matches(":popover-open");
+
+  toggle.addEventListener("pointerenter", (e) => {
+    if (e.pointerType !== "mouse") return;
+    if (isOpen()) {
+      clearTimeout(timer);
+      return;
+    }
+    later(() => {
+      byHover = true;
+      pop.showPopover();
+    }, openDelay);
+  });
+
+  for (const el of [toggle, pop]) {
+    el.addEventListener("pointerleave", (e) => {
+      if (e.pointerType !== "mouse") return;
+      if (!isOpen()) {
+        clearTimeout(timer);
+        return;
+      }
+      if (byHover) later(() => pop.hidePopover(), closeDelay);
+    });
+  }
+
+  pop.addEventListener("pointerenter", () => clearTimeout(timer));
+
+  // A click on the button of a popover that a hover opened keeps it open.
+  toggle.addEventListener("click", (e) => {
+    clearTimeout(timer);
+    if (isOpen() && byHover) {
+      e.preventDefault();
+      byHover = false;
+    }
+  });
+
+  pop.addEventListener("toggle", (e) => {
+    if (e.newState === "closed") byHover = false;
+  });
+})();

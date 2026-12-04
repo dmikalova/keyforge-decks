@@ -22,6 +22,7 @@ import (
 	"github.com/dmikalova/mklv-ui/robots"
 	"github.com/dmikalova/mklv-ui/sitemap"
 	"github.com/dmikalova/project-standards/web/compress"
+	"golang.org/x/image/font/opentype"
 
 	"github.com/dmikalova/keyforge-decks/internal/catalog"
 	"github.com/dmikalova/keyforge-decks/internal/refresh"
@@ -58,6 +59,9 @@ type Options struct {
 	// Icons gives the icons of the deck list images. Nil means the public
 	// bucket.
 	Icons decklist.Source
+	// Fonts gets the fallback fonts of a deck name for the deck list
+	// images. Nil means decklist.FetchFonts from the public bucket.
+	Fonts func(context.Context) ([]*opentype.Font, error)
 }
 
 // Server serves the pages.
@@ -120,7 +124,15 @@ func New(o Options) *Server {
 		icons = decklist.BucketSource(&http.Client{Timeout: iconTimeout})
 	}
 
-	s.images = newImages(icons, imageCacheBytes)
+	fonts := o.Fonts
+	if fonts == nil {
+		client := &http.Client{Timeout: fontTimeout}
+		fonts = func(ctx context.Context) ([]*opentype.Font, error) {
+			return decklist.FetchFonts(ctx, client)
+		}
+	}
+
+	s.images = newImages(icons, fonts, imageCacheBytes)
 
 	n := o.Slots
 	if n == 0 {

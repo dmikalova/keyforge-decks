@@ -1093,3 +1093,40 @@ main {
     border-top: none;
   }
 }
+
+/* The deck list image of a deck page, in a popover (deck.templ). The
+   popover is in the middle of the viewport, as wide as the image fits. */
+.decklist-pop {
+  width: min(94vw, 1200px, calc((88vh - 4rem) * 1.905));
+  max-width: none;
+  padding: 0.5rem;
+  border: 1px solid var(--outline);
+  border-radius: 12px;
+  background: var(--surface-container);
+  color: var(--on-surface);
+}
+
+.decklist-pop::backdrop {
+  background: color-mix(in srgb, var(--scrim, #000) 40%, transparent);
+}
+
+.decklist-pop img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 8px;
+}
+
+.decklist-links {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0.5rem 0 0;
+}
+
+.decklist-links a {
+  min-height: 24px;
+  display: inline-flex;
+  align-items: center;
+}

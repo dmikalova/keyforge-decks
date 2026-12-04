@@ -1,6 +1,9 @@
 package web
 
 import (
+	"maps"
+	"slices"
+
 	"github.com/dmikalova/keyforge-ui/decklist"
 	"github.com/dmikalova/mklv-ui/layout"
 )
@@ -12,8 +15,17 @@ const (
 	DecklistPNG  = "png"
 )
 
+// extraTypes are the type icons of the groups of cards outside the houses
+// that the deck list image shows in its extras row.
+var extraTypes = map[string]string{
+	"prophecy":    "prophecy",
+	"archonpower": "archonpower",
+	"thetide":     "tide",
+}
+
 // Decklist returns what the deck list image of the deck shows: the three
-// houses with their cards in page order, and the token creature.
+// houses with their cards in page order, the token creature, and the
+// prophecies, the archon power and the tide.
 func (v DeckView) Decklist() decklist.Deck {
 	d := decklist.Deck{
 		ID:   v.ID,
@@ -22,17 +34,19 @@ func (v DeckView) Decklist() decklist.Deck {
 	}
 
 	for _, h := range v.Houses {
-		if !h.Extra {
+		switch {
+		case !h.Extra:
 			d.Houses = append(d.Houses, decklist.House{
 				Slug: h.Slug, Name: h.Name, Cards: decklistCards(h.Cards),
 			})
-
-			continue
-		}
-
-		if h.Slug == "token" && len(h.Cards) > 0 && d.Token == nil {
+		case h.Slug == "token" && len(h.Cards) > 0 && d.Token == nil:
 			t := decklistCard(h.Cards[0])
 			d.Token = &t
+		case extraTypes[h.Slug] != "":
+			for _, c := range decklistCards(h.Cards) {
+				c.Type = extraTypes[h.Slug]
+				d.Extras = append(d.Extras, c)
+			}
 		}
 	}
 
@@ -65,24 +79,34 @@ func decklistCard(r CardRow) decklist.Card {
 // DecklistURL returns the path of the deck list image of a deck in a file
 // type, with the version of the image. The version changes when the image
 // changes, so the image can stay in a cache for long.
-func DecklistURL(d decklist.Deck, ext string) string {
-	return DeckURL(d.ID) + "/decklist." + ext + "?v=" + d.Version()
+func DecklistURL(id, version, ext string) string {
+	return DeckURL(id) + "/decklist." + ext + "?v=" + version
 }
 
-// DecklistImage is the path of the print size deck list image of the deck,
-// for the download link of the deck page.
-func (v DeckView) DecklistImage() string { return DecklistURL(v.Decklist(), DecklistPNG) }
+// DecklistPreview is the deck list image of the deck page: the JPEG that
+// the popover shows, and the print size PNG that its link opens.
+func (v DeckView) DecklistPreview() string {
+	return DecklistURL(v.ID, v.DecklistVersion, DecklistJPEG)
+}
 
-// DecklistFile is the file name of the downloaded deck list image.
-func (v DeckView) DecklistFile() string { return "decklist-" + v.ID + "." + DecklistPNG }
+// DecklistFull is the path of the print size deck list image of the deck.
+func (v DeckView) DecklistFull() string {
+	return DecklistURL(v.ID, v.DecklistVersion, DecklistPNG)
+}
 
 // DecklistOG returns the link preview of a deck: its deck list image.
-func DecklistOG(d decklist.Deck) *layout.OG {
+func DecklistOG(id, name, version string) *layout.OG {
 	return &layout.OG{
-		Image:       Origin + DecklistURL(d, DecklistJPEG),
+		Image:       Origin + DecklistURL(id, version, DecklistJPEG),
 		ImageType:   "image/jpeg",
-		ImageAlt:    "Deck list of " + d.Name + ": the cards of each house",
+		ImageAlt:    "Deck list of " + name + ": the cards of each house",
 		ImageWidth:  decklist.OG.W,
 		ImageHeight: decklist.OG.H,
 	}
+}
+
+// IconSlugs returns the house and set slugs that have an icon, for
+// decklist.IconPaths.
+func IconSlugs() (houses, sets []string) {
+	return slices.Sorted(maps.Keys(houseIcons)), slices.Sorted(maps.Keys(setIcons))
 }
