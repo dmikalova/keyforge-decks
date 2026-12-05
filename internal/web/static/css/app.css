@@ -888,11 +888,6 @@ main {
   color: var(--on-surface);
 }
 
-.mark-tag.anomaly {
-  background: var(--error-container);
-  color: var(--on-error-container);
-}
-
 .pip {
   display: inline-grid;
   place-items: center;
@@ -1118,4 +1113,8 @@ main {
 .cards.compact .mark-icon {
   width: 0.95rem;
   height: 0.95rem;
+}
+
+.mark-icon.anomaly {
+  color: var(--error);
 }

@@ -186,7 +186,9 @@ templ cardMarks(c CardRow) {
 		</span>
 	}
 	if c.Anomaly {
-		<span class="mark-tag anomaly" title="Anomaly">A</span>
+		<span class="mark-icon anomaly">
+			@icon(RarityIcon("Anomaly"))
+		</span>
 	}
 	if c.Token {
 		<span class="mark-icon token">
