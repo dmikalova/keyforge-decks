@@ -70,4 +70,4 @@ It is for people. The ID is the key.
 **Packet**:
 A themed group of cards that the Menagerie set adds to a deck. The packet
 model of the card dataset finds the packets of a deck. A packet of a model
-with a low confidence is "likely".
+with a low confidence, or of a model of one card, is "likely".

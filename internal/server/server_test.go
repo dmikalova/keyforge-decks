@@ -934,7 +934,7 @@ func TestMissingDeckRetriesDatabase(t *testing.T) {
 	}
 }
 
-func TestDeckHas(t *testing.T) {
+func TestPacketDeck(t *testing.T) {
 	e := newEnv(t, Options{})
 
 	d, ok := e.x.Deck(e.firstDeck(""))
@@ -942,14 +942,26 @@ func TestDeckHas(t *testing.T) {
 		t.Fatal("no deck")
 	}
 
-	has := deckHas(d)
-	first := d.Cards[0].Card
+	pd := packetDeck(d, nil)
 
-	if !has(first.Title, first.HasFlag("tokencreature")) {
-		t.Errorf("the deck has no %q", first.Title)
+	for _, c := range d.Cards {
+		token := c.Print.NonDeck || c.Card.HasFlag("tokencreature")
+		if token && pd.Token != c.Card.Title {
+			t.Errorf("token %q, want %q", pd.Token, c.Card.Title)
+		}
+
+		if !token && !pd.Cards[c.Card.Title] {
+			t.Errorf("the deck has no %q", c.Card.Title)
+		}
+
+		for _, tr := range c.Card.Traits {
+			if !token && pd.Traits[tr] == 0 {
+				t.Errorf("no trait %q", tr)
+			}
+		}
 	}
 
-	if has("No Such Card", false) || has("No Such Card", true) {
+	if pd.Cards["No Such Card"] {
 		t.Error("the deck has a card that it does not have")
 	}
 }

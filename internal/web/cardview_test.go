@@ -102,7 +102,7 @@ func TestPacketColumn(t *testing.T) {
 	for _, want := range []string{
 		`<li class="packet" tabindex="0" aria-describedby="packet-0"><span class="title">Clocks</span>`,
 		`<span class="packet-tip" id="packet-0" role="tooltip">Geistoid Clocks have appeared.</span>`,
-		`<li class="packet"><span class="title">Leader</span> <span class="mark-tag likely"`,
+		`<li class="packet"><span class="mark-tag likely" title="The packet model is not sure of this packet">likely</span> <span class="title">Leader</span>`,
 	} {
 		if !strings.Contains(html, want) {
 			t.Errorf("no %s in %s", want, html)

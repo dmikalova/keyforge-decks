@@ -17,6 +17,8 @@ The done work is in the git history.
   card text icons, the links in the card text and the printing switch. They
   are gallery components with filter buttons, so they are not in
   keyforge-ui yet.
+- Move `cards.Likely` to keyforge-data (a `card.Packet` method). The
+  gallery has a copy of the rule.
 - Put the packets of a deck in the deck index, if a request-time model
   gets slow. Now the page runs `card.Packet.Has` for each packet.
 

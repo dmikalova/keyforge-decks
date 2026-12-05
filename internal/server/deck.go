@@ -7,10 +7,12 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/dmikalova/keyforge-data/card"
 	"github.com/dmikalova/keyforge-data/deckdb"
 	"github.com/dmikalova/keyforge-data/deckindex"
 	"github.com/starfederation/datastar-go/datastar"
 
+	"github.com/dmikalova/keyforge-decks/internal/cards"
 	"github.com/dmikalova/keyforge-decks/internal/web"
 )
 
@@ -33,27 +35,34 @@ const (
 // menagerie is the slug of the set whose decks have packets.
 const menagerie = "menagerie"
 
-// deckHas reports whether a deck has a card of a title, or the token
-// creature of the title if token is true, for card.Packet.Has. A token
+// packetDeck is the part of a deck that the packet models read: the titles
+// and the traits of the cards, and the title of the token creature. A token
 // copy is a copy outside the 36 cards or a token creature card, as in the
-// packet analysis of keyforge-data (kfdata packets).
-func deckHas(d *deckindex.View) func(title string, token bool) bool {
-	type key struct {
-		title string
-		token bool
-	}
-
-	has := map[key]bool{}
+// packet analysis of keyforge-data (kfdata packets). The traits come from
+// the dataset when it has the card.
+func packetDeck(d *deckindex.View, ds *cards.Data) card.PacketDeck {
+	var pd card.PacketDeck
 
 	for _, c := range d.Cards {
 		if c.Card == nil {
 			continue
 		}
 
-		has[key{c.Card.Title, c.Print.NonDeck || c.Card.HasFlag("tokencreature")}] = true
+		if c.Print.NonDeck || c.Card.HasFlag("tokencreature") {
+			pd.Token = c.Card.Title
+
+			continue
+		}
+
+		traits := c.Card.Traits
+		if dc := ds.Card(c.Card.ID); dc != nil {
+			traits = dc.Traits
+		}
+
+		pd.Add(c.Card.Title, traits)
 	}
 
-	return func(title string, token bool) bool { return has[key{title, token}] }
+	return pd
 }
 
 // deckID returns the canonical deck ID of the path, and false for a path
@@ -123,7 +132,7 @@ func (s *Server) deckPageOf(w http.ResponseWriter, r *http.Request, slug string)
 	v.AddCardViews(web.CardData{HouseName: x.HouseName, Sets: x.Sets(), Dataset: ds})
 
 	if d.Set.Slug == menagerie {
-		v.Packets = ds.DeckPackets(deckHas(d))
+		v.Packets = ds.DeckPackets(packetDeck(d, ds))
 	}
 
 	v.Refresh = web.RefreshView{ID: id, State: web.RefreshIdle}

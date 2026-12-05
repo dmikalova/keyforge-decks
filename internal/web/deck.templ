@@ -136,7 +136,7 @@ templ cardRow(c CardRow) {
 
 // packetColumn is the Menagerie packets of a deck, next to the token
 // creature. A hover or a focus on a packet shows its description. A packet
-// of a model with a low confidence is marked "likely".
+// that the model is not sure of is marked "likely".
 templ packetColumn(ps []cards.Packet) {
 	<div class="house packets">
 		<h2>Menagerie packets</h2>
@@ -157,13 +157,13 @@ templ packetColumn(ps []cards.Packet) {
 	</div>
 }
 
-// packetName is the name of a packet, and the "likely" mark of a packet of
-// a model with a low confidence.
+// packetName is the name of a packet, after the "likely" mark of a packet
+// of a model that is not sure (cards.Likely): "likely Leader".
 templ packetName(p cards.Packet) {
-	<span class="title">{ p.Name }</span>
 	if p.Likely {
-		<span class="mark-tag likely" title="The packet model has a low confidence">likely</span>
+		<span class="mark-tag likely" title="The packet model is not sure of this packet">likely</span>
 	}
+	<span class="title">{ p.Name }</span>
 }
 
 // cardMarks are the markers of a card copy: maverick, legacy, anomaly,
