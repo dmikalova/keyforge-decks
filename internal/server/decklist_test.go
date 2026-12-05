@@ -44,7 +44,7 @@ func TestDecklistImage(t *testing.T) {
 	e := newEnv(t, Options{Icons: icons.get})
 	id := e.firstDeck("")
 
-	refs := decklistRef.FindAllString(e.get("/d/"+id).Body.String(), -1)
+	refs := decklistRef.FindAllString(e.get(e.deckPath(id)).Body.String(), -1)
 	if len(refs) < 2 {
 		t.Fatalf("the deck page links %d deck list images: %q", len(refs), refs)
 	}
@@ -131,7 +131,7 @@ func TestImageCacheLimit(t *testing.T) {
 func TestDecklistPopover(t *testing.T) {
 	e := newEnv(t, Options{Icons: (&fakeIcons{}).get})
 	id := e.firstDeck("")
-	body := e.get("/d/" + id).Body.String()
+	body := e.get(e.deckPath(id)).Body.String()
 
 	expectContains(t, "deck page", body,
 		`popovertarget="decklist"`,
@@ -194,11 +194,11 @@ func TestDecklistIconVersion(t *testing.T) {
 	e := newEnv(t, Options{Icons: (&fakeIcons{}).get})
 	id := e.firstDeck("")
 
-	before := decklistRef.FindString(e.get("/d/" + id).Body.String())
+	before := decklistRef.FindString(e.get(e.deckPath(id)).Body.String())
 
 	e.srv.WarmImages(t.Context())
 
-	after := decklistRef.FindString(e.get("/d/" + id).Body.String())
+	after := decklistRef.FindString(e.get(e.deckPath(id)).Body.String())
 	if before == "" || before == after {
 		t.Errorf("the image URL did not change after the warm: %q", after)
 	}

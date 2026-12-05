@@ -771,6 +771,67 @@ main {
   background: var(--surface-container-high);
 }
 
+/* A click on a card row of a deck page opens its card view. */
+.card-row[data-mk-peek-open] {
+  cursor: pointer;
+}
+
+/* The Menagerie packets of a deck. A hover or a focus shows the
+   description of a packet under its name. */
+.packet {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 24px;
+  padding: 0.18rem 0.25rem;
+  border-radius: 6px;
+}
+
+.packet[tabindex] {
+  cursor: help;
+}
+
+.packet:hover,
+.packet:focus-visible {
+  background: var(--surface-container-high);
+}
+
+.packet:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 1px;
+}
+
+.mark-tag.likely {
+  width: auto;
+  padding: 0 0.3rem;
+  font-weight: 600;
+  background: var(--surface-container-highest);
+  color: var(--on-surface-variant);
+}
+
+.packet-tip {
+  display: none;
+  position: absolute;
+  top: 100%;
+  left: 0;
+  z-index: 20;
+  width: max-content;
+  max-width: min(22rem, 80vw);
+  padding: 0.4rem 0.6rem;
+  border: 1px solid var(--outline-variant);
+  border-radius: 8px;
+  background: var(--surface-container-highest);
+  color: var(--on-surface);
+  font-size: 0.85rem;
+  box-shadow: 0 6px 18px rgb(0 0 0 / 30%);
+}
+
+.packet:hover .packet-tip,
+.packet:focus .packet-tip {
+  display: block;
+}
+
 .card-row .rarity {
   display: grid;
   place-items: center;
@@ -874,6 +935,14 @@ main {
   border-radius: var(--radius);
   background: var(--card);
   word-break: break-all;
+}
+
+/* The accolade images have no fixed shape (153 by 185, for example). The
+   height is fixed and the width follows the image. */
+.accolades img {
+  flex: none;
+  width: auto;
+  height: 64px;
 }
 
 .missing h1 code {

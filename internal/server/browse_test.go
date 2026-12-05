@@ -19,7 +19,7 @@ var (
 	titleRe = regexp.MustCompile(`<title>([^<]*)</title>`)
 	h1Re    = regexp.MustCompile(`<h1[^>]*>([^<]*)</h1>`)
 	descRe  = regexp.MustCompile(`<meta name="description" content="([^"]*)"`)
-	deckRe  = regexp.MustCompile(`href="/d/([0-9a-f-]{36})"`)
+	deckRe  = regexp.MustCompile(`href="/d/([0-9a-f-]{36})(?:/[a-z0-9-]+)?"`)
 )
 
 // TestBrowsePages checks the head of each kind of browse page: the title,
@@ -197,7 +197,7 @@ func TestBrowseLinks(t *testing.T) {
 	)
 
 	id := e.firstDeck("house:mars set:woe")
-	expectContains(t, "deck page", e.get("/d/"+id).Body.String(),
+	expectContains(t, "deck page", e.get(e.deckPath(id)).Body.String(),
 		`<a class="deck-set" href="/set/windsofexchange">`,
 		`<a class="deck-house" href="/house/mars">`,
 	)

@@ -30,6 +30,32 @@ const (
 	lastRetry  = 60
 )
 
+// menagerie is the slug of the set whose decks have packets.
+const menagerie = "menagerie"
+
+// deckHas reports whether a deck has a card of a title, or the token
+// creature of the title if token is true, for card.Packet.Has. A token
+// copy is a copy outside the 36 cards or a token creature card, as in the
+// packet analysis of keyforge-data (kfdata packets).
+func deckHas(d *deckindex.View) func(title string, token bool) bool {
+	type key struct {
+		title string
+		token bool
+	}
+
+	has := map[key]bool{}
+
+	for _, c := range d.Cards {
+		if c.Card == nil {
+			continue
+		}
+
+		has[key{c.Card.Title, c.Print.NonDeck || c.Card.HasFlag("tokencreature")}] = true
+	}
+
+	return func(title string, token bool) bool { return has[key{title, token}] }
+}
+
 // deckID returns the canonical deck ID of the path, and false for a path
 // that is not a deck ID.
 func deckID(r *http.Request) (string, bool) {
@@ -41,9 +67,28 @@ func deckID(r *http.Request) (string, bool) {
 	return deckindex.FormatID(id), true
 }
 
+// deckURL returns the path of a deck page, with the slug of the deck name
+// if the index has the deck.
+func (s *Server) deckURL(id string) string {
+	if d, ok := s.index().Deck(id); ok {
+		return web.DeckURL(id, d.Name)
+	}
+
+	return web.DeckURL(id, "")
+}
+
 // deckPage renders a deck, or the page of a deck that the index does not
-// have. A deck ID in another form redirects to the canonical one.
+// have. The path is the deck ID and the slug of the deck name. A path in
+// another form (an ID in another form, no slug, a wrong slug) moves to the
+// canonical path with a 301. The page has no cache headers, so a 301 does
+// not keep an old page.
 func (s *Server) deckPage(w http.ResponseWriter, r *http.Request) {
+	s.deckPageOf(w, r, r.PathValue("slug"))
+}
+
+// deckPageOf renders the deck page of the path ID with the slug of the
+// path.
+func (s *Server) deckPageOf(w http.ResponseWriter, r *http.Request, slug string) {
 	id, ok := deckID(r)
 	if !ok {
 		http.NotFound(w, r)
@@ -51,21 +96,35 @@ func (s *Server) deckPage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if id != r.PathValue("id") {
-		http.Redirect(w, r, web.DeckURL(id), http.StatusMovedPermanently)
-
-		return
-	}
-
 	d, ok := s.index().Deck(id)
 	if !ok {
+		if id != r.PathValue("id") || slug != "" {
+			http.Redirect(w, r, web.DeckURL(id, ""), http.StatusMovedPermanently)
+
+			return
+		}
+
 		s.missingPage(w, r, id)
 
 		return
 	}
 
-	v := web.NewDeckView(s.chrome(), d, s.index().HouseName)
+	if want := web.DeckURL(id, d.Name); r.URL.Path != want {
+		http.Redirect(w, r, want, http.StatusMovedPermanently)
+
+		return
+	}
+
+	x := s.index()
+	ds := s.cards.Data()
+
+	v := web.NewDeckView(s.chrome(), d, x.HouseName)
 	v.DecklistVersion = s.images.version(v.Decklist())
+	v.AddCardViews(web.CardData{HouseName: x.HouseName, Sets: x.Sets(), Dataset: ds})
+
+	if d.Set.Slug == menagerie {
+		v.Packets = ds.DeckPackets(deckHas(d))
+	}
 
 	v.Refresh = web.RefreshView{ID: id, State: web.RefreshIdle}
 	if s.queue == nil {
@@ -184,7 +243,16 @@ func tooSoonState(req deckdb.Request, missing bool) string {
 // status is the poll of the hourglass. It reloads the page when the index
 // has a fetch of the deck newer than since, shows the end of a request that
 // the crawler could not serve, and stops after maxWait.
+//
+// A poll URL always has since (web.StatusURL). A path without it is the
+// deck page of a deck whose slug is "status", such as a deck named "Status".
 func (s *Server) status(w http.ResponseWriter, r *http.Request) {
+	if !r.URL.Query().Has("since") {
+		s.deckPageOf(w, r, "status")
+
+		return
+	}
+
 	id, ok := deckID(r)
 	if !ok {
 		http.NotFound(w, r)

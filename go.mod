@@ -6,15 +6,16 @@ tool github.com/a-h/templ/cmd/templ
 
 require (
 	github.com/a-h/templ v0.3.1118
-	github.com/dmikalova/keyforge-data v1.70.0
-	github.com/dmikalova/keyforge-ui v0.13.0
-	github.com/dmikalova/mklv-ui v0.24.1
+	github.com/dmikalova/keyforge-data v1.77.0
+	github.com/dmikalova/keyforge-ui v0.15.0
+	github.com/dmikalova/mklv-ui v0.25.0
 	github.com/dmikalova/project-standards v1.42.1
 	github.com/jackc/pgx/v5 v5.13.0
 	github.com/magefile/mage v1.17.2
 	github.com/starfederation/datastar-go v1.2.2
 	golang.org/x/image v0.48.0
 	golang.org/x/sync v0.25.0
+	golang.org/x/text v0.44.0
 	google.golang.org/api v0.317.0
 )
 
@@ -84,7 +85,6 @@ require (
 	golang.org/x/net v0.63.0 // indirect
 	golang.org/x/oauth2 v0.38.0 // indirect
 	golang.org/x/sys v0.50.0 // indirect
-	golang.org/x/text v0.44.0 // indirect
 	golang.org/x/time v0.16.0 // indirect
 	golang.org/x/tools v0.52.0 // indirect
 	google.golang.org/genproto v0.0.0-20261012220534-4341edf3f941 // indirect

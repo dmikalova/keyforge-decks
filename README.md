@@ -26,7 +26,8 @@ is a fan project and is not affiliated with Ghost Galaxy.
 | `GET /batch`                   | The next batch of deck previews, as events                    |
 | `GET /syntax`                  | The search examples                                           |
 | `GET /syntax/content`          | The search examples alone, for the Help dialog                |
-| `GET /d/{id}`                  | A deck, or the request page of a deck that is not indexed     |
+| `GET /d/{id}/{slug}`           | A deck. Another form of the path moves to this one (301)      |
+| `GET /d/{id}`                  | The request page of a deck that is not indexed, or a 301      |
 | `POST /d/{id}/refresh`         | Ask the crawler for new accolades, as events                  |
 | `GET /d/{id}/status`           | The poll of the hourglass, as events                          |
 | `GET, POST /admin/apply-delta` | Apply the `deck_delta` rows now                               |
@@ -48,13 +49,15 @@ with a trailing slash moves to the path without it (301). The mklv-ui
 | -------------------------------- | ------------------------------------------------------------ |
 | `DECK_INDEX_URL`                 | The `gs://` URL of the index manifest                        |
 | `DECK_INDEX_FILE`                | A local index file. It wins over `DECK_INDEX_URL`            |
+| `DATASET_URL`                    | The card dataset pointer: the packets and the related cards  |
 | `/secrets/config.json`           | `DATABASE_URL_TRANSACTION` and `DISCORD_WEBHOOK`             |
 | `-secrets`                       | Another path of the secrets file                             |
 | `-memory-queue`                  | A refresh queue in memory, for local work without a database |
 
 Without the index variables, the site serves the fixture index (2,000 decks).
 Without the secrets file, the live updates, the refresh queue, and the
-feedback form are off.
+feedback form are off. Without `DATASET_URL`, a deck page shows no
+Menagerie packets and no related cards.
 
 ## Local work
 

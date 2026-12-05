@@ -14,6 +14,8 @@ import (
 	"github.com/dmikalova/keyforge-data/sets"
 	kfui "github.com/dmikalova/keyforge-ui"
 	"github.com/dmikalova/mklv-ui/layout"
+
+	"github.com/dmikalova/keyforge-decks/internal/cards"
 )
 
 // BatchSize is the number of decks that the page and each batch show. Each
@@ -174,8 +176,16 @@ func NewSet(s sets.Set) SetView {
 	return SetView{Slug: s.Slug, Code: s.Code, Name: s.Name, Icon: SetIcon(s.Slug, s.Name)}
 }
 
-// DeckURL returns the path of a deck page.
-func DeckURL(id string) string { return "/d/" + id }
+// DeckURL returns the path of a deck page: the deck ID, then the slug of
+// the deck name. The ID is the key, and the slug is for people. A name
+// without a slug (Slug) gives the path of the ID alone.
+func DeckURL(id, name string) string {
+	if s := Slug(name); s != "" {
+		return "/d/" + id + "/" + s
+	}
+
+	return "/d/" + id
+}
 
 // Origin is the production origin of the site. The canonical link and
 // og:url use it. They never use the request host, so a Cloud Run host does
@@ -261,6 +271,10 @@ type DeckView struct {
 	// DecklistVersion is the version of the deck list image, which the
 	// server sets on a deck page.
 	DecklistVersion string
+	// CardViews are the card views of the card rows (AddCardViews).
+	CardViews []CardTemplate
+	// Packets are the Menagerie packets of the deck.
+	Packets []cards.Packet
 }
 
 // HouseGroup is the cards of one house of a deck.
@@ -283,8 +297,12 @@ type CardRow struct {
 	Type       string
 	Image      string
 	GalleryURL string
-	// Peek is the URL of the card view of the card, from the gallery.
-	Peek     string
+	// Peek is the URL of the card view of the card, from the gallery, for
+	// a deck preview.
+	Peek string
+	// PeekID is the element ID of the template of the card view on a deck
+	// page (AddCardViews), or "".
+	PeekID   string
 	Maverick bool
 	Legacy   bool
 	Anomaly  bool
@@ -299,6 +317,8 @@ type CardRow struct {
 	bonus []string
 	// house is the house of the copy in the deck.
 	house string
+	// copy is the card copy, for the card view of the deck page.
+	copy deckindex.Copy
 }
 
 // AccoladeView is one accolade of a deck.
@@ -439,6 +459,7 @@ func NewCardRow(cp deckindex.Copy, houseName func(string) string) CardRow {
 		Token:      c.HasFlag("tokencreature") || strings.EqualFold(c.Type, "token creature"),
 		Reference:  c.HasFlag("reference"),
 		house:      cp.Print.DeckHouse,
+		copy:       cp,
 	}
 
 	if p := cp.Printing; p != nil {
@@ -562,7 +583,7 @@ func (v MissingView) Canonical() string {
 		return ""
 	}
 
-	return Canonical(DeckURL(v.ID), nil)
+	return Canonical(DeckURL(v.ID, ""), nil)
 }
 
 // MasterVaultURL is the deck's page on Master Vault.
@@ -669,7 +690,7 @@ func addBonus(totals []BonusCount, bonus []Bonus) []BonusCount {
 }
 
 // URL returns the path of the deck page.
-func (v DeckView) URL() string { return DeckURL(v.ID) }
+func (v DeckView) URL() string { return DeckURL(v.ID, v.Name) }
 
 // sortLabel names a sort key: a fixed label, or a label made from a keyed
 // sort such as "bonus:damage" (Damage icons) or "podbonus:geistoid"
@@ -778,6 +799,9 @@ func (r RefreshView) retryAttrs() templ.Attributes {
 	}
 }
 
-// PeekSections are the sections of the card view of a card row: the
-// image, the name, the house, the type, the rarity and the gallery link.
-const PeekSections = kfui.Compact
+// PeekSections are the sections of the card view of a card row of a deck
+// preview, from the gallery: the line, the stats, the traits, the text, the
+// flavor text and the gallery link. A deck page has its own card views
+// (DeckSections).
+const PeekSections = kfui.SectionLine | kfui.SectionStats | kfui.SectionTraits |
+	kfui.SectionText | kfui.SectionFlavor | kfui.SectionGallery

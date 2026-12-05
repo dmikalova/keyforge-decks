@@ -1,5 +1,7 @@
 package web
 
+import "github.com/dmikalova/keyforge-decks/internal/cards"
+
 // DeckPage is the deck list of one deck, grouped by house as Master Vault
 // shows it. A hover over a card, or a tap on a phone, shows its card view (mklv-ui peek).
 templ DeckPage(v DeckView) {
@@ -57,7 +59,13 @@ templ DeckPage(v DeckView) {
 				for _, h := range v.Houses {
 					@houseColumn(h)
 				}
+				if len(v.Packets) > 0 {
+					@packetColumn(v.Packets)
+				}
 			</section>
+			for _, t := range v.CardViews {
+				@t.Card.Template(t.ID, DeckSections)
+			}
 			if len(v.Accolades) > 0 {
 				<section class="accolades">
 					<h2>
@@ -68,7 +76,7 @@ templ DeckPage(v DeckView) {
 						for _, a := range v.Accolades {
 							<li>
 								if a.Image != "" {
-									<img src={ a.Image } alt="" width="64" height="64" loading="lazy"/>
+									<img src={ a.Image } alt="" height="64" loading="lazy"/>
 								}
 								<span>{ a.Name }</span>
 							</li>
@@ -99,8 +107,22 @@ templ houseColumn(h HouseGroup) {
 	</div>
 }
 
+// cardRow is one card copy of a deck page. A hover or a keyboard focus
+// shows its card view next to it, and a click or a tap opens the view in
+// the dialog. The title links to the gallery without JavaScript.
 templ cardRow(c CardRow) {
-	<li class="card-row" data-mk-peek={ c.Peek } data-mk-peek-img={ c.Image } data-mk-peek-title={ c.Title } data-mk-peek-touch="tap">
+	<li
+		class="card-row"
+		if c.PeekID != "" {
+			data-mk-peek={ "#" + c.PeekID }
+			data-mk-peek-open
+		} else {
+			data-mk-peek={ c.Peek }
+			data-mk-peek-img={ c.Image }
+		}
+		data-mk-peek-title={ c.Title }
+		data-mk-peek-touch="tap"
+	>
 		<span class="rarity">
 			@icon(c.RarityIcon)
 		</span>
@@ -110,6 +132,38 @@ templ cardRow(c CardRow) {
 			@cardMarks(c)
 		</span>
 	</li>
+}
+
+// packetColumn is the Menagerie packets of a deck, next to the token
+// creature. A hover or a focus on a packet shows its description. A packet
+// of a model with a low confidence is marked "likely".
+templ packetColumn(ps []cards.Packet) {
+	<div class="house packets">
+		<h2>Menagerie packets</h2>
+		<ul class="cards">
+			for i, p := range ps {
+				if p.Description != "" {
+					<li class="packet" tabindex="0" aria-describedby={ packetTipID(i) }>
+						@packetName(p)
+						<span class="packet-tip" id={ packetTipID(i) } role="tooltip">{ p.Description }</span>
+					</li>
+				} else {
+					<li class="packet">
+						@packetName(p)
+					</li>
+				}
+			}
+		</ul>
+	</div>
+}
+
+// packetName is the name of a packet, and the "likely" mark of a packet of
+// a model with a low confidence.
+templ packetName(p cards.Packet) {
+	<span class="title">{ p.Name }</span>
+	if p.Likely {
+		<span class="mark-tag likely" title="The packet model has a low confidence">likely</span>
+	}
 }
 
 // cardMarks are the markers of a card copy: maverick, legacy, anomaly,

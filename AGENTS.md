@@ -22,6 +22,7 @@ screenshots in `tmp/ui`.
 | -------------------- | -------------------------------------------------------------- |
 | `cmd/keyforge-decks` | The Cloud Run entrypoint: load the index, apply, serve         |
 | `internal/catalog`   | The index loader and the delta apply (single flight)           |
+| `internal/cards`     | The card dataset: the Menagerie packets and the related cards  |
 | `internal/config`    | Reading `/secrets/config.json` and the environment             |
 | `internal/refresh`   | The refresh queue interface, and a queue in memory             |
 | `internal/fixture`   | The 2,000-deck index for tests and local work                  |
@@ -50,6 +51,21 @@ screenshots in `tmp/ui`.
   drops all other params (`utm_*`, `fbclid`, `theme`). Do not use the request
   host. A deck page is its own canonical. A search page keeps its noindex. A
   404 page has no canonical. `og:url` has the same value.
+- **The deck path is the ID and the slug.** `web.DeckURL(id, name)` gives
+  `/d/{id}/{slug}`, and every link to a deck uses it. The ID is the key, and
+  `web.Slug` makes the slug from the name. A path without the slug, with
+  another slug or with the ID in another form moves to the deck path with a
+  1. A name without a Latin letter or a digit has no slug: its path is
+  `/d/{id}`. A deck that the index does not have stays at `/d/{id}`. The
+  poll `/d/{id}/status` always has `since`; without it, the path is the deck
+  page of the slug `status`.
+- **The card views of a deck page are local.** `AddCardViews` makes a
+  `kfui.Card` of each card copy, with the printing, the house and the marks
+  of the deck, in a `peek.Template`. The gallery fragment (`kfui.PeekURL`)
+  is for the deck previews of the search page only.
+- **The card dataset is optional.** `cards.Source` reads `DATASET_URL` for
+  the Menagerie packets and the titles of the related cards. Without it,
+  the deck page shows neither.
 - **The browse pages are the pages for search engines.** `/house/{house}`,
   `/set/{set}` and `/set/{set}/house/{house}` show the results of their
   query (`house:brobnar`). Each one has its own title, a visible h1, a count

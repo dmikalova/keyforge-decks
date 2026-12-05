@@ -47,6 +47,7 @@ func canonicalOf(t *testing.T, body string) string {
 func TestCanonical(t *testing.T) {
 	e := newEnv(t, Options{})
 	id := e.firstDeck("")
+	deck := e.deckPath(id)
 
 	for target, want := range map[string]string{
 		"/":                                 "https://decks.keyforge.cards/",
@@ -54,8 +55,8 @@ func TestCanonical(t *testing.T) {
 		"/?q=":                              "https://decks.keyforge.cards/",
 		"/syntax":                           "https://decks.keyforge.cards/syntax",
 		"/syntax?utm_source=x":              "https://decks.keyforge.cards/syntax",
-		"/d/" + id:                          "https://decks.keyforge.cards/d/" + id,
-		"/d/" + id + "?utm_source=x&q=mars": "https://decks.keyforge.cards/d/" + id,
+		deck:                                "https://decks.keyforge.cards" + deck,
+		deck + "?utm_source=x&q=mars":       "https://decks.keyforge.cards" + deck,
 		"/d/" + unknownID + "?utm_source=x": "https://decks.keyforge.cards/d/" + unknownID,
 		"/?q=" + url.QueryEscape("house:Mars  set:woe sort:name") + "&utm_source=x&theme=dark": "https://decks.keyforge.cards/?q=" +
 			url.QueryEscape("house:mars set:woe sort:name"),
@@ -220,7 +221,7 @@ func TestDeckPageMeta(t *testing.T) {
 		t.Fatal("no deck")
 	}
 
-	body := e.get("/d/" + id).Body.String()
+	body := e.get(e.deckPath(id)).Body.String()
 	name := html.EscapeString(d.Name)
 
 	expectContains(
@@ -231,7 +232,7 @@ func TestDeckPageMeta(t *testing.T) {
 		`<meta property="og:type" content="article">`,
 		"KeyForge deck of ",
 		`"@type":"BreadcrumbList"`,
-		`"item":"https://decks.keyforge.cards/d/`+id+`"`,
+		`"item":"https://decks.keyforge.cards`+e.deckPath(id)+`"`,
 		`"@type":"SearchAction"`,
 		`<meta property="og:image" content="https://decks.keyforge.cards/d/`+id+`/decklist.jpg?v=`,
 		`<meta name="twitter:image" content="https://decks.keyforge.cards/d/`+id+`/decklist.jpg?v=`,

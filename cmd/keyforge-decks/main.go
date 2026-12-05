@@ -19,6 +19,7 @@ import (
 	"github.com/dmikalova/keyforge-data/deckdb"
 	"github.com/dmikalova/keyforge-data/deckindex"
 
+	"github.com/dmikalova/keyforge-decks/internal/cards"
 	"github.com/dmikalova/keyforge-decks/internal/catalog"
 	"github.com/dmikalova/keyforge-decks/internal/config"
 	"github.com/dmikalova/keyforge-decks/internal/fixture"
@@ -128,8 +129,15 @@ func run() error {
 		log.Warn("no DISCORD_WEBHOOK: the feedback form is off")
 	}
 
+	ds := cards.NewSource(cfg.DatasetURL, nil, log)
+	if cfg.DatasetURL == "" {
+		log.Warn("no DATASET_URL: the packets and the related cards are off")
+	}
+
+	go ds.Run(ctx, cards.DefaultInterval)
+
 	app := server.New(server.Options{
-		Catalog: cat, Queue: queue, Feedback: fb, Logger: log,
+		Catalog: cat, Queue: queue, Feedback: fb, Logger: log, Cards: ds,
 	})
 	go app.WarmImages(ctx)
 

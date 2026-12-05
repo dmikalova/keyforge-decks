@@ -112,7 +112,7 @@ func (s *Server) searchPage(w http.ResponseWriter, r *http.Request) {
 	x := s.index()
 
 	if id, ok := deckIDOf(q); ok {
-		http.Redirect(w, r, web.DeckURL(id), http.StatusSeeOther)
+		http.Redirect(w, r, s.deckURL(id), http.StatusSeeOther)
 
 		return
 	}
@@ -276,7 +276,7 @@ func (s *Server) live(w http.ResponseWriter, r *http.Request) {
 	switch op {
 	case opCommit:
 		if id, ok := deckIDOf(q); ok {
-			s.send(sse.Redirect(web.DeckURL(id)), "the deck redirect")
+			s.send(sse.Redirect(s.deckURL(id)), "the deck redirect")
 
 			return
 		}

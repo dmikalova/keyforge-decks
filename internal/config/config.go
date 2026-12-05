@@ -27,8 +27,12 @@ const (
 	// IndexFileEnv is a local index file. It wins over IndexURLEnv, for
 	// local work.
 	IndexFileEnv = "DECK_INDEX_FILE"
-	portEnv      = "PORT"
-	defaultPort  = "8080"
+	// DatasetURLEnv is the URL of the pointer file of the card dataset
+	// (card.LatestPath): the Menagerie packets and the related cards.
+	// Empty turns them off.
+	DatasetURLEnv = "DATASET_URL"
+	portEnv       = "PORT"
+	defaultPort   = "8080"
 )
 
 // Config is the resolved runtime configuration.
@@ -43,7 +47,10 @@ type Config struct {
 	IndexURL string
 	// IndexFile is a local index file. It wins over IndexURL.
 	IndexFile string
-	Port      string
+	// DatasetURL is the URL of the card dataset pointer. Empty turns the
+	// packets and the related cards off.
+	DatasetURL string
+	Port       string
 }
 
 // secrets mirrors the JSON that the cloud-run-app module writes.
@@ -69,6 +76,7 @@ func Load(path string) (Config, error) {
 		DiscordWebhook: strings.TrimSpace(s.DiscordWebhook),
 		IndexURL:       strings.TrimSpace(os.Getenv(IndexURLEnv)),
 		IndexFile:      strings.TrimSpace(os.Getenv(IndexFileEnv)),
+		DatasetURL:     strings.TrimSpace(os.Getenv(DatasetURLEnv)),
 		Port:           os.Getenv(portEnv),
 	}
 

@@ -54,4 +54,20 @@ The waiting mark of an open request. It polls `/d/{id}/status` every 3
 seconds, and stops after 15 minutes.
 
 **Peek**:
-The card image that shows on a hover over a card row, or on a tap on a phone.
+The card view next to a card row on a hover or a keyboard focus: the image,
+the house, the type, the rarity, the stats, the traits, the notes and the
+text.
+
+**Card view**:
+The view of one card copy in a dialog. A click or a tap on a card row of a
+deck page opens it. It has the sections of the peek, the sets, the related
+cards and the link to the gallery.
+
+**Slug**:
+The deck name in the deck path, after the ID (`/d/{id}/master-teller-mackinnon`).
+It is for people. The ID is the key.
+
+**Packet**:
+A themed group of cards that the Menagerie set adds to a deck. The packet
+model of the card dataset finds the packets of a deck. A packet of a model
+with a low confidence is "likely".

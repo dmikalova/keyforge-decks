@@ -72,7 +72,7 @@ func breadcrumbs(v DeckView) map[string]any {
 				"@type":    "ListItem",
 				"position": 2,
 				"name":     v.Name,
-				"item":     Canonical(DeckURL(v.ID), nil),
+				"item":     Canonical(v.URL(), nil),
 			},
 		},
 	}
@@ -104,7 +104,7 @@ func deckMeta(v DeckView) Meta {
 	return Meta{
 		Title:       v.Name + " · " + houses + " · " + v.Set.Name + " · " + siteTitle,
 		Description: v.Description(),
-		Canonical:   Canonical(DeckURL(v.ID), nil),
+		Canonical:   Canonical(v.URL(), nil),
 		OGType:      "article",
 		LD:          []map[string]any{breadcrumbs(v)},
 		OG:          DecklistOG(v.ID, v.Name, v.DecklistVersion),

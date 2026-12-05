@@ -153,6 +153,19 @@ func (e *env) firstDeck(q string) string {
 	return res.Decks[0].ID
 }
 
+// deckPath returns the canonical path of a deck page: the ID and the slug
+// of the deck name.
+func (e *env) deckPath(id string) string {
+	e.t.Helper()
+
+	d, ok := e.x.Deck(id)
+	if !ok {
+		e.t.Fatalf("no deck %s", id)
+	}
+
+	return web.DeckURL(id, d.Name)
+}
+
 func expectContains(t *testing.T, label, body string, wants ...string) {
 	t.Helper()
 
@@ -354,7 +367,7 @@ func TestDeckPage(t *testing.T) {
 	e := newEnv(t, Options{})
 	id := e.firstDeck("is:accoladed")
 
-	w := e.get("/d/" + id)
+	w := e.get(e.deckPath(id))
 	if w.Code != http.StatusOK {
 		t.Fatalf("status %d", w.Code)
 	}
@@ -367,8 +380,10 @@ func TestDeckPage(t *testing.T) {
 		"https://www.keyforgegame.com/deck-details/"+id,
 		"https://decksofkeyforge.com/decks/"+id,
 		"https://gallery.keyforge.cards/card/",
-		"data-mk-peek-img=\"https://storage.googleapis.com/",
-		"data-mk-peek=\"https://gallery.keyforge.cards/peek/",
+		`data-mk-peek="#card-0" data-mk-peek-open`,
+		`<template id="card-0"><div class="mk-card"><figure class="mk-card-image"><img src="https://storage.googleapis.com/`,
+		`<dl class="mk-card-facts">`,
+		`<p class="mk-card-links"><a href="https://gallery.keyforge.cards/card/`,
 		"Data as of",
 		"Refresh accolades",
 		"Accolades",
@@ -379,12 +394,31 @@ func TestDeckPage(t *testing.T) {
 		t.Errorf("%d card rows", n)
 	}
 
-	w = e.get("/d/" + strings.ToUpper(strings.ReplaceAll(id, "-", "")))
-	if w.Code != http.StatusMovedPermanently || w.Header().Get("Location") != "/d/"+id {
-		t.Errorf("canonical redirect: %d %q", w.Code, w.Header().Get("Location"))
+	canon := e.deckPath(id)
+	if canon == "/d/"+id {
+		t.Fatalf("no slug in %s", canon)
 	}
 
-	for _, target := range []string{"/d/not-a-deck", "/d/not-a-deck/status"} {
+	for _, target := range []string{
+		"/d/" + strings.ToUpper(strings.ReplaceAll(id, "-", "")),
+		"/d/" + id,
+		"/d/" + id + "/wrong-name",
+		"/d/" + id + "/status",
+		"/d/" + strings.ToUpper(id) + strings.TrimPrefix(canon, "/d/"+id),
+	} {
+		w = e.get(target)
+		if w.Code != http.StatusMovedPermanently || w.Header().Get("Location") != canon {
+			t.Errorf("%s: redirect %d %q", target, w.Code, w.Header().Get("Location"))
+		}
+	}
+
+	// A missing deck has no name: a slug moves to the ID alone.
+	w = e.get("/d/" + unknownID + "/some-name")
+	if w.Code != http.StatusMovedPermanently || w.Header().Get("Location") != "/d/"+unknownID {
+		t.Errorf("missing deck slug: %d %q", w.Code, w.Header().Get("Location"))
+	}
+
+	for _, target := range []string{"/d/not-a-deck", "/d/not-a-deck/status", "/d/not-a-deck/x"} {
 		if w := e.get(target); w.Code != http.StatusNotFound {
 			t.Errorf("%s: %d", target, w.Code)
 		}
@@ -395,7 +429,7 @@ func TestDeckPageWithoutQueue(t *testing.T) {
 	e := newEnv(t, Options{})
 	e.srv.queue = nil
 
-	body := e.get("/d/" + e.firstDeck("")).Body.String()
+	body := e.get(e.deckPath(e.firstDeck(""))).Body.String()
 	if strings.Contains(body, "Refresh accolades") {
 		t.Error("the refresh button shows without a queue")
 	}
@@ -565,9 +599,14 @@ func TestMissingDeck(t *testing.T) {
 
 	expectContains(t, "poll after the delta", e.get(status).Body.String(), "location.reload()")
 
-	if w := e.get(
-		"/d/" + unknownID,
-	); w.Code != http.StatusOK ||
+	// The reload of the page moves to the slug of the new deck.
+	w = e.get("/d/" + unknownID)
+	if loc := w.Header().Get("Location"); w.Code != http.StatusMovedPermanently ||
+		loc != "/d/"+unknownID+"/a-delta-deck" {
+		t.Fatalf("reload after the delta: %d %q", w.Code, loc)
+	}
+
+	if w := e.get(w.Header().Get("Location")); w.Code != http.StatusOK ||
 		!bytes.Contains(w.Body.Bytes(), []byte("A Delta Deck")) {
 		t.Errorf("deck after the delta: %d", w.Code)
 	}
@@ -797,7 +836,7 @@ func TestCompletions(t *testing.T) {
 	expectContains(
 		t,
 		"deck page",
-		e.get("/d/"+e.firstDeck("")).Body.String(),
+		e.get(e.deckPath(e.firstDeck(""))).Body.String(),
 		`aria-controls="q-ac"`,
 	)
 }
@@ -892,5 +931,25 @@ func TestMissingDeckRetriesDatabase(t *testing.T) {
 
 	if w := e.do(http.MethodPost, "/d/x/retry", nil); w.Code != http.StatusNotFound {
 		t.Errorf("retry of a bad ID: %d", w.Code)
+	}
+}
+
+func TestDeckHas(t *testing.T) {
+	e := newEnv(t, Options{})
+
+	d, ok := e.x.Deck(e.firstDeck(""))
+	if !ok || len(d.Cards) == 0 {
+		t.Fatal("no deck")
+	}
+
+	has := deckHas(d)
+	first := d.Cards[0].Card
+
+	if !has(first.Title, first.HasFlag("tokencreature")) {
+		t.Errorf("the deck has no %q", first.Title)
+	}
+
+	if has("No Such Card", false) || has("No Such Card", true) {
+		t.Error("the deck has a card that it does not have")
 	}
 }

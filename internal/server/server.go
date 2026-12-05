@@ -24,6 +24,7 @@ import (
 	"github.com/dmikalova/project-standards/web/compress"
 	"golang.org/x/image/font/opentype"
 
+	"github.com/dmikalova/keyforge-decks/internal/cards"
 	"github.com/dmikalova/keyforge-decks/internal/catalog"
 	"github.com/dmikalova/keyforge-decks/internal/refresh"
 	"github.com/dmikalova/keyforge-decks/internal/web"
@@ -62,6 +63,9 @@ type Options struct {
 	// Fonts gets the fallback fonts of a deck name for the deck list
 	// images. Nil means decklist.FetchFonts from the public bucket.
 	Fonts func(context.Context) ([]*opentype.Font, error)
+	// Cards is the card dataset: the Menagerie packets and the related
+	// cards. Nil turns them off.
+	Cards *cards.Source
 }
 
 // Server serves the pages.
@@ -74,6 +78,7 @@ type Server struct {
 	seed     func() uint64
 	slots    chan struct{}
 	timeout  time.Duration
+	cards    *cards.Source
 	// images draws and caches the deck list images (decklist.go).
 	images *images
 
@@ -98,6 +103,7 @@ func New(o Options) *Server {
 		queue:    o.Queue,
 		feedback: o.Feedback,
 		log:      o.Logger,
+		cards:    o.Cards,
 		now:      o.Now,
 		seed:     o.Seed,
 		timeout:  o.Timeout,
@@ -162,6 +168,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /set/{set}", s.setPage)
 	mux.HandleFunc("GET /set/{set}/house/{house}", s.setHousePage)
 	mux.HandleFunc("GET /d/{id}", s.deckPage)
+	mux.HandleFunc("GET /d/{id}/{slug}", s.deckPage)
 	mux.HandleFunc("POST /d/{id}/refresh", s.refreshDeck)
 	mux.HandleFunc("POST /d/{id}/retry", s.retryDeck)
 	mux.HandleFunc("GET /d/{id}/status", s.status)

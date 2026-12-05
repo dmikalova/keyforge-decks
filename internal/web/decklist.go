@@ -80,7 +80,7 @@ func decklistCard(r CardRow) decklist.Card {
 // type, with the version of the image. The version changes when the image
 // changes, so the image can stay in a cache for long.
 func DecklistURL(id, version, ext string) string {
-	return DeckURL(id) + "/decklist." + ext + "?v=" + version
+	return "/d/" + id + "/decklist." + ext + "?v=" + version
 }
 
 // DecklistPreview is the deck list image of the deck page: the JPEG that
