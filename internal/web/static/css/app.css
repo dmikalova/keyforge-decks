@@ -1118,3 +1118,13 @@ main {
 .mark-icon.anomaly {
   color: var(--error);
 }
+
+/* The power and the armor totals are in Bombardier, the font of the power
+   and the armor on the cards (keyforge-ui). */
+.stats dd.stat-num,
+.preview-stats dd.stat-num {
+  font-family: var(--kf-font-stat);
+  font-weight: 400;
+  font-size: 1.15em;
+  align-self: center;
+}

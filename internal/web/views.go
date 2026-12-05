@@ -336,6 +336,9 @@ type Stat struct {
 	Key   string
 	Label string
 	Value int
+	// Creature is true for the power and the armor totals. They show in
+	// Bombardier, the font of the power and the armor on the cards.
+	Creature bool
 }
 
 // MasterVaultURL is the deck's page on Master Vault.
@@ -536,7 +539,9 @@ func deckStats(stats map[string]int) []Stat {
 			continue
 		}
 
-		out = append(out, Stat{Label: k.label, Value: v})
+		out = append(out, Stat{
+			Label: k.label, Value: v, Creature: k.key == statPower || k.key == statArmor,
+		})
 	}
 
 	return out

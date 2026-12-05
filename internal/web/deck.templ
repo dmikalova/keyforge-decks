@@ -37,7 +37,7 @@ templ DeckPage(v DeckView) {
 					for _, s := range v.Stats {
 						<div>
 							<dt>{ s.Label }</dt>
-							<dd>{ itoa(s.Value) }</dd>
+							<dd class={ templ.KV("stat-num", s.Creature) }>{ itoa(s.Value) }</dd>
 						</div>
 					}
 				</dl>

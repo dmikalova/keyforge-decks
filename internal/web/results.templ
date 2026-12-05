@@ -141,7 +141,7 @@ templ preview(d DeckView) {
 				for _, s := range d.Stats {
 					<div>
 						<dt>{ s.Label }</dt>
-						<dd>{ itoa(s.Value) }</dd>
+						<dd class={ templ.KV("stat-num", s.Creature) }>{ itoa(s.Value) }</dd>
 					</div>
 				}
 				for _, b := range d.BonusTotals {
