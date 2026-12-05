@@ -888,16 +888,6 @@ main {
   color: var(--on-surface);
 }
 
-.mark-tag.maverick {
-  background: var(--tertiary-container);
-  color: var(--on-tertiary-container);
-}
-
-.mark-tag.legacy {
-  background: var(--secondary-container);
-  color: var(--on-secondary-container);
-}
-
 .mark-tag.anomaly {
   background: var(--error-container);
   color: var(--on-error-container);
@@ -1101,9 +1091,31 @@ main {
   color: var(--danger, #c00);
 }
 
-/* The maverick and legacy icons in their mark tags. */
-.mark-tag .ico {
-  width: 0.85rem;
-  height: 0.85rem;
+/* The maverick, legacy and token creature icons, without a tag, in the
+   theme colors. */
+.mark-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 1.15rem;
+  height: 1.15rem;
+  color: var(--on-surface-variant);
+}
+
+.mark-icon .ico {
+  width: 1rem;
+  height: 1rem;
   vertical-align: 0;
+}
+
+.mark-icon.maverick {
+  color: var(--tertiary);
+}
+
+.mark-icon.legacy {
+  color: var(--secondary);
+}
+
+.cards.compact .mark-icon {
+  width: 0.95rem;
+  height: 0.95rem;
 }

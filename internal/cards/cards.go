@@ -76,8 +76,8 @@ type Packet struct {
 }
 
 // DeckPackets returns the packets that a deck has, in the order of the
-// dataset. It skips the packets without a model (confidence "none"). A nil
-// Data has no packets.
+// dataset (card.DeckPackets). It skips the packets without a model, and the
+// titular packets of a deck with 2 other packets. A nil Data has no packets.
 func (d *Data) DeckPackets(deck card.PacketDeck) []Packet {
 	if d == nil {
 		return nil
@@ -85,11 +85,8 @@ func (d *Data) DeckPackets(deck card.PacketDeck) []Packet {
 
 	var out []Packet
 
-	for _, p := range d.packets {
-		if p.Confidence == ConfidenceNone || len(p.Cards) == 0 || !p.Has(deck) {
-			continue
-		}
-
+	for _, i := range card.DeckPackets(d.packets, deck) {
+		p := d.packets[i]
 		out = append(out, Packet{Name: p.Name, Description: p.Description, Likely: p.Likely()})
 	}
 

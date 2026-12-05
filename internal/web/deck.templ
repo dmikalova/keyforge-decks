@@ -176,12 +176,12 @@ templ packetName(p cards.Packet) {
 // token, and the bonus icons.
 templ cardMarks(c CardRow) {
 	if c.Maverick {
-		<span class="mark-tag maverick">
+		<span class="mark-icon maverick">
 			@icon(MarkIcon("maverick", "Maverick"))
 		</span>
 	}
 	if c.Legacy {
-		<span class="mark-tag legacy">
+		<span class="mark-icon legacy">
 			@icon(MarkIcon("legacy", "Legacy"))
 		</span>
 	}
@@ -189,7 +189,9 @@ templ cardMarks(c CardRow) {
 		<span class="mark-tag anomaly" title="Anomaly">A</span>
 	}
 	if c.Token {
-		<span class="mark-tag token" title="Token creature">T</span>
+		<span class="mark-icon token">
+			@icon(RarityIcon("Token Creature"))
+		</span>
 	}
 	for _, b := range c.Bonus {
 		@bonusPip(b)
