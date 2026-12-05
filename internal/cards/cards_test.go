@@ -34,7 +34,7 @@ func TestDeckPackets(t *testing.T) {
 		packet("Clocks", "high"),
 		{Name: "No model", Confidence: ConfidenceNone},
 		none,
-		packet("Leader", ConfidenceLow),
+		packet("Leader", card.PacketLow),
 	}})
 	d.packets[0].Description = "Clocks appear."
 
@@ -115,41 +115,5 @@ func TestSourceRefresh(t *testing.T) {
 	var nilSource *Source
 	if nilSource.Data() != nil {
 		t.Error("a nil Source has data")
-	}
-}
-
-func TestLikely(t *testing.T) {
-	t.Parallel()
-
-	one := card.Packet{Confidence: "high", Cards: []card.PacketCard{
-		{Title: "Niffle Kong", Signature: true, In: 1},
-		{Title: "Niffle Ape", In: 0.4},
-	}}
-	trait := card.Packet{Confidence: "high", Cards: []card.PacketCard{
-		{Trait: "niffle", Min: 3, Signature: true, In: 1},
-	}}
-	pulled := card.Packet{Confidence: "high", Cards: []card.PacketCard{
-		{Title: "Niffle Kong", Signature: true, In: 1},
-		{Title: "Niffle Queen", In: 0.6},
-	}}
-	two := card.Packet{Confidence: "high", Cards: []card.PacketCard{
-		{Title: "Clock", Signature: true, In: 0.6},
-		{Title: "Chronometer", Signature: true, In: 0.6},
-	}}
-
-	for name, c := range map[string]struct {
-		p    card.Packet
-		want bool
-	}{
-		"one card":       {one, true},
-		"low confidence": {packet("Leader", ConfidenceLow), true},
-		"a trait":        {trait, false},
-		"a common card":  {pulled, false},
-		"two signatures": {two, false},
-		"high":           {packet("Clocks", "high"), false},
-	} {
-		if got := Likely(c.p); got != c.want {
-			t.Errorf("%s: Likely = %v, want %v", name, got, c.want)
-		}
 	}
 }

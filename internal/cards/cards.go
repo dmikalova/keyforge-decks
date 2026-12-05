@@ -30,11 +30,9 @@ const (
 	maxDataset = 256 << 20
 )
 
-// The confidences of a packet model (card.Packet.Confidence).
-const (
-	ConfidenceNone = "none"
-	ConfidenceLow  = "low"
-)
+// ConfidenceNone is the confidence of a packet without a model
+// (card.Packet.Confidence).
+const ConfidenceNone = "none"
 
 // Data is one dataset version.
 type Data struct {
@@ -72,39 +70,10 @@ func (d *Data) Card(id string) *card.Card {
 type Packet struct {
 	Name        string
 	Description string
-	// Likely is true for a packet that the model is not sure of (Likely).
+	// Likely is true for a packet that the model is not sure of
+	// (card.Packet.Likely).
 	Likely bool
 }
-
-// Likely reports whether a packet model is not sure: a model with a low
-// confidence, or a model of one card. A model of one card has one
-// signature feature, a card title, and no other feature that half of the
-// packet decks have. Such a card can be a random pick of the deck, with
-// the cards that its deck rules pull in (Niffle Kong).
-func Likely(p card.Packet) bool {
-	if p.Confidence == ConfidenceLow {
-		return true
-	}
-
-	signatures, common := 0, 0
-	plain := false
-
-	for _, c := range p.Cards {
-		switch {
-		case c.Signature:
-			signatures++
-			plain = c.Title != "" && c.Trait == "" && !c.Token
-		case c.In >= oneCardShare:
-			common++
-		}
-	}
-
-	return signatures == 1 && plain && common == 0
-}
-
-// oneCardShare is the share of the packet decks of a feature that makes a
-// model of more than one card.
-const oneCardShare = 0.5
 
 // DeckPackets returns the packets that a deck has, in the order of the
 // dataset. It skips the packets without a model (confidence "none"). A nil
@@ -121,7 +90,7 @@ func (d *Data) DeckPackets(deck card.PacketDeck) []Packet {
 			continue
 		}
 
-		out = append(out, Packet{Name: p.Name, Description: p.Description, Likely: Likely(p)})
+		out = append(out, Packet{Name: p.Name, Description: p.Description, Likely: p.Likely()})
 	}
 
 	return out
