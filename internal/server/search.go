@@ -139,19 +139,20 @@ func (s *Server) searchPage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	c := s.chrome(w, r)
 	res, err := s.search(r.Context(), q, 0, web.BatchSize)
 
 	s.render(w, r, http.StatusOK, web.SearchPage(web.SearchView{
-		Chrome:  s.chrome(),
+		Chrome:  c,
 		Query:   canonical(x, q),
-		Results: s.results(q, res, err),
+		Results: s.results(q, res, err, c.Lang),
 		OG:      s.searchOG(q),
 	}))
 }
 
 // results makes the results part of the page: the sidebar, and the error or
 // the count and the first decks.
-func (s *Server) results(src string, res *deckindex.Result, err error) web.Results {
+func (s *Server) results(src string, res *deckindex.Result, err error, lg web.Lang) web.Results {
 	if err != nil {
 		return web.Results{Err: errorView(src, err), Controls: s.controls(src, nil)}
 	}
@@ -160,7 +161,7 @@ func (s *Server) results(src string, res *deckindex.Result, err error) web.Resul
 
 	return web.Results{
 		Total:    res.Total,
-		Decks:    s.previews(res.Decks),
+		Decks:    s.previews(res.Decks, lg),
 		Next:     web.BatchURL(q, len(res.Decks), res.Total),
 		Controls: s.controls(q, res),
 	}
@@ -169,9 +170,9 @@ func (s *Server) results(src string, res *deckindex.Result, err error) web.Resul
 // previews makes the deck previews of a page of decks, with the Menagerie
 // packets. A deck that a delta removed between the search and the read is
 // left out.
-func (s *Server) previews(decks []deckindex.Summary) []web.DeckView {
+func (s *Server) previews(decks []deckindex.Summary, lg web.Lang) []web.DeckView {
 	x := s.index()
-	c := s.chrome()
+	c := web.Chrome{Feedback: s.feedback.Enabled(), Complete: s.completions(), Lang: lg}
 	ds := s.cards.Data()
 	out := make([]web.DeckView, 0, len(decks))
 
@@ -314,7 +315,10 @@ func (s *Server) live(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if !s.send(sse.PatchElementTempl(web.QueryError("")), "the error line") ||
-		!s.send(sse.PatchElementTempl(web.ResultsView(s.results(q, res, err))), "the results") {
+		!s.send(
+			sse.PatchElementTempl(web.ResultsView(s.results(q, res, err, s.lang(r)))),
+			"the results",
+		) {
 		return
 	}
 
@@ -364,7 +368,7 @@ func (s *Server) batch(w http.ResponseWriter, r *http.Request) {
 	sse := datastar.NewSSE(w, r)
 
 	if !s.send(sse.PatchElementTempl(
-		web.Previews(s.previews(res.Decks)),
+		web.Previews(s.previews(res.Decks, s.lang(r))),
 		datastar.WithSelectorID("decks"),
 		datastar.WithModeAppend(),
 	), "a batch") {

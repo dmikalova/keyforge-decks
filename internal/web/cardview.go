@@ -34,6 +34,8 @@ type CardData struct {
 	// Dataset is the card dataset, for the titles of the related cards. Nil
 	// shows no related cards.
 	Dataset *cards.Data
+	// Cards are the card translations of the page language, or nil.
+	Cards *card.Localized
 }
 
 // AddCardViews makes the card view of each card row of the deck page: the
@@ -140,6 +142,8 @@ func deckCard(cp deckindex.Copy, row CardRow, cd CardData, setByID map[string]se
 	for _, n := range c.Notes {
 		k.Notes = append(k.Notes, n.Text)
 	}
+
+	localizeCard(&k, cp, cd.Cards)
 
 	k.Sets = cardSets(c, setByID)
 	k.Related = related(c, cd.Dataset)

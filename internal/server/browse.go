@@ -276,7 +276,7 @@ func (s *Server) setHousePage(w http.ResponseWriter, r *http.Request) {
 // browsePage serves a browse page. A path in another form (a set code, a
 // capital letter) moves to the canonical path with a 301.
 func (s *Server) browsePage(w http.ResponseWriter, r *http.Request, st *browseSet, h *browseHouse) {
-	v := web.BrowseView{Chrome: s.chrome()}
+	v := web.BrowseView{Chrome: s.chrome(w, r)}
 
 	switch {
 	case st != nil && h != nil:
@@ -310,7 +310,7 @@ func (s *Server) browsePage(w http.ResponseWriter, r *http.Request, st *browseSe
 	res, err := s.search(r.Context(), q, 0, web.BatchSize)
 
 	v.Query = q
-	v.Results = s.results(q, res, err)
+	v.Results = s.results(q, res, err, v.Lang)
 
 	if err == nil {
 		v.Total = res.Total

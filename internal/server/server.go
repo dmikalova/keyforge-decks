@@ -233,12 +233,16 @@ func (s *Server) kick(next http.Handler) http.Handler {
 func (s *Server) index() *deckindex.Index { return s.cat.Index() }
 
 // chrome returns the parts that every page shows.
-func (s *Server) chrome() web.Chrome {
-	return web.Chrome{Feedback: s.feedback.Enabled(), Complete: s.completions()}
+func (s *Server) chrome(w http.ResponseWriter, r *http.Request) web.Chrome {
+	return web.Chrome{
+		Feedback: s.feedback.Enabled(),
+		Complete: s.completions(),
+		Lang:     s.pageLang(w, r),
+	}
 }
 
 func (s *Server) syntaxPage(w http.ResponseWriter, r *http.Request) {
-	s.render(w, r, http.StatusOK, web.SyntaxPage(s.chrome(), web.NewSyntax(s.index().Schema())))
+	s.render(w, r, http.StatusOK, web.SyntaxPage(s.chrome(w, r), web.NewSyntax(s.index().Schema())))
 }
 
 // syntaxHelp sends the search examples alone, for the Help dialog.
@@ -295,5 +299,5 @@ func (s *Server) render(w http.ResponseWriter, r *http.Request, status int, c te
 
 // labEnhance serves the lab page of the enhanced card composer.
 func (s *Server) labEnhance(w http.ResponseWriter, r *http.Request) {
-	s.render(w, r, http.StatusOK, web.LabEnhancePage(s.chrome()))
+	s.render(w, r, http.StatusOK, web.LabEnhancePage(s.chrome(w, r)))
 }

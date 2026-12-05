@@ -31,7 +31,7 @@ type Meta struct {
 // the query of the bar, and live makes the bar update the results as the
 // user types (the search page).
 func frame(m Meta, c Chrome, q string, live bool) layout.Page {
-	return layout.Page{
+	p := layout.Page{
 		FullTitle:   m.Title,
 		Description: m.Description,
 		Path:        strings.TrimPrefix(m.Canonical, Origin),
@@ -42,6 +42,10 @@ func frame(m Meta, c Chrome, q string, live bool) layout.Page {
 		Middle:      searchBar(q, live, c.Complete.Query),
 		Wide:        true,
 	}
+
+	c.Lang.localize(&p)
+
+	return p
 }
 
 // webSite is the structured data of the site: a WebSite with a

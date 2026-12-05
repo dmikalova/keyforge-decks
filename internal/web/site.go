@@ -54,6 +54,8 @@ var Site = func() *layout.Site {
 		Server: []string{
 			"A refresh or a deck that is not indexed yet puts the deck ID in the crawl queue.",
 		},
+		// The server sets the languages of each request (Lang).
+		Languages: true,
 		// WithFeedback turns the form off when the server has no webhook.
 		Feedback: true,
 		Help: layout.Help{

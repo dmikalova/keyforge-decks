@@ -11,7 +11,7 @@ import (
 // header's search bar, and live makes the bar update the results as the
 // user types (the search page).
 templ page(m Meta, c Chrome, q string, live bool) {
-	@layout.Shell(WithFeedback(c.Feedback), frame(m, c, q, live)) {
+	@layout.Shell(c.site(), frame(m, c, q, live)) {
 		{ children... }
 		<div id="decks-js" hidden></div>
 	}

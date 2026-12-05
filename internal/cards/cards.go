@@ -100,8 +100,9 @@ type Source struct {
 	http *http.Client
 	log  *slog.Logger
 
-	mu   sync.Mutex
-	data atomic.Pointer[Data]
+	mu      sync.Mutex
+	data    atomic.Pointer[Data]
+	locales atomic.Pointer[Locales]
 }
 
 // NewSource returns a source of the pointer URL. An empty URL gives a
@@ -148,6 +149,13 @@ func (s *Source) Refresh(ctx context.Context) error {
 	if latest.Version == "" || latest.URL == "" {
 		return errors.New("cards: the dataset pointer has no version")
 	}
+
+	// The translations are extra: an error keeps the last good ones.
+	defer func() {
+		if err := s.refreshLocales(ctx); err != nil && ctx.Err() == nil {
+			s.log.Warn("refresh the translations", "error", err)
+		}
+	}()
 
 	if d := s.data.Load(); d != nil && d.version == latest.Version {
 		return nil

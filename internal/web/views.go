@@ -52,6 +52,9 @@ type Chrome struct {
 	Feedback bool
 	// Complete is the completion data of the search bar and the card box.
 	Complete Completions
+	// Lang is the language of the page. The zero Lang is English without
+	// the Language dialog.
+	Lang Lang
 }
 
 // SearchView is the search page.
@@ -405,6 +408,7 @@ func NewDeckView(c Chrome, d *deckindex.View, houseName func(string) string) Dec
 
 	for _, cp := range d.Cards {
 		row := NewCardRow(cp, houseName)
+		row.localize(c.Lang)
 		v.BonusTotals = addBonus(v.BonusTotals, row.Bonus)
 
 		if g := groups[row.house]; g != nil && !row.Token && !row.Reference {

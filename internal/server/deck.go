@@ -137,10 +137,12 @@ func (s *Server) deckPageOf(w http.ResponseWriter, r *http.Request, slug string)
 	x := s.index()
 	ds := s.cards.Data()
 
-	v := web.NewDeckView(s.chrome(), d, x.HouseName)
+	v := web.NewDeckView(s.chrome(w, r), d, x.HouseName)
 	v.Packets = deckPackets(d, ds)
 	v.DecklistVersion = s.images.version(v.Decklist())
-	v.AddCardViews(web.CardData{HouseName: x.HouseName, Sets: x.Sets(), Dataset: ds})
+	v.AddCardViews(web.CardData{
+		HouseName: x.HouseName, Sets: x.Sets(), Dataset: ds, Cards: v.Lang.Cards,
+	})
 
 	v.Refresh = web.RefreshView{ID: id, State: web.RefreshIdle}
 	if s.queue == nil {
@@ -154,7 +156,7 @@ func (s *Server) deckPageOf(w http.ResponseWriter, r *http.Request, slug string)
 // and shows the hourglass until the deck arrives.
 func (s *Server) missingPage(w http.ResponseWriter, r *http.Request, id string) {
 	v := web.MissingView{
-		Chrome:  s.chrome(),
+		Chrome:  s.chrome(w, r),
 		ID:      id,
 		Refresh: s.enqueue(r.Context(), id, deckdb.PriorityMissing, time.Time{}, 1),
 	}

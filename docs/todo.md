@@ -3,6 +3,19 @@
 The work plan for decks.keyforge.cards. The design is keyforge-data ADR 0009.
 The done work is in the git history.
 
+## Languages
+
+The plan for all the sites is in keyforge-gallery `docs/todo.md`, section
+"Languages". The deck page and the deck previews show the card titles, the
+images and the card views in the language of the reader. Left:
+
+- Translate the page text (the deck stats, the house names, the search
+  page) with the official KeyForge terms.
+- Show the deck list image in the language. It is English now.
+- Show the titles of the related cards in the language.
+- `internal/cards` repeats the language loader of the gallery
+  `catalog.Loader`. Move both to the shared loader (see below).
+
 ## Shared UI
 
 - Make the deck link preview image with the shared preview generator.
