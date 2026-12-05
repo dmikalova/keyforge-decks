@@ -406,6 +406,19 @@ main {
   height: 1.1rem;
 }
 
+/* The packets of a deck preview have the size of its card rows. */
+.cards.compact .packet {
+  gap: 0.25rem;
+  padding: 0.05rem 0.15rem;
+  font-size: 0.78rem;
+}
+
+/* The "likely" mark is a word, not a letter: it keeps its own width. */
+.cards.compact .mark-tag.likely {
+  width: auto;
+  padding: 0 0.25rem;
+}
+
 .preview-stats {
   display: flex;
   flex-direction: column;

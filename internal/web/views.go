@@ -768,8 +768,13 @@ func extraKey(row CardRow) string {
 	return houseOther
 }
 
-// HasExtras reports whether the deck has cards outside its three houses.
+// HasExtras reports whether a deck preview has a part under its three
+// houses: cards outside the houses, or Menagerie packets.
 func (v DeckView) HasExtras() bool {
+	if len(v.Packets) > 0 {
+		return true
+	}
+
 	for _, h := range v.Houses {
 		if h.Extra {
 			return true

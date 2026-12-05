@@ -71,7 +71,8 @@ templ Previews(decks []DeckView) {
 }
 
 // preview is one deck in the results: the name, the set, the accolades,
-// the cards of each house, and the stats, as Decks of KeyForge shows a deck.
+// the cards of each house, the Menagerie packets, and the stats, as Decks
+// of KeyForge shows a deck.
 templ preview(d DeckView) {
 	<article class="preview" data-mk-peek-group>
 		<header class="preview-head">
@@ -123,6 +124,16 @@ templ preview(d DeckView) {
 								</ul>
 							</div>
 						}
+					}
+					if len(d.Packets) > 0 {
+						<div class="preview-extra preview-packets">
+							<h3><span>Packets</span></h3>
+							<ul class="cards compact">
+								for i, p := range d.Packets {
+									@packetItem(packetTipID(d.ID, i), p)
+								}
+							</ul>
+						</div>
 					}
 				</div>
 			}

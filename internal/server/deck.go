@@ -65,6 +65,16 @@ func packetDeck(d *deckindex.View, ds *cards.Data) card.PacketDeck {
 	return pd
 }
 
+// deckPackets returns the Menagerie packets of a deck. A deck of another
+// set has no packets.
+func deckPackets(d *deckindex.View, ds *cards.Data) []cards.Packet {
+	if d.Set.Slug != menagerie {
+		return nil
+	}
+
+	return ds.DeckPackets(packetDeck(d, ds))
+}
+
 // deckID returns the canonical deck ID of the path, and false for a path
 // that is not a deck ID.
 func deckID(r *http.Request) (string, bool) {
@@ -131,9 +141,7 @@ func (s *Server) deckPageOf(w http.ResponseWriter, r *http.Request, slug string)
 	v.DecklistVersion = s.images.version(v.Decklist())
 	v.AddCardViews(web.CardData{HouseName: x.HouseName, Sets: x.Sets(), Dataset: ds})
 
-	if d.Set.Slug == menagerie {
-		v.Packets = ds.DeckPackets(packetDeck(d, ds))
-	}
+	v.Packets = deckPackets(d, ds)
 
 	v.Refresh = web.RefreshView{ID: id, State: web.RefreshIdle}
 	if s.queue == nil {

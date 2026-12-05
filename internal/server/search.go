@@ -166,16 +166,20 @@ func (s *Server) results(src string, res *deckindex.Result, err error) web.Resul
 	}
 }
 
-// previews makes the deck previews of a page of decks. A deck that a delta
-// removed between the search and the read is left out.
+// previews makes the deck previews of a page of decks, with the Menagerie
+// packets. A deck that a delta removed between the search and the read is
+// left out.
 func (s *Server) previews(decks []deckindex.Summary) []web.DeckView {
 	x := s.index()
 	c := s.chrome()
+	ds := s.cards.Data()
 	out := make([]web.DeckView, 0, len(decks))
 
 	for _, d := range decks {
 		if v, ok := x.Deck(d.ID); ok {
-			out = append(out, web.NewDeckView(c, v, x.HouseName))
+			dv := web.NewDeckView(c, v, x.HouseName)
+			dv.Packets = deckPackets(v, ds)
+			out = append(out, dv)
 		}
 	}
 

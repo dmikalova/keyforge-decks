@@ -72,8 +72,16 @@ func (v *DeckView) AddCardViews(cd CardData) {
 	}
 }
 
-// packetTipID is the element ID of the description of the packet i.
-func packetTipID(i int) string { return "packet-" + strconv.Itoa(i) }
+// packetTipID is the element ID of the description of the packet i. scope
+// is empty on a deck page. In a list of decks, scope is the deck ID, so
+// that two decks do not have the same IDs.
+func packetTipID(scope string, i int) string {
+	if scope == "" {
+		return "packet-" + strconv.Itoa(i)
+	}
+
+	return "packet-" + scope + "-" + strconv.Itoa(i)
+}
 
 // viewKey tells two copies with the same card view apart from the others.
 func viewKey(cp deckindex.Copy) string {

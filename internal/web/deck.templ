@@ -142,23 +142,29 @@ templ packetColumn(ps []cards.Packet) {
 		<h2>Menagerie packets</h2>
 		<ul class="cards">
 			for i, p := range ps {
-				if p.Description != "" {
-					<li class="packet" tabindex="0" aria-describedby={ packetTipID(i) }>
-						@packetName(p)
-						<span class="packet-tip" id={ packetTipID(i) } role="tooltip">{ p.Description }</span>
-					</li>
-				} else {
-					<li class="packet">
-						@packetName(p)
-					</li>
-				}
+				@packetItem(packetTipID("", i), p)
 			}
 		</ul>
 	</div>
 }
 
+// packetItem is one packet of a list. tip is the element ID of its
+// description. A hover or a focus shows the description.
+templ packetItem(tip string, p cards.Packet) {
+	if p.Description != "" {
+		<li class="packet" tabindex="0" aria-describedby={ tip }>
+			@packetName(p)
+			<span class="packet-tip" id={ tip } role="tooltip">{ p.Description }</span>
+		</li>
+	} else {
+		<li class="packet">
+			@packetName(p)
+		</li>
+	}
+}
+
 // packetName is the name of a packet, after the "likely" mark of a packet
-// of a model that is not sure (cards.Likely): "likely Leader".
+// of a model that is not sure (card.Packet.Likely): "likely Leader".
 templ packetName(p cards.Packet) {
 	if p.Likely {
 		<span class="mark-tag likely" title="The packet model is not sure of this packet">likely</span>

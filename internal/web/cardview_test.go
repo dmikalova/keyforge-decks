@@ -113,3 +113,30 @@ func TestPacketColumn(t *testing.T) {
 		t.Errorf("a packet without a description has a tip: %s", html)
 	}
 }
+
+func TestPreviewPackets(t *testing.T) {
+	d := DeckView{ID: "abc", Name: "Deck", Packets: []cards.Packet{
+		{Name: "Clocks", Description: "Geistoid Clocks have appeared."},
+		{Name: "Leader", Likely: true},
+	}}
+	if !d.HasExtras() {
+		t.Error("a deck with packets has no extras")
+	}
+
+	html := render(t, preview(d))
+	for _, want := range []string{
+		`<div class="preview-extra preview-packets"><h3><span>Packets</span></h3>`,
+		`<li class="packet" tabindex="0" aria-describedby="packet-abc-0">`,
+		`<span class="packet-tip" id="packet-abc-0" role="tooltip">Geistoid Clocks have appeared.</span>`,
+		`<span class="mark-tag likely"`,
+	} {
+		if !strings.Contains(html, want) {
+			t.Errorf("no %s in %s", want, html)
+		}
+	}
+
+	d.Packets = nil
+	if html := render(t, preview(d)); strings.Contains(html, "preview-packets") {
+		t.Errorf("a deck without packets shows packets: %s", html)
+	}
+}
