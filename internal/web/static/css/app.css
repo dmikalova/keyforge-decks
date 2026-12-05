@@ -1100,3 +1100,10 @@ main {
 .enh-error {
   color: var(--danger, #c00);
 }
+
+/* The maverick and legacy icons in their mark tags. */
+.mark-tag .ico {
+  width: 0.85rem;
+  height: 0.85rem;
+  vertical-align: 0;
+}

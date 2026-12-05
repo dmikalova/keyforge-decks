@@ -158,3 +158,9 @@ func boolRank(b bool) int {
 
 	return 0
 }
+
+// MarkIcon returns the mark icon of a special copy, "maverick" or "legacy",
+// as a mask in the text color.
+func MarkIcon(kind, label string) Icon {
+	return Icon{URL: iconBase + "mark/" + kind + ".svg", Mask: true, Label: label}
+}

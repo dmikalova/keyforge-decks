@@ -176,10 +176,14 @@ templ packetName(p cards.Packet) {
 // token, and the bonus icons.
 templ cardMarks(c CardRow) {
 	if c.Maverick {
-		<span class="mark-tag maverick" title="Maverick">M</span>
+		<span class="mark-tag maverick">
+			@icon(MarkIcon("maverick", "Maverick"))
+		</span>
 	}
 	if c.Legacy {
-		<span class="mark-tag legacy" title="Legacy">L</span>
+		<span class="mark-tag legacy">
+			@icon(MarkIcon("legacy", "Legacy"))
+		</span>
 	}
 	if c.Anomaly {
 		<span class="mark-tag anomaly" title="Anomaly">A</span>
