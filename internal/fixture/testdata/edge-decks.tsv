@@ -1,0 +1,21 @@
+# Real decks for the edge cases of the deck page and the deck list image.
+# The fixture build takes them after its first 2,000 decks (build-index -ids).
+# deck_id	case	name
+f47bd7cf-0179-4c9f-9973-f7b1aa038b40	accented latin name	Le Double Maléfique de Léo, chirurgien de la villa rougeâtre
+63891982-50f6-4c39-86bf-151527583e51	chinese name	地下城記錄者“幕後黑手”馬克沁斯的邪惡雙生
+0eba4522-89c3-4965-aa52-9e12edcd28a5	cyrillic name	Двойник П. Фландерса, Небесного бунтаря
+c79baffd-4472-459c-92ac-b09d14f51af4	evil twin	Evil Twin of Jassap of the Radiant Steppe
+8b6ddf37-7e26-49a2-912f-5b4866025ce4	gigantic	“触须”乌尔贵妇
+a3ac904b-dd3d-4607-99f0-1854024cdff8	houseless	Pedro “ABC” Dapweasel
+aa69d74b-2f62-4ac1-900b-3b6be356eb5f	korean name	약한 녀석의 명령은 듣지 않는 기관사, 하즈보럴의 사악한 분신
+58cea69b-874e-403b-b6a6-fa1abd44f2ef	legacy maverick; most mavericks	Saturninus “Blunderstorm” Vosnur
+f4f90308-2849-4de5-b839-e492a0b384a9	longest name	Reflejo Oscuro de U. Menius, Herbolaria del Túnel de Titanio
+e45ca379-5e67-4bc5-924a-1eba5b6f3ba7	most anomalies	Luddite Finn Grassgarou
+01894efe-8692-45a9-a8e1-5758436a50cc	most bonus icons on a long title	The Stalwart Loner of Devotonne
+7077b83a-64a2-48ee-a024-2f0f71e0f6ae	most enhanced cards	West C. Galltula, the Only
+f76eb865-aa0e-47e4-9725-65646c400bf9	prophecies and an archon power	Target the Decorously Dewy-Eyed
+fb4205d6-9513-4677-a01e-cad9a186179a	most legacy	Kiscare, the “Spy” of The Weird
+64c98286-7e77-41a0-b3b0-0f8f6e152bd7	revenant	Chineye, the Troll of Knowledge
+cb3b3040-bb50-4e4e-bd3e-16f8e3bef969	skybeast	Basile, Rêveur de la Concentration
+8f90abf8-1cc5-4030-8643-ecd2d73a61a2	thai name	ดับเบิลยู. สตาร์ก ผู้นำแห่งลุ่มแม่น้ำแห่งสัจจะ
+84cca16b-6910-4b19-9fc7-87b278bb6979	token creature	Twin of Flistype, the Wimpy Floating City Paragon

@@ -85,6 +85,13 @@ func newEnv(t *testing.T, o Options) *env {
 		t.Fatal(err)
 	}
 
+	return newEnvIndex(t, x, o)
+}
+
+// newEnvIndex is newEnv with another deck index.
+func newEnvIndex(t *testing.T, x *deckindex.Index, o Options) *env {
+	t.Helper()
+
 	e := &env{t: t, x: x, delta: &fakeDelta{}, queue: refresh.NewMemory(), now: time.Now()}
 	e.cat = catalog.New(x, e.delta, nil)
 
