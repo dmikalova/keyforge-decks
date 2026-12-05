@@ -138,10 +138,9 @@ func (s *Server) deckPageOf(w http.ResponseWriter, r *http.Request, slug string)
 	ds := s.cards.Data()
 
 	v := web.NewDeckView(s.chrome(), d, x.HouseName)
+	v.Packets = deckPackets(d, ds)
 	v.DecklistVersion = s.images.version(v.Decklist())
 	v.AddCardViews(web.CardData{HouseName: x.HouseName, Sets: x.Sets(), Dataset: ds})
-
-	v.Packets = deckPackets(d, ds)
 
 	v.Refresh = web.RefreshView{ID: id, State: web.RefreshIdle}
 	if s.queue == nil {

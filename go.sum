@@ -58,8 +58,8 @@ github.com/dlclark/regexp2/v2 v2.11.0 h1:z5uRPHav+eTVpoffDSuUP2KPS4f1ONZaPDK73S8
 github.com/dlclark/regexp2/v2 v2.11.0/go.mod h1:avUrQvPaLz2DrFNHJF0taWAFFX2C1GMSSoeiqFjcBmU=
 github.com/dmikalova/keyforge-data v1.86.1 h1:xhwtPb8eELSCJT4LB5UYqLKuupQ6yR7lWypAUo4rSiQ=
 github.com/dmikalova/keyforge-data v1.86.1/go.mod h1:s2WlQZSO/IQLhH0ylewXDgO6rMJjofYPqw8sDaoNzZw=
-github.com/dmikalova/keyforge-ui v0.15.0 h1:w+VnJaP9J2VFl64tnu9uuLABs+ZAV0SP+pZt3qSDtGc=
-github.com/dmikalova/keyforge-ui v0.15.0/go.mod h1:U10hbx+Z1DFGTDDTT39qEpVW6mKQt3Z4UVxCEGEjr3A=
+github.com/dmikalova/keyforge-ui v0.16.0 h1:mhXfczFzwYzbRT3x+XdxUIvP1/OePdIBvhye70SkENs=
+github.com/dmikalova/keyforge-ui v0.16.0/go.mod h1:U10hbx+Z1DFGTDDTT39qEpVW6mKQt3Z4UVxCEGEjr3A=
 github.com/dmikalova/mklv-ui v0.25.0 h1:lbLw4LytQ67J+WMpvi+m2TqBkddYAP6KUmMiIJoz1dM=
 github.com/dmikalova/mklv-ui v0.25.0/go.mod h1:wMog/JO99vCA4h685O7Yq7N/Avjw/DWHdj8TN9jWWJo=
 github.com/dmikalova/project-standards v1.42.1 h1:9l3aCcxljB2VNCC+ByMwxNH86IhJRSIzJki1HhlKBMA=

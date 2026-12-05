@@ -8,6 +8,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/dmikalova/keyforge-data/deckindex"
 	"github.com/dmikalova/keyforge-ui/decklist"
 	"github.com/dmikalova/mklv-ui/layout"
 	"golang.org/x/image/font/opentype"
@@ -227,7 +228,7 @@ func (s *Server) decklistImage(ext string) http.HandlerFunc {
 			return
 		}
 
-		d := web.NewDeckView(web.Chrome{}, dv, x.HouseName).Decklist()
+		d := s.decklist(x, dv)
 		ver := s.images.version(d)
 
 		b, err := s.images.get(r.Context(), d, ext)
@@ -267,7 +268,7 @@ func (s *Server) homeOG() *layout.OG {
 		return nil
 	}
 
-	d := web.NewDeckView(web.Chrome{}, dv, x.HouseName).Decklist()
+	d := s.decklist(x, dv)
 
 	return web.DecklistOG(d.ID, d.Name, s.images.version(d))
 }
@@ -292,4 +293,13 @@ func (s *Server) WarmImages(ctx context.Context) {
 	if err := s.images.warm(ctx); err != nil {
 		s.log.Warn("get the deck list icons", "error", err)
 	}
+}
+
+// decklist returns what the deck list image of a deck shows, with its
+// Menagerie packets.
+func (s *Server) decklist(x *deckindex.Index, dv *deckindex.View) decklist.Deck {
+	v := web.NewDeckView(web.Chrome{}, dv, x.HouseName)
+	v.Packets = deckPackets(dv, s.cards.Data())
+
+	return v.Decklist()
 }

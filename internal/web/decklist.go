@@ -33,6 +33,10 @@ func (v DeckView) Decklist() decklist.Deck {
 		Set:  decklist.Set{Slug: v.Set.Slug, Name: v.Set.Name},
 	}
 
+	for _, p := range v.Packets {
+		d.Packets = append(d.Packets, decklist.Packet{Name: p.Name, Likely: p.Likely})
+	}
+
 	for _, h := range v.Houses {
 		switch {
 		case !h.Extra:
