@@ -286,8 +286,11 @@ func (s *Server) searchOG(q string) *layout.OG {
 }
 
 // WarmImages gets the icons of the deck list images, so the image versions
-// cover the icon set. Run it once at the start, in the background. Until it
-// ends, the versions cover the deck and the layout only.
+// cover the icon set. Then it draws the images of the home deck in each
+// file type: the first WebP encode of an instance takes seconds, and a
+// person who opens the deck list should not wait for it. Run it once at the
+// start, in the background. Until it ends, the versions cover the deck and
+// the layout only.
 func (s *Server) WarmImages(ctx context.Context) {
 	ctx, cancel := context.WithTimeout(ctx, time.Minute)
 	defer cancel()
@@ -295,6 +298,24 @@ func (s *Server) WarmImages(ctx context.Context) {
 	if err := s.images.warm(ctx); err != nil {
 		s.log.Warn("get the deck list icons", "error", err)
 	}
+
+	x := s.index()
+
+	dv, ok := x.Deck(HomeDeck)
+	if !ok {
+		return
+	}
+
+	d := s.decklist(x, dv)
+	start := s.now()
+
+	for _, ext := range []string{web.DecklistJPEG, web.DecklistWebP, web.DecklistPNG} {
+		if _, err := s.images.get(ctx, d, ext); err != nil {
+			s.log.Warn("draw the home deck list", "type", ext, "error", err)
+		}
+	}
+
+	s.log.Info("drew the home deck lists", "ms", s.now().Sub(start).Milliseconds())
 }
 
 // decklist returns what the deck list image of a deck shows, with its

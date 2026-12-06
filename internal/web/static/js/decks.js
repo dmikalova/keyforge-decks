@@ -93,9 +93,20 @@
 
 // The Decklist button of a deck page opens the deck list popover with its
 // popovertarget. Esc or a click on the backdrop closes it, and so does a
-// click or a tap on the image.
+// click or a tap on the image. The image is lazy: a hover, a focus or a
+// touch on the button starts its download, so it is often there when the
+// popover opens.
 (() => {
   const pop = document.getElementById("decklist");
   if (!pop?.hidePopover) return;
   pop.addEventListener("click", () => pop.hidePopover());
+  const img = pop.querySelector("img");
+  const toggle = document.querySelector(".decklist-toggle");
+  if (!img || !toggle) return;
+  const load = () => {
+    img.loading = "eager";
+  };
+  for (const ev of ["pointerenter", "focus", "touchstart"]) {
+    toggle.addEventListener(ev, load, { once: true, passive: true });
+  }
 })();
