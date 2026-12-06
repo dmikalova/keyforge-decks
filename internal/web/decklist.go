@@ -14,6 +14,9 @@ import (
 const (
 	DecklistJPEG = "jpg"
 	DecklistPNG  = "png"
+	// DecklistWebP is the print size as lossless WebP: the deck page shows
+	// it, and it is the download.
+	DecklistWebP = "webp"
 )
 
 // extraTypes are the type icons of the groups of cards outside the houses
@@ -104,7 +107,7 @@ func (v DeckView) DecklistPreview() string {
 
 // DecklistFull is the path of the print size deck list image of the deck.
 func (v DeckView) DecklistFull() string {
-	return DecklistURL(v.ID, v.DecklistVersion, DecklistPNG)
+	return DecklistURL(v.ID, v.DecklistVersion, DecklistWebP)
 }
 
 // DecklistOG returns the link preview of a deck: its deck list image.

@@ -174,6 +174,9 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /d/{id}/status", s.status)
 	mux.HandleFunc("GET /d/{id}/decklist.jpg", s.decklistImage(web.DecklistJPEG))
 	mux.HandleFunc("GET /d/{id}/decklist.png", s.decklistImage(web.DecklistPNG))
+	mux.HandleFunc("GET /d/{id}/decklist.webp", s.decklistImage(web.DecklistWebP))
+	// The QR code of a deck list image holds the deck URL in capitals.
+	mux.HandleFunc("GET /D/{id}", upperDeck)
 	mux.HandleFunc("GET /admin/apply-delta", s.applyDelta)
 	mux.HandleFunc("POST /admin/apply-delta", s.applyDelta)
 	mux.HandleFunc("GET /health", s.health)
@@ -300,4 +303,18 @@ func (s *Server) render(w http.ResponseWriter, r *http.Request, status int, c te
 // labEnhance serves the lab page of the enhanced card composer.
 func (s *Server) labEnhance(w http.ResponseWriter, r *http.Request) {
 	s.render(w, r, http.StatusOK, web.LabEnhancePage(s.chrome(w, r)))
+}
+
+// upperDeck sends the upper case deck URL of a QR code (/D/<ID>) to the deck
+// page. A QR code stores capitals in a compact mode, so the deck list image
+// writes the URL in capitals.
+func upperDeck(w http.ResponseWriter, r *http.Request) {
+	id, ok := deckID(r)
+	if !ok {
+		http.NotFound(w, r)
+
+		return
+	}
+
+	http.Redirect(w, r, "/d/"+id, http.StatusMovedPermanently)
 }

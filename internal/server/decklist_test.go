@@ -37,7 +37,7 @@ func (f *fakeIcons) get(_ context.Context, path string) ([]byte, error) {
 var decklistRef = regexp.MustCompile(`/d/[0-9a-f-]+/decklist\.(jpg|png)\?v=[0-9a-f]+`)
 
 // TestDecklistImage checks the deck list images of a deck: the og:image of
-// the deck page, a JPEG at 1200×630 that stays in caches for long at its
+// the deck page, a JPEG at 1200×860 that stays in caches for long at its
 // version, and the PNG of the download link at the print size.
 func TestDecklistImage(t *testing.T) {
 	icons := &fakeIcons{}
@@ -127,7 +127,7 @@ func TestImageCacheLimit(t *testing.T) {
 }
 
 // TestDecklistPopover checks the deck list popover of a deck page: the
-// button, the lazy image and the full size link, and no download link.
+// button and the lazy image, without links: a click on the image closes it.
 func TestDecklistPopover(t *testing.T) {
 	e := newEnv(t, Options{Icons: (&fakeIcons{}).get})
 	id := e.firstDeck("")
@@ -138,12 +138,14 @@ func TestDecklistPopover(t *testing.T) {
 		`<div id="decklist" class="decklist-pop" popover`,
 		`loading="lazy"`,
 		`/d/`+id+`/decklist.jpg?v=`,
-		`target="_blank"`,
-		"Open full size",
+		`/decklist.webp?v=`,
 	)
 
-	if strings.Contains(body, " download=") {
-		t.Error("the deck page still has a download link")
+	_, pop, _ := strings.Cut(body, `<div id="decklist"`)
+	pop, _, _ = strings.Cut(pop, "</div>")
+
+	if strings.Contains(pop, "<a ") || strings.Contains(pop, "<button") {
+		t.Errorf("the deck list popover has a link or a button: %s", pop)
 	}
 }
 

@@ -10,50 +10,11 @@ templ DeckPage(v DeckView) {
 			<section class="deck-head">
 				<h1>{ v.Name }</h1>
 				<p class="deck-meta">
-					<a class="deck-set" href={ templ.SafeURL(SetURL(v.Set.Slug)) }>
+					<a class="chip" href={ templ.SafeURL(SetURL(v.Set.Slug)) } title={ "The decks of " + v.Set.Name }>
 						@icon(v.Set.Icon)
 						{ v.Set.Name }
 					</a>
-					for _, h := range v.Houses {
-						if !h.Extra {
-							<a class="deck-house" href={ templ.SafeURL(HouseURL(h.Slug)) }>
-								if h.Icon.URL != "" {
-									@icon(h.Icon)
-								}
-								{ h.Name }
-							</a>
-						}
-					}
 				</p>
-				<p class="deck-links">
-					<a class="button" href={ templ.SafeURL(v.MasterVaultURL()) } rel="noopener">Master Vault</a>
-					<a class="button" href={ templ.SafeURL(v.DecksOfKeyForgeURL()) } rel="noopener">Decks of KeyForge</a>
-					<button type="button" class="decklist-toggle" popovertarget="decklist" aria-haspopup="dialog">Decklist</button>
-				</p>
-				@decklistPopover(v)
-				<p class="asof">Data as of { v.FetchedDate() }. First seen { v.SeenDate() }.</p>
-				@Refresh(v.Refresh)
-				<dl class="stats">
-					for _, s := range v.Stats {
-						<div>
-							<dt>{ s.Label }</dt>
-							<dd class={ templ.KV("stat-num", s.Creature) }>{ itoa(s.Value) }</dd>
-						</div>
-					}
-				</dl>
-				if len(v.Keywords) > 0 {
-					<h2 class="stats-head">Keywords</h2>
-					<dl class="stats keywords">
-						for _, k := range v.Keywords {
-							<div>
-								<dt>
-									<a href={ templ.SafeURL(SearchURL("sort:keyword:" + k.Key)) }>{ k.Label }</a>
-								</dt>
-								<dd>{ itoa(k.Value) }</dd>
-							</div>
-						}
-					</dl>
-				}
 			</section>
 			<section class="decklist" aria-label="Cards" data-mk-peek-group>
 				for _, h := range v.Houses {
@@ -68,27 +29,35 @@ templ DeckPage(v DeckView) {
 			for _, t := range v.CardViews {
 				@t.Card.Template(t.ID, DeckSections)
 			}
-			if len(v.Accolades) > 0 {
-				<section class="accolades">
-					<h2>
-						@trophyIcon()
-						Accolades
-					</h2>
-					<ul>
-						for _, a := range v.Accolades {
-							<li>
-								if a.Image != "" {
-									<img src={ a.Image } alt="" height="64" loading="lazy"/>
-								}
-								<span>{ a.Name }</span>
-							</li>
-						}
-					</ul>
-					if v.UnnamedAccolades > 0 {
-						<p class="hint">Master Vault did not name { plural(v.UnnamedAccolades, "this accolade", "these accolades") } in the crawl. Refresh the deck to get the names.</p>
-					}
+			<div class="deck-info">
+				<section aria-labelledby="stats-head">
+					<h2 id="stats-head">Stats</h2>
+					@statChips(v.Stats)
 				</section>
-			}
+				if len(v.Keywords) > 0 {
+					<section aria-labelledby="keywords-head">
+						<h2 id="keywords-head">Keywords</h2>
+						@statChips(v.Keywords)
+					</section>
+				}
+				if len(v.Accolades) > 0 {
+					@accoladeList(v)
+				}
+			</div>
+			<div class="deck-foot">
+				<p class="deck-links">
+					<a class="site-link" href={ templ.SafeURL(v.MasterVaultURL()) } rel="noopener" title="Master Vault">
+						<img src={ SiteIconURL("mastervault") } alt="Master Vault" width="28" height="28"/>
+					</a>
+					<a class="site-link" href={ templ.SafeURL(v.DecksOfKeyForgeURL()) } rel="noopener" title="Decks of KeyForge">
+						<img src={ SiteIconURL("decksofkeyforge") } alt="Decks of KeyForge" width="28" height="28"/>
+					</a>
+					<button type="button" class="decklist-toggle" popovertarget="decklist" aria-haspopup="dialog">Decklist</button>
+				</p>
+				<p class="asof">Data as of { v.FetchedDate() }. First seen { v.SeenDate() }.</p>
+				@Refresh(v.Refresh)
+			</div>
+			@decklistPopover(v)
 		</main>
 	}
 }
@@ -115,13 +84,62 @@ templ extraColumn(v DeckView) {
 	</div>
 }
 
-// houseCards is the heading and the card rows of a group of cards.
+// statChips is a list of counts. Each count is a chip that searches for the
+// decks with at least that count.
+templ statChips(ss []Stat) {
+	<ul class="chips">
+		for _, s := range ss {
+			<li>
+				<a class="chip" href={ templ.SafeURL(SearchURL(s.Query)) } title={ "Search: " + s.Query }>
+					@icon(s.Icon)
+					<span>{ s.Label }</span>
+					<b>{ itoa(s.Value) }</b>
+				</a>
+			</li>
+		}
+	</ul>
+}
+
+// accoladeList is the accolades of a deck.
+templ accoladeList(v DeckView) {
+	<section class="accolades" aria-labelledby="accolades-head">
+		<h2 id="accolades-head">
+			@trophyIcon()
+			Accolades
+		</h2>
+		<ul>
+			for _, a := range v.Accolades {
+				<li>
+					if a.Image != "" {
+						<img src={ a.Image } alt="" height="64" loading="lazy"/>
+					}
+					<span>{ a.Name }</span>
+				</li>
+			}
+		</ul>
+		if v.UnnamedAccolades > 0 {
+			<p class="hint">Master Vault did not name { plural(v.UnnamedAccolades, "this accolade", "these accolades") } in the crawl. Refresh the deck to get the names.</p>
+		}
+	</section>
+}
+
+// houseCards is the heading and the card rows of a group of cards. The
+// heading of a house is a chip that searches for the decks with the house.
 templ houseCards(h HouseGroup) {
 	<h2>
-		if h.Icon.URL != "" {
-			@icon(h.Icon)
+		if h.Extra {
+			if h.Icon.URL != "" {
+				@icon(h.Icon)
+			}
+			{ h.Name }
+		} else {
+			<a class="chip house-chip" href={ templ.SafeURL(HouseURL(h.Slug)) } title={ "The decks with " + h.Name }>
+				if h.Icon.URL != "" {
+					@icon(h.Icon)
+				}
+				{ h.Name }
+			</a>
 		}
-		{ h.Name }
 	</h2>
 	<ul class="cards">
 		for _, c := range h.Cards {
@@ -150,6 +168,9 @@ templ cardRow(c CardRow) {
 			@icon(c.RarityIcon)
 		</span>
 		<span class="num">{ c.Number }</span>
+		<span class="type">
+			@icon(TypeIcon(c.Type))
+		</span>
 		<a class="title" href={ templ.SafeURL(c.GalleryURL) }>{ c.Title }</a>
 		<span class="marks">
 			@cardMarks(c)
@@ -287,10 +308,10 @@ templ MissingPage(v MissingView) {
 	}
 }
 
-// decklistPopover is the deck list image of the deck in a popover. The
-// Decklist button opens it with a click or a tap, and decks.js opens it on a
-// hover. Esc or a click outside closes it. The image loads lazily: the
-// browser gets it when the popover first shows.
+// decklistPopover is the deck list image of the deck in a popover over a
+// dark backdrop. The Decklist button opens it with a click or a tap. Esc, a
+// click outside, or a click on the image (decks.js) closes it. The image
+// loads lazily: the browser gets it when the popover first shows.
 templ decklistPopover(v DeckView) {
 	<div id="decklist" class="decklist-pop" popover role="dialog" aria-label={ "Deck list of " + v.Name }>
 		<img
@@ -299,12 +320,8 @@ templ decklistPopover(v DeckView) {
 			sizes="min(94vw, 1200px)"
 			alt={ "Deck list of " + v.Name + ": the cards of each house" }
 			width="1200"
-			height="630"
+			height="860"
 			loading="lazy"
 		/>
-		<p class="decklist-links">
-			<a href={ templ.SafeURL(v.DecklistFull()) } target="_blank" rel="noopener">Open full size</a>
-			<button type="button" popovertarget="decklist" popovertargetaction="hide">Close</button>
-		</p>
 	</div>
 }

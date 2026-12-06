@@ -128,8 +128,11 @@ func (m *images) draw(ctx context.Context, d decklist.Deck, ext string) ([]byte,
 		return nil, err
 	}
 
-	if ext == web.DecklistPNG {
+	switch ext {
+	case web.DecklistPNG:
 		return r.PNG(ctx, d, decklist.Print)
+	case web.DecklistWebP:
+		return r.WebP(ctx, d, decklist.Print)
 	}
 
 	return r.JPEG(ctx, d, decklist.OG, decklist.OGLimit)
@@ -245,10 +248,9 @@ func (s *Server) decklistImage(ext string) http.HandlerFunc {
 			cc = cacheImmutable
 		}
 
-		typ := "image/jpeg"
-		if ext == web.DecklistPNG {
-			typ = "image/png"
-		}
+		typ := map[string]string{
+			web.DecklistJPEG: "image/jpeg", web.DecklistPNG: "image/png", web.DecklistWebP: "image/webp",
+		}[ext]
 
 		w.Header().Set("Content-Type", typ)
 		w.Header().Set("Content-Length", strconv.Itoa(len(b)))

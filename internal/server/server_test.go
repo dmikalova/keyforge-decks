@@ -972,3 +972,22 @@ func TestPacketDeck(t *testing.T) {
 		t.Error("the deck has a card that it does not have")
 	}
 }
+
+// TestUpperDeck checks that the upper case deck URL of a QR code goes to
+// the deck page.
+func TestUpperDeck(t *testing.T) {
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /D/{id}", upperDeck)
+
+	for path, want := range map[string]string{
+		"/D/68BC0BBC-333F-4FD2-81D1-9AA101A954F4": "/d/68bc0bbc-333f-4fd2-81d1-9aa101a954f4",
+		"/D/NOT-AN-ID": "",
+	} {
+		rec := httptest.NewRecorder()
+		mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, nil))
+
+		if got := rec.Header().Get("Location"); got != want {
+			t.Errorf("%s: Location %q, want %q (status %d)", path, got, want, rec.Code)
+		}
+	}
+}

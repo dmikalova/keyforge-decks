@@ -198,8 +198,8 @@ func TestBrowseLinks(t *testing.T) {
 
 	id := e.firstDeck("house:mars set:woe")
 	expectContains(t, "deck page", e.get(e.deckPath(id)).Body.String(),
-		`<a class="deck-set" href="/set/windsofexchange">`,
-		`<a class="deck-house" href="/house/mars">`,
+		`<a class="chip" href="/set/windsofexchange"`,
+		`<a class="chip house-chip" href="/house/mars"`,
 	)
 
 	expectContains(t, "query", e.get("/?q=house:mars+sort:name").Body.String(), "noindex")

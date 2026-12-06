@@ -9,6 +9,7 @@ import (
 
 	"github.com/dmikalova/keyforge-data/card"
 	"github.com/dmikalova/keyforge-data/deckindex"
+	kfui "github.com/dmikalova/keyforge-ui"
 
 	"github.com/dmikalova/keyforge-decks/internal/fixture"
 )
@@ -84,6 +85,7 @@ func TestAccoladeImage(t *testing.T) {
 		"":                       "",
 		"https://cdn.test/a.png": "https://cdn.test/a.png",
 		"/media/a.png":           "https://www.keyforgegame.com/media/a.png",
+		deckindex.AccoladeSource + "TDVN2026.png": kfui.PublicBucket + "images/accolades/TDVN2026.webp",
 	} {
 		if got := accoladeImage(in); got != want {
 			t.Errorf("accoladeImage(%q) = %q", in, got)
@@ -239,9 +241,9 @@ func TestSorts(t *testing.T) {
 func TestKeywordStats(t *testing.T) {
 	got := keywordStats(map[string]int{"taunt": 2, "elusive": 4, "assault": 2})
 	want := []Stat{
-		{Key: "elusive", Label: "Elusive", Value: 4},
-		{Key: "assault", Label: "Assault", Value: 2},
-		{Key: "taunt", Label: "Taunt", Value: 2},
+		{Key: "elusive", Label: "Elusive", Value: 4, Query: "keyword:elusive>=4"},
+		{Key: "assault", Label: "Assault", Value: 2, Query: "keyword:assault>=2"},
+		{Key: "taunt", Label: "Taunt", Value: 2, Query: "keyword:taunt>=2"},
 	}
 
 	if !slices.Equal(got, want) {
@@ -274,3 +276,28 @@ func TestSyntaxExamplesParse(t *testing.T) {
 }
 
 var cardFixture = card.Card{ID: "x-dis", Title: "X", Type: "action"}
+
+// TestSortByType checks the order of the cards of a house: action,
+// artifact, creature, upgrade, then by title.
+func TestSortByType(t *testing.T) {
+	rows := []CardRow{
+		{Type: "Upgrade", Title: "Armageddon Cloak"},
+		{Type: "Creature", Title: "Zorg"},
+		{Type: "Creature", Title: "Ancient Bear"},
+		{Type: "Artifact", Title: "Gauntlet"},
+		{Type: "Action", Title: "Punch", Number: "002"},
+		{Type: "Action", Title: "Punch", Number: "001"},
+		{Type: "Action", Title: "Anger"},
+	}
+	sortByType(rows)
+
+	var got []string
+	for _, r := range rows {
+		got = append(got, r.Title+r.Number)
+	}
+
+	want := "Anger Punch001 Punch002 Gauntlet Ancient Bear Zorg Armageddon Cloak"
+	if strings.Join(got, " ") != want {
+		t.Errorf("order = %q, want %q", strings.Join(got, " "), want)
+	}
+}

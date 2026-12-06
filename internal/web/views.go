@@ -336,9 +336,11 @@ type Stat struct {
 	Key   string
 	Label string
 	Value int
-	// Creature is true for the power and the armor totals. They show in
-	// Bombardier, the font of the power and the armor on the cards.
-	Creature bool
+	// Query is the search for the decks with at least this count, such as
+	// "type:action>=16".
+	Query string
+	// Icon is the icon of the stat, or the zero Icon.
+	Icon Icon
 }
 
 // MasterVaultURL is the deck's page on Master Vault.
@@ -427,7 +429,7 @@ func NewDeckView(c Chrome, d *deckindex.View, houseName func(string) string) Dec
 	}
 
 	for i := range v.Houses {
-		sortRows(v.Houses[i].Cards)
+		sortByType(v.Houses[i].Cards)
 	}
 
 	for _, g := range extraGroups {
@@ -490,8 +492,37 @@ func NewCardRow(cp deckindex.Copy, houseName func(string) string) CardRow {
 	return row
 }
 
+// typeOrder is the order of the card types in a house: action, artifact,
+// creature, upgrade, then any other type.
+var typeOrder = map[string]int{"action": 0, "artifact": 1, "creature": 2, "upgrade": 3}
+
+// sortByType sorts the card rows of a house by type (typeOrder), then by
+// title, then by collector number. This order reads better than the
+// collector number: the cards of one type are together.
+func sortByType(rows []CardRow) {
+	rank := func(t string) int {
+		if r, ok := typeOrder[strings.ToLower(t)]; ok {
+			return r
+		}
+
+		return len(typeOrder)
+	}
+
+	slices.SortStableFunc(rows, func(a, b CardRow) int {
+		if c := cmp.Compare(rank(a.Type), rank(b.Type)); c != 0 {
+			return c
+		}
+
+		if c := cmp.Compare(a.Title, b.Title); c != 0 {
+			return c
+		}
+
+		return cmp.Compare(numberKey(a.Number), numberKey(b.Number))
+	})
+}
+
 // sortRows sorts card rows by collector number, then by title, as Master
-// Vault lists a house.
+// Vault lists the cards outside the houses.
 func sortRows(rows []CardRow) {
 	slices.SortStableFunc(rows, func(a, b CardRow) int {
 		if c := cmp.Compare(numberKey(a.Number), numberKey(b.Number)); c != 0 {
@@ -515,18 +546,18 @@ func numberKey(n string) string {
 
 // deckStats lists the counts and totals of a deck that a deck page shows.
 func deckStats(stats map[string]int) []Stat {
-	keys := []struct{ key, label string }{
-		{statCreatures, "Creatures"},
-		{statActions, "Actions"},
-		{statArtifacts, "Artifacts"},
-		{statUpgrades, "Upgrades"},
-		{statAember, "Æmber"},
-		{statPower, "Power"},
-		{statArmor, "Armor"},
-		{statMavericks, "Mavericks"},
-		{statLegacies, "Legacies"},
-		{statAnomalies, "Anomalies"},
-		{statEnhanced, "Enhanced"},
+	keys := []struct{ key, label, icon string }{
+		{statCreatures, "Creatures", "type/creature.svg"},
+		{statActions, "Actions", "type/action.svg"},
+		{statArtifacts, "Artifacts", "type/artifact.svg"},
+		{statUpgrades, "Upgrades", "type/upgrade.svg"},
+		{statAember, "Æmber", "stat/aember.svg"},
+		{statPower, "Power", "stat/power.svg"},
+		{statArmor, "Armor", "stat/armor.svg"},
+		{statMavericks, "Mavericks", "mark/maverick.svg"},
+		{statLegacies, "Legacies", "mark/legacy.svg"},
+		{statAnomalies, "Anomalies", "rarity/anomaly.svg"},
+		{statEnhanced, "Enhanced", ""},
 	}
 
 	var out []Stat
@@ -540,7 +571,7 @@ func deckStats(stats map[string]int) []Stat {
 		}
 
 		out = append(out, Stat{
-			Label: k.label, Value: v, Creature: k.key == statPower || k.key == statArmor,
+			Label: k.label, Value: v, Query: atLeast(k.key, v), Icon: maskIcon(k.icon, k.label),
 		})
 	}
 
@@ -551,7 +582,9 @@ func deckStats(stats map[string]int) []Stat {
 func keywordStats(counts map[string]int) []Stat {
 	out := make([]Stat, 0, len(counts))
 	for k, n := range counts {
-		out = append(out, Stat{Key: k, Label: titleWords(k), Value: n})
+		out = append(out, Stat{
+			Key: k, Label: titleWords(k), Value: n, Query: atLeast("keyword:"+k, n),
+		})
 	}
 
 	slices.SortFunc(out, func(a, b Stat) int {
@@ -565,9 +598,14 @@ func keywordStats(counts map[string]int) []Stat {
 	return out
 }
 
-// accoladeImage returns the absolute URL of an accolade image. Master Vault
-// gives a full URL or a path on its site.
+// accoladeImage returns the absolute URL of an accolade image: the WebP copy
+// in the public bucket of a Master Vault accolade image (keyforge-data ADR
+// 0014), else the URL that Master Vault gives, or a path on its site.
 func accoladeImage(img string) string {
+	if p, ok := deckindex.AccoladeImagePath(img); ok {
+		return kfui.PublicBucket + p
+	}
+
 	switch {
 	case img == "":
 		return ""
