@@ -4,6 +4,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/chromedp/cdproto/input"
 	"github.com/chromedp/chromedp"
 	"github.com/chromedp/chromedp/kb"
 )
@@ -51,7 +52,7 @@ func (c *checker) complete() {
 		c.eval(`document.getElementById('q').value`),
 	)
 
-	c.must(chromedp.Run(c.ctx, chromedp.SendKeys("#q", ` card("lib`)))
+	c.typeKeys(` card("lib`)
 	c.wait(800 * time.Millisecond)
 
 	first := c.text("#q-ac [role=option] .mk-ac-text")
@@ -62,9 +63,11 @@ func (c *checker) complete() {
 	c.wait(200 * time.Millisecond)
 
 	v := c.eval(`document.getElementById('q').value`)
-	c.expect("Tab takes the name", v == `house:brobnar card("`+first+`"`, v)
+	// The field closes the "(" that the keys typed (mklv-ui complete).
+	c.expect("Tab takes the name", v == `house:brobnar card("`+first+`")`, v)
 
-	c.must(chromedp.Run(c.ctx, chromedp.SendKeys("#q", ") h")))
+	// ")" steps over the ")" that is there.
+	c.typeKeys(") h")
 	c.wait(200 * time.Millisecond)
 	c.must(chromedp.Run(c.ctx, chromedp.SendKeys("#q", kb.Escape)))
 	c.wait(200 * time.Millisecond)
@@ -95,4 +98,18 @@ func (c *checker) complete() {
 	c.must(chromedp.Run(c.ctx, chromedp.Focus("#c-card"), chromedp.SendKeys("#c-card", "lib")))
 	c.wait(800 * time.Millisecond)
 	c.expect("card box names", c.count("#c-card-ac [role=option]") > 0, c.text("#c-card-ac"))
+}
+
+// typeKeys types text into the focused field as a keyboard does: each key
+// down carries its text, so a page that cancels the key down (the "(" of
+// the completion adds its ")") also cancels the text. chromedp.SendKeys
+// sends the text in a separate char event that a page cannot cancel.
+func (c *checker) typeKeys(text string) {
+	for _, r := range text {
+		s := string(r)
+		c.must(chromedp.Run(c.ctx,
+			input.DispatchKeyEvent(input.KeyDown).WithKey(s).WithText(s),
+			input.DispatchKeyEvent(input.KeyUp).WithKey(s),
+		))
+	}
 }
