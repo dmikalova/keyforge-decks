@@ -47,18 +47,28 @@ func TestDeckPackets(t *testing.T) {
 		return pd
 	}
 
-	got := d.DeckPackets(deck("Clock", "Gear"))
+	got := d.DeckPackets("", deck("Clock", "Gear"))
 	if len(got) != 2 || got[0] != (Packet{Name: "Clocks", Description: "Clocks appear."}) ||
 		got[1] != (Packet{Name: "Leader"}) {
 		t.Errorf("packets = %+v", got)
 	}
 
-	if got := d.DeckPackets(card.PacketDeck{}); len(got) != 0 {
+	if got := d.DeckPackets("", card.PacketDeck{}); len(got) != 0 {
 		t.Errorf("packets of a deck without the cards = %+v", got)
 	}
 
+	// A confirmed deck gets its confirmed packets, not the rules.
+	d.confirmed = map[string][]string{"abc": {"Leader"}}
+	if got := d.DeckPackets(
+		"abc",
+		deck("Clock", "Gear"),
+	); len(got) != 1 ||
+		got[0].Name != "Leader" {
+		t.Errorf("packets of a confirmed deck = %+v", got)
+	}
+
 	var nilData *Data
-	if nilData.DeckPackets(deck("Clock")) != nil || nilData.Card("x") != nil {
+	if nilData.DeckPackets("", deck("Clock")) != nil || nilData.Card("x") != nil {
 		t.Error("a nil Data has data")
 	}
 }
@@ -80,7 +90,7 @@ func TestDeckPacketsTwice(t *testing.T) {
 	deck.AddIn("Eldest Bear", "untamed", nil)
 	deck.AddIn("Lord Invidius", "dis", nil)
 
-	got := d.DeckPackets(deck)
+	got := d.DeckPackets("", deck)
 	if len(got) != 2 || got[0].Name != "Leader" || got[1].Name != "Leader" {
 		t.Errorf("packets = %+v", got)
 	}

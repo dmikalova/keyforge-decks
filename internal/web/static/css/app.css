@@ -358,7 +358,7 @@ main {
 }
 
 .cards.compact .card-row {
-  grid-template-columns: 1rem minmax(0, 1fr) auto;
+  grid-template-columns: 1rem 1rem minmax(0, 1fr) auto;
   gap: 0.25rem;
   padding: 0.05rem 0.15rem;
   font-size: 0.78rem;
@@ -643,13 +643,6 @@ main {
   height: 1.1rem;
 }
 
-.chips {
-  list-style: none;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.4rem;
-}
-
 /* Browse pages: the h1 and the count line above the results. */
 .browse-head {
   margin: 0.25rem 0 1rem;
@@ -687,24 +680,37 @@ main {
   gap: 0.5rem;
 }
 
-/* The icon of another site in a squircle. */
+/* The icon of another site, clipped to a squircle: the image is the
+   button. */
 .site-link {
-  display: inline-grid;
-  place-items: center;
+  display: block;
   width: 2.5rem;
   height: 2.5rem;
+  overflow: hidden;
   border-radius: 28%;
-  background: var(--surface-container-high);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 25%);
 }
 
 .site-link:hover {
-  background: var(--surface-container-highest);
+  filter: brightness(1.1);
+}
+
+.site-link:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
 }
 
 .site-link img {
-  width: 1.75rem;
-  height: 1.75rem;
-  object-fit: contain;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.decklist-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
 }
 
 .asof {
@@ -767,7 +773,7 @@ main {
    a column. */
 .deck-info {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(max(260px, calc((100% - 2rem) / 3)), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(max(280px, calc((100% - 1rem) / 2)), 1fr));
   gap: 1rem;
   margin-top: 1.25rem;
 }
@@ -779,6 +785,103 @@ main {
   margin-bottom: 0.5rem;
   font-size: 1rem;
   color: var(--muted);
+}
+.stat-list h2 + .stat-rows + h2 {
+  margin-top: 1rem;
+}
+
+/* A count of the deck on its own line. The bar behind it is the share of
+   the decks with a lower count, as in the sidebar (mklv-ui facets). */
+.stat-rows {
+  list-style: none;
+  display: grid;
+  gap: 2px;
+}
+
+.stat-rows a {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 3rem 3rem;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 28px;
+  padding: 0.1rem 0.5rem;
+  border-radius: 4px;
+  color: var(--on-surface);
+  text-decoration: none;
+}
+
+.stat-rows a:hover .stat-label {
+  color: var(--primary);
+}
+
+.stat-rows a:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 1px;
+}
+
+.stat-bar {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  border-radius: 4px;
+  background: var(--surface-container-high);
+}
+
+.stat-label,
+.stat-value,
+.stat-share {
+  position: relative;
+}
+
+.stat-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.stat-label .ico {
+  width: 1.2rem;
+  height: 1.2rem;
+}
+
+.stat-label .ico.mask {
+  color: var(--muted);
+}
+
+.stat-value {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.stat-share {
+  text-align: right;
+  color: var(--muted);
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.accolades-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.5rem;
+  margin-bottom: 0.5rem;
+}
+
+.accolades-head h2 {
+  margin-bottom: 0;
+}
+
+/* A button with an icon only, such as the refresh of the accolades. */
+.icon-button {
+  display: inline-grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  border-radius: 50%;
 }
 
 /* At most 3 columns: the 3 houses. The extra column (the token creature
@@ -804,6 +907,13 @@ main {
   font-size: 1.25rem;
   color: var(--primary);
   margin-bottom: 0.4rem;
+}
+
+/* A house heading has the house color under it, as in the deck list
+   image. */
+.house h2[style] {
+  padding-bottom: 0.3rem;
+  border-bottom: 3px solid var(--house);
 }
 
 /* The groups of the extra column after the first. */
@@ -1068,6 +1178,9 @@ main {
   width: 100%;
   height: auto;
   border-radius: 12px;
+  /* The parchment box shows while the image loads. */
+  aspect-ratio: 1200 / 860;
+  background: #e8e0cc;
 }
 
 /* The lab page of the enhanced card composer. */

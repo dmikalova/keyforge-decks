@@ -241,9 +241,21 @@ func TestSorts(t *testing.T) {
 func TestKeywordStats(t *testing.T) {
 	got := keywordStats(map[string]int{"taunt": 2, "elusive": 4, "assault": 2})
 	want := []Stat{
-		{Key: "elusive", Label: "Elusive", Value: 4, Query: "keyword:elusive>=4"},
-		{Key: "assault", Label: "Assault", Value: 2, Query: "keyword:assault>=2"},
-		{Key: "taunt", Label: "Taunt", Value: 2, Query: "keyword:taunt>=2"},
+		{
+			Key:   "elusive",
+			Label: "Elusive",
+			Value: 4,
+			Query: "keyword:elusive>=4",
+			Field: "keyword:elusive",
+		},
+		{
+			Key:   "assault",
+			Label: "Assault",
+			Value: 2,
+			Query: "keyword:assault>=2",
+			Field: "keyword:assault",
+		},
+		{Key: "taunt", Label: "Taunt", Value: 2, Query: "keyword:taunt>=2", Field: "keyword:taunt"},
 	}
 
 	if !slices.Equal(got, want) {
@@ -299,5 +311,13 @@ func TestSortByType(t *testing.T) {
 	want := "Anger Punch001 Punch002 Gauntlet Ancient Bear Zorg Armageddon Cloak"
 	if strings.Join(got, " ") != want {
 		t.Errorf("order = %q, want %q", strings.Join(got, " "), want)
+	}
+}
+
+func TestHouseColor(t *testing.T) {
+	for _, slug := range []string{"brobnar", "staralliance", "unfathomable"} {
+		if HouseColor(slug) == "" {
+			t.Errorf("HouseColor(%q) is empty", slug)
+		}
 	}
 }

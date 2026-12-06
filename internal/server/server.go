@@ -70,7 +70,9 @@ type Options struct {
 
 // Server serves the pages.
 type Server struct {
-	cat      *catalog.Catalog
+	cat *catalog.Catalog
+	// shares are the shares of the counts on the deck pages.
+	shares   shareCache
 	queue    refresh.Queue
 	feedback *feedback.Handler
 	log      *slog.Logger

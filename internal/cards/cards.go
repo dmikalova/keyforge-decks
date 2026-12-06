@@ -38,15 +38,18 @@ const ConfidenceNone = "none"
 type Data struct {
 	version string
 	packets []card.Packet
-	byID    map[string]*card.Card
+	// confirmed are the confirmed packet names of decks, by deck ID.
+	confirmed map[string][]string
+	byID      map[string]*card.Card
 }
 
 // NewData indexes a dataset.
 func NewData(ds *card.Dataset) *Data {
 	d := &Data{
-		version: ds.Version,
-		packets: ds.Packets,
-		byID:    make(map[string]*card.Card, len(ds.Cards)),
+		version:   ds.Version,
+		packets:   ds.Packets,
+		confirmed: ds.ConfirmedPackets,
+		byID:      make(map[string]*card.Card, len(ds.Cards)),
 	}
 
 	for i := range ds.Cards {
@@ -72,17 +75,19 @@ type Packet struct {
 	Description string
 }
 
-// DeckPackets returns the packets that a deck has, in the order of the
-// dataset (card.DeckPackets). It skips the packets without a model, and the
-// titular packets of a deck with 2 other packets. A nil Data has no packets.
-func (d *Data) DeckPackets(deck card.PacketDeck) []Packet {
+// DeckPackets returns the packets of the deck with the ID, in the order of
+// the dataset: the packets that a person confirmed for the deck, else the
+// packets of the rules (card.PacketsOf). The rules skip the packets without
+// a model, and the titular packets of a deck with 2 other packets. A nil
+// Data has no packets.
+func (d *Data) DeckPackets(id string, deck card.PacketDeck) []Packet {
 	if d == nil {
 		return nil
 	}
 
 	var out []Packet
 
-	for _, i := range card.DeckPackets(d.packets, deck) {
+	for _, i := range card.PacketsOf(d.packets, d.confirmed[id], deck) {
 		p := d.packets[i]
 		out = append(out, Packet{Name: p.Name, Description: p.Description})
 	}

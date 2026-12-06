@@ -282,9 +282,12 @@ type DeckView struct {
 
 // HouseGroup is the cards of one house of a deck.
 type HouseGroup struct {
-	Slug  string
-	Name  string
-	Icon  Icon
+	Slug string
+	Name string
+	Icon Icon
+	// Color is the seed color of the house theme (keyforge-ui), as
+	// "#rrggbb", or "" for a house without a theme.
+	Color string
 	Cards []CardRow
 	// Extra is true for a group of cards outside the deck's three houses:
 	// the prophecies, the archon power, the tide, the token creature.
@@ -339,8 +342,15 @@ type Stat struct {
 	// Query is the search for the decks with at least this count, such as
 	// "type:action>=16".
 	Query string
+	// Field is the search field of the count, such as "type:action" or
+	// "keyword:elusive".
+	Field string
 	// Icon is the icon of the stat, or the zero Icon.
 	Icon Icon
+	// Share is the percent of the decks with a lower count (0 to 100).
+	// HasShare is false when the page does not know it.
+	Share    int
+	HasShare bool
 }
 
 // MasterVaultURL is the deck's page on Master Vault.
@@ -398,7 +408,9 @@ func NewDeckView(c Chrome, d *deckindex.View, houseName func(string) string) Dec
 
 	for _, h := range d.Houses {
 		name := houseName(h)
-		v.Houses = append(v.Houses, HouseGroup{Slug: h, Name: name, Icon: houseIcon(h, name)})
+		v.Houses = append(v.Houses, HouseGroup{
+			Slug: h, Name: name, Icon: houseIcon(h, name), Color: HouseColor(h),
+		})
 	}
 
 	for i := range v.Houses {
@@ -497,8 +509,9 @@ func NewCardRow(cp deckindex.Copy, houseName func(string) string) CardRow {
 var typeOrder = map[string]int{"action": 0, "artifact": 1, "creature": 2, "upgrade": 3}
 
 // sortByType sorts the card rows of a house by type (typeOrder), then by
-// title, then by collector number. This order reads better than the
-// collector number: the cards of one type are together.
+// title, then the copy with the most bonus icons first, then by collector
+// number. This order reads better than the collector number: the cards of
+// one type are together.
 func sortByType(rows []CardRow) {
 	rank := func(t string) int {
 		if r, ok := typeOrder[strings.ToLower(t)]; ok {
@@ -514,6 +527,11 @@ func sortByType(rows []CardRow) {
 		}
 
 		if c := cmp.Compare(a.Title, b.Title); c != 0 {
+			return c
+		}
+
+		// Copies of one card: the most bonus icons first.
+		if c := cmp.Compare(len(b.Bonus), len(a.Bonus)); c != 0 {
 			return c
 		}
 
@@ -552,8 +570,8 @@ func deckStats(stats map[string]int) []Stat {
 		{statArtifacts, "Artifacts", "type/artifact.svg"},
 		{statUpgrades, "Upgrades", "type/upgrade.svg"},
 		{statAember, "Æmber", "stat/aember.svg"},
-		{statPower, "Power", "stat/power.svg"},
-		{statArmor, "Armor", "stat/armor.svg"},
+		{statPower, "Power", "stat/power-badge.svg"},
+		{statArmor, "Armor", "stat/armor-badge.svg"},
 		{statMavericks, "Mavericks", "mark/maverick.svg"},
 		{statLegacies, "Legacies", "mark/legacy.svg"},
 		{statAnomalies, "Anomalies", "rarity/anomaly.svg"},
@@ -571,7 +589,8 @@ func deckStats(stats map[string]int) []Stat {
 		}
 
 		out = append(out, Stat{
-			Label: k.label, Value: v, Query: atLeast(k.key, v), Icon: maskIcon(k.icon, k.label),
+			Label: k.label, Value: v, Query: atLeast(k.key, v), Icon: statIcon(k.icon, k.label),
+			Field: k.key,
 		})
 	}
 
@@ -584,6 +603,7 @@ func keywordStats(counts map[string]int) []Stat {
 	for k, n := range counts {
 		out = append(out, Stat{
 			Key: k, Label: titleWords(k), Value: n, Query: atLeast("keyword:"+k, n),
+			Field: "keyword:" + k,
 		})
 	}
 

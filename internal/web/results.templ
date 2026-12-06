@@ -171,6 +171,9 @@ templ compactRow(c CardRow) {
 		<span class="rarity">
 			@icon(c.RarityIcon)
 		</span>
+		<span class="type">
+			@icon(TypeIcon(c.Type))
+		</span>
 		<a class="title" href={ templ.SafeURL(c.GalleryURL) }>{ c.Title }</a>
 		<span class="marks">
 			@cardMarks(c)

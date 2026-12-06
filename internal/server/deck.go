@@ -73,7 +73,7 @@ func deckPackets(d *deckindex.View, ds *cards.Data) []cards.Packet {
 		return nil
 	}
 
-	return ds.DeckPackets(packetDeck(d, ds))
+	return ds.DeckPackets(d.ID, packetDeck(d, ds))
 }
 
 // deckID returns the canonical deck ID of the path, and false for a path
@@ -141,6 +141,7 @@ func (s *Server) deckPageOf(w http.ResponseWriter, r *http.Request, slug string)
 	v := web.NewDeckView(s.chrome(w, r), d, x.HouseName)
 	v.Packets = deckPackets(d, ds)
 	v.DecklistVersion = s.images.version(v.Decklist())
+	v.SetShares(func(field string, n int) (int, bool) { return s.share(r.Context(), field, n) })
 	v.AddCardViews(web.CardData{
 		HouseName: x.HouseName, Sets: x.Sets(), Dataset: ds, Cards: v.Lang.Cards,
 	})

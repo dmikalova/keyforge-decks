@@ -30,32 +30,30 @@ templ DeckPage(v DeckView) {
 				@t.Card.Template(t.ID, DeckSections)
 			}
 			<div class="deck-info">
-				<section aria-labelledby="stats-head">
+				<section class="stat-list" aria-labelledby="stats-head">
 					<h2 id="stats-head">Stats</h2>
-					@statChips(v.Stats)
-				</section>
-				if len(v.Keywords) > 0 {
-					<section aria-labelledby="keywords-head">
+					@statRows(v.Stats)
+					if len(v.Keywords) > 0 {
 						<h2 id="keywords-head">Keywords</h2>
-						@statChips(v.Keywords)
-					</section>
-				}
-				if len(v.Accolades) > 0 {
-					@accoladeList(v)
-				}
+						@statRows(v.Keywords)
+					}
+				</section>
+				@accoladeList(v)
 			</div>
 			<div class="deck-foot">
 				<p class="deck-links">
 					<a class="site-link" href={ templ.SafeURL(v.MasterVaultURL()) } rel="noopener" title="Master Vault">
-						<img src={ SiteIconURL("mastervault") } alt="Master Vault" width="28" height="28"/>
+						<img src={ SiteIconURL("mastervault") } alt="Master Vault" width="40" height="40"/>
 					</a>
 					<a class="site-link" href={ templ.SafeURL(v.DecksOfKeyForgeURL()) } rel="noopener" title="Decks of KeyForge">
-						<img src={ SiteIconURL("decksofkeyforge") } alt="Decks of KeyForge" width="28" height="28"/>
+						<img src={ SiteIconURL("decksofkeyforge") } alt="Decks of KeyForge" width="40" height="40"/>
 					</a>
-					<button type="button" class="decklist-toggle" popovertarget="decklist" aria-haspopup="dialog">Decklist</button>
+					<button type="button" class="decklist-toggle" popovertarget="decklist" aria-haspopup="dialog">
+						@decklistIcon()
+						Decklist
+					</button>
 				</p>
 				<p class="asof">Data as of { v.FetchedDate() }. First seen { v.SeenDate() }.</p>
-				@Refresh(v.Refresh)
 			</div>
 			@decklistPopover(v)
 		</main>
@@ -84,29 +82,46 @@ templ extraColumn(v DeckView) {
 	</div>
 }
 
-// statChips is a list of counts. Each count is a chip that searches for the
-// decks with at least that count.
-templ statChips(ss []Stat) {
-	<ul class="chips">
+// statRows is a list of counts, one on each line. Each line links to the
+// search for the decks with at least that count. Its bar and its percent
+// are the share of the decks with a lower count, as the sidebar shows its
+// values.
+templ statRows(ss []Stat) {
+	<ul class="stat-rows">
 		for _, s := range ss {
 			<li>
-				<a class="chip" href={ templ.SafeURL(SearchURL(s.Query)) } title={ "Search: " + s.Query }>
-					@icon(s.Icon)
-					<span>{ s.Label }</span>
-					<b>{ itoa(s.Value) }</b>
+				<a href={ templ.SafeURL(SearchURL(s.Query)) } title={ s.shareTitle() }>
+					if s.HasShare {
+						<span class="stat-bar" style={ s.ShareStyle() }></span>
+					}
+					<span class="stat-label">
+						@icon(s.Icon)
+						{ s.Label }
+					</span>
+					<b class="stat-value">{ itoa(s.Value) }</b>
+					if s.HasShare {
+						<span class="stat-share">{ itoa(s.Share) }%</span>
+					}
 				</a>
 			</li>
 		}
 	</ul>
 }
 
-// accoladeList is the accolades of a deck.
+// accoladeList is the accolades of a deck, with the refresh button in the
+// heading.
 templ accoladeList(v DeckView) {
 	<section class="accolades" aria-labelledby="accolades-head">
-		<h2 id="accolades-head">
-			@trophyIcon()
-			Accolades
-		</h2>
+		<div class="accolades-head">
+			<h2 id="accolades-head">
+				@trophyIcon()
+				Accolades
+			</h2>
+			@Refresh(v.Refresh)
+		</div>
+		if len(v.Accolades) == 0 {
+			<p class="hint">No accolades.</p>
+		}
 		<ul>
 			for _, a := range v.Accolades {
 				<li>
@@ -126,7 +141,7 @@ templ accoladeList(v DeckView) {
 // houseCards is the heading and the card rows of a group of cards. The
 // heading of a house is a chip that searches for the decks with the house.
 templ houseCards(h HouseGroup) {
-	<h2>
+	<h2 style={ h.HouseStyle() }>
 		if h.Extra {
 			if h.Icon.URL != "" {
 				@icon(h.Icon)
@@ -261,7 +276,9 @@ templ Refresh(r RefreshView) {
 	>
 		switch r.State {
 			case RefreshIdle:
-				<button type="button" data-on:click={ "@post('/d/" + r.ID + "/refresh')" } title="Ask the crawler to fetch the deck again">Refresh accolades</button>
+				<button type="button" class="icon-button" data-on:click={ "@post('/d/" + r.ID + "/refresh')" } title="Refresh the accolades: ask the crawler to fetch the deck again" aria-label="Refresh accolades">
+					@refreshIcon()
+				</button>
 			case RefreshQueued:
 				@hourglass()
 				if r.Missing {

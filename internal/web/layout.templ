@@ -116,3 +116,25 @@ templ hourglass() {
 		<path d="M17 3c0 5-10 5-10 9s10 4 10 9"></path>
 	</svg>
 }
+
+// refreshIcon is two circular arrows: fetch again.
+templ refreshIcon() {
+	<svg class="refresh-icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+		<path d="M20 11a8 8 0 0 0-14.3-4.9L4 8"></path>
+		<path d="M4 3v5h5"></path>
+		<path d="M4 13a8 8 0 0 0 14.3 4.9L20 16"></path>
+		<path d="M20 21v-5h-5"></path>
+	</svg>
+}
+
+// decklistIcon is a small deck list: a title bar and three columns of
+// card lines.
+templ decklistIcon() {
+	<svg class="decklist-icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+		<rect x="2.5" y="3" width="19" height="18" rx="2.5"></rect>
+		<path d="M6 7.5h8"></path>
+		<path d="M6 11.5h3M6 14.5h3M6 17.5h3"></path>
+		<path d="M10.5 11.5h3M10.5 14.5h3M10.5 17.5h3"></path>
+		<path d="M15 11.5h3M15 14.5h3M15 17.5h3"></path>
+	</svg>
+}
