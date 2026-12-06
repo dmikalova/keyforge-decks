@@ -11,17 +11,17 @@ import (
 	"github.com/dmikalova/keyforge-data/card"
 )
 
-// packet is a model whose signature card Clock gives the packet. Gear alone
-// does not: it is no signature card.
+// packet is a rule model where Clock gives the packet. Gear alone does not:
+// its weight is under the minimum score.
 func packet(name, confidence string) card.Packet {
 	return card.Packet{
 		Name:       name,
 		Confidence: confidence,
-		Prior:      -2,
+		MinScore:   1,
 		Cards: []card.PacketCard{
-			{Title: "Clock", Signature: true, In: 0.99, Out: 0.0001},
-			{Title: "Gear", In: 0.5, Out: 0.4},
-			{Title: "Ticker", Token: true, In: 0.9, Out: 0.01},
+			{Title: "Clock", Weight: 1},
+			{Title: "Gear", Weight: 0.5},
+			{Title: "Ticker", Token: true},
 		},
 	}
 }
