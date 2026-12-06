@@ -743,7 +743,8 @@ func titleWords(s string) string {
 }
 
 // extraGroup is a group of cards outside the deck's houses, in the order
-// that a deck shows them.
+// that a deck shows them. A group of reference cards and the token creature
+// has a heading without an icon.
 type extraGroup struct {
 	key   string
 	label string
@@ -751,15 +752,11 @@ type extraGroup struct {
 }
 
 var extraGroups = []extraGroup{
-	{"prophecy", "Prophecies", referenceIcon("Prophecies")},
-	{"archonpower", "Archon Power", referenceIcon("Archon Power")},
-	{"thetide", "The Tide", referenceIcon("The Tide")},
+	{"prophecy", "Prophecies", Icon{}},
+	{"archonpower", "Archon Power", Icon{}},
+	{"thetide", "The Tide", Icon{}},
 	{"token", "Token creature", Icon{}},
 	{houseOther, houseOtherLabel, Icon{URL: iconBase + "house/other.svg", Label: houseOtherLabel}},
-}
-
-func referenceIcon(label string) Icon {
-	return Icon{URL: iconBase + "house/reference.svg", Label: label}
 }
 
 // extraKey returns the extra group of a card outside the deck's houses.
