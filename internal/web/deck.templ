@@ -158,8 +158,7 @@ templ cardRow(c CardRow) {
 }
 
 // packetList is the Menagerie packets of a deck, under the token creature.
-// A hover or a focus on a packet shows its description. A packet that the
-// model is not sure of is marked "likely".
+// A hover or a focus on a packet shows its description.
 templ packetList(ps []cards.Packet) {
 	<h2>Menagerie packets</h2>
 	<ul class="cards packets">
@@ -184,12 +183,8 @@ templ packetItem(tip string, p cards.Packet) {
 	}
 }
 
-// packetName is the name of a packet, after the "likely" mark of a packet
-// of a model that is not sure (card.Packet.Likely): "likely Leader".
+// packetName is the name of a packet.
 templ packetName(p cards.Packet) {
-	if p.Likely {
-		<span class="mark-tag likely" title="The packet model is not sure of this packet">likely</span>
-	}
 	<span class="title">{ p.Name }</span>
 }
 

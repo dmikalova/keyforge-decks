@@ -96,13 +96,13 @@ func TestAddCardViews(t *testing.T) {
 func TestPacketList(t *testing.T) {
 	html := render(t, packetList([]cards.Packet{
 		{Name: "Clocks", Description: "Geistoid Clocks have appeared."},
-		{Name: "Leader", Likely: true},
+		{Name: "Leader"},
 	}))
 
 	for _, want := range []string{
 		`<li class="packet" tabindex="0" aria-describedby="packet-0"><span class="title">Clocks</span>`,
 		`<span class="packet-tip" id="packet-0" role="tooltip">Geistoid Clocks have appeared.</span>`,
-		`<li class="packet"><span class="mark-tag likely" title="The packet model is not sure of this packet">likely</span> <span class="title">Leader</span>`,
+		`<li class="packet"><span class="title">Leader</span>`,
 	} {
 		if !strings.Contains(html, want) {
 			t.Errorf("no %s in %s", want, html)
@@ -117,7 +117,7 @@ func TestPacketList(t *testing.T) {
 func TestPreviewPackets(t *testing.T) {
 	d := DeckView{ID: "abc", Name: "Deck", Packets: []cards.Packet{
 		{Name: "Clocks", Description: "Geistoid Clocks have appeared."},
-		{Name: "Leader", Likely: true},
+		{Name: "Leader"},
 	}}
 	if !d.HasExtras() {
 		t.Error("a deck with packets has no extras")
@@ -128,7 +128,6 @@ func TestPreviewPackets(t *testing.T) {
 		`<div class="preview-extra preview-packets"><h3><span>Packets</span></h3>`,
 		`<li class="packet" tabindex="0" aria-describedby="packet-abc-0">`,
 		`<span class="packet-tip" id="packet-abc-0" role="tooltip">Geistoid Clocks have appeared.</span>`,
-		`<span class="mark-tag likely"`,
 	} {
 		if !strings.Contains(html, want) {
 			t.Errorf("no %s in %s", want, html)

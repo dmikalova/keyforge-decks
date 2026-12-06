@@ -413,12 +413,6 @@ main {
   font-size: 0.78rem;
 }
 
-/* The "likely" mark is a word, not a letter: it keeps its own width. */
-.cards.compact .mark-tag.likely {
-  width: auto;
-  padding: 0 0.25rem;
-}
-
 .preview-stats {
   display: flex;
   flex-direction: column;
@@ -820,14 +814,6 @@ main {
 .packet:focus-visible {
   outline: 2px solid var(--primary);
   outline-offset: 1px;
-}
-
-.mark-tag.likely {
-  width: auto;
-  padding: 0 0.3rem;
-  font-weight: 600;
-  background: var(--surface-container-highest);
-  color: var(--on-surface-variant);
 }
 
 .packet-tip {

@@ -34,7 +34,7 @@ func (v DeckView) Decklist() decklist.Deck {
 	}
 
 	for _, p := range v.Packets {
-		d.Packets = append(d.Packets, decklist.Packet{Name: p.Name, Likely: p.Likely})
+		d.Packets = append(d.Packets, decklist.Packet{Name: p.Name})
 	}
 
 	for _, h := range v.Houses {

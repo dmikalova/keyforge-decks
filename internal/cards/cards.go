@@ -70,9 +70,6 @@ func (d *Data) Card(id string) *card.Card {
 type Packet struct {
 	Name        string
 	Description string
-	// Likely is true for a packet that the model is not sure of
-	// (card.Packet.Likely).
-	Likely bool
 }
 
 // DeckPackets returns the packets that a deck has, in the order of the
@@ -87,7 +84,7 @@ func (d *Data) DeckPackets(deck card.PacketDeck) []Packet {
 
 	for _, i := range card.DeckPackets(d.packets, deck) {
 		p := d.packets[i]
-		out = append(out, Packet{Name: p.Name, Description: p.Description, Likely: p.Likely()})
+		out = append(out, Packet{Name: p.Name, Description: p.Description})
 	}
 
 	return out

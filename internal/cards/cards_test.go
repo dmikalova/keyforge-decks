@@ -49,7 +49,7 @@ func TestDeckPackets(t *testing.T) {
 
 	got := d.DeckPackets(deck("Clock", "Gear"))
 	if len(got) != 2 || got[0] != (Packet{Name: "Clocks", Description: "Clocks appear."}) ||
-		got[1] != (Packet{Name: "Leader", Likely: true}) {
+		got[1] != (Packet{Name: "Leader"}) {
 		t.Errorf("packets = %+v", got)
 	}
 
