@@ -11,8 +11,8 @@ The KeyForge deck search at decks.keyforge.cards.
 - Cloud Run, 2 GiB. The site loads the index from the private bucket
   `mklv-keyforge-data` before it listens.
 
-Read [CONTEXT.md](CONTEXT.md) for the vocabulary and
-[docs/todo.md](docs/todo.md) for the work plan.
+Read [CONTEXT.md](CONTEXT.md) for the vocabulary. The open work is in Notion,
+on the "Projects / KeyForge" page.
 
 The card text, images, and icons are the property of Ghost Galaxy. This project
 is a fan project and is not affiliated with Ghost Galaxy.

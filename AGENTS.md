@@ -1,8 +1,9 @@
 # keyforge-decks
 
 Conventions for this repository. The vocabulary is in [CONTEXT.md](CONTEXT.md).
-The design is keyforge-data ADR 0009. The work plan is in
-[docs/todo.md](docs/todo.md).
+The design is keyforge-data ADR 0009. The open work is in Notion, on the
+"Projects / KeyForge" page. Record new open work there, not in a file in this
+repository.
 
 ## Validation
 
