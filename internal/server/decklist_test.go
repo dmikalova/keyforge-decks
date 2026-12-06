@@ -138,7 +138,7 @@ func TestDecklistPopover(t *testing.T) {
 		`<div id="decklist" class="decklist-pop" popover`,
 		`loading="lazy"`,
 		`/d/`+id+`/decklist.jpg?v=`,
-		`/decklist.webp?v=`,
+		`/decklist.png?v=`,
 	)
 
 	_, pop, _ := strings.Cut(body, `<div id="decklist"`)

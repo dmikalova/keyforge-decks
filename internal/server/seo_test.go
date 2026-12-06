@@ -237,7 +237,7 @@ func TestDeckPageMeta(t *testing.T) {
 		`<meta property="og:image" content="https://decks.keyforge.cards/d/`+id+`/decklist.jpg?v=`,
 		`<meta name="twitter:image" content="https://decks.keyforge.cards/d/`+id+`/decklist.jpg?v=`,
 		`<meta property="og:image:width" content="1200">`,
-		`/d/`+id+`/decklist.webp?v=`,
+		`/d/`+id+`/decklist.png?v=`,
 	)
 
 	if n := strings.Count(body, "<h1"); n != 1 {
