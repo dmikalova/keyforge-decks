@@ -1092,27 +1092,19 @@ main {
 }
 
 /* The maverick, legacy and token creature icons, without a tag, in the
-   theme colors. */
+   muted ink of the rarity icons. The anomaly icon keeps its own color. */
 .mark-icon {
   display: inline-grid;
   place-items: center;
   width: 1.15rem;
   height: 1.15rem;
-  color: var(--on-surface-variant);
+  color: var(--muted);
 }
 
 .mark-icon .ico {
   width: 1rem;
   height: 1rem;
   vertical-align: 0;
-}
-
-.mark-icon.maverick {
-  color: var(--tertiary);
-}
-
-.mark-icon.legacy {
-  color: var(--secondary);
 }
 
 .cards.compact .mark-icon {
