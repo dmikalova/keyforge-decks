@@ -18,12 +18,13 @@ import (
 	"github.com/dmikalova/keyforge-decks/internal/fixture"
 )
 
-// edgeMarks are the mark icons that the deck page of an edge case shows.
+// edgeMarks are the marks that the deck page of an edge case shows. A token
+// creature has no mark icon; it is in the extra column.
 var edgeMarks = map[string][]string{
 	"legacy maverick; most mavericks": {`mark-icon maverick`, `mark-icon legacy`},
 	"most legacy":                     {`mark-icon legacy`},
 	"most anomalies":                  {`mark-icon anomaly`},
-	"token creature":                  {`mark-icon token`},
+	"token creature":                  {`class="house extras"`},
 }
 
 // TestEdgeDecks renders the deck page and the deck list images of each

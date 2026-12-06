@@ -739,9 +739,11 @@ main {
   font-weight: 700;
 }
 
+/* At most 3 columns: the 3 houses. The extra column (the token creature
+   and the packets) goes under them. */
 .decklist {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(max(280px, calc((100% - 2rem) / 3)), 1fr));
   gap: 1rem;
 }
 
@@ -760,6 +762,11 @@ main {
   font-size: 1.25rem;
   color: var(--primary);
   margin-bottom: 0.4rem;
+}
+
+/* The groups of the extra column after the first. */
+.house.extras ul + h2 {
+  margin-top: 0.75rem;
 }
 
 .house h2 .ico {

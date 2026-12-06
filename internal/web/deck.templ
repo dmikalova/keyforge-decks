@@ -57,10 +57,12 @@ templ DeckPage(v DeckView) {
 			</section>
 			<section class="decklist" aria-label="Cards" data-mk-peek-group>
 				for _, h := range v.Houses {
-					@houseColumn(h)
+					if !h.Extra {
+						@houseColumn(h)
+					}
 				}
-				if len(v.Packets) > 0 {
-					@packetColumn(v.Packets)
+				if v.HasExtras() {
+					@extraColumn(v)
 				}
 			</section>
 			for _, t := range v.CardViews {
@@ -91,20 +93,41 @@ templ DeckPage(v DeckView) {
 	}
 }
 
+// houseColumn is the cards of one of the three houses of a deck.
 templ houseColumn(h HouseGroup) {
 	<div class="house">
-		<h2>
-			if h.Icon.URL != "" {
-				@icon(h.Icon)
-			}
-			{ h.Name }
-		</h2>
-		<ul class="cards">
-			for _, c := range h.Cards {
-				@cardRow(c)
-			}
-		</ul>
+		@houseCards(h)
 	</div>
+}
+
+// extraColumn is one column for the cards outside the three houses (the
+// token creature first) and then the Menagerie packets.
+templ extraColumn(v DeckView) {
+	<div class="house extras">
+		for _, h := range v.Houses {
+			if h.Extra {
+				@houseCards(h)
+			}
+		}
+		if len(v.Packets) > 0 {
+			@packetList(v.Packets)
+		}
+	</div>
+}
+
+// houseCards is the heading and the card rows of a group of cards.
+templ houseCards(h HouseGroup) {
+	<h2>
+		if h.Icon.URL != "" {
+			@icon(h.Icon)
+		}
+		{ h.Name }
+	</h2>
+	<ul class="cards">
+		for _, c := range h.Cards {
+			@cardRow(c)
+		}
+	</ul>
 }
 
 // cardRow is one card copy of a deck page. A hover or a keyboard focus
@@ -134,18 +157,16 @@ templ cardRow(c CardRow) {
 	</li>
 }
 
-// packetColumn is the Menagerie packets of a deck, next to the token
-// creature. A hover or a focus on a packet shows its description. A packet
-// that the model is not sure of is marked "likely".
-templ packetColumn(ps []cards.Packet) {
-	<div class="house packets">
-		<h2>Menagerie packets</h2>
-		<ul class="cards">
-			for i, p := range ps {
-				@packetItem(packetTipID("", i), p)
-			}
-		</ul>
-	</div>
+// packetList is the Menagerie packets of a deck, under the token creature.
+// A hover or a focus on a packet shows its description. A packet that the
+// model is not sure of is marked "likely".
+templ packetList(ps []cards.Packet) {
+	<h2>Menagerie packets</h2>
+	<ul class="cards packets">
+		for i, p := range ps {
+			@packetItem(packetTipID("", i), p)
+		}
+	</ul>
 }
 
 // packetItem is one packet of a list. tip is the element ID of its
@@ -172,8 +193,8 @@ templ packetName(p cards.Packet) {
 	<span class="title">{ p.Name }</span>
 }
 
-// cardMarks are the markers of a card copy: maverick, legacy, anomaly,
-// token, and the bonus icons.
+// cardMarks are the markers of a card copy: maverick, legacy, anomaly, and
+// the bonus icons. A token creature has no marker: its rarity icon shows it.
 templ cardMarks(c CardRow) {
 	if c.Maverick {
 		<span class="mark-icon maverick">
@@ -188,11 +209,6 @@ templ cardMarks(c CardRow) {
 	if c.Anomaly {
 		<span class="mark-icon anomaly">
 			@icon(RarityIcon("Anomaly"))
-		</span>
-	}
-	if c.Token {
-		<span class="mark-icon token">
-			@icon(RarityIcon("Token Creature"))
 		</span>
 	}
 	for _, b := range c.Bonus {

@@ -93,8 +93,8 @@ func TestAddCardViews(t *testing.T) {
 	}
 }
 
-func TestPacketColumn(t *testing.T) {
-	html := render(t, packetColumn([]cards.Packet{
+func TestPacketList(t *testing.T) {
+	html := render(t, packetList([]cards.Packet{
 		{Name: "Clocks", Description: "Geistoid Clocks have appeared."},
 		{Name: "Leader", Likely: true},
 	}))
@@ -138,5 +138,34 @@ func TestPreviewPackets(t *testing.T) {
 	d.Packets = nil
 	if html := render(t, preview(d)); strings.Contains(html, "preview-packets") {
 		t.Errorf("a deck without packets shows packets: %s", html)
+	}
+}
+
+// TestExtraColumn checks that the deck page has one column for the token
+// creature and then the packets, and that the token creature heading and
+// row have no extra token icon.
+func TestExtraColumn(t *testing.T) {
+	v := DeckView{
+		Houses: []HouseGroup{
+			{
+				Slug:  "token",
+				Name:  "Token creature",
+				Extra: true,
+				Cards: []CardRow{{Title: "Disciple", Token: true}},
+			},
+		},
+		Packets: []cards.Packet{{Name: "Grey Monks"}},
+	}
+
+	html := render(t, extraColumn(v))
+	token := strings.Index(html, "Token creature")
+	packets := strings.Index(html, "Menagerie packets")
+
+	if strings.Count(html, `class="house extras"`) != 1 || token < 0 || packets < token {
+		t.Errorf("extra column: %s", html)
+	}
+
+	if strings.Contains(html, "mark-icon token") || strings.Contains(html, "<h2><img") {
+		t.Errorf("extra token icon: %s", html)
 	}
 }

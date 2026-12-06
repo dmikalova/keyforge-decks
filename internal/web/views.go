@@ -754,7 +754,7 @@ var extraGroups = []extraGroup{
 	{"prophecy", "Prophecies", referenceIcon("Prophecies")},
 	{"archonpower", "Archon Power", referenceIcon("Archon Power")},
 	{"thetide", "The Tide", referenceIcon("The Tide")},
-	{"token", "Token creature", RarityIcon("Token Creature")},
+	{"token", "Token creature", Icon{}},
 	{houseOther, houseOtherLabel, Icon{URL: iconBase + "house/other.svg", Label: houseOtherLabel}},
 }
 
