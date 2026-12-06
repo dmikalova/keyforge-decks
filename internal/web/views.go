@@ -378,20 +378,6 @@ func (v DeckView) HouseNames() []string {
 	return houses
 }
 
-// Description is the text of the link preview and the search result of the
-// deck: its name, set and houses, and what the page shows.
-func (v DeckView) Description() string {
-	houses := v.HouseNames()
-
-	list := strings.Join(houses, ", ")
-	if n := len(houses); n > 1 {
-		list = strings.Join(houses[:n-1], ", ") + " and " + houses[n-1]
-	}
-
-	return v.Name + ": a " + v.Set.Name + " KeyForge deck of " + list +
-		". See the card list, the bonus icons, the stats and the accolades."
-}
-
 // NewDeckView makes the deck page of a deck.
 func NewDeckView(c Chrome, d *deckindex.View, houseName func(string) string) DeckView {
 	v := DeckView{

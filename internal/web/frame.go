@@ -12,6 +12,9 @@ import (
 type Meta struct {
 	Title       string
 	Description string
+	// NoDescription leaves out the description, also the site description: a
+	// chat app then shows only the title and the image of a link.
+	NoDescription bool
 	// Canonical is the absolute canonical URL of the page, from Canonical.
 	// og:url uses the same value. An error page has none.
 	Canonical string
@@ -32,15 +35,16 @@ type Meta struct {
 // user types (the search page).
 func frame(m Meta, c Chrome, q string, live bool) layout.Page {
 	p := layout.Page{
-		FullTitle:   m.Title,
-		Description: m.Description,
-		Path:        strings.TrimPrefix(m.Canonical, Origin),
-		NoIndex:     m.NoIndex,
-		OG:          ogOf(m.OG, m.OGType),
-		Body:        templ.Attributes{"data-signals": SignalsJSON(q)},
-		Head:        jsonLD(append([]map[string]any{webSite()}, m.LD...)),
-		Middle:      searchBar(q, live, c.Complete.Query),
-		Wide:        true,
+		FullTitle:     m.Title,
+		Description:   m.Description,
+		NoDescription: m.NoDescription,
+		Path:          strings.TrimPrefix(m.Canonical, Origin),
+		NoIndex:       m.NoIndex,
+		OG:            ogOf(m.OG, m.OGType),
+		Body:          templ.Attributes{"data-signals": SignalsJSON(q)},
+		Head:          jsonLD(append([]map[string]any{webSite()}, m.LD...)),
+		Middle:        searchBar(q, live, c.Complete.Query),
+		Wide:          true,
 	}
 
 	c.Lang.localize(&p)
@@ -100,18 +104,22 @@ func jsonLD(blocks []map[string]any) templ.Component {
 	return templ.Raw(b.String())
 }
 
-// deckMeta is the head of a deck page: the deck name, its houses and its
-// set, so a search result and a link preview tell which deck it is.
+// deckMeta is the head of a deck page. The page title has the deck name,
+// its houses and its set, so a search result tells which deck it is. The
+// link preview is the deck name and the deck list image, without a
+// description.
 func deckMeta(v DeckView) Meta {
 	houses := strings.Join(v.HouseNames(), ", ")
+	og := DecklistOG(v.ID, v.Name, v.DecklistVersion)
+	og.Title = v.Name
 
 	return Meta{
-		Title:       v.Name + " · " + houses + " · " + v.Set.Name + " · " + siteTitle,
-		Description: v.Description(),
-		Canonical:   Canonical(v.URL(), nil),
-		OGType:      "article",
-		LD:          []map[string]any{breadcrumbs(v)},
-		OG:          DecklistOG(v.ID, v.Name, v.DecklistVersion),
+		Title:         v.Name + " · " + houses + " · " + v.Set.Name + " · " + siteTitle,
+		NoDescription: true,
+		Canonical:     Canonical(v.URL(), nil),
+		OGType:        "article",
+		LD:            []map[string]any{breadcrumbs(v)},
+		OG:            og,
 	}
 }
 

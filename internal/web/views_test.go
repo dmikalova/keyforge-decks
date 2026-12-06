@@ -188,12 +188,11 @@ func TestDeckView(t *testing.T) {
 		t.Errorf("cards %d of %d, enhanced %d", cards, len(d.Cards), enhanced)
 	}
 
-	if !strings.Contains(v.Description(), d.Set.Name) ||
-		v.MasterVaultURL() != masterVaultBase+d.ID ||
+	if v.MasterVaultURL() != masterVaultBase+d.ID ||
 		v.DecksOfKeyForgeURL() != decksOfKFBase+d.ID ||
 		v.FetchedDate() == "" ||
 		v.SeenDate() == "" {
-		t.Errorf("links %q", v.Description())
+		t.Errorf("links %q %q", v.MasterVaultURL(), v.DecksOfKeyForgeURL())
 	}
 
 	labels := make([]string, 0, len(v.Stats))

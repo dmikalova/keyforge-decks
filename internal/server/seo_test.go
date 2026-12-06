@@ -230,7 +230,7 @@ func TestDeckPageMeta(t *testing.T) {
 		body,
 		"<title>"+name+" · ",
 		`<meta property="og:type" content="article">`,
-		"KeyForge deck of ",
+		`<meta property="og:title" content="`+name+`">`,
 		`"@type":"BreadcrumbList"`,
 		`"item":"https://decks.keyforge.cards`+e.deckPath(id)+`"`,
 		`"@type":"SearchAction"`,
@@ -246,6 +246,13 @@ func TestDeckPageMeta(t *testing.T) {
 
 	if !strings.Contains(body, "<h1>"+name+"</h1>") {
 		t.Errorf("the h1 is not the deck name %q", d.Name)
+	}
+
+	// The link preview is the name and the image: no description.
+	for _, tag := range []string{`name="description"`, `og:description`, `twitter:description`} {
+		if strings.Contains(body, tag) {
+			t.Errorf("the deck page has %s", tag)
+		}
 	}
 }
 
