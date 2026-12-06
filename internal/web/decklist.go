@@ -4,6 +4,7 @@ import (
 	"maps"
 	"slices"
 
+	"github.com/dmikalova/keyforge-data/deckindex"
 	"github.com/dmikalova/keyforge-ui/decklist"
 	"github.com/dmikalova/mklv-ui/layout"
 )
@@ -24,8 +25,8 @@ var extraTypes = map[string]string{
 }
 
 // Decklist returns what the deck list image of the deck shows: the three
-// houses with their cards in page order, the token creature, and the
-// prophecies, the archon power and the tide.
+// houses with their cards in page order, the token creature, the
+// prophecies, the archon power and the tide, and the named accolades.
 func (v DeckView) Decklist() decklist.Deck {
 	d := decklist.Deck{
 		ID:   v.ID,
@@ -35,6 +36,14 @@ func (v DeckView) Decklist() decklist.Deck {
 
 	for _, p := range v.Packets {
 		d.Packets = append(d.Packets, decklist.Packet{Name: p.Name})
+	}
+
+	// An accolade without a known name has no image, so the image leaves
+	// it out.
+	for _, a := range v.Accolades {
+		if a.Name != deckindex.UnknownAccolade {
+			d.Accolades = append(d.Accolades, decklist.Accolade{Name: a.Name, Image: a.Image})
+		}
 	}
 
 	for _, h := range v.Houses {
