@@ -63,6 +63,29 @@ func TestDeckPackets(t *testing.T) {
 	}
 }
 
+// TestDeckPacketsTwice checks that a deck with a Leader in each of 2 houses
+// shows the Leader packet twice.
+func TestDeckPacketsTwice(t *testing.T) {
+	t.Parallel()
+
+	d := NewData(&card.Dataset{Packets: []card.Packet{{
+		Name: "Leader", Confidence: "high", Titular: true, MinScore: 1, Fill: 0.75, Max: 2,
+		Cards: []card.PacketCard{
+			{Title: "Eldest Bear", Weight: 0.75},
+			{Title: "Lord Invidius", Weight: 0.75},
+		},
+	}}})
+
+	var deck card.PacketDeck
+	deck.AddIn("Eldest Bear", "untamed", nil)
+	deck.AddIn("Lord Invidius", "dis", nil)
+
+	got := d.DeckPackets(deck)
+	if len(got) != 2 || got[0].Name != "Leader" || got[1].Name != "Leader" {
+		t.Errorf("packets = %+v", got)
+	}
+}
+
 func TestSourceRefresh(t *testing.T) {
 	t.Parallel()
 

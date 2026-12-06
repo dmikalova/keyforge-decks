@@ -35,8 +35,9 @@ const (
 // menagerie is the slug of the set whose decks have packets.
 const menagerie = "menagerie"
 
-// packetDeck is the part of a deck that the packet models read: the titles
-// and the traits of the cards, and the title of the token creature. A token
+// packetDeck is the part of a deck that the packet models read: the titles,
+// the houses and the traits of the cards, and the title of the token
+// creature. A packet with a house counts only the cards in that house. A token
 // copy is a copy outside the 36 cards or a token creature card, as in the
 // packet analysis of keyforge-data (kfdata packets). The traits come from
 // the dataset when it has the card.
@@ -59,7 +60,7 @@ func packetDeck(d *deckindex.View, ds *cards.Data) card.PacketDeck {
 			traits = dc.Traits
 		}
 
-		pd.Add(c.Card.Title, traits)
+		pd.AddIn(c.Card.Title, c.Print.DeckHouse, traits)
 	}
 
 	return pd

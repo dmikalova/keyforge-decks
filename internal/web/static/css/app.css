@@ -845,6 +845,18 @@ main {
   display: block;
 }
 
+/* On a phone a packet can be near the right edge, and a tip as wide as
+   its text goes past the viewport and makes the page wider. The tip is
+   as wide as its packet row, so it stays in the view. */
+@media (width <= 720px) {
+  .packet-tip {
+    right: 0;
+    width: auto;
+    max-width: none;
+    overflow-wrap: anywhere;
+  }
+}
+
 .card-row .rarity {
   display: grid;
   place-items: center;
