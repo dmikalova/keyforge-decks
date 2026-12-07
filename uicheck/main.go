@@ -268,8 +268,21 @@ func (c *checker) search() {
 // and the sort. Each one must write the query.
 func (c *checker) sidebar() {
 	if c.w.mobile {
-		// On a phone the sets, the houses and the flags sit in a strip of two
-		// columns above the results, as in the card gallery.
+		// On a phone the sidebar is closed under its Filters button. Open, the
+		// sets, the houses and the flags sit in a strip of columns above the
+		// results, as in the card gallery, and each name is on one line.
+		shut := c.eval(
+			`String(document.querySelector("#controls .mk-facets-strip")?.getBoundingClientRect().height || 0)`,
+		)
+		c.expect("phone sidebar starts closed", shut == "0", shut+"px")
+		c.jsClick(`#controls .mk-facets-toggle`)
+		c.wait(200 * time.Millisecond)
+
+		wrapped := c.eval(
+			`String([...document.querySelectorAll("#controls .mk-facets-strip .mk-facet-label")].filter(l => l.getBoundingClientRect().height > 30).map(l => l.textContent.trim()).join(", "))`,
+		)
+		c.expect("phone filter names stay on one line", wrapped == "", wrapped)
+
 		cols := c.eval(
 			`String(document.querySelector('#controls .mk-facets-strip')?.getBoundingClientRect().height || 0)`,
 		)
@@ -303,11 +316,23 @@ func (c *checker) sidebar() {
 	c.expect("card picker adds a subquery", strings.Contains(q(), `card("bumpsy")>=2`), q())
 	c.expect("card term listed", c.count(".terms li") == 1, strconv.Itoa(c.count(".terms li")))
 
-	c.eval(
-		`(() => { const s = document.querySelector('.sort-row select'); s.value = 'power'; s.dispatchEvent(new Event('change', {bubbles: true})); return '' })()`,
+	clickSort := func(label string) {
+		c.eval(
+			`(() => { [...document.querySelectorAll('[data-facet="Sort"] a')].find(a => a.textContent.trim() === ` + strconv.Quote(
+				label,
+			) + `)?.click(); return '' })()`,
+		)
+		c.wait(1200 * time.Millisecond)
+	}
+
+	clickSort("Power")
+	c.expect("sort chip writes a directive", strings.Contains(q(), "sort:power"), q())
+	clickSort("Power")
+	c.expect("a second click turns the order", strings.Contains(q(), "sort:power order:asc"), q())
+	mode := c.eval(
+		`document.querySelector('[data-facet="Sort"] a.active .mk-facet-mode')?.dataset.mode || ""`,
 	)
-	c.wait(1200 * time.Millisecond)
-	c.expect("sort select writes a directive", strings.Contains(q(), "sort:power"), q())
+	c.expect("the turned chip shows the order", mode == "rcount", mode)
 	c.expect(
 		"sidebar reads the query back",
 		c.eval(`document.querySelector('.range[data-field="power"] [data-min]').value`) == "60",

@@ -248,7 +248,6 @@ const (
 	opCommit = "commit"
 	opToggle = "toggle"
 	opSort   = "sort"
-	opOrder  = "order"
 	opName   = "name"
 	opRange  = "range"
 	opCard   = "card"
@@ -289,8 +288,6 @@ func (s *Server) live(w http.ResponseWriter, r *http.Request) {
 		q = canonical(x, q)
 	case opToggle:
 		q = toggleFacet(x, q, p.Get("term"))
-	case opOrder:
-		q = withOrder(x, q, p.Get("value"))
 	case opName:
 		q = setName(x, q, p.Get("value"))
 	case opRange:
@@ -301,7 +298,7 @@ func (s *Server) live(w http.ResponseWriter, r *http.Request) {
 	case opDrop:
 		q = dropTerm(x, q, p.Get("term"))
 	case opSort:
-		q = withSort(x, q, r.URL.Query().Get("key"), s.seed())
+		q = cycleSort(x, q, p.Get("key"), s.seed())
 	default: // opType
 		keep = true
 	}

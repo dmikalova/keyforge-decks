@@ -92,3 +92,28 @@ func TestQueryHelpers(t *testing.T) {
 		t.Error("setSlug")
 	}
 }
+
+// TestCycleSort checks the clicks on a sort chip: the key, the key turned,
+// then the newest decks.
+func TestCycleSort(t *testing.T) {
+	x, err := fixture.Index()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for _, tc := range []struct{ src, key, want string }{
+		{"house:mars", "power", "house:mars sort:power"},
+		{"house:mars sort:power", "power", "house:mars sort:power order:asc"},
+		{"house:mars sort:power order:asc", "power", "house:mars"},
+		{"sort:name", "name", "sort:name order:desc"},
+		{"house:mars", "seen", "house:mars order:asc"},
+		{"house:mars order:asc", "seen", "house:mars"},
+		{"sort:power order:asc", "name", "sort:name"},
+		{"sort:random seed:1", "random", "sort:random seed:7"},
+		{"hous:x", "power", "hous:x"},
+	} {
+		if got := cycleSort(x, tc.src, tc.key, 7); got != tc.want {
+			t.Errorf("cycleSort(%q, %q) = %q, want %q", tc.src, tc.key, got, tc.want)
+		}
+	}
+}

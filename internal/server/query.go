@@ -9,6 +9,8 @@ import (
 
 	"github.com/dmikalova/keyforge-data/deckindex"
 	"github.com/dmikalova/keyforge-data/query"
+
+	"github.com/dmikalova/keyforge-decks/internal/web"
 )
 
 // maxQuery is the longest query that the server reads.
@@ -120,4 +122,28 @@ func cut(src string, spans []query.Span) string {
 	}
 
 	return strings.TrimSpace(src)
+}
+
+// cycleSort is a click on a sort chip. A key that is not the sort of the
+// query becomes the sort, in its default order. A click on the sort turns
+// the order. A click on the turned sort goes back to the newest decks.
+// Random has no order: a click on it shuffles again.
+func cycleSort(x *deckindex.Index, src, key string, seed uint64) string {
+	q, err := x.Parse(src)
+	if err != nil {
+		return src
+	}
+
+	cur, _ := q.Directive(deckindex.DirSort)
+	cur = cmp.Or(cur, "seen")
+	order, _ := q.Directive(deckindex.DirOrder)
+
+	switch {
+	case key != cur || key == "random":
+		return withSort(x, src, key, seed)
+	case order == "":
+		return withOrder(x, src, web.TurnedOrder(key))
+	}
+
+	return withSort(x, src, "seen", seed)
 }

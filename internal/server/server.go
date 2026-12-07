@@ -54,7 +54,7 @@ type Options struct {
 	Slots int
 	// Timeout bounds one search. Zero means DefaultTimeout.
 	Timeout time.Duration
-	// Seed gives the seed of a "sort:random" from the sort select. Nil
+	// Seed gives the seed of a "sort:random" from a sort chip. Nil
 	// means a seed from the clock.
 	Seed func() uint64
 	// Icons gives the icons of the deck list images. Nil means the public

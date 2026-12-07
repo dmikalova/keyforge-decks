@@ -221,19 +221,34 @@ func TestCardRowMarks(t *testing.T) {
 	}
 }
 
-func TestSorts(t *testing.T) {
-	g := NewSorts([]string{"seen", "name", "zzz", "keyword:elusive", "bonus:damage"}, "")
-	if len(g) != 3 || g[0].Label != "Deck" || g[1].Label != "Keywords" ||
-		g[2].Label != "Bonus icons" {
-		t.Fatalf("groups = %+v", g)
+func TestSortChips(t *testing.T) {
+	keys := []string{"seen", "name", "power", "keyword:elusive"}
+
+	c := NewSortChips(keys, "", "", func(k string) string { return "/?q=sort:" + k })
+	if !c[0].Active || c[0].Label != "Newest" || c[0].Mode != "natural" || c[1].Active {
+		t.Errorf("default = %+v", c)
 	}
 
-	if s := g[0].Options; !s[0].Selected || s[2].Label != "zzz" {
-		t.Errorf("deck sorts = %+v", s)
+	if c[3].Label != "Elusive cards" || c[3].URL != "/?q=sort:keyword:elusive" {
+		t.Errorf("keyword chip = %+v", c[3])
 	}
 
-	if s := g[1].Options; s[0].Label != "Elusive cards" {
-		t.Errorf("keyword sorts = %+v", s)
+	for _, tc := range []struct {
+		key, order  string
+		i           int
+		label, mode string
+		turned      bool
+	}{
+		{"seen", "asc", 0, "Oldest", "natural", true},
+		{"name", "", 1, "Name", "alpha", false},
+		{"name", "desc", 1, "Name", "ralpha", true},
+		{"power", "", 2, "Power", "count", false},
+		{"power", "asc", 2, "Power", "rcount", true},
+	} {
+		got := NewSortChips(keys, tc.key, tc.order, nil)[tc.i]
+		if !got.Active || got.Label != tc.label || got.Mode != tc.mode || got.Turned != tc.turned {
+			t.Errorf("%s %s = %+v", tc.key, tc.order, got)
+		}
 	}
 }
 

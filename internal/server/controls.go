@@ -320,8 +320,7 @@ func (s *Server) controls(src string, res *deckindex.Result) web.Controls {
 	q, err := x.Parse(src)
 
 	c := web.Controls{
-		Sorts:    web.NewSorts(x.SortKeys(), ""),
-		Orders:   web.NewOrders(""),
+		Sorts:    web.NewSortChips(x.SortKeys(), "", "", nil),
 		Complete: s.completions().Cards,
 	}
 	if err != nil {
@@ -332,8 +331,10 @@ func (s *Server) controls(src string, res *deckindex.Result) web.Controls {
 
 	sortKeyOf, _ := q.Directive(deckindex.DirSort)
 	order, _ := q.Directive(deckindex.DirOrder)
-	c.Sorts = web.NewSorts(x.SortKeys(), sortKeyOf)
-	c.Orders = web.NewOrders(order)
+	seed := s.seed()
+	c.Sorts = web.NewSortChips(x.SortKeys(), sortKeyOf, order, func(k string) string {
+		return web.SearchURL(cycleSort(x, src, k, seed))
+	})
 
 	for _, n := range topNodes(q) {
 		switch t := n.(type) {

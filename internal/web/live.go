@@ -37,6 +37,3 @@ func action(op string, params ...string) string {
 
 	return "@get('" + u.String() + "')"
 }
-
-// sortAction is the Datastar expression of the sort select.
-const sortAction = "@get('/results?op=sort&key=' + evt.target.value)"

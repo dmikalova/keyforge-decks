@@ -92,13 +92,6 @@ type SetView struct {
 	Icon Icon
 }
 
-// SortOption is one choice of the sort select.
-type SortOption struct {
-	Key      string
-	Label    string
-	Selected bool
-}
-
 // sortLabels name the sort keys. A key without a label shows the key.
 var sortLabels = map[string]string{
 	"seen":      "Newest",
@@ -116,52 +109,93 @@ var sortLabels = map[string]string{
 	"icons":     "Bonus icons",
 }
 
-// SortGroup is one group of the sort select.
-type SortGroup struct {
-	Label   string
-	Options []SortOption
+// SortChip is one chip of the sort panel. A click cycles the key: the key
+// in its default order, the key turned, then the newest decks again.
+type SortChip struct {
+	Key   string
+	Label string
+	// URL is the search page after the click, for a page without
+	// JavaScript.
+	URL string
+	// Active marks the sort of the query.
+	Active bool
+	// Turned marks an active key in the turned order: a click goes back to
+	// the newest decks.
+	Turned bool
+	// Mode names the order icon of the active chip, as in the card
+	// gallery: "alpha", "ralpha", "count", "rcount" or "natural".
+	Mode string
 }
 
-// sortGroups name the groups of the sort select by the field of a keyed
-// sort key ("keyword:elusive"). The keys without a field are the deck group.
-var sortGroups = []struct{ field, label string }{
-	{"", "Deck"},
-	{"type", "Card types"},
-	{"rarity", "Rarities"},
-	{"keyword", "Keywords"},
-	{"bonus", "Bonus icons"},
-	{"podbonus", "Bonus icons in one pod"},
+// sortDesc reports whether a sort key orders the decks from the most by
+// default: the newest decks, and the numbers. Name and set go from A.
+func sortDesc(key string) bool {
+	return !slices.Contains([]string{"name", "set", "random"}, key)
 }
 
-// NewSorts makes the sort select. current is the sort key of the query, or
-// "" for the default order. A key of an unknown field goes in the deck
-// group.
-func NewSorts(keys []string, current string) []SortGroup {
-	if current == "" {
-		current = "seen"
+// TurnedOrder returns the order that turns the default order of a key.
+func TurnedOrder(key string) string {
+	if sortDesc(key) {
+		return "asc"
 	}
 
-	out := make([]SortGroup, len(sortGroups))
-	for i, g := range sortGroups {
-		out[i].Label = g.label
-	}
+	return "desc"
+}
+
+// NewSortChips makes the chips of the sort panel. key and order are the
+// sort and the order of the query, or "". next gives the URL of a click on
+// a key.
+func NewSortChips(keys []string, key, order string, next func(key string) string) []SortChip {
+	key = cmp.Or(key, "seen")
+	out := make([]SortChip, 0, len(keys))
 
 	for _, k := range keys {
-		field, _, _ := strings.Cut(k, ":")
-		if !strings.Contains(k, ":") {
-			field = ""
+		c := SortChip{Key: k, Label: sortLabel(k), Active: k == key}
+		if next != nil {
+			c.URL = next(k)
 		}
 
-		i := slices.IndexFunc(sortGroups, func(g struct{ field, label string }) bool {
-			return g.field == field
-		})
-		i = max(i, 0)
-		out[i].Options = append(out[i].Options, SortOption{
-			Key: k, Label: sortLabel(k), Selected: k == current,
-		})
+		if c.Active {
+			c.Label, c.Mode = activeSort(k, order)
+			c.Turned = order != "" && k != "random"
+		}
+
+		out = append(out, c)
 	}
 
-	return slices.DeleteFunc(out, func(g SortGroup) bool { return len(g.Options) == 0 })
+	return out
+}
+
+// activeSort returns the label and the order icon of the sort of the
+// query.
+func activeSort(key, order string) (label, mode string) {
+	desc := sortDesc(key)
+	if order != "" {
+		desc = order == "desc"
+	}
+
+	switch key {
+	case "seen":
+		if desc {
+			return "Newest", "natural"
+		}
+
+		return "Oldest", "natural"
+	case "random":
+		return sortLabel(key), ""
+	case "name", "set":
+		if desc {
+			return sortLabel(key), "ralpha"
+		}
+
+		return sortLabel(key), "alpha"
+	}
+
+	if desc {
+		return sortLabel(key), "count"
+	}
+
+	return sortLabel(key), "rcount"
 }
 
 // houseIcon returns the icon of a house, or an icon without a URL that

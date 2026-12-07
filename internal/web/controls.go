@@ -18,8 +18,8 @@ type Controls struct {
 	// Cards are the card subqueries of the query, in canonical form.
 	Cards  []string
 	Ranges []Range
-	Sorts  []SortGroup
-	Orders []SortOption
+	// Sorts are the sort chips.
+	Sorts []SortChip
 }
 
 // Facet is one value of a sidebar list: a set, a house, or a flag. A click
@@ -102,16 +102,6 @@ type Range struct {
 	Max string
 }
 
-// NewOrders makes the order select. current is the order of the query, or
-// "" for the default order of the sort.
-func NewOrders(current string) []SortOption {
-	return []SortOption{
-		{Key: "", Label: "Default", Selected: current == ""},
-		{Key: "desc", Label: "Descending", Selected: current == "desc"},
-		{Key: "asc", Label: "Ascending", Selected: current == "asc"},
-	}
-}
-
 // The Datastar expressions of the sidebar controls. decks.js builds the
 // URLs from the control's values.
 const (
@@ -119,7 +109,6 @@ const (
 	nameAction  = "@get('/results?op=name&value=' + encodeURIComponent(el.value))"
 	rangeAction = "@get(kfdecks.rangeURL(el))"
 	cardAction  = "@get(kfdecks.cardURL(el))"
-	orderAction = "@get('/results?op=order&value=' + evt.target.value)"
 )
 
 // dropAction removes a card subquery from the query.

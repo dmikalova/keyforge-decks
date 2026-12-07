@@ -750,33 +750,12 @@ button.site-link {
   height: 100%;
 }
 
-/* The date of the data: a button like a chip. A hover or a focus shows its
-   border. */
-.date-button {
+/* The date of the data, as text. */
+.data-date {
   padding: 0.25rem 0.5rem;
-  border: 1px solid transparent;
-  border-radius: 0.35rem;
-  background: none;
   color: var(--muted);
-  font: inherit;
   font-size: 0.9rem;
   font-variant-numeric: tabular-nums;
-}
-
-button.date-button {
-  cursor: pointer;
-}
-
-button.date-button:focus-visible {
-  border-color: var(--muted);
-  outline: none;
-}
-
-@media (hover: hover) {
-  button.date-button:hover {
-    border-color: var(--muted);
-    color: var(--on-surface);
-  }
 }
 
 .refresh {

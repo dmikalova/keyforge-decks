@@ -107,11 +107,11 @@ func TestControls(t *testing.T) {
 		`class="excluded"`, `data-term="set:DT"`,
 		`card(&#34;bumpsy&#34;)&gt;=2`,
 		`data-field="power"`, `value="50"`, `value="70"`,
-		`<option value="name" selected>`, `<option value="asc" selected>`,
+		`<span class="mk-facet-mode" data-mode="alpha" aria-hidden="true"></span>`,
 	)
 
-	if n := strings.Count(body, `class="active"`); n != 2 {
-		t.Errorf("%d active values, want house:mars and is:enhanced", n)
+	if n := strings.Count(body, `class="active"`); n != 3 {
+		t.Errorf("%d active values, want house:mars, is:enhanced and the Name sort", n)
 	}
 
 	expectContains(
@@ -131,7 +131,7 @@ func TestLiveControls(t *testing.T) {
 		"/results?op=range&field=power&min=50&max=":                  `"q":"power\u003e=50"`,
 		"/results?op=card&name=bumpsy&copies=2":                      `"q":"card(\"bumpsy\")\u003e=2"`,
 		"/results?op=drop&term=" + url.QueryEscape(`card("bumpsy")`): `"q":""`,
-		"/results?op=order&value=asc":                                `"q":"order:asc"`,
+		"/results?op=sort&key=seen":                                  `"q":"order:asc"`,
 	}
 
 	for target, want := range cases {

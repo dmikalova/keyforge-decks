@@ -1,6 +1,10 @@
 package web
 
-import "github.com/dmikalova/mklv-ui/facets"
+import (
+	"strings"
+
+	"github.com/dmikalova/mklv-ui/facets"
+)
 
 // facetStore is the localStorage key of the orders of the sidebar values.
 // The About dialog names it.
@@ -22,10 +26,10 @@ func sidebar(c Controls) facets.Sidebar {
 
 	for _, sec := range []facets.Section{
 		{Key: "Deck name", Wide: true, Body: nameControl(c)},
-		{Key: "Sort", Wide: true, Body: sortControl(c)},
-		facetSection("Sets", facets.OrderNatural, c.Sets),
-		facetSection("Houses", facets.OrderNatural, c.Houses),
-		facetSection("Flags", facets.OrderNone, c.Flags),
+		sortSection(c.Sorts),
+		facetSection("Sets", "Set", facets.OrderNatural, c.Sets),
+		facetSection("Houses", "House", facets.OrderNatural, c.Houses),
+		facetSection("Flags", "Flag", facets.OrderNone, c.Flags),
 		{
 			Key: "Contains cards", Wide: true, Fold: true, Open: len(c.Cards) > 0,
 			Body: cardControl(c),
@@ -58,9 +62,10 @@ func (c Controls) rangeSet() bool {
 	return false
 }
 
-// facetSection is a list of sets, houses or flags. The bars compare the
+// facetSection is a list of sets, houses or flags, with a singular title
+// as in the card gallery. The key keeps the stored order. The bars compare the
 // counts of the list.
-func facetSection(key, order string, fs []Facet) facets.Section {
+func facetSection(key, title, order string, fs []Facet) facets.Section {
 	top := 0
 	for _, f := range fs {
 		top = max(top, f.N)
@@ -84,5 +89,48 @@ func facetSection(key, order string, fs []Facet) facets.Section {
 		})
 	}
 
-	return facets.Section{Key: key, Order: order, Values: vs}
+	return facets.Section{Key: key, Title: title, Order: order, Values: vs}
+}
+
+// sortSection is the sort panel: a chip for each deck sort key, as in the
+// card gallery. The counts of card types, rarities, keywords and bonus
+// icons are in its "more" list. The sort of the query always shows.
+func sortSection(chips []SortChip) facets.Section {
+	sec := facets.Section{Key: "Sort", Wide: true, Chips: true}
+
+	for _, c := range chips {
+		v := facets.Value{
+			Label:  c.Label,
+			N:      -1,
+			URL:    c.URL,
+			Active: c.Active,
+			Action: action("sort", "key", c.Key),
+			Mode:   c.Mode,
+			Title:  sortTitle(c),
+		}
+
+		if c.Active || !strings.Contains(c.Key, ":") {
+			sec.Values = append(sec.Values, v)
+		} else {
+			sec.More = append(sec.More, v)
+		}
+	}
+
+	return sec
+}
+
+// sortTitle is the hint of a sort chip: what a click does.
+func sortTitle(c SortChip) string {
+	switch {
+	case c.Key == "random":
+		return "Shuffle the decks"
+	case !c.Active:
+		return "Sort by " + c.Label
+	case c.Turned:
+		return "Show the newest decks first"
+	case c.Key == "seen":
+		return "Show the oldest decks first"
+	}
+
+	return "Turn the order of " + c.Label
 }

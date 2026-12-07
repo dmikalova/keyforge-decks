@@ -51,7 +51,7 @@ templ DeckPage(v DeckView) {
 					<button type="button" class="site-link decklist-toggle" popovertarget="decklist" aria-haspopup="dialog" title="Deck list image" aria-label="Deck list image">
 						@decklistIcon()
 					</button>
-					@dateButton(v)
+					@dataDate(v)
 				</p>
 			</div>
 			@decklistPopover(v)
@@ -260,15 +260,10 @@ templ bonusPip(b Bonus) {
 	</span>
 }
 
-// dateButton is the date of the newest data of the deck. A click asks the
-// crawler to fetch the deck again, as the refresh button of the accolades
-// does. Without refreshes it is plain text.
-templ dateButton(v DeckView) {
-	if v.Refresh.State == RefreshIdle {
-		<button type="button" class="date-button" data-on:click={ "@post('/d/" + v.ID + "/refresh')" } title={ "Data as of " + v.FetchedDate() + ", first seen " + v.SeenDate() + ". Click to refresh the deck." }>{ v.FetchedDate() }</button>
-	} else {
-		<span class="date-button" title={ "Data as of " + v.FetchedDate() + ", first seen " + v.SeenDate() }>{ v.FetchedDate() }</span>
-	}
+// dataDate is the date of the newest data of the deck, as text. The
+// refresh button of the accolades asks the crawler for new data.
+templ dataDate(v DeckView) {
+	<span class="data-date" title={ "Data as of " + v.FetchedDate() + ", first seen " + v.SeenDate() }>{ v.FetchedDate() }</span>
 }
 
 // Refresh is the refresh part of a deck page, and the request part of a

@@ -5,26 +5,6 @@ templ nameControl(c Controls) {
 	<input id="c-name" type="search" value={ c.Name } placeholder="ooze" aria-label="Deck name" autocomplete="off" disabled?={ c.Disabled } data-on:change={ nameAction }/>
 }
 
-// sortControl is the sort key and the order of the sidebar.
-templ sortControl(c Controls) {
-	<div class="sort-row">
-		<select aria-label="Sort" disabled?={ c.Disabled } data-on:change={ sortAction }>
-			for _, g := range c.Sorts {
-				<optgroup label={ g.Label }>
-					for _, s := range g.Options {
-						<option value={ s.Key } selected?={ s.Selected }>{ s.Label }</option>
-					}
-				</optgroup>
-			}
-		</select>
-		<select aria-label="Order" disabled?={ c.Disabled } data-on:change={ orderAction }>
-			for _, s := range c.Orders {
-				<option value={ s.Key } selected?={ s.Selected }>{ s.Label }</option>
-			}
-		</select>
-	</div>
-}
-
 // cardControl adds a card subquery, and lists the ones of the query.
 templ cardControl(c Controls) {
 	<div class="card-picker">
