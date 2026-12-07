@@ -274,9 +274,11 @@ main {
 }
 
 /* The search results are one column of decks: two columns squeeze them. */
+/* The results are one column, as wide as the longest card names need. */
 .previews {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
+  max-width: 52rem;
   gap: 1rem;
   align-items: start;
 }
