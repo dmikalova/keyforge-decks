@@ -110,3 +110,79 @@
     toggle.addEventListener(ev, load, { once: true, passive: true });
   }
 })();
+
+// A search that takes more than slowAfter shows a notice with a spinner, so
+// the reader knows that the site still works on the query. Datastar sends
+// a datastar-fetch event when a request starts and when it ends. Only the
+// requests of the search bar and of the sidebar count.
+(() => {
+  if (!document.getElementById("results")) return;
+  const slowAfter = 1500;
+  const note = document.createElement("p");
+  note.className = "slow-note";
+  note.setAttribute("role", "status");
+  note.hidden = true;
+  note.innerHTML =
+    '<span class="slow-spin" aria-hidden="true"></span>Still searching. This query takes longer than usual.';
+  document.body.append(note);
+  let open = 0;
+  let timer = 0;
+  const fromSearch = (el) => el?.closest?.("#bar, #controls, #results");
+  document.addEventListener("datastar-fetch", (e) => {
+    const { type, el } = e.detail || {};
+    if (!fromSearch(el)) return;
+    if (type === "started") {
+      open++;
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        note.hidden = open === 0;
+      }, slowAfter);
+    } else if (type === "finished") {
+      open = Math.max(open - 1, 0);
+      if (open === 0) {
+        clearTimeout(timer);
+        note.hidden = true;
+      }
+    }
+  });
+})();
+
+// On a phone a card name of a deck preview can wrap to a second line. A
+// preview with a wrapped name gets the two-line class, so all its rows are
+// 2 lines tall. The check runs again after new results and a resize.
+(() => {
+  const phone = matchMedia("(width <= 720px)");
+  const wrapped = (t) => {
+    const lh = Number.parseFloat(getComputedStyle(t).lineHeight) || 16;
+    return t.scrollHeight > lh * 1.5;
+  };
+  const mark = () => {
+    for (const p of document.querySelectorAll(".preview")) {
+      p.classList.remove("two-line");
+      if (!phone.matches) continue;
+      const two = [...p.querySelectorAll(".card-row .title")].some(wrapped);
+      p.classList.toggle("two-line", two);
+    }
+  };
+  let queued = false;
+  const queue = () => {
+    if (queued) return;
+    queued = true;
+    requestAnimationFrame(() => {
+      queued = false;
+      mark();
+    });
+  };
+  const start = () => {
+    mark();
+    const list = document.getElementById("results");
+    if (list) new MutationObserver(queue).observe(list, { childList: true, subtree: true });
+    phone.addEventListener("change", queue);
+    addEventListener("resize", queue, { passive: true });
+  };
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", start);
+  } else {
+    start();
+  }
+})();

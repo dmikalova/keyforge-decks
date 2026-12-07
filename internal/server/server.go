@@ -32,8 +32,10 @@ import (
 
 // The defaults of the search limits (keyforge-data ADR 0009).
 const (
-	// DefaultTimeout bounds one search.
-	DefaultTimeout = 5 * time.Second
+	// DefaultTimeout bounds one search. A slow search shows a notice on the
+	// page (decks.js), so the bound is long: a query fails only when it
+	// cannot finish.
+	DefaultTimeout = 30 * time.Second
 	// applyTimeout bounds a delta apply that /admin/apply-delta waits for.
 	applyTimeout = time.Minute
 )

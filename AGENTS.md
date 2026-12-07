@@ -45,7 +45,7 @@ screenshots in `tmp/ui`.
 - **The database is optional.** A database error is logged and never stops
   the site. The snapshot still serves.
 - **Every search goes through `Server.search`.** It holds a slot of the
-  semaphore (GOMAXPROCS slots), applies the 5 second timeout, and writes the
+  semaphore (GOMAXPROCS slots), applies the 30 second timeout, and writes the
   one log line.
 - **Every HTML page has a canonical link.** Make it with `web.Canonical`. The
   URL is `web.Origin`, the path as routed, and only the `q` param. The helper
