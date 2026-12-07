@@ -39,7 +39,8 @@ func tileOffset(seed, n int) int {
 }
 
 // tileSpec returns the random tile of a seed: the deck list image of a deck
-// that the seed picks, in the Decks look of keyforge-ui.
+// that the seed picks, with round corners, in the Decks look of
+// keyforge-ui.
 func (s *Server) tileSpec(ctx context.Context, seed int) (preview.Spec, error) {
 	x := s.index()
 
@@ -80,6 +81,6 @@ func (s *Server) tileSpec(ctx context.Context, seed int) (preview.Spec, error) {
 	app, _ := kfui.AppByID(kfui.Decks)
 
 	return kfpreview.Spec(ctx, app, kfpreview.Look{
-		Draw: func([]image.Image) preview.Art { return kfpreview.Picture(img) },
+		Draw: func([]image.Image) preview.Art { return kfpreview.RoundPicture(img) },
 	}, nil)
 }
