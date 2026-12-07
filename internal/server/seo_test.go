@@ -228,7 +228,7 @@ func TestDeckPageMeta(t *testing.T) {
 		t,
 		"deck page",
 		body,
-		"<title>"+name+" · ",
+		"<title>"+name+"</title>",
 		`<meta property="og:type" content="article">`,
 		`<meta property="og:title" content="`+name+`">`,
 		`"@type":"BreadcrumbList"`,

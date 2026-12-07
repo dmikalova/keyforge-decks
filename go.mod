@@ -7,8 +7,8 @@ tool github.com/a-h/templ/cmd/templ
 require (
 	github.com/a-h/templ v0.3.1118
 	github.com/dmikalova/keyforge-data v1.116.0
-	github.com/dmikalova/keyforge-ui v0.27.0
-	github.com/dmikalova/mklv-ui v0.28.0
+	github.com/dmikalova/keyforge-ui v0.29.0
+	github.com/dmikalova/mklv-ui v0.29.0
 	github.com/dmikalova/project-standards v1.42.1
 	github.com/jackc/pgx/v5 v5.13.0
 	github.com/magefile/mage v1.17.2
@@ -41,13 +41,11 @@ require (
 	github.com/cespare/xxhash/v2 v2.3.0 // indirect
 	github.com/cli/browser v1.3.0 // indirect
 	github.com/cncf/xds/go v0.0.0-20260202195803-dba9d589def2 // indirect
-	github.com/ebitengine/purego v0.10.1 // indirect
 	github.com/envoyproxy/go-control-plane/envoy v1.39.1-0.20260819172001-e6e3fd93e4be // indirect
 	github.com/envoyproxy/protoc-gen-validate v1.3.3 // indirect
 	github.com/fatih/color v1.19.0 // indirect
 	github.com/felixge/httpsnoop v1.1.0 // indirect
 	github.com/fsnotify/fsnotify v1.10.1 // indirect
-	github.com/gen2brain/webp v0.6.4 // indirect
 	github.com/go-jose/go-jose/v4 v4.1.6 // indirect
 	github.com/go-logr/logr v1.4.4 // indirect
 	github.com/go-logr/stdr v1.2.2 // indirect

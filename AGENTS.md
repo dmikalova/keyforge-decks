@@ -90,8 +90,9 @@ screenshots in `tmp/ui`.
   middleware in mklv-ui.
 - **Each page has one h1.** The search page has a hidden h1 with the page
   title. The deck name is the h1 of a deck page. A deck page has its own
-  title and description (the name, the houses and the set), `og:type`
-  `article`, and the breadcrumbs. Every page has the WebSite JSON-LD.
+  title: the deck name only. It has no description, so a link preview
+  shows the name and the deck list image only. It has `og:type` `article`
+  and the breadcrumbs. Every page has the WebSite JSON-LD.
 - **A tap target is 24px tall or more.** `mage ui:check` measures the links
   and buttons on the first screen of the search, deck and syntax pages.
 - **Commit the generated templ code.** Run `mage templ` after you edit a

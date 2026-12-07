@@ -205,3 +205,16 @@ func TestDecklistIconVersion(t *testing.T) {
 		t.Errorf("the image URL did not change after the warm: %q", after)
 	}
 }
+
+// TestDecklistWebPRedirect checks that the old WebP path of a deck list
+// image sends a client to the PNG, with the query.
+func TestDecklistWebPRedirect(t *testing.T) {
+	e := newEnv(t, Options{Icons: (&fakeIcons{}).get})
+	id := e.firstDeck("")
+
+	rec := e.get("/d/" + id + "/decklist.webp?v=abc")
+	if rec.Code != http.StatusMovedPermanently ||
+		rec.Header().Get("Location") != "/d/"+id+"/decklist.png?v=abc" {
+		t.Errorf("WebP path: %d to %q", rec.Code, rec.Header().Get("Location"))
+	}
+}

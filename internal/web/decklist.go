@@ -14,9 +14,6 @@ import (
 const (
 	DecklistJPEG = "jpg"
 	DecklistPNG  = "png"
-	// DecklistWebP is the print size as lossless WebP, for a download. It
-	// is slow to encode: the deck page does not show it.
-	DecklistWebP = "webp"
 )
 
 // extraTypes are the type icons of the groups of cards outside the houses
@@ -106,9 +103,8 @@ func (v DeckView) DecklistPreview() string {
 }
 
 // DecklistFull is the path of the print size deck list image of the deck:
-// the PNG. The popover shows it on a high density screen. The lossless WebP
-// is smaller, but its encoder (WASM in the static build) takes about 10 s
-// for each deck, and the PNG takes about 0.4 s.
+// the PNG. The popover shows it on a high density screen, and it is the
+// download.
 func (v DeckView) DecklistFull() string {
 	return DecklistURL(v.ID, v.DecklistVersion, DecklistPNG)
 }

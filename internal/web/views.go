@@ -27,7 +27,7 @@ const (
 	galleryBase      = "https://gallery.keyforge.cards/card/"
 	masterVaultBase  = "https://www.keyforgegame.com/deck-details/"
 	decksOfKFBase    = "https://decksofkeyforge.com/decks/"
-	dateLayout       = "2 Jan 2006"
+	dateLayout       = time.DateOnly
 	siteTitle        = "KeyForge decks"
 	siteDescription  = "Search KeyForge decks by set, house, card, and accolade."
 	houseOther       = "other"
@@ -364,19 +364,6 @@ func (v DeckView) FetchedDate() string { return v.Fetched.Format(dateLayout) }
 
 // SeenDate is the date of the deck's first fetch.
 func (v DeckView) SeenDate() string { return v.Seen.Format(dateLayout) }
-
-// HouseNames are the names of the three houses of the deck.
-func (v DeckView) HouseNames() []string {
-	var houses []string
-
-	for _, h := range v.Houses {
-		if !h.Extra {
-			houses = append(houses, h.Name)
-		}
-	}
-
-	return houses
-}
 
 // NewDeckView makes the deck page of a deck.
 func NewDeckView(c Chrome, d *deckindex.View, houseName func(string) string) DeckView {

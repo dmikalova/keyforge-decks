@@ -104,17 +104,15 @@ func jsonLD(blocks []map[string]any) templ.Component {
 	return templ.Raw(b.String())
 }
 
-// deckMeta is the head of a deck page. The page title has the deck name,
-// its houses and its set, so a search result tells which deck it is. The
+// deckMeta is the head of a deck page. The page title is the deck name. The
 // link preview is the deck name and the deck list image, without a
 // description.
 func deckMeta(v DeckView) Meta {
-	houses := strings.Join(v.HouseNames(), ", ")
 	og := DecklistOG(v.ID, v.Name, v.DecklistVersion)
 	og.Title = v.Name
 
 	return Meta{
-		Title:         v.Name + " · " + houses + " · " + v.Set.Name + " · " + siteTitle,
+		Title:         v.Name,
 		NoDescription: true,
 		Canonical:     Canonical(v.URL(), nil),
 		OGType:        "article",

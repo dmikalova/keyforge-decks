@@ -239,8 +239,7 @@ func (c *checker) seo() {
 	c.expect("the deck name is the one h1, with the breadcrumbs",
 		got == "1 "+name+" | WebSite,BreadcrumbList article", got)
 	title := c.eval(`document.title`)
-	c.expect("the deck title has the name, the houses and the set",
-		strings.HasPrefix(title, name+" · ") && strings.Count(title, " · ") == 3, title)
+	c.expect("the deck title is the deck name", title == name, title)
 }
 
 // tapTargets checks that the links and buttons on the first screen of a

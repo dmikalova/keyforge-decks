@@ -4,6 +4,7 @@ import (
 	"container/list"
 	"context"
 	"net/http"
+	"net/url"
 	"strconv"
 	"sync"
 	"time"
@@ -128,11 +129,8 @@ func (m *images) draw(ctx context.Context, d decklist.Deck, ext string) ([]byte,
 		return nil, err
 	}
 
-	switch ext {
-	case web.DecklistPNG:
+	if ext == web.DecklistPNG {
 		return r.PNG(ctx, d, decklist.Print)
-	case web.DecklistWebP:
-		return r.WebP(ctx, d, decklist.Print)
 	}
 
 	return r.JPEG(ctx, d, decklist.OG, decklist.OGLimit)
@@ -249,7 +247,7 @@ func (s *Server) decklistImage(ext string) http.HandlerFunc {
 		}
 
 		typ := map[string]string{
-			web.DecklistJPEG: "image/jpeg", web.DecklistPNG: "image/png", web.DecklistWebP: "image/webp",
+			web.DecklistJPEG: "image/jpeg", web.DecklistPNG: "image/png",
 		}[ext]
 
 		w.Header().Set("Content-Type", typ)
@@ -314,6 +312,16 @@ func (s *Server) WarmImages(ctx context.Context) {
 	}
 
 	s.log.Info("drew the home deck lists", "ms", s.now().Sub(start).Milliseconds())
+}
+
+// decklistWebP sends the old WebP path of a deck list image to the PNG.
+func decklistWebP(w http.ResponseWriter, r *http.Request) {
+	u := "/d/" + url.PathEscape(r.PathValue("id")) + "/decklist." + web.DecklistPNG
+	if r.URL.RawQuery != "" {
+		u += "?" + r.URL.RawQuery
+	}
+
+	http.Redirect(w, r, u, http.StatusMovedPermanently)
 }
 
 // decklist returns what the deck list image of a deck shows, with its

@@ -313,15 +313,25 @@ main {
    secondary-container in every theme. */
 .preview-name a {
   display: block;
-  padding: 0.15rem 0;
+  margin: 0 -0.3rem;
+  padding: 0.15rem 0.25rem;
+  border: 1px solid transparent;
+  border-radius: 0.35rem;
   overflow: hidden;
   text-overflow: ellipsis;
   color: var(--on-secondary-container);
   text-decoration: none;
 }
 
-.preview-name a:hover {
-  text-decoration: underline;
+@media (hover: hover) {
+  .preview-name a:hover {
+    border-color: currentcolor;
+  }
+}
+
+.preview-name a:focus-visible {
+  border-color: currentcolor;
+  outline: none;
 }
 
 .preview-set {
@@ -607,30 +617,33 @@ main {
   color: var(--muted);
 }
 
-/* A chip links to the search or the browse page of its value: the set,
-   a house, or a count of the deck. */
+/* A chip links to the search or the browse page of its value: the set or
+   a house. It looks like its text, as the values of the gallery card view:
+   a hover or a focus shows its border. The negative margin keeps the text
+   in line with the text around it. */
 .chip {
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
   min-height: 28px;
-  padding: 0.15rem 0.7rem;
-  border: 1px solid var(--outline-variant);
-  border-radius: 999px;
-  background: var(--card);
+  margin: 0 -0.4rem;
+  padding: 0.15rem 0.4rem;
+  border: 1px solid transparent;
+  border-radius: 0.35rem;
   color: var(--on-surface);
   font-size: 0.9rem;
   text-decoration: none;
 }
 
-.chip:hover {
-  border-color: var(--primary);
-  color: var(--primary);
+.chip:focus-visible {
+  border-color: var(--muted);
+  outline: none;
 }
 
-.chip:focus-visible {
-  outline: 2px solid var(--primary);
-  outline-offset: 1px;
+@media (hover: hover) {
+  .chip:hover {
+    border-color: var(--muted);
+  }
 }
 
 .chip b {
@@ -707,15 +720,48 @@ main {
   object-fit: cover;
 }
 
-.decklist-toggle {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
+/* The Decklist button is a squircle like the site links, with the icon as
+   its face. */
+button.site-link {
+  padding: 0;
+  border: none;
+  background: none;
+  cursor: pointer;
 }
 
-.asof {
+.decklist-icon {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* The date of the data: a button like a chip. A hover or a focus shows its
+   border. */
+.date-button {
+  padding: 0.25rem 0.5rem;
+  border: 1px solid transparent;
+  border-radius: 0.35rem;
+  background: none;
   color: var(--muted);
+  font: inherit;
   font-size: 0.9rem;
+  font-variant-numeric: tabular-nums;
+}
+
+button.date-button {
+  cursor: pointer;
+}
+
+button.date-button:focus-visible {
+  border-color: var(--muted);
+  outline: none;
+}
+
+@media (hover: hover) {
+  button.date-button:hover {
+    border-color: var(--muted);
+    color: var(--on-surface);
+  }
 }
 
 .refresh {
@@ -806,18 +852,21 @@ main {
   gap: 0.5rem;
   min-height: 28px;
   padding: 0.1rem 0.5rem;
-  border-radius: 4px;
+  border: 1px solid transparent;
+  border-radius: 0.35rem;
   color: var(--on-surface);
   text-decoration: none;
 }
 
-.stat-rows a:hover .stat-label {
-  color: var(--primary);
+.stat-rows a:focus-visible {
+  border-color: var(--muted);
+  outline: none;
 }
 
-.stat-rows a:focus-visible {
-  outline: 2px solid var(--primary);
-  outline-offset: 1px;
+@media (hover: hover) {
+  .stat-rows a:hover {
+    border-color: var(--muted);
+  }
 }
 
 .stat-bar {
@@ -930,7 +979,8 @@ main {
    font. */
 .house-chip {
   gap: 0.5rem;
-  padding: 0.1rem 0.8rem 0.1rem 0.2rem;
+  margin: 0 -0.3rem;
+  padding: 0.1rem 0.5rem 0.1rem 0.3rem;
   font: inherit;
   color: inherit;
   background: none;
@@ -1042,6 +1092,10 @@ main {
 }
 
 .card-row .title {
+  margin: 0 -0.3rem;
+  padding: 0 0.25rem;
+  border: 1px solid transparent;
+  border-radius: 0.35rem;
   color: var(--on-surface);
   text-decoration: none;
   overflow: hidden;
@@ -1049,9 +1103,15 @@ main {
   white-space: nowrap;
 }
 
-.card-row .title:hover {
-  color: var(--primary);
-  text-decoration: underline;
+@media (hover: hover) {
+  .card-row .title:hover {
+    border-color: var(--muted);
+  }
+}
+
+.card-row .title:focus-visible {
+  border-color: var(--muted);
+  outline: none;
 }
 
 .marks {
