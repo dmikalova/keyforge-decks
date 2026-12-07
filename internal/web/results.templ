@@ -60,7 +60,7 @@ templ ResultsView(r Results) {
 				</div>
 			} else {
 				if r.Total == 0 {
-					<p class="empty">No deck matches the query.</p>
+					@emptyResults()
 				}
 				<div id="decks" class="previews">
 					@Previews(r.Decks)
@@ -199,4 +199,18 @@ templ Sentinel(next string) {
 	} else {
 		<div id="sentinel"></div>
 	}
+}
+
+// emptyResults is the text of a query without results: what the reader can
+// do next, as in the card gallery.
+templ emptyResults() {
+	<div class="empty">
+		<p><strong>No deck matches the query.</strong></p>
+		<ul>
+			<li>Remove a filter: click a marked value in the sidebar.</li>
+			<li>Check the spelling of a card name.</li>
+			<li>Search the deck names with the Deck name box.</li>
+			<li>See the <a href="/syntax">search examples</a>.</li>
+		</ul>
+	</div>
 }

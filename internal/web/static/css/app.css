@@ -459,9 +459,23 @@ main {
   color: var(--muted);
 }
 
+/* The text of a query without results, as in the card gallery. */
 .empty {
-  padding: 1rem 0;
-  color: var(--muted);
+  max-width: 40rem;
+  margin-bottom: 1rem;
+  padding: 1rem 1.25rem;
+  border-radius: var(--radius);
+  background: var(--surface-container);
+  color: var(--on-surface);
+}
+
+.empty ul {
+  margin: 0.5rem 0 0;
+  padding-left: 1.25rem;
+}
+
+.empty li + li {
+  margin-top: 0.25rem;
 }
 
 .error {
