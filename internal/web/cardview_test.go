@@ -63,19 +63,34 @@ func TestAddCardViews(t *testing.T) {
 	}
 
 	k := v.CardViews[0].Card
-	if k.House != "Brobnar" || k.Type != "Creature" || k.Rarity != "Rare" || !k.Maverick ||
-		k.Power != "0" || k.Armor != "1" || k.Flavor != "Big." ||
+	if k.House.Value != "Brobnar" || k.Type.Value != "Creature" || len(k.Rarities) != 1 ||
+		k.Rarities[0].Value != "Rare" || len(k.Copy) != 1 || k.Copy[0].Value != "Maverick" ||
+		len(k.Stats) != 2 || k.Stats[0].Value != "0" || k.Stats[1].Value != "1" ||
 		!strings.HasSuffix(k.Image, "cota/100.webp") {
 		t.Errorf("card = %+v", k)
 	}
 
-	if len(k.Sets) != 2 || k.Sets[0].Name != "Call of the Archons" || k.Sets[1].Name != "aoa" {
-		t.Errorf("sets = %+v", k.Sets)
+	if len(k.Prints) != 3 || k.Print != 0 || k.Prints[0].Full != "Call of the Archons #100" ||
+		k.Prints[1].Full != "aoa #50" || len(k.Prints[0].Flavor) != 1 ||
+		k.Prints[0].Flavor[0][0].Text != "Big." || len(k.Prints[1].Text) != 0 {
+		t.Errorf("prints = %+v", k.Prints)
 	}
 
 	if len(k.Notes) != 1 || len(k.Related) != 1 || len(k.Related[0].Cards) != 1 ||
 		k.Related[0].Cards[0].Title != "Troll" {
 		t.Errorf("notes %v, related %+v", k.Notes, k.Related)
+	}
+
+	view := render(t, k.Template("card-0", deckOptions()))
+	for _, want := range []string{
+		`<a href="https://gallery.keyforge.cards/card/troll-brobnar" target="_blank" rel="noopener">Troll</a>`,
+		`<dt>This copy</dt>`,
+		`href="https://gallery.keyforge.cards/card/troll-brobnar?p=1" rel="noopener" target="_blank"`,
+		`<a class="kf-cv-related-card" title="Troll" href="https://gallery.keyforge.cards/card/troll-et" rel="noopener" target="_blank">`,
+	} {
+		if !strings.Contains(view, want) {
+			t.Errorf("no %s in the card view:\n%s", want, view)
+		}
 	}
 
 	html := render(t, cardRow(rows[0]))

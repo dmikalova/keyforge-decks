@@ -5,8 +5,6 @@ import (
 	"strings"
 
 	"github.com/dmikalova/keyforge-data/card"
-	"github.com/dmikalova/keyforge-data/deckindex"
-	kfui "github.com/dmikalova/keyforge-ui"
 	"github.com/dmikalova/mklv-ui/lang"
 	"github.com/dmikalova/mklv-ui/layout"
 )
@@ -94,28 +92,4 @@ func (r *CardRow) localize(l Lang) {
 
 	r.GalleryURL = withLang(r.GalleryURL, l.Code)
 	r.Peek = withLang(r.Peek, l.Code)
-}
-
-// localizeCard puts the text of a language in the card view of a copy:
-// the title, the traits, the card text and the flavor text. A field
-// without a translation keeps the English value. The row gives the image.
-func localizeCard(k *kfui.Card, cp deckindex.Copy, l *card.Localized) {
-	if l == nil {
-		return
-	}
-
-	t := l.Printing(cp.Card, cp.Printing)
-	k.Title = l.Title(cp.Card)
-
-	if len(t.Traits) > 0 {
-		k.Traits = t.Traits
-	}
-
-	if t.Text != "" {
-		k.Text = t.Text
-	}
-
-	if t.Flavor != "" {
-		k.Flavor = t.Flavor
-	}
 }

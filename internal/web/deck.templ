@@ -27,7 +27,7 @@ templ DeckPage(v DeckView) {
 				}
 			</section>
 			for _, t := range v.CardViews {
-				@t.Card.Template(t.ID, DeckSections)
+				@t.Card.Template(t.ID, deckOptions())
 			}
 			<div class="deck-info">
 				<section class="stat-list" aria-labelledby="stats-head">

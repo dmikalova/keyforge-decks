@@ -126,7 +126,7 @@ func DeckPage(v DeckView) templ.Component {
 				return templ_7745c5c3_Err
 			}
 			for _, t := range v.CardViews {
-				templ_7745c5c3_Err = t.Card.Template(t.ID, DeckSections).Render(ctx, templ_7745c5c3_Buffer)
+				templ_7745c5c3_Err = t.Card.Template(t.ID, deckOptions()).Render(ctx, templ_7745c5c3_Buffer)
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}

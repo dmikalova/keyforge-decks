@@ -64,7 +64,7 @@ var Site = func() *layout.Site {
 			Page:  "/syntax",
 		},
 		Search: true,
-		Styles: []string{complete.CSS, assets.PeekCSS, facets.CSS, "css/app.css"},
+		Styles: []string{complete.CSS, assets.PeekCSS, kfui.CardViewCSS, facets.CSS, "css/app.css"},
 		Scripts: []string{
 			complete.JS,
 			assets.Peek,
