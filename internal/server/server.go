@@ -174,9 +174,9 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /d/{id}/refresh", s.refreshDeck)
 	mux.HandleFunc("POST /d/{id}/retry", s.retryDeck)
 	mux.HandleFunc("GET /d/{id}/status", s.status)
-	mux.HandleFunc("GET /d/{id}/decklist.png", s.decklistImage())
-	// The deck list image had a JPEG and a WebP before it was a PNG only.
-	mux.HandleFunc("GET /d/{id}/decklist.jpg", decklistOld)
+	mux.HandleFunc("GET /d/{id}/decklist.jpg", s.decklistImage())
+	// The deck list image was a PNG and a WebP before it was a JPEG only.
+	mux.HandleFunc("GET /d/{id}/decklist.png", decklistOld)
 	mux.HandleFunc("GET /d/{id}/decklist.webp", decklistOld)
 	// The QR code of a deck list image holds the deck URL in capitals.
 	mux.HandleFunc("GET /D/{id}", upperDeck)

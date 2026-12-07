@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"strconv"
+	"strings"
 	"sync"
 
 	"github.com/dmikalova/keyforge-data/deckindex"
@@ -149,4 +150,28 @@ func shareOf(d []int, n int) int {
 	}
 
 	return below * 100 / total
+}
+
+// WarmShares gets the distribution of each keyword of the index, so the
+// first deck pages do not wait for them. Run it once at the start, in the
+// background. It stops when the context ends or the index changes.
+func (s *Server) WarmShares(ctx context.Context) {
+	x := s.index()
+	c := &s.shares
+
+	c.mu.Lock()
+	if c.index != x {
+		c.reset(x, s)
+	}
+	c.mu.Unlock()
+
+	for _, k := range x.SortKeys() {
+		if ctx.Err() != nil || s.index() != x {
+			return
+		}
+
+		if strings.HasPrefix(k, deckindex.FieldKeyword+":") {
+			c.distribution(x, k)
+		}
+	}
 }

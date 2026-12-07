@@ -140,6 +140,7 @@ func run() error {
 		Catalog: cat, Queue: queue, Feedback: fb, Logger: log, Cards: ds,
 	})
 	go app.WarmImages(ctx)
+	go app.WarmShares(ctx)
 
 	srv := &http.Server{
 		Addr:              ":" + cfg.Port,

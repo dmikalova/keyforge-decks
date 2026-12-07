@@ -5,7 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"image/png"
+	"image/jpeg"
 	"net/http"
 	"regexp"
 	"strings"
@@ -30,10 +30,10 @@ func (f *fakeIcons) get(_ context.Context, path string) ([]byte, error) {
 		`<circle cx="12" cy="12" r="9" fill="currentColor"/></svg>`), nil
 }
 
-var decklistRef = regexp.MustCompile(`/d/[0-9a-f-]+/decklist\.png\?v=[0-9a-f]+`)
+var decklistRef = regexp.MustCompile(`/d/[0-9a-f-]+/decklist\.jpg\?v=[0-9a-f]+`)
 
 // TestDecklistImage checks the deck list images of a deck: the og:image of
-// the deck page and the popover: a PNG at the print size that stays in
+// the deck page and the popover: a JPEG at the print size that stays in
 // caches for long at its version.
 func TestDecklistImage(t *testing.T) {
 	icons := &fakeIcons{}
@@ -56,7 +56,7 @@ func TestDecklistImage(t *testing.T) {
 		}
 
 		want := decklist.Print
-		img, err := png.Decode(bytes.NewReader(rec.Body.Bytes()))
+		img, err := jpeg.Decode(bytes.NewReader(rec.Body.Bytes()))
 
 		if err != nil {
 			t.Fatalf("%s: %v (%s)", ref, err, rec.Header().Get("Content-Type"))
@@ -69,7 +69,7 @@ func TestDecklistImage(t *testing.T) {
 
 	gets := icons.gets.Load()
 
-	old := e.get("/d/" + id + "/decklist.png?v=old")
+	old := e.get("/d/" + id + "/decklist.jpg?v=old")
 	if old.Code != http.StatusOK ||
 		strings.Contains(old.Header().Get("Cache-Control"), "immutable") {
 		t.Errorf(
@@ -88,8 +88,8 @@ func TestDecklistImageMissing(t *testing.T) {
 	e := newEnv(t, Options{Icons: (&fakeIcons{}).get})
 
 	for _, target := range []string{
-		"/d/" + unknownID + "/decklist.png",
-		"/d/not-a-deck/decklist.png",
+		"/d/" + unknownID + "/decklist.jpg",
+		"/d/not-a-deck/decklist.jpg",
 	} {
 		if rec := e.get(target); rec.Code != http.StatusNotFound {
 			t.Errorf("%s: status %d", target, rec.Code)
@@ -122,7 +122,7 @@ func TestDecklistPopover(t *testing.T) {
 		`popovertarget="decklist"`,
 		`<div id="decklist" class="decklist-pop" popover`,
 		`loading="lazy"`,
-		`/d/`+id+`/decklist.png?v=`,
+		`/d/`+id+`/decklist.jpg?v=`,
 	)
 
 	_, pop, _ := strings.Cut(body, `<div id="decklist"`)
@@ -190,16 +190,16 @@ func TestDecklistIconVersion(t *testing.T) {
 	}
 }
 
-// TestDecklistOldRedirect checks that the old JPEG and WebP paths of a deck
-// list image send a client to the PNG, with the query.
+// TestDecklistOldRedirect checks that the old PNG and WebP paths of a deck
+// list image send a client to the JPEG, with the query.
 func TestDecklistOldRedirect(t *testing.T) {
 	e := newEnv(t, Options{Icons: (&fakeIcons{}).get})
 	id := e.firstDeck("")
 
-	for _, ext := range []string{"jpg", "webp"} {
+	for _, ext := range []string{"png", "webp"} {
 		rec := e.get("/d/" + id + "/decklist." + ext + "?v=abc")
 		if rec.Code != http.StatusMovedPermanently ||
-			rec.Header().Get("Location") != "/d/"+id+"/decklist.png?v=abc" {
+			rec.Header().Get("Location") != "/d/"+id+"/decklist.jpg?v=abc" {
 			t.Errorf("%s path: %d to %q", ext, rec.Code, rec.Header().Get("Location"))
 		}
 	}

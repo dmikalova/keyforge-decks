@@ -85,7 +85,7 @@ func newImages(
 	}
 }
 
-// get returns the PNG of d, from the cache or drawn.
+// get returns the JPEG of d, from the cache or drawn.
 func (m *images) get(ctx context.Context, d decklist.Deck) ([]byte, error) {
 	key := d.ID + "/" + m.version(d)
 
@@ -129,7 +129,7 @@ func (m *images) draw(ctx context.Context, d decklist.Deck) ([]byte, error) {
 		return nil, err
 	}
 
-	return r.PNG(ctx, d, decklist.Print)
+	return r.JPEG(ctx, d, decklist.Print)
 }
 
 // version returns the version of the image of d: the deck, the layout and
@@ -203,7 +203,7 @@ func (m *images) put(key string, b []byte) {
 	}
 }
 
-// decklistImage serves the deck list image of a deck: a PNG at the print
+// decklistImage serves the deck list image of a deck: a JPEG at the print
 // size. The link preview, the deck page and the download use it. The image at its current
 // version stays in caches for a year. Any other version gets the current
 // image with a short cache.
@@ -242,7 +242,7 @@ func (s *Server) decklistImage() http.HandlerFunc {
 			cc = cacheImmutable
 		}
 
-		w.Header().Set("Content-Type", "image/png")
+		w.Header().Set("Content-Type", "image/jpeg")
 		w.Header().Set("Content-Length", strconv.Itoa(len(b)))
 		w.Header().Set("Cache-Control", cc)
 		w.Header().Set("ETag", `"`+ver+`"`)
@@ -304,10 +304,10 @@ func (s *Server) WarmImages(ctx context.Context) {
 	s.log.Info("drew the home deck list", "ms", s.now().Sub(start).Milliseconds())
 }
 
-// decklistOld sends an old JPEG or WebP path of a deck list image to the
-// PNG.
+// decklistOld sends an old PNG or WebP path of a deck list image to the
+// JPEG.
 func decklistOld(w http.ResponseWriter, r *http.Request) {
-	u := "/d/" + url.PathEscape(r.PathValue("id")) + "/decklist." + web.DecklistPNG
+	u := "/d/" + url.PathEscape(r.PathValue("id")) + "/decklist." + web.DecklistJPEG
 	if r.URL.RawQuery != "" {
 		u += "?" + r.URL.RawQuery
 	}

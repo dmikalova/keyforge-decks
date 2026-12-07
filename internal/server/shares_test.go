@@ -2,6 +2,7 @@ package server
 
 import (
 	"strconv"
+	"strings"
 	"testing"
 )
 
@@ -41,5 +42,24 @@ func TestShareOf(t *testing.T) {
 
 	if got := shareOf(nil, 1); got != 0 {
 		t.Errorf("shareOf of nothing = %d", got)
+	}
+}
+
+// TestWarmShares checks that the warm-up keeps the distribution of each
+// keyword of the index.
+func TestWarmShares(t *testing.T) {
+	e := newEnv(t, Options{Icons: (&fakeIcons{}).get})
+	e.srv.WarmShares(t.Context())
+
+	want := 0
+
+	for _, k := range e.srv.index().SortKeys() {
+		if strings.HasPrefix(k, "keyword:") {
+			want++
+		}
+	}
+
+	if want == 0 || len(e.srv.shares.dist) != want {
+		t.Errorf("%d distributions, want %d", len(e.srv.shares.dist), want)
 	}
 }
