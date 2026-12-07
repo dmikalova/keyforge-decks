@@ -10,7 +10,7 @@ templ DeckPage(v DeckView) {
 			<section class="deck-head">
 				<h1>{ v.Name }</h1>
 				<p class="deck-meta">
-					<a class="chip" href={ templ.SafeURL(SetURL(v.Set.Slug)) } title={ "The decks of " + v.Set.Name }>
+					<a class="chip set-chip" href={ templ.SafeURL(SetURL(v.Set.Slug)) } title={ "The decks of " + v.Set.Name }>
 						@icon(v.Set.Icon)
 						{ v.Set.Name }
 					</a>
@@ -342,9 +342,7 @@ templ MissingPage(v MissingView) {
 templ decklistPopover(v DeckView) {
 	<div id="decklist" class="decklist-pop" popover role="dialog" aria-label={ "Deck list of " + v.Name }>
 		<img
-			src={ v.DecklistPreview() }
-			srcset={ v.DecklistPreview() + " 1200w, " + v.DecklistFull() + " 2400w" }
-			sizes="min(94vw, 1200px)"
+			src={ v.DecklistFull() }
 			alt={ "Deck list of " + v.Name + ": the cards of each house" }
 			width="1200"
 			height="860"

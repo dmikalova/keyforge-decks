@@ -3,8 +3,6 @@ package server
 import (
 	"bytes"
 	"context"
-	"image"
-	"image/jpeg"
 	"image/png"
 	"net/http"
 	"os"
@@ -81,20 +79,8 @@ func checkEdgeImage(t *testing.T, e *env, ref, samples, id string) {
 		t.Fatalf("%s: status %d", ref, rec.Code)
 	}
 
-	var (
-		img image.Image
-		err error
-		ext = ".jpg"
-	)
-
-	want := decklist.OG
-
-	if strings.Contains(ref, ".png") {
-		want, ext = decklist.Print, ".png"
-		img, err = png.Decode(bytes.NewReader(rec.Body.Bytes()))
-	} else {
-		img, err = jpeg.Decode(bytes.NewReader(rec.Body.Bytes()))
-	}
+	want := decklist.Print
+	img, err := png.Decode(bytes.NewReader(rec.Body.Bytes()))
 
 	if err != nil {
 		t.Fatalf("%s: %v", ref, err)
@@ -105,7 +91,7 @@ func checkEdgeImage(t *testing.T, e *env, ref, samples, id string) {
 	}
 
 	if samples != "" {
-		path := filepath.Join(samples, id+ext)
+		path := filepath.Join(samples, id+".png")
 		if err := os.WriteFile(path, rec.Body.Bytes(), 0o600); err != nil {
 			t.Error(err)
 		}

@@ -9,12 +9,8 @@ import (
 	"github.com/dmikalova/mklv-ui/layout"
 )
 
-// The file types of the deck list image: the link preview and the print
-// size.
-const (
-	DecklistJPEG = "jpg"
-	DecklistPNG  = "png"
-)
+// DecklistPNG is the file type of the deck list image.
+const DecklistPNG = "png"
 
 // extraTypes are the type icons of the groups of cards outside the houses
 // that the deck list image shows in its extras row.
@@ -96,15 +92,8 @@ func DecklistURL(id, version, ext string) string {
 	return "/d/" + id + "/decklist." + ext + "?v=" + version
 }
 
-// DecklistPreview is the deck list image of the deck page: the JPEG that
-// the popover shows, and the print size PNG that its link opens.
-func (v DeckView) DecklistPreview() string {
-	return DecklistURL(v.ID, v.DecklistVersion, DecklistJPEG)
-}
-
-// DecklistFull is the path of the print size deck list image of the deck:
-// the PNG. The popover shows it on a high density screen, and it is the
-// download.
+// DecklistFull is the path of the deck list image of the deck: the PNG.
+// The popover shows it, and it is the link preview and the download.
 func (v DeckView) DecklistFull() string {
 	return DecklistURL(v.ID, v.DecklistVersion, DecklistPNG)
 }
@@ -112,11 +101,11 @@ func (v DeckView) DecklistFull() string {
 // DecklistOG returns the link preview of a deck: its deck list image.
 func DecklistOG(id, name, version string) *layout.OG {
 	return &layout.OG{
-		Image:       Origin + DecklistURL(id, version, DecklistJPEG),
-		ImageType:   "image/jpeg",
+		Image:       Origin + DecklistURL(id, version, DecklistPNG),
+		ImageType:   "image/png",
 		ImageAlt:    "Deck list of " + name + ": the cards of each house",
-		ImageWidth:  decklist.OG.W,
-		ImageHeight: decklist.OG.H,
+		ImageWidth:  decklist.Print.W,
+		ImageHeight: decklist.Print.H,
 	}
 }
 

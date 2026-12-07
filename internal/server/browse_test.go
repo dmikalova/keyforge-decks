@@ -198,7 +198,7 @@ func TestBrowseLinks(t *testing.T) {
 
 	id := e.firstDeck("house:mars set:woe")
 	expectContains(t, "deck page", e.get(e.deckPath(id)).Body.String(),
-		`<a class="chip" href="/set/windsofexchange"`,
+		`<a class="chip set-chip" href="/set/windsofexchange"`,
 		`<a class="chip house-chip" href="/house/mars"`,
 	)
 

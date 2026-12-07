@@ -10,12 +10,15 @@ import (
 
 // shareCache keeps the share of a count of the decks by query, for one
 // index. A deck page needs about 20 counts, and each count is a search of
-// about 10 ms, so the cache keeps them.
+// about 10 ms, so the cache keeps them. A keyword count reads every card of
+// the index, about 600 ms, so the cache keeps the distribution of each
+// keyword: one read gives every count of the keyword.
 type shareCache struct {
 	mu    sync.Mutex
 	index *deckindex.Index
 	total int
 	m     map[string]int
+	dist  map[string][]int
 }
 
 // share returns the percent of the decks with fewer than n of field, such
@@ -34,7 +37,7 @@ func (s *Server) share(ctx context.Context, field string, n int) (int, bool) {
 	c.mu.Lock()
 
 	if c.index != x {
-		c.index, c.total, c.m = x, 0, map[string]int{}
+		c.reset(x, s)
 	}
 
 	if p, ok := c.m[q]; ok {
@@ -45,6 +48,10 @@ func (s *Server) share(ctx context.Context, field string, n int) (int, bool) {
 
 	total := c.total
 	c.mu.Unlock()
+
+	if d, ok := c.distribution(x, field); ok {
+		return shareOf(d, n), true
+	}
 
 	if total == 0 {
 		r, err := s.search(ctx, "", 0, 0)
@@ -72,4 +79,74 @@ func (s *Server) share(ctx context.Context, field string, n int) (int, bool) {
 	c.mu.Unlock()
 
 	return p, true
+}
+
+// reset empties the cache for the index x. It gets the distributions that
+// the cache had again in the background, so the first deck pages of the new
+// index do not wait for them. Hold c.mu.
+func (c *shareCache) reset(x *deckindex.Index, s *Server) {
+	fields := make([]string, 0, len(c.dist))
+	for f := range c.dist {
+		fields = append(fields, f)
+	}
+
+	c.index, c.total, c.m, c.dist = x, 0, map[string]int{}, map[string][]int{}
+
+	if len(fields) == 0 {
+		return
+	}
+
+	go func() {
+		for _, f := range fields {
+			if s.index() != x {
+				return
+			}
+
+			c.distribution(x, f)
+		}
+	}()
+}
+
+// distribution returns the distribution of a keyword or trait field from
+// the cache, or gets it from x and keeps it. ok is false for another field.
+func (c *shareCache) distribution(x *deckindex.Index, field string) ([]int, bool) {
+	c.mu.Lock()
+	d, ok := c.dist[field]
+	c.mu.Unlock()
+
+	if ok {
+		return d, true
+	}
+
+	d, ok = x.Distribution(field)
+	if !ok {
+		return nil, false
+	}
+
+	c.mu.Lock()
+	if c.index == x {
+		c.dist[field] = d
+	}
+	c.mu.Unlock()
+
+	return d, true
+}
+
+// shareOf returns the percent of the decks in a distribution with fewer
+// than n.
+func shareOf(d []int, n int) int {
+	below, total := 0, 0
+
+	for v, decks := range d {
+		total += decks
+		if v < n {
+			below += decks
+		}
+	}
+
+	if total == 0 {
+		return 0
+	}
+
+	return below * 100 / total
 }

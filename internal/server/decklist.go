@@ -85,9 +85,9 @@ func newImages(
 	}
 }
 
-// get returns the image of d in the file type ext, from the cache or drawn.
-func (m *images) get(ctx context.Context, d decklist.Deck, ext string) ([]byte, error) {
-	key := d.ID + "/" + m.version(d) + "." + ext
+// get returns the PNG of d, from the cache or drawn.
+func (m *images) get(ctx context.Context, d decklist.Deck) ([]byte, error) {
+	key := d.ID + "/" + m.version(d)
 
 	if b, ok := m.cached(key); ok {
 		return b, nil
@@ -105,7 +105,7 @@ func (m *images) get(ctx context.Context, d decklist.Deck, ext string) ([]byte, 
 
 		defer m.slots.Release(1)
 
-		b, err := m.draw(ctx, d, ext)
+		b, err := m.draw(ctx, d)
 		if err != nil {
 			return nil, err
 		}
@@ -123,17 +123,13 @@ func (m *images) get(ctx context.Context, d decklist.Deck, ext string) ([]byte, 
 	return b, nil
 }
 
-func (m *images) draw(ctx context.Context, d decklist.Deck, ext string) ([]byte, error) {
+func (m *images) draw(ctx context.Context, d decklist.Deck) ([]byte, error) {
 	r, err := m.renderer(ctx, d)
 	if err != nil {
 		return nil, err
 	}
 
-	if ext == web.DecklistPNG {
-		return r.PNG(ctx, d, decklist.Print)
-	}
-
-	return r.JPEG(ctx, d, decklist.OG, decklist.OGLimit)
+	return r.PNG(ctx, d, decklist.Print)
 }
 
 // version returns the version of the image of d: the deck, the layout and
@@ -207,11 +203,11 @@ func (m *images) put(key string, b []byte) {
 	}
 }
 
-// decklistImage serves the deck list image of a deck: a JPEG at the link
-// preview size, or a PNG at the print size. The image at its current
+// decklistImage serves the deck list image of a deck: a PNG at the print
+// size. The link preview, the deck page and the download use it. The image at its current
 // version stays in caches for a year. Any other version gets the current
 // image with a short cache.
-func (s *Server) decklistImage(ext string) http.HandlerFunc {
+func (s *Server) decklistImage() http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		id, ok := deckID(r)
 		if !ok || id != r.PathValue("id") {
@@ -232,9 +228,9 @@ func (s *Server) decklistImage(ext string) http.HandlerFunc {
 		d := s.decklist(x, dv)
 		ver := s.images.version(d)
 
-		b, err := s.images.get(r.Context(), d, ext)
+		b, err := s.images.get(r.Context(), d)
 		if err != nil {
-			s.log.Error("draw a deck list image", "error", err, "deck", id, "type", ext)
+			s.log.Error("draw a deck list image", "error", err, "deck", id)
 			w.Header().Set("Cache-Control", "no-store")
 			http.Error(w, "the image is not available now", http.StatusServiceUnavailable)
 
@@ -246,11 +242,7 @@ func (s *Server) decklistImage(ext string) http.HandlerFunc {
 			cc = cacheImmutable
 		}
 
-		typ := map[string]string{
-			web.DecklistJPEG: "image/jpeg", web.DecklistPNG: "image/png",
-		}[ext]
-
-		w.Header().Set("Content-Type", typ)
+		w.Header().Set("Content-Type", "image/png")
 		w.Header().Set("Content-Length", strconv.Itoa(len(b)))
 		w.Header().Set("Cache-Control", cc)
 		w.Header().Set("ETag", `"`+ver+`"`)
@@ -284,7 +276,7 @@ func (s *Server) searchOG(q string) *layout.OG {
 }
 
 // WarmImages gets the icons of the deck list images, so the image versions
-// cover the icon set. Then it draws the deck page images of the home deck,
+// cover the icon set. Then it draws the deck list image of the home deck,
 // the most visited deck. Run it once at the start, in the background. Until
 // it ends, the versions cover the deck and the layout only.
 func (s *Server) WarmImages(ctx context.Context) {
@@ -305,17 +297,16 @@ func (s *Server) WarmImages(ctx context.Context) {
 	d := s.decklist(x, dv)
 	start := s.now()
 
-	for _, ext := range []string{web.DecklistJPEG, web.DecklistPNG} {
-		if _, err := s.images.get(ctx, d, ext); err != nil {
-			s.log.Warn("draw the home deck list", "type", ext, "error", err)
-		}
+	if _, err := s.images.get(ctx, d); err != nil {
+		s.log.Warn("draw the home deck list", "error", err)
 	}
 
-	s.log.Info("drew the home deck lists", "ms", s.now().Sub(start).Milliseconds())
+	s.log.Info("drew the home deck list", "ms", s.now().Sub(start).Milliseconds())
 }
 
-// decklistWebP sends the old WebP path of a deck list image to the PNG.
-func decklistWebP(w http.ResponseWriter, r *http.Request) {
+// decklistOld sends an old JPEG or WebP path of a deck list image to the
+// PNG.
+func decklistOld(w http.ResponseWriter, r *http.Request) {
 	u := "/d/" + url.PathEscape(r.PathValue("id")) + "/decklist." + web.DecklistPNG
 	if r.URL.RawQuery != "" {
 		u += "?" + r.URL.RawQuery
