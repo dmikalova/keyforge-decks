@@ -49,7 +49,7 @@ with a trailing slash moves to the path without it (301). The mklv-ui
 | -------------------------------- | ------------------------------------------------------------ |
 | `DECK_INDEX_URL`                 | The `gs://` URL of the index manifest                        |
 | `DECK_INDEX_FILE`                | A local index file. It wins over `DECK_INDEX_URL`            |
-| `DATASET_URL`                    | The card dataset pointer: the packets and the related cards  |
+| `DATASET_URL`                    | The card dataset pointer: the packets and the card fields    |
 | `/secrets/config.json`           | `DATABASE_URL_TRANSACTION` and `DISCORD_WEBHOOK`             |
 | `-secrets`                       | Another path of the secrets file                             |
 | `-memory-queue`                  | A refresh queue in memory, for local work without a database |
@@ -57,7 +57,7 @@ with a trailing slash moves to the path without it (301). The mklv-ui
 Without the index variables, the site serves the fixture index (2,000 decks).
 Without the secrets file, the live updates, the refresh queue, and the
 feedback form are off. Without `DATASET_URL`, a deck page shows no
-Menagerie packets and no related cards.
+Menagerie packets.
 
 ## Local work
 

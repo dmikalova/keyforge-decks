@@ -62,11 +62,13 @@ screenshots in `tmp/ui`.
   page of the slug `status`.
 - **The card views of a deck page are local.** `AddCardViews` makes a
   `kfui.Card` of each card copy, with the printing, the house and the marks
-  of the deck, in a `peek.Template`. The gallery fragment (`kfui.PeekURL`)
-  is for the deck previews of the search page only.
+  of the deck, in a `peek.Template`. The view has no set list, no Menagerie
+  packets and no related cards: the gallery shows them. The gallery
+  fragment (`kfui.PeekURL`) is for the deck previews of the search page
+  only.
 - **The card dataset is optional.** `cards.Source` reads `DATASET_URL` for
-  the Menagerie packets and the titles of the related cards. Without it,
-  the deck page shows neither.
+  the Menagerie packets of a deck and the card fields that the index leaves
+  out. Without it, the deck page shows no packets.
 - **The browse pages are the pages for search engines.** `/house/{house}`,
   `/set/{set}` and `/set/{set}/house/{house}` show the results of their
   query (`house:brobnar`). Each one has its own title, a visible h1, a count

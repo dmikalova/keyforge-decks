@@ -151,38 +151,20 @@ func TestSourceRefresh(t *testing.T) {
 	}
 }
 
-// TestCardPackets checks the packets of a card title, as the gallery shows
-// them: each card of a rule model, the members too, but not a packet
-// without a model.
-func TestCardPackets(t *testing.T) {
+// TestLabels checks the names of the data values for people.
+func TestLabels(t *testing.T) {
 	t.Parallel()
 
 	d := NewData(&card.Dataset{
-		Packets: []card.Packet{
-			packet("Clocks", "high"),
-			{
-				Name:       "No model",
-				Confidence: ConfidenceNone,
-				Cards:      []card.PacketCard{{Title: "Clock"}},
-			},
-		},
 		Labels: map[string]map[string]string{"keywords": {"splash-attack": "Splash-Attack"}},
 	})
-
-	if got := d.CardPackets("Gear"); len(got) != 1 || got[0].Name != "Clocks" {
-		t.Errorf("Gear packets = %+v", got)
-	}
-
-	if got := d.CardPackets("Clock"); len(got) != 1 {
-		t.Errorf("Clock packets = %+v, want only the packet with a model", got)
-	}
 
 	if d.Label("keywords", "splash-attack") != "Splash-Attack" || d.Label("keywords", "x") != "" {
 		t.Error("labels")
 	}
 
 	var nilData *Data
-	if nilData.CardPackets("Clock") != nil || nilData.Label("keywords", "splash-attack") != "" {
-		t.Error("a nil Data has packets or labels")
+	if nilData.Label("keywords", "splash-attack") != "" {
+		t.Error("a nil Data has labels")
 	}
 }

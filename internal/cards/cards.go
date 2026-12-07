@@ -1,9 +1,9 @@
 // Package cards keeps the parts of the card dataset of keyforge-data that
-// the deck index does not hold: the Menagerie packets, and the cards that
-// the related cards of a card view name.
+// the deck index does not hold: the Menagerie packets of the decks, the
+// fields of the cards for the card views, and the labels.
 //
 // The dataset is optional. A load error is logged, and the deck page then
-// shows no packets and no related cards.
+// shows no packets.
 package cards
 
 import (
@@ -41,9 +41,7 @@ type Data struct {
 	// confirmed are the confirmed packet names of decks, by deck ID.
 	confirmed map[string][]string
 	byID      map[string]*card.Card
-	// byTitle are the packets that each card title is a part of.
-	byTitle map[string][]Packet
-	labels  map[string]map[string]string
+	labels    map[string]map[string]string
 }
 
 // NewData indexes a dataset.
@@ -53,7 +51,6 @@ func NewData(ds *card.Dataset) *Data {
 		packets:   ds.Packets,
 		confirmed: ds.ConfirmedPackets,
 		byID:      make(map[string]*card.Card, len(ds.Cards)),
-		byTitle:   cardPackets(ds.Packets),
 		labels:    ds.Labels,
 	}
 
@@ -100,16 +97,6 @@ func (d *Data) DeckPackets(id string, deck card.PacketDeck) []Packet {
 	return out
 }
 
-// CardPackets returns the Menagerie packets that a card title is a part
-// of, as the card gallery shows them. A nil Data has no packets.
-func (d *Data) CardPackets(title string) []Packet {
-	if d == nil {
-		return nil
-	}
-
-	return d.byTitle[title]
-}
-
 // Label returns the name for people of a data value of a kind, such as
 // "keywords" and "splash-attack" (card.Dataset.Labels), or "" if the
 // dataset has none. A nil Data has no labels.
@@ -119,38 +106,6 @@ func (d *Data) Label(kind, value string) string {
 	}
 
 	return d.labels[kind][value]
-}
-
-// cardPackets maps each card title to the packets that it is a part of.
-// Each card feature of a packet rule model counts: the member cards too.
-// A list feature names all its titles (AnyOf). It skips the packets
-// without a model.
-func cardPackets(ps []card.Packet) map[string][]Packet {
-	out := map[string][]Packet{}
-
-	for _, p := range ps {
-		if p.Confidence == ConfidenceNone || p.MinScore == 0 {
-			continue
-		}
-
-		seen := map[string]bool{}
-
-		for _, c := range p.Cards {
-			titles := c.AnyOf
-			if len(titles) == 0 && c.Title != "" {
-				titles = []string{c.Title}
-			}
-
-			for _, t := range titles {
-				if !seen[t] {
-					seen[t] = true
-					out[t] = append(out[t], Packet{Name: p.Name, Description: p.Description})
-				}
-			}
-		}
-	}
-
-	return out
 }
 
 // Source loads the dataset from the pointer file (card.LatestPath) at URL,

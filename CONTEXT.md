@@ -60,8 +60,9 @@ text.
 
 **Card view**:
 The view of one card copy in a dialog. A click or a tap on a card row of a
-deck page opens it. It has the sections of the peek, the sets, the related
-cards and the link to the gallery.
+deck page opens it. It has the facts and the text of the card, and the
+link to the gallery. The gallery shows the sets, the packets and the
+related cards.
 
 **Slug**:
 The deck name in the deck path, after the ID (`/d/{id}/master-teller-mackinnon`).

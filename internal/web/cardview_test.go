@@ -76,20 +76,27 @@ func TestAddCardViews(t *testing.T) {
 		t.Errorf("prints = %+v", k.Prints)
 	}
 
-	if len(k.Notes) != 1 || len(k.Related) != 1 || len(k.Related[0].Cards) != 1 ||
-		k.Related[0].Cards[0].Title != "Troll" {
-		t.Errorf("notes %v, related %+v", k.Notes, k.Related)
+	// The deck page shows no Menagerie packets and no related cards: the
+	// gallery shows them.
+	if len(k.Notes) != 1 || len(k.Related) != 0 || len(k.Packets) != 0 {
+		t.Errorf("notes %v, related %+v, packets %+v", k.Notes, k.Related, k.Packets)
 	}
 
 	view := render(t, k.Template("card-0", deckOptions()))
 	for _, want := range []string{
 		`<a href="https://gallery.keyforge.cards/card/troll-brobnar" target="_blank" rel="noopener">Troll</a>`,
 		`<dt>This copy</dt>`,
-		`href="https://gallery.keyforge.cards/card/troll-brobnar?p=1" rel="noopener" target="_blank"`,
-		`<a class="kf-cv-related-card" title="Troll" href="https://gallery.keyforge.cards/card/troll-et" rel="noopener" target="_blank">`,
+		`<p class="kf-cv-flavor"> Big.</p>`,
 	} {
 		if !strings.Contains(view, want) {
 			t.Errorf("no %s in the card view:\n%s", want, view)
+		}
+	}
+
+	// The view has no set list and no house buttons.
+	for _, notWant := range []string{"kf-cv-sets", "kf-cv-print", "kf-cv-related"} {
+		if strings.Contains(view, notWant) {
+			t.Errorf("has %s in the card view:\n%s", notWant, view)
 		}
 	}
 
@@ -97,14 +104,6 @@ func TestAddCardViews(t *testing.T) {
 	if !strings.Contains(html, `data-mk-peek="#card-0" data-mk-peek-open`) ||
 		strings.Contains(html, "data-mk-peek-img") {
 		t.Errorf("row = %s", html)
-	}
-
-	// Without the dataset, the view has no related cards.
-	v.CardViews = nil
-	v.AddCardViews(CardData{HouseName: titleWords})
-
-	if len(v.CardViews[0].Card.Related) != 0 {
-		t.Errorf("related without the dataset: %+v", v.CardViews[0].Card.Related)
 	}
 }
 

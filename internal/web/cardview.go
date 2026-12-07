@@ -16,12 +16,11 @@ import (
 )
 
 // deckOptions are the options of the card view of a deck page: the shared
-// card view of keyforge-ui, with the title, the sets and the related cards
-// as links to the gallery in a new tab. The hover peek hides the sets and
-// the related cards. A click or a tap opens the view in a dialog with all
-// of them.
+// card view of keyforge-ui, with the title as a link to the gallery in a
+// new tab. The view has no set list, no Menagerie packets and no related
+// cards: the gallery shows them.
 func deckOptions() cardview.Options {
-	return cardview.Options{GalleryTitle: true}
+	return cardview.Options{GalleryTitle: true, HideSets: true}
 }
 
 // CardTemplate is the card view of one card copy of a deck page, in a
@@ -37,8 +36,9 @@ type CardData struct {
 	HouseName func(string) string
 	// Sets are the sets of the index, for the set names.
 	Sets []sets.Set
-	// Dataset is the card dataset, for the titles of the related cards. Nil
-	// shows no related cards.
+	// Dataset is the card dataset, for the fields that the deck index leaves
+	// out (the keywords, the artist, the mentions). Nil shows the index
+	// fields only.
 	Dataset *cards.Data
 	// Cards are the card translations of the page language, or nil.
 	Cards *card.Localized
@@ -149,10 +149,6 @@ func deckCard(
 		k.Notes = append(k.Notes, n.Text)
 	}
 
-	for _, p := range cd.Dataset.CardPackets(c.Title) {
-		k.Packets = append(k.Packets, cardview.Packet{Name: p.Name, Description: p.Description})
-	}
-
 	text, flavor, traits := c.Text, "", c.Traits
 	if p := cp.Printing; p != nil {
 		flavor = p.Flavor
@@ -194,8 +190,6 @@ func deckCard(
 			p.Errors = append(p.Errors, cardview.Capitalize(e))
 		}
 	}
-
-	k.Related = related(c, cd)
 
 	return k
 }
@@ -274,9 +268,9 @@ func keywordValues(c *card.Card, ds *cards.Data) (keywords, abilities, enhance [
 	return keywords, abilities, enhance
 }
 
-// prints are the printings of a card for the set list, and the index of
-// the printing of the deck, or -1. Only the printing of the deck gets its
-// text: the view shows the other printings as links to the gallery.
+// prints are the printings of a card, and the index of the printing of the
+// deck, or -1. Only the printing of the deck gets its text and its artist.
+// The deck page shows no set list (deckOptions).
 func prints(
 	c *card.Card,
 	shown *card.Printing,
@@ -320,58 +314,4 @@ func mentions(ms []card.Mention) []cardview.Mention {
 	}
 
 	return out
-}
-
-// related are the threads of related cards of a card, with the titles and
-// the thumbnails from the dataset. A card that the dataset does not have
-// is left out, and each card shows one time.
-func related(c *card.Card, cd CardData) []cardview.Thread {
-	var out []cardview.Thread
-
-	seen := map[string]bool{c.ID: true}
-
-	for _, r := range c.Related {
-		t := cardview.Thread{Label: r.Label}
-
-		for _, id := range r.Cards {
-			rc := cd.Dataset.Card(id)
-			if rc == nil || seen[id] {
-				continue
-			}
-
-			seen[id] = true
-
-			title := rc.Title
-			if cd.Cards != nil {
-				title = cd.Cards.Title(rc)
-			}
-
-			t.Cards = append(t.Cards, cardview.Ref{ID: id, Title: title, Image: thumb(rc)})
-		}
-
-		if len(t.Cards) > 0 {
-			out = append(out, t)
-		}
-	}
-
-	return out
-}
-
-// thumb is the image URL of the default printing of a card: the newest
-// printing that is not an anomaly, a maverick or in another house, as in the
-// card gallery.
-func thumb(c *card.Card) string {
-	for _, ok := range []func(p card.Printing) bool{
-		func(p card.Printing) bool { return !p.Anomaly && !p.Maverick && p.House == "" },
-		func(p card.Printing) bool { return !p.Anomaly },
-		func(card.Printing) bool { return true },
-	} {
-		for _, p := range slices.Backward(c.Printings) {
-			if p.Image != "" && ok(p) {
-				return card.ImageBase + p.Image
-			}
-		}
-	}
-
-	return ""
 }
