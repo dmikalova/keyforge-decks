@@ -435,6 +435,8 @@ func NewDeckView(c Chrome, d *deckindex.View, houseName func(string) string) Dec
 		v.Accolades = append(v.Accolades, AccoladeView{Name: a.Name, Image: accoladeImage(a.Image)})
 	}
 
+	sortAccolades(v.Accolades)
+
 	return v
 }
 
@@ -847,3 +849,26 @@ func (r RefreshView) retryAttrs() templ.Attributes {
 // (DeckSections).
 const PeekSections = kfui.SectionLine | kfui.SectionStats | kfui.SectionTraits |
 	kfui.SectionText | kfui.SectionFlavor | kfui.SectionGallery
+
+// accoladeYear returns the last year (2018 to 2099) in an accolade name, or
+// 0 if the name has none.
+func accoladeYear(name string) int {
+	year := 0
+
+	for w := range strings.FieldsFuncSeq(name, func(r rune) bool { return r < '0' || r > '9' }) {
+		if n, err := strconv.Atoi(w); err == nil && len(w) == 4 && n >= 2018 && n <= 2099 {
+			year = n
+		}
+	}
+
+	return year
+}
+
+// sortAccolades orders the accolades by the year in the name: no year
+// first, then from the oldest year. Master Vault has no date for an
+// accolade. In a year the Master Vault order stays.
+func sortAccolades(as []AccoladeView) {
+	slices.SortStableFunc(as, func(a, b AccoladeView) int {
+		return cmp.Compare(accoladeYear(a.Name), accoladeYear(b.Name))
+	})
+}

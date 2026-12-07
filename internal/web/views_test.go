@@ -320,3 +320,40 @@ func TestHouseColor(t *testing.T) {
 		}
 	}
 }
+
+// TestAccoladeOrder checks that the accolades go from no year to the
+// newest year, and keep the Master Vault order in a year.
+func TestAccoladeOrder(t *testing.T) {
+	for name, want := range map[string]int{
+		"Sealed Vault Tour Contender 2026":          2026,
+		"Archon National Champion Italy 2024":       2024,
+		"Alliance Champion Vault Tour Baltimore 25": 0,
+		"Founder": 0,
+	} {
+		if got := accoladeYear(name); got != want {
+			t.Errorf("accoladeYear(%q) = %d, want %d", name, got, want)
+		}
+	}
+
+	as := []AccoladeView{
+		{Name: "Champion 2026"}, {Name: "Founder"}, {Name: "Winner 2024"}, {Name: "Top 8 2024"},
+	}
+	sortAccolades(as)
+
+	got := []string{}
+	for _, a := range as {
+		got = append(got, a.Name)
+	}
+
+	if want := []string{
+		"Founder",
+		"Winner 2024",
+		"Top 8 2024",
+		"Champion 2026",
+	}; !slices.Equal(
+		got,
+		want,
+	) {
+		t.Errorf("order = %q, want %q", got, want)
+	}
+}
