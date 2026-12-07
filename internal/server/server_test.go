@@ -1020,3 +1020,43 @@ func TestNotFoundPage(t *testing.T) {
 		t.Error("the 404 page has a canonical link")
 	}
 }
+
+// TestCardView checks the card view of a deck preview: the view of the deck
+// page, as an HTML fragment that a cache can keep.
+func TestCardView(t *testing.T) {
+	e := newEnv(t, Options{})
+	id := e.firstDeck("")
+
+	body := e.get("/batch?q=&offset=0").Body.String()
+	expectContains(t, "preview rows", body, `data-mk-peek="/d/`, `/card/card-0"`, `class="num"`)
+
+	w := e.get(web.CardViewURL(id, "card-0"))
+	if w.Code != http.StatusOK {
+		t.Fatalf("status %d", w.Code)
+	}
+
+	if got := w.Header().Get("Cache-Control"); got != cardViewAge {
+		t.Errorf("Cache-Control %q", got)
+	}
+
+	view := w.Body.String()
+	expectContains(t, "card view", view,
+		`<div class="mk-card"><figure class="mk-card-image">`,
+		`<dl class="kf-cv-facts">`,
+		`<h2 class="mk-card-title"><a href="https://gallery.keyforge.cards/card/`,
+	)
+
+	if strings.Contains(view, "<html") || strings.Contains(view, "<template") {
+		t.Error("the card view is not a fragment")
+	}
+
+	for _, target := range []string{
+		web.CardViewURL(id, "card-999"),
+		web.CardViewURL(unknownID, "card-0"),
+		"/d/not-a-deck/card/card-0",
+	} {
+		if w := e.get(target); w.Code != http.StatusNotFound {
+			t.Errorf("%s: %d", target, w.Code)
+		}
+	}
+}

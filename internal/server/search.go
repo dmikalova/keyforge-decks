@@ -180,6 +180,7 @@ func (s *Server) previews(decks []deckindex.Summary, lg web.Lang) []web.DeckView
 		if v, ok := x.Deck(d.ID); ok {
 			dv := web.NewDeckView(c, v, x.HouseName)
 			dv.Packets = deckPackets(v, ds)
+			dv.AddCardViewURLs()
 			out = append(out, dv)
 		}
 	}

@@ -6,11 +6,13 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/a-h/templ"
 	"github.com/dmikalova/keyforge-data/card"
 	"github.com/dmikalova/keyforge-data/deckindex"
 	"github.com/dmikalova/keyforge-data/sets"
 	kfui "github.com/dmikalova/keyforge-ui"
 	"github.com/dmikalova/keyforge-ui/cardview"
+	"github.com/dmikalova/mklv-ui/peek"
 
 	"github.com/dmikalova/keyforge-decks/internal/cards"
 )
@@ -44,15 +46,11 @@ type CardData struct {
 	Cards *card.Localized
 }
 
-// AddCardViews makes the card view of each card row of the deck page: the
-// row names the template of its view. Two copies with the same view share
-// one template.
-func (v *DeckView) AddCardViews(cd CardData) {
-	setByID := make(map[string]sets.Set, len(cd.Sets))
-	for _, s := range cd.Sets {
-		setByID[s.Slug] = s
-	}
-
+// eachView calls f with each card row that has a card, the element ID of
+// its card view, and whether the row is the first with that view. Two
+// copies with the same view share one ID. The IDs follow the order of the
+// rows, so a deck page and a deck preview give a row the same ID.
+func (v *DeckView) eachView(f func(row *CardRow, id string, first bool)) {
 	ids := map[string]string{}
 
 	for i := range v.Houses {
@@ -64,20 +62,63 @@ func (v *DeckView) AddCardViews(cd CardData) {
 
 			key := viewKey(row.copy)
 			if id, ok := ids[key]; ok {
-				row.PeekID = id
+				f(row, id, false)
 
 				continue
 			}
 
-			id := "card-" + strconv.Itoa(len(v.CardViews))
+			id := "card-" + strconv.Itoa(len(ids))
 			ids[key] = id
-			row.PeekID = id
+			f(row, id, true)
+		}
+	}
+}
+
+// AddCardViews makes the card view of each card row of the deck page: the
+// row names the template of its view. Two copies with the same view share
+// one template.
+func (v *DeckView) AddCardViews(cd CardData) {
+	setByID := make(map[string]sets.Set, len(cd.Sets))
+	for _, s := range cd.Sets {
+		setByID[s.Slug] = s
+	}
+
+	v.eachView(func(row *CardRow, id string, first bool) {
+		row.PeekID = id
+		if first {
 			v.CardViews = append(v.CardViews, CardTemplate{
 				ID:   id,
 				Card: deckCard(row.copy, *row, cd, setByID),
 			})
 		}
+	})
+}
+
+// AddCardViewURLs gives each card row of a deck preview the URL of its
+// card view on this site (CardViewURL): the view of the deck page, loaded
+// when the peek shows.
+func (v *DeckView) AddCardViewURLs() {
+	v.eachView(func(row *CardRow, id string, _ bool) {
+		row.Peek = withLang(CardViewURL(v.ID, id), v.Lang.Code)
+	})
+}
+
+// CardViewURL is the path of the card view id of a deck: the HTML of the
+// view, for a peek.
+func CardViewURL(deckID, id string) string {
+	return "/d/" + deckID + "/card/" + id
+}
+
+// CardView returns the card view id of the deck page (AddCardViews), as an
+// HTML fragment for a peek.
+func (v DeckView) CardView(id string) (templ.Component, bool) {
+	for i := range v.CardViews {
+		if v.CardViews[i].ID == id {
+			return peek.Card(v.CardViews[i].Card.View(deckOptions())), true
+		}
 	}
+
+	return nil, false
 }
 
 // packetTipID is the element ID of the description of the packet i. scope

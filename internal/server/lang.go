@@ -61,3 +61,18 @@ func (s *Server) pageLang(w http.ResponseWriter, r *http.Request) web.Lang {
 
 	return lg
 }
+
+// queryLang returns the language of the lang parameter, or English for no
+// parameter or a language that the site does not have.
+func (s *Server) queryLang(r *http.Request) web.Lang {
+	locs := s.cards.Locales()
+	set := kfui.Language(locs.Languages())
+	code := r.URL.Query().Get("lang")
+
+	cards := locs.Get(code)
+	if code == "" || cards == nil {
+		return web.Lang{Setting: set, Code: "en"}
+	}
+
+	return web.Lang{Setting: set, Code: code, Cards: cards}
+}

@@ -181,6 +181,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /d/{id}/refresh", s.refreshDeck)
 	mux.HandleFunc("POST /d/{id}/retry", s.retryDeck)
 	mux.HandleFunc("GET /d/{id}/status", s.status)
+	mux.HandleFunc("GET /d/{id}/card/{view}", s.cardView)
 	mux.HandleFunc("GET /d/{id}/decklist.jpg", s.decklistImage())
 	// The random tile of the landing page: a deck list that the seed picks.
 	mux.Handle("GET "+kfui.LiveTilePath, s.tiles)

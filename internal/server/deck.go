@@ -361,3 +361,46 @@ func (s *Server) retryDeck(w http.ResponseWriter, r *http.Request) {
 	v := s.enqueue(r.Context(), id, priority, since, attempt)
 	s.send(sse.PatchElementTempl(web.Refresh(v)), "the refresh state")
 }
+
+// cardViewAge is how long a browser and a cache keep the card view of a
+// deck. A deck does not change its cards.
+const cardViewAge = "public, max-age=86400"
+
+// cardView serves the card view of one card of a deck, as on the deck page:
+// the HTML fragment of the peek of a deck preview. The language comes from
+// the lang parameter only, so the URL names the response and a cache can
+// keep it: the peek sends no cookies.
+func (s *Server) cardView(w http.ResponseWriter, r *http.Request) {
+	id, ok := deckID(r)
+	if !ok {
+		http.NotFound(w, r)
+
+		return
+	}
+
+	x := s.index()
+
+	d, ok := x.Deck(id)
+	if !ok {
+		http.NotFound(w, r)
+
+		return
+	}
+
+	lg := s.queryLang(r)
+	ds := s.cards.Data()
+	v := web.NewDeckView(web.Chrome{Lang: lg}, d, x.HouseName)
+	v.AddCardViews(web.CardData{
+		HouseName: x.HouseName, Sets: x.Sets(), Dataset: ds, Cards: lg.Cards,
+	})
+
+	c, ok := v.CardView(r.PathValue("view"))
+	if !ok {
+		http.NotFound(w, r)
+
+		return
+	}
+
+	w.Header().Set("Cache-Control", cardViewAge)
+	s.render(w, r, http.StatusOK, c)
+}

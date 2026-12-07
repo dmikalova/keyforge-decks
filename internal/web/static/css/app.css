@@ -315,8 +315,16 @@ main {
   height: 1.4rem;
 }
 
+/* A house column of a preview is a container: a narrow column leaves out
+   the number of each card row, then the rarity, then the type, so the
+   name keeps its room. The rows outside the houses are as wide as their
+   text. */
+.preview-house {
+  container-type: inline-size;
+}
+
 .cards.compact .card-row {
-  grid-template-columns: 1rem 1rem minmax(0, 1fr) auto;
+  grid-template-columns: 1rem 1.6rem 1rem minmax(0, 1fr) auto;
   gap: 0.25rem;
   padding: 0.05rem 0.15rem;
   font-size: 0.78rem;
@@ -1330,5 +1338,40 @@ button.site-link {
 
   .preview.two-line .card-row .title {
     min-height: 2.4em;
+  }
+}
+
+.cards.compact .num {
+  font-size: 0.7rem;
+  text-align: right;
+}
+
+@container (width < 11.5rem) {
+  .cards.compact .card-row {
+    grid-template-columns: 1rem 1rem minmax(0, 1fr) auto;
+  }
+
+  .cards.compact .num {
+    display: none;
+  }
+}
+
+@container (width < 9.5rem) {
+  .cards.compact .card-row {
+    grid-template-columns: 1rem minmax(0, 1fr) auto;
+  }
+
+  .cards.compact .rarity {
+    display: none;
+  }
+}
+
+@container (width < 7rem) {
+  .cards.compact .card-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .cards.compact .type {
+    display: none;
   }
 }

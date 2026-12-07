@@ -169,3 +169,33 @@
     start();
   }
 })();
+
+// The deck name box searches as the reader types. A patch of the sidebar
+// skips an element that has data-ignore-morph in the page and in the
+// patch. The server always sends it, and the box keeps it only while it
+// has the focus: a slow answer does not undo the newest keys, and a box
+// without the focus takes the text of each patch.
+(() => {
+  const id = "c-name";
+  const attr = "data-ignore-morph";
+  const sync = () => {
+    const box = document.getElementById(id);
+    if (box && document.activeElement !== box) box.removeAttribute(attr);
+  };
+
+  document.addEventListener("focusin", (e) => {
+    if (e.target.id === id) e.target.setAttribute(attr, "");
+  });
+  document.addEventListener("focusout", (e) => {
+    if (e.target.id === id) e.target.removeAttribute(attr);
+  });
+  document.addEventListener("datastar-fetch", (e) => {
+    if (e.detail?.type === "finished") sync();
+  });
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", sync);
+  } else {
+    sync();
+  }
+})();

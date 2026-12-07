@@ -1,8 +1,10 @@
 package web
 
-// nameControl is the deck name box of the sidebar.
+// nameControl is the deck name box of the sidebar. It searches as the
+// reader types. decks.js keeps data-ignore-morph on the box only while it
+// has the focus, so a slow answer does not undo the newest keys.
 templ nameControl(c Controls) {
-	<input id="c-name" type="search" value={ c.Name } placeholder="ooze" aria-label="Deck name" autocomplete="off" disabled?={ c.Disabled } data-on:change={ nameAction }/>
+	<input id="c-name" type="search" value={ c.Name } placeholder="ooze" aria-label="Deck name" autocomplete="off" disabled?={ c.Disabled } data-ignore-morph data-on:input__debounce.300ms={ nameAction }/>
 }
 
 // cardControl adds a card subquery, and lists the ones of the query.
