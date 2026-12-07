@@ -60,9 +60,10 @@ screenshots in `tmp/ui`.
   `/d/{id}`. A deck that the index does not have stays at `/d/{id}`. The
   poll `/d/{id}/status` always has `since`; without it, the path is the deck
   page of the slug `status`.
-- **The card views of a deck page are local.** `AddCardViews` makes a
-  `kfui.Card` of each card copy, with the printing, the house and the marks
-  of the deck, in a `peek.Template`. The view has no set list, no Menagerie
+- **The card views of a deck page are the keyforge-ui card view.**
+  `AddCardViews` makes a `cardview.Card` of each card copy, with the
+  printing, the house and the marks of the deck, in a `peek.Template`, with
+  `Options.HideSets`. The view has no set list, no Menagerie
   packets and no related cards: the gallery shows them. The gallery
   fragment (`kfui.PeekURL`) is for the deck previews of the search page
   only.
