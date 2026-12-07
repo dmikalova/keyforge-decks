@@ -47,6 +47,11 @@ func frame(m Meta, c Chrome, q string, live bool) layout.Page {
 		Wide:          true,
 	}
 
+	// The skip link of the search page jumps to the results.
+	if live {
+		p.Results = ResultsID
+	}
+
 	c.Lang.localize(&p)
 
 	return p
@@ -123,3 +128,7 @@ func deckMeta(v DeckView) Meta {
 
 // LabEnhancePath is the path of the lab page of the enhanced card composer.
 const LabEnhancePath = "/lab/enhance"
+
+// ResultsID is the id of the results of the search page: the target of
+// the skip link at the top of the page.
+const ResultsID = "result-list"

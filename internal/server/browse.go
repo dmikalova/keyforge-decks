@@ -325,7 +325,8 @@ func (s *Server) browsePage(w http.ResponseWriter, r *http.Request, st *browseSe
 	s.render(w, r, http.StatusOK, web.BrowsePage(v))
 }
 
-// notFound serves the 404 page in the page shell.
+// notFound serves the 404 page in the page shell, with the search bar and
+// the completions of the current index.
 func (s *Server) notFound(w http.ResponseWriter, r *http.Request) {
-	web.NotFoundHandler(s.feedback.Enabled()).ServeHTTP(w, r)
+	web.NotFoundHandler(s.feedback.Enabled(), s.completions().Query).ServeHTTP(w, r)
 }

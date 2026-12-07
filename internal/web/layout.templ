@@ -1,7 +1,6 @@
 package web
 
 import (
-	"github.com/dmikalova/mklv-ui/complete"
 	"github.com/dmikalova/mklv-ui/icons"
 	"github.com/dmikalova/mklv-ui/layout"
 )
@@ -15,55 +14,6 @@ templ page(m Meta, c Chrome, q string, live bool) {
 		{ children... }
 		<div id="decks-js" hidden></div>
 	}
-}
-
-// searchBar is the query bar. On the search page, the results change as the
-// user types, and Enter writes the query in canonical form. On the other
-// pages and without JavaScript, the form sends the query to the search
-// page. A deck ID or a Master Vault link opens the deck.
-templ searchBar(q string, live bool, cd complete.Data) {
-	<form
-		id="bar"
-		class="query"
-		action="/"
-		method="get"
-		role="search"
-		if live {
-			data-on:submit__prevent={ action("commit") }
-		}
-	>
-		<div class="qwrap">
-			<input
-				id="q"
-				name="q"
-				type="search"
-				value={ q }
-				placeholder={ placeholder }
-				data-placeholder-long={ placeholderLong }
-				autocapitalize="off"
-				spellcheck="false"
-				enterkeyhint="search"
-				aria-label="Query"
-				data-mk-search
-				{ queryBox(cd).Attrs()... }
-				if live {
-					data-bind:q
-					data-on:input__debounce.300ms={ action("type") }
-				}
-			/>
-			<div class="qdrop">
-				<p id="qerror" class="qerror" role="status"></p>
-			</div>
-			@queryBox(cd).List()
-		</div>
-		<button type="submit" class="primary">Search</button>
-	</form>
-}
-
-// QueryError is the short error line under the search bar while the user
-// types.
-templ QueryError(msg string) {
-	<p id="qerror" class="qerror" role="status">{ msg }</p>
 }
 
 // aboutText is the first part of the About dialog: what the site is and how

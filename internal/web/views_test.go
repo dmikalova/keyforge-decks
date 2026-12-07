@@ -372,3 +372,19 @@ func TestAccoladeOrder(t *testing.T) {
 		t.Errorf("order = %q, want %q", got, want)
 	}
 }
+
+// TestExamplesParse checks that each hint of the search bar is a valid
+// query.
+func TestExamplesParse(t *testing.T) {
+	x, err := fixture.Index()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for i := range ExampleCount() {
+		e := Example(uint64(i))
+		if _, err := x.Parse(e); err != nil {
+			t.Errorf("example %q: %v", e, err)
+		}
+	}
+}

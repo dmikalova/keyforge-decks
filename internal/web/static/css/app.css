@@ -86,62 +86,6 @@ button:disabled {
   cursor: default;
 }
 
-/* The search bar in the middle of the mklv-ui header: the query input,
-   the error line under it, and the Search button. */
-
-.query {
-  display: flex;
-  flex-wrap: nowrap;
-  align-items: center;
-  gap: 0.5rem;
-}
-
-.qwrap {
-  position: relative;
-  flex: 1 1 0;
-  min-width: 0;
-}
-
-.qwrap input {
-  width: 100%;
-  min-height: 2.25rem;
-  background: var(--surface-container-highest);
-  border: 1px solid var(--outline);
-  border-radius: 999px;
-  padding: 0.45rem 0.95rem;
-}
-
-.qwrap input:focus {
-  outline: 2px solid var(--primary);
-  outline-offset: 1px;
-}
-
-.query button {
-  min-height: 2.25rem;
-}
-
-/* The error line floats under the search bar, so it moves nothing. */
-.qdrop {
-  position: absolute;
-  top: calc(100% + 4px);
-  left: 0;
-  right: 0;
-  z-index: 30;
-}
-
-.qerror {
-  padding: 0.35rem 0.8rem;
-  border-radius: var(--radius);
-  background: var(--error-container);
-  color: var(--on-error-container);
-  font-size: 0.85rem;
-  box-shadow: var(--mk-shadow);
-}
-
-.qerror:empty {
-  display: none;
-}
-
 main {
   width: 100%;
   max-width: var(--width);
@@ -273,6 +217,12 @@ main {
   margin-bottom: 0.6rem;
 }
 
+/* With a query error the count is empty, but it stays in the page as the
+   live region of the count. */
+.count:empty {
+  margin: 0;
+}
+
 /* The search results are one column of decks: two columns squeeze them. */
 /* The results are one column, as wide as the longest card names need. */
 .previews {
@@ -330,11 +280,6 @@ main {
   .preview-name a:hover {
     border-color: currentcolor;
   }
-}
-
-.preview-name a:focus-visible {
-  border-color: currentcolor;
-  outline: none;
 }
 
 .preview-set {
@@ -621,8 +566,8 @@ main {
 
 /* A chip links to the search or the browse page of its value: the set or
    a house. It looks like its text, as the values of the gallery card view:
-   a hover or a focus shows its border. The negative margin keeps the text
-   in line with the text around it. */
+   a hover shows its border, and a focus shows the focus outline of mklv-ui.
+   The negative margin keeps the text in line with the text around it. */
 .chip {
   display: inline-flex;
   align-items: center;
@@ -635,11 +580,6 @@ main {
   color: var(--on-surface);
   font-size: 0.9rem;
   text-decoration: none;
-}
-
-.chip:focus-visible {
-  border-color: var(--muted);
-  outline: none;
 }
 
 @media (hover: hover) {
@@ -721,11 +661,6 @@ main {
 
 .site-link:hover {
   filter: brightness(1.1);
-}
-
-.site-link:focus-visible {
-  outline: 2px solid var(--primary);
-  outline-offset: 2px;
 }
 
 .site-link img {
@@ -856,11 +791,6 @@ button.site-link {
   text-decoration: none;
 }
 
-.stat-rows a:focus-visible {
-  border-color: var(--muted);
-  outline: none;
-}
-
 @media (hover: hover) {
   .stat-rows a:hover {
     border-color: var(--muted);
@@ -922,7 +852,7 @@ button.site-link {
 }
 
 /* A button with an icon only, such as the refresh of the accolades. It
-   looks like its icon, and a hover or a focus shows its border. */
+   looks like its icon, and a hover shows its border. */
 .icon-button {
   display: inline-grid;
   place-items: center;
@@ -933,11 +863,6 @@ button.site-link {
   border-radius: 50%;
   background: none;
   color: var(--on-surface);
-}
-
-.icon-button:focus-visible {
-  border-color: var(--muted);
-  outline: none;
 }
 
 @media (hover: hover) {
@@ -1003,8 +928,9 @@ button.site-link {
   list-style: none;
 }
 
-/* A card row looks like its text. A hover or a focus shows a border around
-   the whole row, as the values of the gallery card view. */
+/* A card row looks like its text. A hover shows a border around the whole
+   row, as the values of the gallery card view. A focus on the title shows
+   the focus outline of mklv-ui around the whole row. */
 .card-row {
   display: grid;
   grid-template-columns: 1.1rem 1.75rem 1.1rem minmax(0, 1fr) auto;
@@ -1022,7 +948,8 @@ button.site-link {
 }
 
 .card-row:has(.title:focus-visible) {
-  border-color: var(--muted);
+  outline: 2px solid var(--primary);
+  outline-offset: 1px;
 }
 
 /* A click on a card row of a deck page opens its card view. */

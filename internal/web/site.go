@@ -106,9 +106,15 @@ func StaticHandler() http.Handler { return Site.Files.Handler() }
 // for clients that ask for it there.
 func FaviconHandler() http.Handler { return Site.Files.File(Site.Theme.DefaultFavicon()) }
 
-// NotFoundHandler serves the 404 page in the page shell.
-func NotFoundHandler(feedback bool) http.Handler {
-	return layout.NotFoundHandler(WithFeedback(feedback))
+// NotFoundHandler serves the 404 page in the page shell, with the search
+// bar of the other pages. cd is the completion data of the bar.
+func NotFoundHandler(feedback bool, cd complete.Data) http.Handler {
+	s := WithFeedback(feedback)
+	s.NotFoundPage = func(*http.Request) layout.Page {
+		return layout.Page{Middle: searchBar("", false, cd), Wide: true}
+	}
+
+	return layout.NotFoundHandler(s)
 }
 
 // ogOf returns the link preview of a page of the og:type: o, or the Decks

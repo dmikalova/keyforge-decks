@@ -220,6 +220,12 @@ func TestSearchPage(t *testing.T) {
 		`"target":"https://decks.keyforge.cards/?q={search_term_string}"`,
 		"Ghost Galaxy",
 		"The deck data comes from Master Vault",
+		// The count is a polite live region, and the skip link jumps to the
+		// results.
+		`<p id="count" class="count" role="status" aria-atomic="true">`,
+		`<a class="mk-skip" href="#result-list">Skip to results</a>`,
+		`<section id="result-list" class="results">`,
+		`placeholder="Try `,
 	)
 
 	if n := strings.Count(body, "<h1"); n != 1 {
@@ -989,5 +995,28 @@ func TestUpperDeck(t *testing.T) {
 		if got := rec.Header().Get("Location"); got != want {
 			t.Errorf("%s: Location %q, want %q (status %d)", path, got, want, rec.Code)
 		}
+	}
+}
+
+// TestNotFoundPage checks that the 404 page keeps the search bar of the
+// other pages, with its completions, and has no canonical link.
+func TestNotFoundPage(t *testing.T) {
+	e := newEnv(t, Options{})
+
+	w := e.get("/no/such/page")
+	if w.Code != http.StatusNotFound {
+		t.Fatalf("status %d", w.Code)
+	}
+
+	body := w.Body.String()
+	expectContains(t, "404 page", body,
+		"<h1>Page not found</h1>",
+		`<form id="bar" class="mk-query" action="/"`,
+		`id="q"`, `data-mk-complete="q-ac-data"`, `id="q-ac-data"`,
+		`<a class="mk-skip" href="#mk-content">Skip to content</a>`,
+	)
+
+	if strings.Contains(body, "canonical") {
+		t.Error("the 404 page has a canonical link")
 	}
 }

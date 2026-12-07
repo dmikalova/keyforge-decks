@@ -38,7 +38,16 @@ templ BrowsePage(v BrowseView) {
 templ ResultsView(r Results) {
 	<div id="results" class="layout">
 		@facets.View(sidebar(r.Controls))
-		<section class="results">
+		<section id={ ResultsID } class="results">
+			// The count is a polite live region, so a screen reader reads the
+			// new count after a search. It is in the page on each patch, also
+			// with an error, so the patch changes its text only. The same count
+			// changes nothing, so it is not read again.
+			<p id="count" class="count" role="status" aria-atomic="true">
+				if r.Err == nil {
+					<strong>{ commas(r.Total) }</strong> { plural(r.Total, "deck", "decks") }
+				}
+			</p>
 			if r.Err != nil {
 				<div class="error" role="alert">
 					<p>{ r.Err.Msg }</p>
@@ -50,7 +59,6 @@ templ ResultsView(r Results) {
 					}
 				</div>
 			} else {
-				<p class="count"><strong>{ commas(r.Total) }</strong> { plural(r.Total, "deck", "decks") }</p>
 				if r.Total == 0 {
 					<p class="empty">No deck matches the query.</p>
 				}

@@ -202,7 +202,7 @@ func (s *Server) Handler() http.Handler {
 	}
 
 	// Every other path gets the 404 page in the page shell.
-	mux.Handle("GET /", web.NotFoundHandler(s.feedback.Enabled()))
+	mux.HandleFunc("GET /", s.notFound)
 
 	h := httpx.Headers(
 		httpx.TrimSlash(s.kick(mux)),
