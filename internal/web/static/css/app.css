@@ -324,8 +324,7 @@ main {
 }
 
 .cards.compact .card-row {
-  grid-template-columns: 1rem 1.6rem 1rem minmax(0, 1fr) auto;
-  gap: 0.25rem;
+  grid-template-columns: auto auto auto minmax(0, 1fr) auto;
   padding: 0.05rem 0.15rem;
   font-size: 0.78rem;
 }
@@ -955,7 +954,7 @@ button.site-link {
    the focus outline of mklv-ui around the whole row. */
 .card-row {
   display: grid;
-  grid-template-columns: 1.1rem 1.75rem 1.1rem minmax(0, 1fr) auto;
+  grid-template-columns: auto auto auto minmax(0, 1fr) auto;
   align-items: center;
   gap: 0.3rem;
   padding: 0.18rem 0.25rem;
@@ -1039,14 +1038,20 @@ button.site-link {
   }
 }
 
+/* The rarity, the number and the type have fixed widths, so the columns
+   line up from row to row. The gap of the row is the only space between
+   them, the same in a deck page and in a deck preview. A card number has
+   3 characters. */
 .card-row .rarity {
   display: grid;
+  width: 1.1rem;
   place-items: center;
   color: var(--muted);
 }
 
 .card-row .type {
   display: grid;
+  width: 1.1rem;
   place-items: center;
   color: var(--muted);
 }
@@ -1057,6 +1062,7 @@ button.site-link {
 }
 
 .card-row .num {
+  width: 3ch;
   color: var(--muted);
   font-size: 0.8rem;
   font-variant-numeric: tabular-nums;
@@ -1343,12 +1349,16 @@ button.site-link {
 
 .cards.compact .num {
   font-size: 0.7rem;
-  text-align: right;
+}
+
+.cards.compact .rarity,
+.cards.compact .type {
+  width: 1rem;
 }
 
 @container (width < 11.5rem) {
   .cards.compact .card-row {
-    grid-template-columns: 1rem 1rem minmax(0, 1fr) auto;
+    grid-template-columns: auto auto minmax(0, 1fr) auto;
   }
 
   .cards.compact .num {
@@ -1358,7 +1368,7 @@ button.site-link {
 
 @container (width < 9.5rem) {
   .cards.compact .card-row {
-    grid-template-columns: 1rem minmax(0, 1fr) auto;
+    grid-template-columns: auto minmax(0, 1fr) auto;
   }
 
   .cards.compact .rarity {

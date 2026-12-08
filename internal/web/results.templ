@@ -173,11 +173,12 @@ templ preview(d DeckView) {
 }
 
 // compactRow is one card copy in a deck preview: the rarity, the number,
-// the type, the name, and the markers. A hover or a tap shows the card view
-// of the deck page. A narrow column leaves out the number, then the rarity,
-// then the type (app.css).
+// the type, the name, and the markers. A hover shows the card view of the
+// deck page, and a click or a tap opens it in the dialog, as on the deck
+// page. A narrow column leaves out the number, then the rarity, then
+// the type (app.css).
 templ compactRow(c CardRow) {
-	<li class="card-row" data-mk-peek={ c.Peek } data-mk-peek-img={ c.Image } data-mk-peek-title={ c.Title } data-mk-peek-touch="tap">
+	<li class="card-row" data-mk-peek={ c.Peek } data-mk-peek-open data-mk-peek-img={ c.Image } data-mk-peek-title={ c.Title } data-mk-peek-touch="tap">
 		<span class="rarity">
 			@icon(c.RarityIcon)
 		</span>

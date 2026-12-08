@@ -64,9 +64,9 @@ screenshots in `tmp/ui`.
   `AddCardViews` makes a `cardview.Card` of each card copy, with the
   printing, the house and the marks of the deck, in a `peek.Template`, with
   `Options.HideSets`. The view has no set list, no Menagerie
-  packets and no related cards: the gallery shows them. The gallery
-  fragment (`kfui.PeekURL`) is for the deck previews of the search page
-  only.
+  packets and no related cards: the gallery shows them. A deck preview
+  of the search page loads the same view from `/d/{id}/card/{view}`
+  (`AddCardViewURLs`), and a click on a row opens it in the dialog.
 - **The card dataset is optional.** `cards.Source` reads `DATASET_URL` for
   the Menagerie packets of a deck and the card fields that the index leaves
   out. Without it, the deck page shows no packets.
