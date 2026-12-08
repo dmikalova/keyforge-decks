@@ -221,6 +221,24 @@ func TestCardRowMarks(t *testing.T) {
 	}
 }
 
+// TestCardRowRarity checks that a skybeast shows the skybeast rarity, and
+// that a special card without a group stays special.
+func TestCardRowRarity(t *testing.T) {
+	name := func(s string) string { return s }
+	beast := card.Card{ID: "x-beast", Title: "Beast", Type: "creature", Group: "skybeast"}
+	p := card.Printing{Rarity: "Special", Number: "S01"}
+
+	row := NewCardRow(deckindex.Copy{Card: &beast, Printing: &p}, name)
+	if row.Rarity != "Skybeast" || !strings.HasSuffix(row.RarityIcon.URL, "rarity/skybeast.svg") {
+		t.Errorf("skybeast row = %q %+v", row.Rarity, row.RarityIcon)
+	}
+
+	row = NewCardRow(deckindex.Copy{Card: &cardFixture, Printing: &p}, name)
+	if row.Rarity != "Special" {
+		t.Errorf("special row = %q", row.Rarity)
+	}
+}
+
 func TestSortChips(t *testing.T) {
 	keys := []string{"seen", "name", "power", "keyword:elusive"}
 

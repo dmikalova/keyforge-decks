@@ -223,8 +223,9 @@ templ packetName(p cards.Packet) {
 	<span class="title">{ p.Name }</span>
 }
 
-// cardMarks are the markers of a card copy: maverick, legacy, anomaly, and
-// the bonus icons. A token creature has no marker: its rarity icon shows it.
+// cardMarks are the markers of a card copy: maverick, legacy, and the bonus
+// icons. A token creature, an anomaly, a skybeast and a revenant have no
+// marker: the rarity icon shows them.
 templ cardMarks(c CardRow) {
 	if c.Maverick {
 		<span class="mark-icon maverick">
@@ -234,11 +235,6 @@ templ cardMarks(c CardRow) {
 	if c.Legacy {
 		<span class="mark-icon legacy">
 			@icon(MarkIcon("legacy", "Legacy"))
-		</span>
-	}
-	if c.Anomaly {
-		<span class="mark-icon anomaly">
-			@icon(RarityIcon("Anomaly"))
 		</span>
 	}
 	for _, b := range c.Bonus {

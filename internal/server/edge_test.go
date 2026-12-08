@@ -21,7 +21,7 @@ import (
 var edgeMarks = map[string][]string{
 	"legacy maverick; most mavericks": {`mark-icon maverick`, `mark-icon legacy`},
 	"most legacy":                     {`mark-icon legacy`},
-	"most anomalies":                  {`mark-icon anomaly`},
+	"most anomalies":                  {`rarity/anomaly.svg`},
 	"token creature":                  {`class="house extras"`},
 }
 
@@ -55,6 +55,11 @@ func TestEdgeDecks(t *testing.T) {
 				if !strings.Contains(body, m) {
 					t.Errorf("the deck page has no %q", m)
 				}
+			}
+
+			// The rarity icon shows an anomaly: the marks do not.
+			if strings.Contains(body, "mark-icon anomaly") {
+				t.Error("the deck page has an anomaly mark")
 			}
 
 			refs := decklistRef.FindAllString(body, -1)

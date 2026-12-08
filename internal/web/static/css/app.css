@@ -1259,7 +1259,7 @@ button.site-link {
 }
 
 /* The maverick, legacy and token creature icons, without a tag, in the
-   muted ink of the rarity icons. The anomaly icon keeps its own color. */
+   muted ink of the rarity icons. */
 .mark-icon {
   display: inline-grid;
   place-items: center;
@@ -1277,10 +1277,6 @@ button.site-link {
 .cards.compact .mark-icon {
   width: 0.95rem;
   height: 0.95rem;
-}
-
-.mark-icon.anomaly {
-  color: var(--error);
 }
 
 /* The notice of a slow search (decks.js): a pill under the header. */

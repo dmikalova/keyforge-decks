@@ -37,8 +37,10 @@ var (
 		"ouboros", "redemption", "sanctum", "saurian", "shadows", "skyborn", "staralliance",
 		"unfathomable", "untamed",
 	)
-	rarityIcons = setOf("common", "uncommon", "rare", "special", "anomaly")
-	setIcons    = setOf(
+	rarityIcons = setOf(
+		"common", "uncommon", "rare", "special", "anomaly", "skybeast", "revenant",
+	)
+	setIcons = setOf(
 		"aemberskies", "ageofascension", "anomalyexpansion", "callofthearchons", "crucibleclash",
 		"darktidings", "discovery", "draconianmeasures", "grimreminders", "martiancivilwar",
 		"massmutation", "menagerie", "moremutation", "propheticvisions", "tokensofchange",

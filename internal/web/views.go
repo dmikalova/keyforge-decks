@@ -495,7 +495,14 @@ func NewCardRow(cp deckindex.Copy, houseName func(string) string) CardRow {
 	if p := cp.Printing; p != nil {
 		row.Number = p.Number
 		row.Rarity = p.Rarity
-		row.RarityIcon = RarityIcon(p.Rarity)
+		if g := c.Group; (g == "skybeast" || g == "revenant") &&
+			strings.EqualFold(p.Rarity, "special") {
+			// Master Vault shows a skybeast or a revenant as a rarity of its own.
+			// The rarity filters keep these cards under special.
+			row.Rarity = titleWords(g)
+		}
+
+		row.RarityIcon = RarityIcon(row.Rarity)
 
 		if p.Image != "" {
 			row.Image = card.ImageBase + p.Image
