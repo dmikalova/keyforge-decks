@@ -98,12 +98,13 @@ func (v DeckView) DecklistFull() string {
 	return DecklistURL(v.ID, v.DecklistVersion, DecklistJPEG)
 }
 
-// DecklistOG returns the link preview of a deck: its deck list image.
-func DecklistOG(id, name, version string) *layout.OG {
+// DecklistOG returns the link preview of a deck: its deck list image. It has
+// no og:image:alt: Discord shows the alt text over the image, and the deck
+// list is hard to read under it. The page itself keeps the alt text.
+func DecklistOG(id, version string) *layout.OG {
 	return &layout.OG{
 		Image:       Origin + DecklistURL(id, version, DecklistJPEG),
 		ImageType:   "image/jpeg",
-		ImageAlt:    "Deck list of " + name + ": the cards of each house",
 		ImageWidth:  decklist.Print.W,
 		ImageHeight: decklist.Print.H,
 	}

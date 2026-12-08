@@ -248,8 +248,11 @@ func TestDeckPageMeta(t *testing.T) {
 		t.Errorf("the h1 is not the deck name %q", d.Name)
 	}
 
-	// The link preview is the name and the image: no description.
-	for _, tag := range []string{`name="description"`, `og:description`, `twitter:description`} {
+	// The link preview is the name and the image: no description, and no
+	// alt text, which Discord shows over the image.
+	for _, tag := range []string{
+		`name="description"`, `og:description`, `twitter:description`, `og:image:alt`,
+	} {
 		if strings.Contains(body, tag) {
 			t.Errorf("the deck page has %s", tag)
 		}

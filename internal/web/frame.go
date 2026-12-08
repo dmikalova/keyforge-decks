@@ -113,7 +113,7 @@ func jsonLD(blocks []map[string]any) templ.Component {
 // link preview is the deck name and the deck list image, without a
 // description.
 func deckMeta(v DeckView) Meta {
-	og := DecklistOG(v.ID, v.Name, v.DecklistVersion)
+	og := DecklistOG(v.ID, v.DecklistVersion)
 	og.Title = v.Name
 
 	return Meta{

@@ -262,7 +262,7 @@ func (s *Server) homeOG() *layout.OG {
 
 	d := s.decklist(x, dv)
 
-	return web.DecklistOG(d.ID, d.Name, s.images.version(d))
+	return web.DecklistOG(d.ID, s.images.version(d))
 }
 
 // searchOG returns the link preview of a search page: the home deck list
