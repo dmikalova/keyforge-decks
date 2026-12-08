@@ -23,6 +23,15 @@ func TestToggleFacet(t *testing.T) {
 		{"house:Mars", "house:mars", ""},
 		{`house:"Star Alliance"`, "house:staralliance", ""},
 		{"", "-is:maverick", "-is:maverick"},
+		{"is:maverick", "is:maverick", ""},
+		{"house:mars or house:brobnar", "house:mars", "house:brobnar"},
+		{
+			"(house:mars or house:brobnar or house:ekwidon) set:woe",
+			"house:brobnar",
+			"(house:mars or house:ekwidon) set:woe",
+		},
+		{"house:mars,brobnar", "house:brobnar", "house:mars"},
+		{"(house:mars or set:woe)", "house:mars", "(house:mars or set:woe) house:mars"},
 		{"hous:x", "set:WoE", "hous:x set:WoE"},
 		{"house:mars", "nocolon", "house:mars"},
 	}

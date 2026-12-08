@@ -37,25 +37,84 @@ func topNodes(q *query.Query) []query.Node {
 	}
 }
 
-// facetState returns how a query uses a facet value at its top level, and
-// the span of the term that uses it.
-func facetState(x *deckindex.Index, q *query.Query, field, value string) (int, query.Span) {
+// facetState returns how a query uses a facet value at its top level, the
+// span of the term that uses it, and for a value in a group the query text
+// without the value. A value in a comma list or in an OR group of one field
+// ("house:mars or house:dis") is in use too: its node goes, and the rest of
+// the group stays.
+func facetState(x *deckindex.Index, q *query.Query, field, value string) (int, query.Span, string) {
 	match := matcher(x, field, value)
 
-	for _, n := range topNodes(q) {
-		switch t := n.(type) {
+	for i, n := range topNodes(q) {
+		state, node := stateActive, n
+		if not, ok := n.(*query.Not); ok {
+			state, node = stateExcluded, not.Child
+		}
+
+		switch t := node.(type) {
 		case *query.Term:
 			if match(t) {
-				return stateActive, t.Pos
+				return state, n.Span(), ""
 			}
-		case *query.Not:
-			if c, ok := t.Child.(*query.Term); ok && match(c) {
-				return stateExcluded, t.Pos
+		case *query.Or:
+			if !t.List && !oneField(t) {
+				continue
+			}
+
+			for j, c := range t.Children {
+				if ct, ok := c.(*query.Term); ok && match(ct) {
+					return state, n.Span(), withoutChild(q, i, t, j, state == stateExcluded)
+				}
 			}
 		}
 	}
 
-	return stateNone, query.Span{}
+	return stateNone, query.Span{}, ""
+}
+
+// oneField reports whether each child of an OR group is a term of one field.
+// Such a group is a list of values, as a comma list is.
+func oneField(or *query.Or) bool {
+	field := ""
+
+	for _, c := range or.Children {
+		t, ok := c.(*query.Term)
+		if !ok || field != "" && t.Field != field {
+			return false
+		}
+
+		field = t.Field
+	}
+
+	return field != ""
+}
+
+// withoutChild returns the text of the query with the OR group at top node
+// i without its child j: the group of the other children, or the one child
+// left. neg keeps the negation of the group. It does not change q.
+func withoutChild(q *query.Query, i int, or *query.Or, j int, neg bool) string {
+	kids := slices.Delete(slices.Clone(or.Children), j, j+1)
+
+	var rest query.Node = &query.Or{Children: kids, List: or.List}
+	if len(kids) == 1 {
+		rest = kids[0]
+	}
+
+	if neg {
+		rest = &query.Not{Child: rest}
+	}
+
+	out := *q
+
+	if and, ok := q.Root.(*query.And); ok {
+		nodes := slices.Clone(and.Children)
+		nodes[i] = rest
+		out.Root = &query.And{Children: nodes}
+	} else {
+		out.Root = rest
+	}
+
+	return out.String()
 }
 
 // matcher returns a test of a term against a facet value. The set field
@@ -106,8 +165,12 @@ func toggleFacet(x *deckindex.Index, src, term string) string {
 		return strings.TrimSpace(src + " " + term)
 	}
 
-	state, span := facetState(x, q, field, value)
-	if state != stateNone {
+	state, span, rest := facetState(x, q, field, value)
+
+	switch {
+	case rest != "":
+		src = rest
+	case state != stateNone:
 		src = cut(src, []query.Span{span})
 	}
 
@@ -137,7 +200,7 @@ func hasTerm(x *deckindex.Index, src, field, value string) bool {
 		return false
 	}
 
-	state, _ := facetState(x, q, field, value)
+	state, _, _ := facetState(x, q, field, value)
 
 	return state == stateActive
 }
@@ -374,7 +437,7 @@ func (s *Server) controls(src string, res *deckindex.Result) web.Controls {
 	}
 
 	for _, f := range web.FlagFields {
-		state, _ := facetState(x, q, query.FlagField, f.Value)
+		state, _, _ := facetState(x, q, query.FlagField, f.Value)
 		c.Flags = append(c.Flags, web.Facet{
 			Term: query.FlagField + ":" + f.Value, Label: f.Label, N: -1,
 			Active: state == stateActive, Excluded: state == stateExcluded,
@@ -400,7 +463,7 @@ func (s *Server) facet(
 ) web.Facet {
 	x := s.index()
 	term := facetTerm(field, v.Value)
-	state, _ := facetState(x, q, field, v.Value)
+	state, _, _ := facetState(x, q, field, v.Value)
 	next := toggleFacet(x, q.Source, term)
 
 	// A value that leads to a browse page links to the page, so a crawler
