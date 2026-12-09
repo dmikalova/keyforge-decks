@@ -2,6 +2,9 @@
 // decks.keyforge.cards. It loads the deck index before it listens, so the
 // Cloud Run startup probe passes only when the index is ready
 // (keyforge-data ADR 0009).
+//
+// With MODE=render, it serves the render service instead: it draws the deck
+// list images for the site, and loads no index.
 package main
 
 import (
@@ -18,6 +21,8 @@ import (
 
 	"github.com/dmikalova/keyforge-data/deckdb"
 	"github.com/dmikalova/keyforge-data/deckindex"
+	"github.com/dmikalova/keyforge-ui/decklist"
+	"google.golang.org/api/idtoken"
 
 	"github.com/dmikalova/keyforge-decks/internal/cards"
 	"github.com/dmikalova/keyforge-decks/internal/catalog"
@@ -66,6 +71,10 @@ func run() error {
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+
+	if cfg.Mode == config.ModeRender {
+		return runRender(ctx, cfg, log)
+	}
 
 	loadCtx, cancelLoad := context.WithTimeout(ctx, loadTimeout)
 	defer cancelLoad()
@@ -138,6 +147,7 @@ func run() error {
 
 	app := server.New(server.Options{
 		Catalog: cat, Queue: queue, Feedback: fb, Logger: log, Cards: ds,
+		Render: remoteRender(ctx, cfg.RenderURL, log),
 	})
 	go app.WarmImages(ctx)
 	go app.WarmShares(ctx)
@@ -148,7 +158,48 @@ func run() error {
 		ReadHeaderTimeout: readHeaderTimeout,
 	}
 
-	return serve(ctx, srv, log, x.Header())
+	return serve(ctx, srv, log, "decks", x.Header().Decks)
+}
+
+// runRender serves the render service: the deck list images for the site.
+// It loads no deck index and no database.
+func runRender(ctx context.Context, cfg config.Config, log *slog.Logger) error {
+	rs := server.NewRender(server.RenderOptions{Logger: log})
+	go rs.Warm(ctx)
+
+	srv := &http.Server{
+		Addr:              ":" + cfg.Port,
+		Handler:           rs.Handler(),
+		ReadHeaderTimeout: readHeaderTimeout,
+	}
+
+	return serve(ctx, srv, log, "mode", cfg.Mode)
+}
+
+// remoteRender returns the draw in the render service at url, with an ID
+// token for it. Without the URL, or without credentials for an ID token as
+// in local work, it returns nil: the site draws the images itself.
+func remoteRender(
+	ctx context.Context,
+	url string,
+	log *slog.Logger,
+) func(context.Context, decklist.Deck) ([]byte, error) {
+	if url == "" {
+		log.Info("no " + config.RenderURLEnv + ": the site draws the deck list images")
+
+		return nil
+	}
+
+	client, err := idtoken.NewClient(ctx, url)
+	if err != nil {
+		log.Warn("no ID token: the site draws the deck list images", "error", err)
+
+		return nil
+	}
+
+	log.Info("the render service draws the deck list images", "url", url)
+
+	return server.RemoteRender(client, url)
 }
 
 // loadIndex loads the deck index: DECK_INDEX_FILE, then DECK_INDEX_URL,
@@ -191,11 +242,11 @@ func loadIndex(ctx context.Context, cfg config.Config, log *slog.Logger) (*decki
 }
 
 // serve listens until the context ends, then shuts the server down.
-func serve(ctx context.Context, srv *http.Server, log *slog.Logger, h deckindex.Header) error {
+func serve(ctx context.Context, srv *http.Server, log *slog.Logger, attrs ...any) error {
 	errs := make(chan error, 1)
 
 	go func() {
-		log.Info("listening", "addr", srv.Addr, "decks", h.Decks)
+		log.Info("listening", append([]any{"addr", srv.Addr}, attrs...)...)
 
 		if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			errs <- err

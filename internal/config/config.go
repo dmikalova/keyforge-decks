@@ -31,9 +31,19 @@ const (
 	// (card.LatestPath): the Menagerie packets and the related cards.
 	// Empty turns them off.
 	DatasetURLEnv = "DATASET_URL"
-	portEnv       = "PORT"
-	defaultPort   = "8080"
+	// RenderURLEnv is the https URL of the render service. The site sends
+	// the deck list images to it. Empty draws them in the site.
+	RenderURLEnv = "RENDER_URL"
+	// ModeEnv selects what the process serves: the site (empty) or the
+	// render service (ModeRender).
+	ModeEnv     = "MODE"
+	portEnv     = "PORT"
+	defaultPort = "8080"
 )
+
+// ModeRender is the mode of the render service: it draws the deck list
+// images for the site, and loads no deck index.
+const ModeRender = "render"
 
 // Config is the resolved runtime configuration.
 type Config struct {
@@ -50,7 +60,12 @@ type Config struct {
 	// DatasetURL is the URL of the card dataset pointer. Empty turns the
 	// packets and the related cards off.
 	DatasetURL string
-	Port       string
+	// RenderURL is the URL of the render service. Empty draws the deck
+	// list images in the site.
+	RenderURL string
+	// Mode is empty for the site, or ModeRender.
+	Mode string
+	Port string
 }
 
 // secrets mirrors the JSON that the cloud-run-app module writes.
@@ -77,6 +92,8 @@ func Load(path string) (Config, error) {
 		IndexURL:       strings.TrimSpace(os.Getenv(IndexURLEnv)),
 		IndexFile:      strings.TrimSpace(os.Getenv(IndexFileEnv)),
 		DatasetURL:     strings.TrimSpace(os.Getenv(DatasetURLEnv)),
+		RenderURL:      strings.TrimSpace(os.Getenv(RenderURLEnv)),
+		Mode:           strings.TrimSpace(os.Getenv(ModeEnv)),
 		Port:           os.Getenv(portEnv),
 	}
 
@@ -122,6 +139,14 @@ func (c Config) validate() error {
 
 	if c.IndexURL != "" && !strings.HasPrefix(c.IndexURL, "gs://") {
 		return errors.New(IndexURLEnv + " is not a gs:// URL")
+	}
+
+	if c.RenderURL != "" && !strings.HasPrefix(c.RenderURL, "https://") {
+		return errors.New(RenderURLEnv + " is not an https URL")
+	}
+
+	if c.Mode != "" && c.Mode != ModeRender {
+		return fmt.Errorf("%s is %q, not empty or %q", ModeEnv, c.Mode, ModeRender)
 	}
 
 	return nil

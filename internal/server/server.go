@@ -67,6 +67,9 @@ type Options struct {
 	// Fonts gets the fallback fonts of a deck name for the deck list
 	// images. Nil means decklist.FetchFonts from the public bucket.
 	Fonts func(context.Context) ([]*opentype.Font, error)
+	// Render draws a deck list image in the render service (RemoteRender).
+	// Nil draws it in this process.
+	Render func(context.Context, decklist.Deck) ([]byte, error)
 	// Cards is the card dataset: the Menagerie packets and the related
 	// cards. Nil turns them off.
 	Cards *cards.Source
@@ -133,20 +136,9 @@ func New(o Options) *Server {
 		s.timeout = DefaultTimeout
 	}
 
-	icons := o.Icons
-	if icons == nil {
-		icons = decklist.BucketSource(&http.Client{Timeout: iconTimeout})
-	}
-
-	fonts := o.Fonts
-	if fonts == nil {
-		client := &http.Client{Timeout: fontTimeout}
-		fonts = func(ctx context.Context) ([]*opentype.Font, error) {
-			return decklist.FetchFonts(ctx, client)
-		}
-	}
-
+	icons, fonts := imageSources(o.Icons, o.Fonts)
 	s.images = newImages(icons, fonts, imageCacheBytes)
+	s.images.remote = o.Render
 	s.tiles = kfpreview.NewRandomTile(s.tileSpec, tileCacheSize, s.log)
 
 	n := o.Slots

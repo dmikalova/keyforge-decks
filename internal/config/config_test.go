@@ -21,6 +21,8 @@ func TestLoad(t *testing.T) {
 	t.Setenv(IndexURLEnv, "gs://bucket/decks/index/manifest.json")
 	t.Setenv(IndexFileEnv, "")
 	t.Setenv(portEnv, "")
+	t.Setenv(RenderURLEnv, " https://render.test ")
+	t.Setenv(ModeEnv, ModeRender)
 
 	cfg, err := Load(
 		write(
@@ -33,7 +35,8 @@ func TestLoad(t *testing.T) {
 	}
 
 	if cfg.DatabaseURL != "postgres://x" || cfg.DiscordWebhook != "https://discord.test/hook" ||
-		cfg.IndexURL != "gs://bucket/decks/index/manifest.json" || cfg.Port != defaultPort {
+		cfg.IndexURL != "gs://bucket/decks/index/manifest.json" || cfg.Port != defaultPort ||
+		cfg.RenderURL != "https://render.test" || cfg.Mode != ModeRender {
 		t.Errorf("cfg = %+v", cfg)
 	}
 }
@@ -75,6 +78,22 @@ func TestLoadErrors(t *testing.T) {
 	if _, err := Load(write(t, `{}`)); err == nil {
 		t.Error("a non-gs index URL loads")
 	}
+
+	t.Setenv(IndexURLEnv, "")
+	t.Setenv(RenderURLEnv, "http://render.test")
+
+	if _, err := Load(write(t, `{}`)); err == nil {
+		t.Error("a plain http render URL loads")
+	}
+
+	t.Setenv(RenderURLEnv, "")
+	t.Setenv(ModeEnv, "draw")
+
+	if _, err := Load(write(t, `{}`)); err == nil {
+		t.Error("an unknown mode loads")
+	}
+
+	t.Setenv(ModeEnv, "")
 
 	dir := t.TempDir()
 	if err := os.Mkdir(filepath.Join(dir, "config.json"), 0o700); err != nil {

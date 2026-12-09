@@ -54,6 +54,9 @@ type images struct {
 	withFonts *decklist.Renderer
 	slots     *semaphore.Weighted
 	group     singleflight.Group
+	// remote draws an image in the render service. Nil draws it here. The
+	// render service holds the slots of its draws.
+	remote func(context.Context, decklist.Deck) ([]byte, error)
 
 	mu    sync.Mutex
 	lru   *list.List
@@ -65,6 +68,26 @@ type images struct {
 type imageEntry struct {
 	key string
 	b   []byte
+}
+
+// imageSources returns the icons and the fonts of the images: the given
+// ones, or the ones of the public bucket for nil.
+func imageSources(
+	icons decklist.Source,
+	fonts func(context.Context) ([]*opentype.Font, error),
+) (decklist.Source, func(context.Context) ([]*opentype.Font, error)) {
+	if icons == nil {
+		icons = decklist.BucketSource(&http.Client{Timeout: iconTimeout})
+	}
+
+	if fonts == nil {
+		client := &http.Client{Timeout: fontTimeout}
+		fonts = func(ctx context.Context) ([]*opentype.Font, error) {
+			return decklist.FetchFonts(ctx, client)
+		}
+	}
+
+	return icons, fonts
 }
 
 func newImages(
@@ -96,16 +119,14 @@ func (m *images) get(ctx context.Context, d decklist.Deck) ([]byte, error) {
 	v, err, _ := m.group.Do(key, func() (any, error) {
 		// The draw does not stop when the first caller goes away: the
 		// other callers and the cache still want it.
-		ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), renderTimeout)
-		defer cancel()
+		ctx = context.WithoutCancel(ctx)
 
-		if err := m.slots.Acquire(ctx, 1); err != nil {
-			return nil, err
+		draw := m.drawHere
+		if m.remote != nil {
+			draw = m.drawRemote
 		}
 
-		defer m.slots.Release(1)
-
-		b, err := m.draw(ctx, d)
+		b, err := draw(ctx, d)
 		if err != nil {
 			return nil, err
 		}
@@ -121,6 +142,28 @@ func (m *images) get(ctx context.Context, d decklist.Deck) ([]byte, error) {
 	b, _ := v.([]byte)
 
 	return b, nil
+}
+
+// drawHere draws the image in this process, in a slot.
+func (m *images) drawHere(ctx context.Context, d decklist.Deck) ([]byte, error) {
+	ctx, cancel := context.WithTimeout(ctx, renderTimeout)
+	defer cancel()
+
+	if err := m.slots.Acquire(ctx, 1); err != nil {
+		return nil, err
+	}
+
+	defer m.slots.Release(1)
+
+	return m.draw(ctx, d)
+}
+
+// drawRemote draws the image in the render service.
+func (m *images) drawRemote(ctx context.Context, d decklist.Deck) ([]byte, error) {
+	ctx, cancel := context.WithTimeout(ctx, remoteTimeout)
+	defer cancel()
+
+	return m.remote(ctx, d)
 }
 
 func (m *images) draw(ctx context.Context, d decklist.Deck) ([]byte, error) {
