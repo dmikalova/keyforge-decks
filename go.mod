@@ -6,7 +6,7 @@ tool github.com/a-h/templ/cmd/templ
 
 require (
 	github.com/a-h/templ v0.3.1118
-	github.com/dmikalova/keyforge-data v1.128.0
+	github.com/dmikalova/keyforge-data v1.130.0
 	github.com/dmikalova/keyforge-ui v0.42.0
 	github.com/dmikalova/mklv-ui v0.34.0
 	github.com/dmikalova/project-standards v1.46.1
