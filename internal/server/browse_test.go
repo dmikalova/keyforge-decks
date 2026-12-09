@@ -36,12 +36,12 @@ func TestBrowsePages(t *testing.T) {
 			"Mars decks · KeyForge decks", "Mars decks", "with the house Mars",
 		},
 		{
-			"/set/windsofexchange", "set:woe",
+			"/set/windsofexchange", "set:windsofexchange",
 			"Winds of Exchange decks · KeyForge decks", "Winds of Exchange decks",
 			"from Winds of Exchange (WoE)",
 		},
 		{
-			"/set/windsofexchange/house/mars", "set:woe house:mars",
+			"/set/windsofexchange/house/mars", "set:windsofexchange and house:mars",
 			"Mars decks in Winds of Exchange · KeyForge decks", "Mars decks in Winds of Exchange",
 			"from Winds of Exchange with the house Mars",
 		},
@@ -193,7 +193,7 @@ func TestBrowseLinks(t *testing.T) {
 		`href="/set/windsofexchange/house/mars" role="button"`,
 		// Removing the house leads to the home page.
 		`href="/" role="button"`,
-		`href="/?q=house%3Amars+house%3Abrobnar" rel="nofollow"`,
+		`href="/?q=house%3Amars+and+house%3Abrobnar" rel="nofollow"`,
 	)
 
 	id := e.firstDeck("house:mars set:woe")
@@ -262,7 +262,12 @@ func TestThinBrowsePage(t *testing.T) {
 	}
 
 	set := e.get("/set/darktidings").Body.String()
-	expectContains(t, "set page", set, `href="/?q=set%3Adt+house%3Alogos" rel="nofollow"`)
+	expectContains(
+		t,
+		"set page",
+		set,
+		`href="/?q=set%3Adarktidings+and+house%3Alogos" rel="nofollow"`,
+	)
 
 	if strings.Contains(set, `href="`+thin+`"`) {
 		t.Error("the sidebar links to the thin page")

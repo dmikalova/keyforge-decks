@@ -118,7 +118,14 @@ func cut(src string, spans []query.Span) string {
 	for _, sp := range spans {
 		start := min(max(sp.Start, 0), len(src))
 		end := min(max(sp.End, start), len(src))
-		src = src[:start] + " " + src[end:]
+		// An "and" keeps the terms on both sides apart: a bare word after
+		// a name term joins the name (query.Parse).
+		sep := " "
+		if strings.TrimSpace(src[:start]) != "" && strings.TrimSpace(src[end:]) != "" {
+			sep = " and "
+		}
+
+		src = src[:start] + sep + src[end:]
 	}
 
 	return strings.TrimSpace(src)

@@ -270,7 +270,7 @@ func TestSearchQuery(t *testing.T) {
 		t,
 		"query",
 		body,
-		`value="house:mars set:woe sort:name"`,
+		`value="house:mars and set:windsofexchange sort:name"`,
 		`noindex`,
 		`class="active"`,
 		`data-term="set:WoE"`,
@@ -357,7 +357,7 @@ func TestLive(t *testing.T) {
 	expectContains(t, "commit a deck ID", body, "/d/"+unknownID)
 
 	body = e.live("/results?op=toggle&term="+url.QueryEscape("set:WoE"), "house:mars")
-	expectContains(t, "toggle on", body, `"q":"house:mars set:woe"`)
+	expectContains(t, "toggle on", body, `"q":"house:mars and set:windsofexchange"`)
 
 	body = e.live(
 		"/results?op=toggle&term="+url.QueryEscape("set:WoE"),

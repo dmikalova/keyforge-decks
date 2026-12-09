@@ -117,3 +117,28 @@ func TestCycleSort(t *testing.T) {
 		}
 	}
 }
+
+// TestCanonicalRewrite checks the rewrite that Enter writes in the search
+// bar: the fixes of a typed query and the full form.
+func TestCanonicalRewrite(t *testing.T) {
+	x, err := fixture.Index()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for _, c := range []struct{ in, want string }{
+		{"s:woe h:mars", "set:windsofexchange and house:mars"},
+		{"set: woe", "set:windsofexchange"},
+		{"power >= 60", "power>=60"},
+		{"name:the big one set:woe", `name:"the big one" and set:windsofexchange`},
+		{"card(n:troll", "card(name:troll)"},
+		{"card(n:troll))", "card(name:troll)"},
+		{"card(bonus=5 is:anomaly,maverick,)", "card(bonus=5 and is:anomaly,maverick)"},
+		{"has:anom", "has:anomaly"},
+		{"has:maverick,", "has:maverick"},
+	} {
+		if got := canonical(x, c.in); got != c.want {
+			t.Errorf("canonical(%q) = %q, want %q", c.in, got, c.want)
+		}
+	}
+}

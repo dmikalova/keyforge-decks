@@ -301,7 +301,7 @@ func (c *checker) sidebar() {
 		`(() => { document.querySelector('.mk-facet a[data-term="set:DT"]').dispatchEvent(new MouseEvent('click', {bubbles: true, cancelable: true, altKey: true})); return '' })()`,
 	)
 	c.wait(1200 * time.Millisecond)
-	c.expect("alt-click excludes a set", strings.Contains(q(), "-set:dt"), q())
+	c.expect("alt-click excludes a set", strings.Contains(q(), "-set:darktidings"), q())
 
 	c.eval(
 		`(() => { const i = document.querySelector('.range[data-field="power"] [data-min]'); i.value = '60'; i.dispatchEvent(new Event('change', {bubbles: true})); return '' })()`,

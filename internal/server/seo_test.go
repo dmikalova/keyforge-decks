@@ -59,7 +59,7 @@ func TestCanonical(t *testing.T) {
 		deck + "?utm_source=x&q=mars":       "https://decks.keyforge.cards" + deck,
 		"/d/" + unknownID + "?utm_source=x": "https://decks.keyforge.cards/d/" + unknownID,
 		"/?q=" + url.QueryEscape("house:Mars  set:woe sort:name") + "&utm_source=x&theme=dark": "https://decks.keyforge.cards/?q=" +
-			url.QueryEscape("house:mars set:woe sort:name"),
+			url.QueryEscape("house:mars and set:windsofexchange sort:name"),
 	} {
 		w := e.get(target)
 		if w.Code != http.StatusOK {

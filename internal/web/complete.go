@@ -34,6 +34,7 @@ var completeDocs = map[string]string{
 	"keyword":   "Cards with a keyword: keyword:elusive>=3",
 	"trait":     "Cards with a trait: trait:knight>=4",
 	"is":        "Flag: maverick, legacy, anomaly",
+	"has":       "Card flag of a copy: has:anomaly",
 	"sort":      "Sort key",
 	"order":     "asc or desc",
 	"seed":      "Seed of sort:random",

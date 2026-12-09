@@ -15,9 +15,9 @@ func TestToggleFacet(t *testing.T) {
 	}
 
 	cases := []struct{ src, term, want string }{
-		{"", "set:WoE", "set:woe"},
+		{"", "set:WoE", "set:windsofexchange"},
 		{"set:woe", "set:WoE", ""},
-		{"set:windsofexchange house:mars", "-set:WoE", "house:mars -set:woe"},
+		{"set:windsofexchange house:mars", "-set:WoE", "house:mars and -set:windsofexchange"},
 		{"-set:woe", "-set:WoE", ""},
 		{"-set:woe", "set:WoE", ""},
 		{"house:Mars", "house:mars", ""},
@@ -28,10 +28,19 @@ func TestToggleFacet(t *testing.T) {
 		{
 			"(house:mars or house:brobnar or house:ekwidon) set:woe",
 			"house:brobnar",
-			"(house:mars or house:ekwidon) set:woe",
+			"(house:mars or house:ekwidon) and set:windsofexchange",
 		},
 		{"house:mars,brobnar", "house:brobnar", "house:mars"},
-		{"(house:mars or set:woe)", "house:mars", "(house:mars or set:woe) house:mars"},
+		{
+			"(house:mars or set:woe)",
+			"house:mars",
+			"(house:mars or set:windsofexchange) and house:mars",
+		},
+		// The canonical form has an explicit "and".
+		{"set:windsofexchange and house:mars", "set:WoE", "house:mars"},
+		{"house:mars and set:windsofexchange", "set:WoE", "house:mars"},
+		{"name:ooze and set:woe and big", "set:WoE", "name:ooze and big"},
+		{"name:ooze set:woe big", "set:WoE", "name:ooze and big"},
 		{"hous:x", "set:WoE", "hous:x set:WoE"},
 		{"house:mars", "nocolon", "house:mars"},
 	}
@@ -60,7 +69,7 @@ func TestEdits(t *testing.T) {
 	check(
 		"name",
 		setName(x, `name:ooze house:mars -name:x`, ` the "big" one `),
-		`house:mars name:"the big one"`,
+		`house:mars and name:"the big one"`,
 	)
 	check("name off", setName(x, `name:ooze house:mars`, ""), "house:mars")
 	check("name of an error", setName(x, "hous:x", "a"), "hous:x")
@@ -68,7 +77,7 @@ func TestEdits(t *testing.T) {
 	check(
 		"range",
 		setRange(x, "power>=3 power<9 house:mars", "power", "", "50", "70"),
-		"house:mars power:50..70",
+		"house:mars and power:50..70",
 	)
 	check("range lo", setRange(x, "", "type", "creature", "12", ""), "type:creature>=12")
 	check("range hi", setRange(x, "type:creature>=12", "type", "creature", "", "x"), "")
@@ -76,7 +85,7 @@ func TestEdits(t *testing.T) {
 	check("range of another field", setRange(x, "", "name", "", "1", "2"), "")
 	check("range of an error", setRange(x, "hous:x", "power", "", "1", "2"), "hous:x")
 
-	check("card", addCard(x, "house:mars", ` "Bumpsy" `, 2), `house:mars card("Bumpsy")>=2`)
+	check("card", addCard(x, "house:mars", ` "Bumpsy" `, 2), `house:mars and card("Bumpsy")>=2`)
 	check("card once", addCard(x, "", "bumpsy", 1), `card("bumpsy")`)
 	check("card empty", addCard(x, "house:mars", " ", 1), "house:mars")
 	check("drop", dropTerm(x, `card("bumpsy")>=2 house:mars`, `cards("bumpsy")>=2`), "house:mars")

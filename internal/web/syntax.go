@@ -77,6 +77,11 @@ var syntaxNotes = map[string]struct {
 			"outside the deck's houses. card(is:mverror) tests one copy.",
 		[]string{"is:maverick", "is:anomaly", "-is:enhanced", "is:mverror"},
 	},
+	"has": {
+		"The deck has 1 or more cards with the card flag. has:anomaly is card(is:anomaly). " +
+			"Every flag of is: in a card query works.",
+		[]string{"has:anomaly", "has:gigantic", "-has:maverick", "has:eviltwin,gigantic"},
+	},
 	"sort": {
 		"The order of the results. The default is the newest deck first.",
 		[]string{"sort:name", "sort:power", "sort:random seed:42"},

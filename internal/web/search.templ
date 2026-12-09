@@ -25,14 +25,17 @@ templ SyntaxContent(fields []SyntaxField) {
 			<thead><tr><th>Query</th><th>Meaning</th></tr></thead>
 			<tbody>
 				@syntaxRow("ooze", "A bare word searches the deck name.")
-				@syntaxRow("a b", "Both terms match.")
+				@syntaxRow("a b, a and b", "Both terms match.")
 				@syntaxRow("a or b", "One of the terms matches.")
 				@syntaxRow("-a", "The term does not match.")
 				@syntaxRow("(house:dis or house:mars) set:WoE", "Group terms with parentheses.")
 				@syntaxRow("power>=60, power:50..70", "Compare a number with = != < <= > >=, or give a range.")
 				@syntaxRow("house:brobnar,mars", "A comma list: one of the values matches.")
+				@syntaxRow("name:the big ooze", "The bare words right after name: are part of the name: name:\"the big ooze\".")
+				@syntaxRow("has:anomaly", "The deck has a card with the flag: card(is:anomaly).")
 			</tbody>
 		</table>
+		<p>Enter writes the query in full: the full field names, the set slugs, and an <code>and</code> between the terms. <code>s:woe h:mars</code> becomes <code>set:windsofexchange and house:mars</code>. Enter also fixes a space after the colon (<code>set: woe</code>), a missing <code>)</code> at the end, an extra <code>)</code>, and an extra comma in a list.</p>
 		<h2>Fields</h2>
 		<table class="fields">
 			<thead><tr><th>Field</th><th>Alias</th><th>Takes</th><th>Examples</th><th>Notes</th></tr></thead>
