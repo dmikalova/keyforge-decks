@@ -45,7 +45,7 @@ func TypeIcon(t string) Icon {
 	return Icon{}
 }
 
-// SiteIconURL returns the URL of the icon of another site: "mastervault"
+// SiteIconURL returns the URL of the icon of another site: "keyforging"
 // or "decksofkeyforge".
 func SiteIconURL(site string) string { return iconBase + "site/" + site + ".webp" }
 

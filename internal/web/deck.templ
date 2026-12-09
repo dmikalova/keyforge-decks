@@ -14,6 +14,18 @@ templ DeckPage(v DeckView) {
 						@icon(v.Set.Icon)
 						{ v.Set.Name }
 					</a>
+					<span class="deck-links">
+						@dataDate(v)
+						<button type="button" class="site-link decklist-toggle" popovertarget="decklist" aria-haspopup="dialog" title="Deck list image" aria-label="Deck list image">
+							@decklistIcon()
+						</button>
+						<a class="site-link" href={ templ.SafeURL(v.MasterVaultURL()) } rel="noopener" title="Master Vault">
+							<img src={ SiteIconURL("keyforging") } alt="Master Vault" width="32" height="32"/>
+						</a>
+						<a class="site-link" href={ templ.SafeURL(v.DecksOfKeyForgeURL()) } rel="noopener" title="Decks of KeyForge">
+							<img src={ SiteIconURL("decksofkeyforge") } alt="Decks of KeyForge" width="32" height="32"/>
+						</a>
+					</span>
 				</p>
 			</section>
 			<section class="decklist" aria-label="Cards" data-mk-peek-group>
@@ -39,20 +51,6 @@ templ DeckPage(v DeckView) {
 					}
 				</section>
 				@accoladeList(v)
-			</div>
-			<div class="deck-foot">
-				<p class="deck-links">
-					<a class="site-link" href={ templ.SafeURL(v.MasterVaultURL()) } rel="noopener" title="Master Vault">
-						<img src={ SiteIconURL("mastervault") } alt="Master Vault" width="40" height="40"/>
-					</a>
-					<a class="site-link" href={ templ.SafeURL(v.DecksOfKeyForgeURL()) } rel="noopener" title="Decks of KeyForge">
-						<img src={ SiteIconURL("decksofkeyforge") } alt="Decks of KeyForge" width="40" height="40"/>
-					</a>
-					<button type="button" class="site-link decklist-toggle" popovertarget="decklist" aria-haspopup="dialog" title="Deck list image" aria-label="Deck list image">
-						@decklistIcon()
-					</button>
-					@dataDate(v)
-				</p>
 			</div>
 			@decklistPopover(v)
 		</main>

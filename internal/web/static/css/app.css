@@ -652,16 +652,8 @@ main {
   min-height: 24px;
 }
 
-/* Under the deck list: the links to the other sites, the Decklist button,
-   the dates and the refresh. */
-.deck-foot {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem 1rem;
-  margin-top: 1.25rem;
-}
-
+/* The links of a deck page: the date of the data, the Decklist button and
+   the links to the other sites. They are on the right of the set row. */
 .deck-links {
   display: flex;
   flex-wrap: wrap;
@@ -669,12 +661,16 @@ main {
   gap: 0.5rem;
 }
 
+.deck-meta .deck-links {
+  margin-left: auto;
+}
+
 /* The icon of another site, clipped to a squircle: the image is the
    button. */
 .site-link {
   display: block;
-  width: 2.5rem;
-  height: 2.5rem;
+  width: 2rem;
+  height: 2rem;
   overflow: hidden;
   border-radius: 28%;
   box-shadow: 0 1px 3px rgb(0 0 0 / 25%);
@@ -710,7 +706,6 @@ button.site-link {
 .data-date {
   padding: 0.25rem 0.5rem;
   color: var(--muted);
-  font-size: 0.9rem;
   font-variant-numeric: tabular-nums;
 }
 
@@ -786,6 +781,12 @@ button.site-link {
   font-size: 1.25rem;
   color: var(--primary);
 }
+/* The trophy is as tall as the capitals of the heading. */
+.deck-info h2 .trophy {
+  width: 1.2rem;
+  height: 1.2rem;
+}
+
 .stat-list h2 + .stat-rows + h2 {
   margin-top: 1rem;
 }
