@@ -69,14 +69,21 @@ func TestDecklistImage(t *testing.T) {
 
 	gets := icons.gets.Load()
 
-	old := e.get("/d/" + id + "/decklist.jpg?v=old")
-	if old.Code != http.StatusOK ||
-		strings.Contains(old.Header().Get("Cache-Control"), "immutable") {
-		t.Errorf(
-			"an old version: status %d, Cache-Control %q",
-			old.Code,
-			old.Header().Get("Cache-Control"),
-		)
+	// An old version and no version redirect to the current version,
+	// without a draw.
+	for _, target := range []string{
+		"/d/" + id + "/decklist.jpg?v=old",
+		"/d/" + id + "/decklist.jpg",
+	} {
+		old := e.get(target)
+		if loc := old.Header().Get("Location"); old.Code != http.StatusFound ||
+			!decklistRef.MatchString(loc) || !strings.HasPrefix(loc, "/d/"+id+"/") ||
+			strings.Contains(old.Header().Get("Cache-Control"), "immutable") {
+			t.Errorf(
+				"%s: status %d, Location %q, Cache-Control %q",
+				target, old.Code, loc, old.Header().Get("Cache-Control"),
+			)
+		}
 	}
 
 	if icons.gets.Load() != gets {

@@ -34,7 +34,7 @@ const (
 	// cacheImmutable is the Cache-Control of an image at its current
 	// version: the version changes with the image.
 	cacheImmutable = "public, max-age=31536000, immutable"
-	// cacheShort is the Cache-Control of an image at an old or missing
+	// cacheShort is the Cache-Control of the redirect from an old or missing
 	// version.
 	cacheShort = "public, max-age=3600"
 )
@@ -205,8 +205,8 @@ func (m *images) put(key string, b []byte) {
 
 // decklistImage serves the deck list image of a deck: a JPEG at the print
 // size. The link preview, the deck page and the download use it. The image at its current
-// version stays in caches for a year. Any other version gets the current
-// image with a short cache.
+// version stays in caches for a year. Any other version, or none, redirects
+// to the current version.
 func (s *Server) decklistImage() http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		id, ok := deckID(r)
@@ -228,6 +228,16 @@ func (s *Server) decklistImage() http.HandlerFunc {
 		d := s.decklist(x, dv)
 		ver := s.images.version(d)
 
+		// A link without the current version (an old link preview, a
+		// GitHub page) goes to the current version. The redirect needs no
+		// draw, and the caches keep the image at that address for a year.
+		if r.URL.Query().Get("v") != ver {
+			w.Header().Set("Cache-Control", cacheShort)
+			http.Redirect(w, r, web.DecklistURL(id, ver, web.DecklistJPEG), http.StatusFound)
+
+			return
+		}
+
 		b, err := s.images.get(r.Context(), d)
 		if err != nil {
 			s.log.Error("draw a deck list image", "error", err, "deck", id)
@@ -237,14 +247,9 @@ func (s *Server) decklistImage() http.HandlerFunc {
 			return
 		}
 
-		cc := cacheShort
-		if r.URL.Query().Get("v") == ver {
-			cc = cacheImmutable
-		}
-
 		w.Header().Set("Content-Type", "image/jpeg")
 		w.Header().Set("Content-Length", strconv.Itoa(len(b)))
-		w.Header().Set("Cache-Control", cc)
+		w.Header().Set("Cache-Control", cacheImmutable)
 		w.Header().Set("ETag", `"`+ver+`"`)
 		_, _ = w.Write(b)
 	}
