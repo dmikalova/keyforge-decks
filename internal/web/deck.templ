@@ -331,7 +331,7 @@ templ MissingPage(v MissingView) {
 // click outside, or a click on the image (decks.js) closes it. The image
 // loads lazily: the browser gets it when the popover first shows.
 templ decklistPopover(v DeckView) {
-	<div id="decklist" class="decklist-pop" popover role="dialog" aria-label={ "Deck list of " + v.Name }>
+	<div id="decklist" class="decklist-pop" popover role="dialog" aria-modal="true" aria-label={ "Deck list of " + v.Name }>
 		<img
 			src={ v.DecklistFull() }
 			alt={ "Deck list of " + v.Name + ": the cards of each house" }

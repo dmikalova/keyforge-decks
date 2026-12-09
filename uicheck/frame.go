@@ -66,9 +66,14 @@ func (c *checker) header() {
 	items := c.eval(
 		`(() => { const m = document.getElementById('mk-menu'); return m.matches(':popover-open') + ' ' + [...m.querySelectorAll('.mk-item')].filter(e => e.offsetParent !== null).map(e => e.textContent.trim()).join('|') })()`,
 	)
-	c.expect("the menu has About, Theme and Search examples",
-		items == "true Feedback|About|Theme|Search examples" ||
-			items == "true About|Theme|Search examples",
+	// Where the header has room, the ? button takes the place of the help item.
+	help := "|Search examples"
+	if !c.w.mobile {
+		help = ""
+	}
+	c.expect("the menu has About, Theme, and Search examples on a phone",
+		items == "true Feedback|About|Theme"+help ||
+			items == "true About|Theme"+help,
 		items)
 	c.shot("menu")
 	c.eval(`(() => { document.getElementById('mk-menu').hidePopover(); return '' })()`)
@@ -164,8 +169,29 @@ func (c *checker) helpDialog() {
 		`(() => { const d = document.getElementById('mk-help'); return d.open + ' ' + d.querySelector('#mk-help-title')?.textContent.trim() })()`,
 	)
 	c.expect("? opens the search examples", got == "true Search examples", got)
+
+	// The help is beside the page: the page is locked, and the search bar
+	// over the scrim takes a click and the keys.
+	c.wait(200 * time.Millisecond)
+	got = c.eval(`(() => {
+		const d = document.getElementById('mk-help');
+		const q = document.getElementById('q');
+		const r = q.getBoundingClientRect();
+		const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+		const html = document.documentElement.classList;
+		return [d.matches(':modal'), html.contains('mk-locked'), top === q].join(' ');
+	})()`)
+	c.expect("the help is beside the page, the page is locked, the bar takes a click",
+		got == "false true true", got)
 	c.shot("help")
-	c.eval(`(() => { document.getElementById('mk-help').close(); return '' })()`)
+	c.eval(
+		`(() => { document.getElementById('q').dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', bubbles: true})); return '' })()`,
+	)
+	c.wait(200 * time.Millisecond)
+	got = c.eval(
+		`document.getElementById('mk-help').open + ' ' + document.documentElement.classList.contains('mk-locked')`,
+	)
+	c.expect("Esc closes the help and unlocks the page", got == "false false", got)
 
 	c.key("/")
 	focus := c.eval(`document.activeElement?.id || ''`)

@@ -59,9 +59,10 @@ var Site = func() *layout.Site {
 		// WithFeedback turns the form off when the server has no webhook.
 		Feedback: true,
 		Help: layout.Help{
-			Title: "Search examples",
-			Src:   "/syntax/content",
-			Page:  "/syntax",
+			Title:  "Search examples",
+			Src:    "/syntax/content",
+			Page:   "/syntax",
+			Beside: true,
 		},
 		Search: true,
 		Styles: []string{complete.CSS, assets.PeekCSS, kfui.CardViewCSS, facets.CSS, "css/app.css"},
