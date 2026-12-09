@@ -155,7 +155,7 @@ templ houseCards(h HouseGroup) {
 			</a>
 		}
 	</h2>
-	<ul class="cards">
+	<ul class={ "cards", templ.KV("prophecies", h.Slug == "prophecy") }>
 		for _, c := range h.Cards {
 			@cardRow(c)
 		}

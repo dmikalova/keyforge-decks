@@ -1381,3 +1381,10 @@ button.site-link {
     display: none;
   }
 }
+
+/* The prophecies of a deck page keep the Master Vault order. The first two
+   are the two sides of one card and the next two of the other card, so a
+   gap shows the two cards. */
+.cards.prophecies > li:nth-child(2) {
+  margin-bottom: 0.6rem;
+}

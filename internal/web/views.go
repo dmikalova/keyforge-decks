@@ -453,7 +453,11 @@ func NewDeckView(c Chrome, d *deckindex.View, houseName func(string) string) Dec
 
 	for _, g := range extraGroups {
 		if rows := extras[g.key]; len(rows) > 0 {
-			sortRows(rows)
+			// The prophecies keep the order of the index, the Master Vault
+			// order: it pairs them on their two cards.
+			if g.key != "prophecy" {
+				sortRows(rows)
+			}
 			v.Houses = append(v.Houses, HouseGroup{
 				Slug: g.key, Name: g.label, Icon: g.icon, Cards: rows, Extra: true,
 			})
