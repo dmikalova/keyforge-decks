@@ -4,11 +4,14 @@ import (
 	"context"
 	"errors"
 	"image"
+	"net/http"
 
 	kfui "github.com/dmikalova/keyforge-ui"
 	"github.com/dmikalova/keyforge-ui/decklist"
 	kfpreview "github.com/dmikalova/keyforge-ui/preview"
 	"github.com/dmikalova/mklv-ui/preview"
+
+	"github.com/dmikalova/keyforge-decks/internal/web"
 )
 
 // tileCacheSize is the number of seeds whose random tile the site keeps,
@@ -122,4 +125,43 @@ func (m *images) tile(ctx context.Context, d decklist.Deck) (jpg, mask []byte, e
 	}
 
 	return kfpreview.TileLayer(spec)
+}
+
+// randomDecklist serves kfui.RandomDecklistPath, the Decks tile of the
+// landing page: a redirect to the deck list image of the deck of the seed
+// in the query, at its versioned URL. The image is the deck page image,
+// so the caches share it. The redirect stays in the caches for an hour
+// only, because the deck of a seed changes as the index grows. A request
+// without a seed gets a random seed, and no cache keeps the answer. A
+// seed that is not a number from 0 to kfui.TileSeeds-1 gets a 404.
+func (s *Server) randomDecklist(w http.ResponseWriter, r *http.Request) {
+	seed, cc := kfui.RandomTileSeed(), "no-store"
+
+	if v := r.URL.Query().Get(kfui.TileSeedParam); v != "" {
+		n, ok := kfui.ParseTileSeed(v)
+		if !ok {
+			http.NotFound(w, r)
+
+			return
+		}
+
+		seed, cc = n, cacheShort
+	}
+
+	d, err := s.tileDeck(r.Context(), seed)
+	if err != nil {
+		s.log.Error("pick the deck of a random deck list", "error", err, "seed", seed)
+		w.Header().Set("Cache-Control", "no-store")
+		http.Error(w, "the image is not available now", http.StatusServiceUnavailable)
+
+		return
+	}
+
+	w.Header().Set("Cache-Control", cc)
+	http.Redirect(
+		w,
+		r,
+		web.DecklistURL(d.ID, s.images.version(d), web.DecklistWebP),
+		http.StatusFound,
+	)
 }

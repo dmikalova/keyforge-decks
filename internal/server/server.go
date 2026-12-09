@@ -189,6 +189,7 @@ func (s *Server) Handler() http.Handler {
 	// The random tile of the landing page: a deck list that the seed picks.
 	mux.Handle("GET "+kfui.LiveTilePath, s.tiles)
 	mux.Handle("GET "+kfui.LiveMaskPath, s.tiles)
+	mux.HandleFunc("GET "+kfui.RandomDecklistPath, s.randomDecklist)
 	// The deck list image was a PNG, then a JPEG, before it was a WebP.
 	mux.HandleFunc("GET /d/{id}/decklist.png", decklistOld)
 	mux.HandleFunc("GET /d/{id}/decklist.jpg", decklistOld)
