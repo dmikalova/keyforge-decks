@@ -145,10 +145,10 @@ func run() error {
 
 	go ds.Run(ctx, cards.DefaultInterval)
 
-	render, tile := remoteRender(ctx, cfg.RenderURL, log)
+	render := remoteRender(ctx, cfg.RenderURL, log)
 	app := server.New(server.Options{
 		Catalog: cat, Queue: queue, Feedback: fb, Logger: log, Cards: ds,
-		Render: render, RenderTile: tile,
+		Render: render,
 	})
 	go app.WarmImages(ctx)
 	go app.WarmShares(ctx)
@@ -162,8 +162,7 @@ func run() error {
 	return serve(ctx, srv, log, "decks", x.Header().Decks)
 }
 
-// runRender serves the render service: the deck list images and the random
-// tiles for the site.
+// runRender serves the render service: the deck list images for the site.
 // It loads no deck index and no database.
 func runRender(ctx context.Context, cfg config.Config, log *slog.Logger) error {
 	rs := server.NewRender(server.RenderOptions{Logger: log})
@@ -178,34 +177,30 @@ func runRender(ctx context.Context, cfg config.Config, log *slog.Logger) error {
 	return serve(ctx, srv, log, "mode", cfg.Mode)
 }
 
-// remoteRender returns the draws in the render service at url, with an ID
-// token for it: the deck list image and the random tile. Without the URL,
-// or without credentials for an ID token as in local work, it returns nil:
-// the site draws the images itself.
+// remoteRender returns the draw in the render service at url, with an ID
+// token for it. Without the URL, or without credentials for an ID token as
+// in local work, it returns nil: the site draws the images itself.
 func remoteRender(
 	ctx context.Context,
 	url string,
 	log *slog.Logger,
-) (
-	func(context.Context, decklist.Deck) ([]byte, error),
-	func(context.Context, decklist.Deck) ([]byte, []byte, error),
-) {
+) func(context.Context, decklist.Deck) ([]byte, error) {
 	if url == "" {
 		log.Info("no " + config.RenderURLEnv + ": the site draws the deck list images")
 
-		return nil, nil
+		return nil
 	}
 
 	client, err := idtoken.NewClient(ctx, url)
 	if err != nil {
 		log.Warn("no ID token: the site draws the deck list images", "error", err)
 
-		return nil, nil
+		return nil
 	}
 
-	log.Info("the render service draws the deck list images and the tiles", "url", url)
+	log.Info("the render service draws the deck list images", "url", url)
 
-	return server.RemoteRender(client, url), server.RemoteTile(client, url)
+	return server.RemoteRender(client, url)
 }
 
 // loadIndex loads the deck index: DECK_INDEX_FILE, then DECK_INDEX_URL,

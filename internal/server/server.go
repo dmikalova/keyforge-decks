@@ -17,7 +17,6 @@ import (
 	"github.com/dmikalova/keyforge-data/deckindex"
 	kfui "github.com/dmikalova/keyforge-ui"
 	"github.com/dmikalova/keyforge-ui/decklist"
-	kfpreview "github.com/dmikalova/keyforge-ui/preview"
 	"github.com/dmikalova/mklv-ui/feedback"
 	"github.com/dmikalova/mklv-ui/httpx"
 	"github.com/dmikalova/mklv-ui/ratelimit"
@@ -70,9 +69,6 @@ type Options struct {
 	// Render draws a deck list image in the render service (RemoteRender).
 	// Nil draws it in this process.
 	Render func(context.Context, decklist.Deck) ([]byte, error)
-	// RenderTile draws the random tile of a deck in the render service
-	// (RemoteTile). Nil draws it in this process.
-	RenderTile func(context.Context, decklist.Deck) (jpg, mask []byte, err error)
 	// Cards is the card dataset: the Menagerie packets and the related
 	// cards. Nil turns them off.
 	Cards *cards.Source
@@ -96,11 +92,6 @@ type Server struct {
 	cards   *cards.Source
 	// images draws and caches the deck list images (decklist.go).
 	images *images
-	// tiles serves the random tile of the landing page (tile.go).
-	tiles *kfpreview.RandomTile
-	// remoteTile draws a random tile in the render service. Nil draws it
-	// here.
-	remoteTile func(context.Context, decklist.Deck) (jpg, mask []byte, err error)
 
 	// all caches the sets and the houses of every deck, for the sidebar.
 	mu       sync.Mutex
@@ -149,8 +140,6 @@ func New(o Options) *Server {
 	icons, fonts := imageSources(o.Icons, o.Fonts)
 	s.images = newImages(icons, fonts, imageCacheBytes)
 	s.images.remote = o.Render
-	s.remoteTile = o.RenderTile
-	s.tiles = kfpreview.NewRandomTileLayers(s.tileLayers, tileCacheSize, s.log)
 
 	n := o.Slots
 	if n == 0 {
@@ -186,9 +175,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /d/{id}/status", s.status)
 	mux.HandleFunc("GET /d/{id}/card/{view}", s.cardView)
 	mux.HandleFunc("GET /d/{id}/decklist.webp", s.decklistImage())
-	// The random tile of the landing page: a deck list that the seed picks.
-	mux.Handle("GET "+kfui.LiveTilePath, s.tiles)
-	mux.Handle("GET "+kfui.LiveMaskPath, s.tiles)
+	// The Decks tile of the landing page: the deck list that the seed picks.
 	mux.HandleFunc("GET "+kfui.RandomDecklistPath, s.randomDecklist)
 	// The deck list image was a PNG, then a JPEG, before it was a WebP.
 	mux.HandleFunc("GET /d/{id}/decklist.png", decklistOld)

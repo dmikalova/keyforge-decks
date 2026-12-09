@@ -27,9 +27,6 @@ import (
 const (
 	// RenderPath is the route of the render service that draws an image.
 	RenderPath = "/render"
-	// TilePath is the route of the render service that draws a random tile
-	// of the landing page.
-	TilePath = "/render/tile"
 	// remoteTimeout bounds a draw in the render service: a new instance, the
 	// wait for a slot, the icons and the draw.
 	remoteTimeout = 30 * time.Second
@@ -87,7 +84,6 @@ func (rs *Render) Warm(ctx context.Context) {
 func (rs *Render) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST "+RenderPath, rs.render)
-	mux.HandleFunc("POST "+TilePath, rs.tile)
 	mux.HandleFunc("GET /health", func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 		w.Header().Set("Cache-Control", "no-store")
@@ -148,37 +144,6 @@ func RemoteRender(
 	}
 }
 
-// tileBody is the answer of TilePath: the picture and the mask of a
-// random tile (kfpreview.TileLayer).
-type tileBody struct {
-	JPEG []byte `json:"jpeg"`
-	Mask []byte `json:"mask"`
-}
-
-// tile draws the random tile of a deck that it gets as JSON. It keeps no
-// tile: the site caches them.
-func (rs *Render) tile(w http.ResponseWriter, r *http.Request) {
-	d, ok := readDeck(w, r)
-	if !ok {
-		return
-	}
-
-	start := time.Now()
-
-	jpg, mask, err := rs.images.tile(r.Context(), d)
-	if err != nil {
-		rs.log.Error("draw a random tile", "error", err, "deck", d.ID)
-		http.Error(w, "the tile is not available now", http.StatusServiceUnavailable)
-
-		return
-	}
-
-	rs.log.Info("drew a random tile", "deck", d.ID, "ms", time.Since(start).Milliseconds())
-
-	w.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(w).Encode(tileBody{JPEG: jpg, Mask: mask})
-}
-
 // post sends a deck to a route of the render service and returns the body
 // of a 200 answer with the content type want, up to maxImageBytes.
 func post(
@@ -220,27 +185,4 @@ func post(
 	}
 
 	return b, nil
-}
-
-// RemoteTile returns a draw of a random tile in the render service at
-// base. The client adds the ID token of the render service.
-func RemoteTile(
-	client *http.Client,
-	base string,
-) func(context.Context, decklist.Deck) (jpg, mask []byte, err error) {
-	target := strings.TrimSuffix(base, "/") + TilePath
-
-	return func(ctx context.Context, d decklist.Deck) ([]byte, []byte, error) {
-		b, err := post(ctx, client, target, d, "application/json")
-		if err != nil {
-			return nil, nil, err
-		}
-
-		var t tileBody
-		if err := json.Unmarshal(b, &t); err != nil || len(t.JPEG) == 0 || len(t.Mask) == 0 {
-			return nil, nil, fmt.Errorf("%w: the tile is not complete", errRender)
-		}
-
-		return t.JPEG, t.Mask, nil
-	}
 }
