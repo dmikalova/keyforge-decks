@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"runtime/metrics"
 	"strconv"
 	"strings"
 	"time"
@@ -20,12 +21,16 @@ import (
 var (
 	errBusy    = errors.New("the server is busy: try again in a moment")
 	errTimeout = errors.New("the query took too long: make it narrower")
+	// errReplaced is the error of a search bar search that a newer search
+	// of the same page replaced (replace.go).
+	errReplaced = errors.New("a newer search replaced this one")
 )
 
 // search runs a deck query in one of the search slots, within the search
-// timeout. The index does not stop a query that runs, so a slow query keeps
-// its slot until it ends, and the semaphore still bounds the CPU. Each
-// search writes one log line.
+// timeout. The index stops a query when its context ends, so a search
+// gives its slot back soon after the timeout, a newer search of the same
+// page, or the end of the request. Each search writes one log line, with
+// the wait for the slot and the time of the query.
 func (s *Server) search(
 	ctx context.Context,
 	src string,
@@ -39,53 +44,70 @@ func (s *Server) search(
 	select {
 	case s.slots <- struct{}{}:
 	case <-ctx.Done():
-		s.logSearch(src, offset, nil, errBusy, start)
+		err := stopErr(ctx, errBusy)
+		s.logSearch(src, offset, nil, err, start, start, 0)
 
-		return nil, errBusy
+		return nil, err
 	}
 
-	type out struct {
-		res *deckindex.Result
-		err error
+	ran, gc := s.now(), gcCycles()
+
+	res, err := s.inSlot(ctx, src, offset, limit)
+	if err != nil && ctx.Err() != nil {
+		res, err = nil, stopErr(ctx, errTimeout)
 	}
 
-	done := make(chan out, 1)
+	s.logSearch(src, offset, res, err, start, ran, gcCycles()-gc)
 
-	go func() {
-		defer func() { <-s.slots }()
+	return res, err
+}
 
-		res, err := s.index().Search(ctx, src, offset, limit)
-		done <- out{res, err}
-	}()
+// inSlot runs the query and gives the slot back.
+func (s *Server) inSlot(
+	ctx context.Context,
+	src string,
+	offset, limit int,
+) (*deckindex.Result, error) {
+	defer func() { <-s.slots }()
 
-	select {
-	case o := <-done:
-		s.logSearch(src, offset, o.res, o.err, start)
+	return s.index().Search(ctx, src, offset, limit)
+}
 
-		return o.res, o.err
-	case <-ctx.Done():
-		s.logSearch(src, offset, nil, errTimeout, start)
-
-		return nil, errTimeout
+// stopErr returns the error of a search whose context ended: errReplaced
+// for a newer search of the page, the deadline error for the timeout, and
+// the context error for a request that ended.
+func stopErr(ctx context.Context, deadline error) error {
+	switch {
+	case errors.Is(context.Cause(ctx), errReplaced):
+		return errReplaced
+	case errors.Is(ctx.Err(), context.DeadlineExceeded):
+		return deadline
 	}
+
+	return ctx.Err()
 }
 
 // logSearch writes the log line of one search: the normalized query, the
-// result count, and the time.
+// result count, the time from the start (ms), the time in the slot
+// (run_ms), and the garbage collections in the slot (gc). Many collections
+// show a heap near GOMEMLIMIT.
 func (s *Server) logSearch(
 	src string,
 	offset int,
 	res *deckindex.Result,
 	err error,
-	start time.Time,
+	start, ran time.Time,
+	gcs uint64,
 ) {
 	q, total := src, -1
 	if res != nil {
 		q, total = res.Query.String(), res.Total
 	}
 
+	now := s.now()
 	attrs := []any{
-		"query", q, "offset", offset, "total", total, "ms", s.now().Sub(start).Milliseconds(),
+		"query", q, "offset", offset, "total", total,
+		"ms", now.Sub(start).Milliseconds(), "run_ms", now.Sub(ran).Milliseconds(), "gc", gcs,
 	}
 
 	if err != nil {
@@ -238,9 +260,12 @@ func capitalize(s string) string {
 	return strings.ToUpper(s[:1]) + s[1:]
 }
 
-// barSignals are the Datastar signals of the search bar: the query text.
+// barSignals are the Datastar signals of the search bar: the query text,
+// and the page ID (web.PageSignal). A newer search with the same page ID
+// stops the older one.
 type barSignals struct {
-	Q string `json:"q"`
+	Q    string `json:"q"`
+	Page string `json:"page"`
 }
 
 // The operations of the live search endpoint.
@@ -276,6 +301,9 @@ func (s *Server) live(w http.ResponseWriter, r *http.Request) {
 		q = q[:maxQuery]
 	}
 
+	ctx, done := s.replace.start(r.Context(), sig.Page)
+	defer done()
+
 	sse := datastar.NewSSE(w, r)
 
 	switch op {
@@ -304,7 +332,13 @@ func (s *Server) live(w http.ResponseWriter, r *http.Request) {
 		keep = true
 	}
 
-	res, err := s.search(r.Context(), q, 0, web.BatchSize)
+	res, err := s.search(ctx, q, 0, web.BatchSize)
+
+	// The browser stopped the request of the replaced search, so it gets
+	// no events.
+	if errors.Is(err, errReplaced) {
+		return
+	}
 
 	if err != nil && keep {
 		s.send(sse.PatchElementTempl(web.QueryError(errorLine(q, err))), "the error line")
@@ -374,4 +408,16 @@ func (s *Server) batch(w http.ResponseWriter, r *http.Request) {
 	}
 
 	s.send(sse.PatchElementTempl(web.Sentinel(web.BatchURL(q, end, res.Total))), "the sentinel")
+}
+
+// gcCycles returns the number of garbage collections since the start.
+func gcCycles() uint64 {
+	s := []metrics.Sample{{Name: "/gc/cycles/total:gc-cycles"}}
+	metrics.Read(s)
+
+	if s[0].Value.Kind() != metrics.KindUint64 {
+		return 0
+	}
+
+	return s[0].Value.Uint64()
 }

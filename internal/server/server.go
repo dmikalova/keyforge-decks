@@ -70,6 +70,9 @@ type Options struct {
 	// Render draws a deck list image in the render service (RemoteRender).
 	// Nil draws it in this process.
 	Render func(context.Context, decklist.Deck) ([]byte, error)
+	// RenderTile draws the random tile of a deck in the render service
+	// (RemoteTile). Nil draws it in this process.
+	RenderTile func(context.Context, decklist.Deck) (jpg, mask []byte, err error)
 	// Cards is the card dataset: the Menagerie packets and the related
 	// cards. Nil turns them off.
 	Cards *cards.Source
@@ -86,12 +89,18 @@ type Server struct {
 	now      func() time.Time
 	seed     func() uint64
 	slots    chan struct{}
-	timeout  time.Duration
-	cards    *cards.Source
+	// replace lets a newer search bar search of a page stop the older one
+	// (replace.go).
+	replace *replacer
+	timeout time.Duration
+	cards   *cards.Source
 	// images draws and caches the deck list images (decklist.go).
 	images *images
 	// tiles serves the random tile of the landing page (tile.go).
 	tiles *kfpreview.RandomTile
+	// remoteTile draws a random tile in the render service. Nil draws it
+	// here.
+	remoteTile func(context.Context, decklist.Deck) (jpg, mask []byte, err error)
 
 	// all caches the sets and the houses of every deck, for the sidebar.
 	mu       sync.Mutex
@@ -118,6 +127,7 @@ func New(o Options) *Server {
 		now:      o.Now,
 		seed:     o.Seed,
 		timeout:  o.Timeout,
+		replace:  newReplacer(),
 	}
 
 	if s.log == nil {
@@ -139,7 +149,8 @@ func New(o Options) *Server {
 	icons, fonts := imageSources(o.Icons, o.Fonts)
 	s.images = newImages(icons, fonts, imageCacheBytes)
 	s.images.remote = o.Render
-	s.tiles = kfpreview.NewRandomTile(s.tileSpec, tileCacheSize, s.log)
+	s.remoteTile = o.RenderTile
+	s.tiles = kfpreview.NewRandomTileLayers(s.tileLayers, tileCacheSize, s.log)
 
 	n := o.Slots
 	if n == 0 {

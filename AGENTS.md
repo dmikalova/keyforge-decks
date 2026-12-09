@@ -46,7 +46,10 @@ screenshots in `tmp/ui`.
   the site. The snapshot still serves.
 - **Every search goes through `Server.search`.** It holds a slot of the
   semaphore (GOMAXPROCS slots), applies the 30 second timeout, and writes the
-  one log line.
+  one log line. The index stops a query when its context ends, so the slot
+  comes back soon after. Cloud Run does not end a request that the browser
+  stops, so a search bar search sends the page ID signal (`web.PageSignal`).
+  A newer search with the same page ID stops the older one (`replace.go`).
 - **Every HTML page has a canonical link.** Make it with `web.Canonical`. The
   URL is `web.Origin`, the path as routed, and only the `q` param. The helper
   drops all other params (`utm_*`, `fbclid`, `theme`). Do not use the request
@@ -100,15 +103,18 @@ screenshots in `tmp/ui`.
   and buttons on the first screen of the search, deck and syntax pages.
 - **Commit the generated templ code.** Run `mage templ` after you edit a
   `.templ` file.
-- **The render service draws the deck list images.** It is the private
-  Cloud Run service `keyforge-decks-render`. It runs the same image with
-  `MODE=render` and loads no index (infrastructure ADR 0011). The site posts
-  the `decklist.Deck` as JSON to `/render`, with an ID token from
-  `idtoken.NewClient`. `RENDER_URL` comes from the infrastructure stack.
+- **The render service draws the deck list images and the random tiles.** It
+  is the private Cloud Run service `keyforge-decks-render`. It runs the same
+  image with `MODE=render` and loads no index (infrastructure ADR 0011). The
+  site posts the `decklist.Deck` as JSON to `/render` or `/render/tile`,
+  with an ID token from `idtoken.NewClient`. `RENDER_URL` comes from the
+  infrastructure stack.
   Without `RENDER_URL`, as in local work and the tests, the site draws the
   images itself. The render service holds the draw slots (`renderSlots`).
-  The site keeps the cache. `/render` is not an API: only the site can call
-  it.
+  The site keeps the caches: the deck list images (`imageCacheBytes`) and
+  the random tiles (`kfpreview.RandomTile`, `tileCacheSize` seeds). The site
+  picks the deck of a tile seed, because the render service has no index.
+  `/render` is not an API: only the site can call it.
 - **The Discord webhook URL is a credential.** It never appears in a log or
   an error.
 - **Keep the fixture small.** Rebuild it with the command in

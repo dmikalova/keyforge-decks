@@ -11,8 +11,10 @@ import (
 	"github.com/dmikalova/mklv-ui/preview"
 )
 
-// tileCacheSize is the number of seeds whose random tile the server keeps.
-// A pair is about 60 KB, so a full cache is about 15 MB.
+// tileCacheSize is the number of seeds whose random tile the site keeps,
+// in kfpreview.RandomTile in the site. A pair is about 59 KB (a 56 KB
+// JPEG and a 3 KB mask), so a full cache is about 15 MB. The render
+// service keeps no tile.
 const tileCacheSize = 256
 
 // tileQuery is the order of the decks for a random tile: the index order,
@@ -38,49 +40,86 @@ func tileOffset(seed, n int) int {
 	return int(z % uint64(n))
 }
 
-// tileSpec returns the random tile of a seed: the deck list image of a deck
-// that the seed picks, with round corners, in the Decks look of
-// keyforge-ui.
-func (s *Server) tileSpec(ctx context.Context, seed int) (preview.Spec, error) {
+// tileLayers returns the picture and the mask of the random tile of a
+// seed: the deck list image of a deck that the seed picks. The site picks
+// the deck, and the render service draws the tile. Without a render
+// service, the site draws it.
+func (s *Server) tileLayers(ctx context.Context, seed int) (jpg, mask []byte, err error) {
+	d, err := s.tileDeck(ctx, seed)
+	if err != nil {
+		return nil, nil, err
+	}
+
+	if s.remoteTile != nil {
+		ctx, cancel := context.WithTimeout(ctx, remoteTimeout)
+		defer cancel()
+
+		return s.remoteTile(ctx, d)
+	}
+
+	return s.images.tile(ctx, d)
+}
+
+// tileDeck returns the deck of a seed, with its Menagerie packets.
+func (s *Server) tileDeck(ctx context.Context, seed int) (decklist.Deck, error) {
 	x := s.index()
 
 	res, err := s.search(ctx, tileQuery, tileOffset(seed, x.Header().Decks), 1)
 	if err != nil {
-		return preview.Spec{}, err
+		return decklist.Deck{}, err
 	}
 
 	if len(res.Decks) == 0 {
 		// The header counts more decks than the search finds.
 		res, err = s.search(ctx, tileQuery, tileOffset(seed, res.Total), 1)
 		if err != nil {
-			return preview.Spec{}, err
+			return decklist.Deck{}, err
 		}
 	}
 
 	if len(res.Decks) == 0 {
-		return preview.Spec{}, errNoTileDeck
+		return decklist.Deck{}, errNoTileDeck
 	}
 
 	dv, ok := x.Deck(res.Decks[0].ID)
 	if !ok {
-		return preview.Spec{}, errNoTileDeck
+		return decklist.Deck{}, errNoTileDeck
 	}
 
-	d := s.decklist(x, dv)
+	return s.decklist(x, dv), nil
+}
 
-	r, err := s.images.renderer(ctx, d)
+// tile draws the random tile of a deck in a draw slot: the deck list
+// image at the tile size, with round corners, in the Decks look of
+// keyforge-ui.
+func (m *images) tile(ctx context.Context, d decklist.Deck) (jpg, mask []byte, err error) {
+	ctx, cancel := context.WithTimeout(ctx, renderTimeout)
+	defer cancel()
+
+	if err := m.slots.Acquire(ctx, 1); err != nil {
+		return nil, nil, err
+	}
+
+	defer m.slots.Release(1)
+
+	r, err := m.renderer(ctx, d)
 	if err != nil {
-		return preview.Spec{}, err
+		return nil, nil, err
 	}
 
 	img, err := r.Render(ctx, d, decklist.Tile)
 	if err != nil {
-		return preview.Spec{}, err
+		return nil, nil, err
 	}
 
 	app, _ := kfui.AppByID(kfui.Decks)
 
-	return kfpreview.Spec(ctx, app, kfpreview.Look{
+	spec, err := kfpreview.Spec(ctx, app, kfpreview.Look{
 		Draw: func([]image.Image) preview.Art { return kfpreview.RoundPicture(img) },
 	}, nil)
+	if err != nil {
+		return nil, nil, err
+	}
+
+	return kfpreview.TileLayer(spec)
 }

@@ -43,11 +43,21 @@ func searchBar(q string, live bool, cd complete.Data) templ.Component {
 	if live {
 		b.Form = templ.Attributes{"data-on:submit__prevent": action("commit")}
 		b.Input["data-bind:q"] = true
+		b.Input["data-signals:"+PageSignal] = pageID
 		b.Input["data-on:input__debounce.300ms"] = action("type")
 	}
 
 	return layout.SearchBar(b)
 }
+
+// PageSignal is the Datastar signal with the page ID: a random ID that the
+// browser makes when it loads the page. The server stops the search of a
+// page when a newer search of the page starts. The ID is not page state,
+// so the page does not keep it in the URL.
+const PageSignal = "page"
+
+// pageID is the Datastar expression of a new page ID.
+const pageID = "Math.random().toString(36).slice(2)"
 
 // SignalsJSON returns the Datastar signals of the search bar: the query.
 func SignalsJSON(q string) string {

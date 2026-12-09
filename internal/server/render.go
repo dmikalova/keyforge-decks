@@ -25,13 +25,16 @@ import (
 const (
 	// RenderPath is the route of the render service that draws an image.
 	RenderPath = "/render"
+	// TilePath is the route of the render service that draws a random tile
+	// of the landing page.
+	TilePath = "/render/tile"
 	// remoteTimeout bounds a draw in the render service: a new instance, the
 	// wait for a slot, the icons and the draw.
 	remoteTimeout = 30 * time.Second
 	// maxDeckBytes bounds the JSON of a deck. A deck is about 4 KB.
 	maxDeckBytes = 1 << 20
 	// maxImageBytes bounds the JPEG from the render service. An image is
-	// about 400 KB.
+	// about 670 KB.
 	maxImageBytes = 16 << 20
 )
 
@@ -82,6 +85,7 @@ func (rs *Render) Warm(ctx context.Context) {
 func (rs *Render) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST "+RenderPath, rs.render)
+	mux.HandleFunc("POST "+TilePath, rs.tile)
 	mux.HandleFunc("GET /health", func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 		w.Header().Set("Cache-Control", "no-store")
@@ -91,13 +95,24 @@ func (rs *Render) Handler() http.Handler {
 	return mux
 }
 
-func (rs *Render) render(w http.ResponseWriter, r *http.Request) {
+// readDeck reads the deck of a render request. It answers 400 and returns
+// false for a body that is not a deck.
+func readDeck(w http.ResponseWriter, r *http.Request) (decklist.Deck, bool) {
 	var d decklist.Deck
 
 	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxDeckBytes))
 	if err := dec.Decode(&d); err != nil || d.ID == "" {
 		http.Error(w, "the body is not a deck", http.StatusBadRequest)
 
+		return d, false
+	}
+
+	return d, true
+}
+
+func (rs *Render) render(w http.ResponseWriter, r *http.Request) {
+	d, ok := readDeck(w, r)
+	if !ok {
 		return
 	}
 
@@ -127,37 +142,103 @@ func RemoteRender(
 	target := strings.TrimSuffix(base, "/") + RenderPath
 
 	return func(ctx context.Context, d decklist.Deck) ([]byte, error) {
-		body, err := json.Marshal(d)
+		return post(ctx, client, target, d, "image/jpeg")
+	}
+}
+
+// tileBody is the answer of TilePath: the picture and the mask of a
+// random tile (kfpreview.TileLayer).
+type tileBody struct {
+	JPEG []byte `json:"jpeg"`
+	Mask []byte `json:"mask"`
+}
+
+// tile draws the random tile of a deck that it gets as JSON. It keeps no
+// tile: the site caches them.
+func (rs *Render) tile(w http.ResponseWriter, r *http.Request) {
+	d, ok := readDeck(w, r)
+	if !ok {
+		return
+	}
+
+	start := time.Now()
+
+	jpg, mask, err := rs.images.tile(r.Context(), d)
+	if err != nil {
+		rs.log.Error("draw a random tile", "error", err, "deck", d.ID)
+		http.Error(w, "the tile is not available now", http.StatusServiceUnavailable)
+
+		return
+	}
+
+	rs.log.Info("drew a random tile", "deck", d.ID, "ms", time.Since(start).Milliseconds())
+
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(tileBody{JPEG: jpg, Mask: mask})
+}
+
+// post sends a deck to a route of the render service and returns the body
+// of a 200 answer with the content type want, up to maxImageBytes.
+func post(
+	ctx context.Context,
+	client *http.Client,
+	target string,
+	d decklist.Deck,
+	want string,
+) ([]byte, error) {
+	body, err := json.Marshal(d)
+	if err != nil {
+		return nil, fmt.Errorf("encode the deck: %w", err)
+	}
+
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, target, bytes.NewReader(body))
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Set("Content-Type", "application/json")
+
+	resp, err := client.Do(req)
+	if err != nil {
+		return nil, fmt.Errorf("call the render service: %w", err)
+	}
+	defer func() { _ = resp.Body.Close() }()
+
+	if resp.StatusCode != http.StatusOK || resp.Header.Get("Content-Type") != want {
+		return nil, fmt.Errorf("%w: status %d", errRender, resp.StatusCode)
+	}
+
+	b, err := io.ReadAll(io.LimitReader(resp.Body, maxImageBytes+1))
+	if err != nil {
+		return nil, fmt.Errorf("read the answer: %w", err)
+	}
+
+	if len(b) > maxImageBytes {
+		return nil, fmt.Errorf("%w: the answer is too large", errRender)
+	}
+
+	return b, nil
+}
+
+// RemoteTile returns a draw of a random tile in the render service at
+// base. The client adds the ID token of the render service.
+func RemoteTile(
+	client *http.Client,
+	base string,
+) func(context.Context, decklist.Deck) (jpg, mask []byte, err error) {
+	target := strings.TrimSuffix(base, "/") + TilePath
+
+	return func(ctx context.Context, d decklist.Deck) ([]byte, []byte, error) {
+		b, err := post(ctx, client, target, d, "application/json")
 		if err != nil {
-			return nil, fmt.Errorf("encode the deck: %w", err)
+			return nil, nil, err
 		}
 
-		req, err := http.NewRequestWithContext(ctx, http.MethodPost, target, bytes.NewReader(body))
-		if err != nil {
-			return nil, err
+		var t tileBody
+		if err := json.Unmarshal(b, &t); err != nil || len(t.JPEG) == 0 || len(t.Mask) == 0 {
+			return nil, nil, fmt.Errorf("%w: the tile is not complete", errRender)
 		}
 
-		req.Header.Set("Content-Type", "application/json")
-
-		resp, err := client.Do(req)
-		if err != nil {
-			return nil, fmt.Errorf("call the render service: %w", err)
-		}
-		defer func() { _ = resp.Body.Close() }()
-
-		if resp.StatusCode != http.StatusOK || resp.Header.Get("Content-Type") != "image/jpeg" {
-			return nil, fmt.Errorf("%w: status %d", errRender, resp.StatusCode)
-		}
-
-		b, err := io.ReadAll(io.LimitReader(resp.Body, maxImageBytes+1))
-		if err != nil {
-			return nil, fmt.Errorf("read the image: %w", err)
-		}
-
-		if len(b) > maxImageBytes {
-			return nil, fmt.Errorf("%w: the image is too large", errRender)
-		}
-
-		return b, nil
+		return t.JPEG, t.Mask, nil
 	}
 }
