@@ -9,8 +9,12 @@ import (
 	"github.com/dmikalova/mklv-ui/layout"
 )
 
-// DecklistJPEG is the file type of the deck list image.
-const DecklistJPEG = "jpg"
+// DecklistWebP is the file type of the deck list image, and DecklistType
+// its media type.
+const (
+	DecklistWebP = "webp"
+	DecklistType = "image/webp"
+)
 
 // extraTypes are the type icons of the groups of cards outside the houses
 // that the deck list image shows in its extras row.
@@ -92,10 +96,10 @@ func DecklistURL(id, version, ext string) string {
 	return "/d/" + id + "/decklist." + ext + "?v=" + version
 }
 
-// DecklistFull is the path of the deck list image of the deck: the JPEG.
+// DecklistFull is the path of the deck list image of the deck: the WebP.
 // The popover shows it, and it is the link preview and the download.
 func (v DeckView) DecklistFull() string {
-	return DecklistURL(v.ID, v.DecklistVersion, DecklistJPEG)
+	return DecklistURL(v.ID, v.DecklistVersion, DecklistWebP)
 }
 
 // DecklistOG returns the link preview of a deck: its deck list image. It has
@@ -103,10 +107,10 @@ func (v DeckView) DecklistFull() string {
 // list is hard to read under it. The page itself keeps the alt text.
 func DecklistOG(id, version string) *layout.OG {
 	return &layout.OG{
-		Image:       Origin + DecklistURL(id, version, DecklistJPEG),
-		ImageType:   "image/jpeg",
-		ImageWidth:  decklist.Print.W,
-		ImageHeight: decklist.Print.H,
+		Image:       Origin + DecklistURL(id, version, DecklistWebP),
+		ImageType:   DecklistType,
+		ImageWidth:  decklist.OG.W,
+		ImageHeight: decklist.OG.H,
 	}
 }
 

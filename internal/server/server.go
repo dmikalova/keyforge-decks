@@ -185,13 +185,13 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /d/{id}/retry", s.retryDeck)
 	mux.HandleFunc("GET /d/{id}/status", s.status)
 	mux.HandleFunc("GET /d/{id}/card/{view}", s.cardView)
-	mux.HandleFunc("GET /d/{id}/decklist.jpg", s.decklistImage())
+	mux.HandleFunc("GET /d/{id}/decklist.webp", s.decklistImage())
 	// The random tile of the landing page: a deck list that the seed picks.
 	mux.Handle("GET "+kfui.LiveTilePath, s.tiles)
 	mux.Handle("GET "+kfui.LiveMaskPath, s.tiles)
-	// The deck list image was a PNG and a WebP before it was a JPEG only.
+	// The deck list image was a PNG, then a JPEG, before it was a WebP.
 	mux.HandleFunc("GET /d/{id}/decklist.png", decklistOld)
-	mux.HandleFunc("GET /d/{id}/decklist.webp", decklistOld)
+	mux.HandleFunc("GET /d/{id}/decklist.jpg", decklistOld)
 	// The QR code of a deck list image holds the deck URL in capitals.
 	mux.HandleFunc("GET /D/{id}", upperDeck)
 	mux.HandleFunc("GET /admin/apply-delta", s.applyDelta)

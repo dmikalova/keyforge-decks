@@ -3,7 +3,6 @@ package server
 import (
 	"bytes"
 	"context"
-	"image/jpeg"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -12,6 +11,7 @@ import (
 
 	"github.com/dmikalova/keyforge-ui/decklist"
 	"golang.org/x/image/font/opentype"
+	"golang.org/x/image/webp"
 
 	"github.com/dmikalova/keyforge-decks/internal/fixture"
 )
@@ -84,8 +84,8 @@ func checkEdgeImage(t *testing.T, e *env, ref, samples, id string) {
 		t.Fatalf("%s: status %d", ref, rec.Code)
 	}
 
-	want := decklist.Print
-	img, err := jpeg.Decode(bytes.NewReader(rec.Body.Bytes()))
+	want := decklist.OG
+	img, err := webp.Decode(bytes.NewReader(rec.Body.Bytes()))
 
 	if err != nil {
 		t.Fatalf("%s: %v", ref, err)

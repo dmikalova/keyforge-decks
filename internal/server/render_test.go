@@ -13,10 +13,11 @@ import (
 
 	kfui "github.com/dmikalova/keyforge-ui"
 	"github.com/dmikalova/keyforge-ui/decklist"
+	"golang.org/x/image/webp"
 )
 
 // TestRenderService checks the routes of the render service: a deck as
-// JSON gives its JPEG at the print size, and a bad body gives a 400.
+// JSON gives its WebP at the link preview size, and a bad body gives a 400.
 func TestRenderService(t *testing.T) {
 	h := NewRender(RenderOptions{Icons: (&fakeIcons{}).get}).Handler()
 
@@ -28,16 +29,16 @@ func TestRenderService(t *testing.T) {
 	}
 
 	w := post(`{"ID":"x","Name":"Lt. Lastbud","Houses":[{"Slug":"brobnar","Name":"Brobnar"}]}`)
-	if w.Code != http.StatusOK || w.Header().Get("Content-Type") != "image/jpeg" {
+	if w.Code != http.StatusOK || w.Header().Get("Content-Type") != "image/webp" {
 		t.Fatalf("status %d, Content-Type %q: %s", w.Code, w.Header().Get("Content-Type"), w.Body)
 	}
 
-	img, err := jpeg.Decode(bytes.NewReader(w.Body.Bytes()))
+	img, err := webp.Decode(bytes.NewReader(w.Body.Bytes()))
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	if b := img.Bounds(); b.Dx() != decklist.Print.W || b.Dy() != decklist.Print.H {
+	if b := img.Bounds(); b.Dx() != decklist.OG.W || b.Dy() != decklist.OG.H {
 		t.Errorf("size %v", b)
 	}
 
@@ -91,7 +92,7 @@ func TestDecklistImageRemote(t *testing.T) {
 
 	for range 2 {
 		rec := e.get(ref)
-		if rec.Code != http.StatusOK || rec.Header().Get("Content-Type") != "image/jpeg" {
+		if rec.Code != http.StatusOK || rec.Header().Get("Content-Type") != "image/webp" {
 			t.Fatalf("%s: status %d", ref, rec.Code)
 		}
 	}

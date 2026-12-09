@@ -15,6 +15,8 @@ import (
 
 	"github.com/dmikalova/keyforge-ui/decklist"
 	"golang.org/x/image/font/opentype"
+
+	"github.com/dmikalova/keyforge-decks/internal/web"
 )
 
 // The render service draws the deck list images for the main service, so a
@@ -33,7 +35,7 @@ const (
 	remoteTimeout = 30 * time.Second
 	// maxDeckBytes bounds the JSON of a deck. A deck is about 4 KB.
 	maxDeckBytes = 1 << 20
-	// maxImageBytes bounds the JPEG from the render service. An image is
+	// maxImageBytes bounds the image from the render service. An image is
 	// about 670 KB.
 	maxImageBytes = 16 << 20
 )
@@ -128,7 +130,7 @@ func (rs *Render) render(w http.ResponseWriter, r *http.Request) {
 
 	rs.log.Info("drew a deck list image", "deck", d.ID, "ms", time.Since(start).Milliseconds())
 
-	w.Header().Set("Content-Type", "image/jpeg")
+	w.Header().Set("Content-Type", web.DecklistType)
 	w.Header().Set("Content-Length", strconv.Itoa(len(b)))
 	_, _ = w.Write(b)
 }
@@ -142,7 +144,7 @@ func RemoteRender(
 	target := strings.TrimSuffix(base, "/") + RenderPath
 
 	return func(ctx context.Context, d decklist.Deck) ([]byte, error) {
-		return post(ctx, client, target, d, "image/jpeg")
+		return post(ctx, client, target, d, web.DecklistType)
 	}
 }
 
