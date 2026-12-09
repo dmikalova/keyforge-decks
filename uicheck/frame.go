@@ -66,15 +66,13 @@ func (c *checker) header() {
 	items := c.eval(
 		`(() => { const m = document.getElementById('mk-menu'); return m.matches(':popover-open') + ' ' + [...m.querySelectorAll('.mk-item')].filter(e => e.offsetParent !== null).map(e => e.textContent.trim()).join('|') })()`,
 	)
-	// Where the header has room, the ? button takes the place of the help item.
-	help := "|Search examples"
-	if !c.w.mobile {
-		help = ""
-	}
-	c.expect("the menu has About, Theme, and Search examples on a phone",
-		items == "true Feedback|About|Theme"+help ||
-			items == "true About|Theme"+help,
+	// At the top of the page the ? button in the header takes the place of
+	// the help item, on a phone too.
+	c.expect("the menu has About and Theme",
+		items == "true Feedback|About|Theme" || items == "true About|Theme",
 		items)
+	shown := c.eval(`String(document.querySelector('.mk-help-btn').checkVisibility())`)
+	c.expect("the header shows the ? button at the top of the page", shown == "true", shown)
 	c.shot("menu")
 	c.eval(`(() => { document.getElementById('mk-menu').hidePopover(); return '' })()`)
 
@@ -91,6 +89,15 @@ func (c *checker) header() {
 			`(() => { const q = document.getElementById('q').getBoundingClientRect(); const m = document.getElementById('mk-menu-button').getBoundingClientRect(); return Math.abs((q.top + q.bottom) / 2 - (m.top + m.bottom) / 2) < 8 ? 'one line' : 'apart' })()`,
 		)
 		c.expect("the scrolled phone header is one line", line == "one line", line)
+
+		// After a scroll down the ? button goes back into the menu.
+		help := c.eval(`(() => {
+			const b = document.querySelector('.mk-help-btn');
+			const item = document.querySelector('#mk-menu .mk-beside-item');
+			return [b.checkVisibility(), getComputedStyle(item).display !== 'none'].join(' ');
+		})()`)
+		c.expect("the scrolled phone header has no ? button, the menu has the help",
+			help == "false true", help)
 	}
 
 	c.eval(`(() => { window.scrollTo(0, 0); return '' })()`)
@@ -98,7 +105,35 @@ func (c *checker) header() {
 
 	if !c.w.mobile {
 		c.headerOneLine()
+	} else {
+		c.phoneHeaderRow()
 	}
+}
+
+// phoneHeaderRow checks that the first row of the phone header holds the
+// mark, the name, the ? button and the menu button at each phone width.
+func (c *checker) phoneHeaderRow() {
+	for _, w := range []int64{390, 375, 360} {
+		c.must(chromedp.Run(c.ctx, emulation.SetDeviceMetricsOverride(w, c.w.h, 2, true)))
+		c.open("/")
+		got := c.eval(`(() => {
+			const els = ['.mk-mark', '.mk-brand', '.mk-help-btn', '#mk-menu-button'].map((s) => document.querySelector(s));
+			const rs = els.map((e) => e.getBoundingClientRect());
+			const mid = (r) => (r.top + r.bottom) / 2;
+			const off = rs.filter((r) => !r.width || Math.abs(mid(r) - mid(rs[0])) > 8).length;
+			const overlap = rs.some((r, i) => i > 0 && r.left < rs[i - 1].right);
+			const right = rs[3].right <= window.innerWidth;
+			return off === 0 && !overlap && right ? 'one row' : 'off ' + off + ' overlap ' + overlap + ' in ' + right;
+		})()`)
+		c.expect(
+			fmt.Sprintf("phone header row holds the ? button at %dpx", w),
+			got == "one row",
+			got,
+		)
+	}
+
+	c.viewShot("header-360")
+	c.must(chromedp.Run(c.ctx, emulation.SetDeviceMetricsOverride(c.w.w, c.w.h, 2, c.w.mobile)))
 }
 
 // headerOneLine checks that the desk header is one line at each width.
