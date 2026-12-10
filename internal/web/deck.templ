@@ -32,6 +32,9 @@ templ DeckPage(v DeckView) {
 					</span>
 				</p>
 			</section>
+			if v.Own {
+				@OwnPlace(v.ID)
+			}
 			<section class="decklist" aria-label="Cards" data-mk-peek-group>
 				for _, h := range v.Houses {
 					if !h.Extra {

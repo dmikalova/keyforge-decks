@@ -29,6 +29,7 @@ func sidebar(c Controls) facets.Sidebar {
 		sortSection(c.Sorts),
 		facetSection("Sets", "Set", facets.OrderNatural, c.Sets),
 		facetSection("Houses", "House", facets.OrderNatural, c.Houses),
+		facetSection("My decks", "Mine", facets.OrderNone, c.Mine),
 		facetSection("Flags", "Flag", facets.OrderNone, c.Flags),
 		{
 			Key: "Contains cards", Wide: true, Fold: true, Open: len(c.Cards) > 0,

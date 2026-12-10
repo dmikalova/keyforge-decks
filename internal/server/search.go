@@ -36,6 +36,17 @@ func (s *Server) search(
 	src string,
 	offset, limit int,
 ) (*deckindex.Result, error) {
+	return s.searchWith(ctx, src, offset, limit, s.userDecks(ctx))
+}
+
+// searchWith is search with the lookup of the user terms (is:mine, tag:,
+// note:).
+func (s *Server) searchWith(
+	ctx context.Context,
+	src string,
+	offset, limit int,
+	user deckindex.UserDecks,
+) (*deckindex.Result, error) {
 	ctx, cancel := context.WithTimeout(ctx, s.timeout)
 	defer cancel()
 
@@ -52,7 +63,7 @@ func (s *Server) search(
 
 	ran, gc := s.now(), gcCycles()
 
-	res, err := s.inSlot(ctx, src, offset, limit)
+	res, err := s.inSlot(ctx, src, offset, limit, user)
 	if err != nil && ctx.Err() != nil {
 		res, err = nil, stopErr(ctx, errTimeout)
 	}
@@ -67,10 +78,11 @@ func (s *Server) inSlot(
 	ctx context.Context,
 	src string,
 	offset, limit int,
+	user deckindex.UserDecks,
 ) (*deckindex.Result, error) {
 	defer func() { <-s.slots }()
 
-	return s.index().Search(ctx, src, offset, limit)
+	return s.index().SearchFor(ctx, src, offset, limit, user)
 }
 
 // stopErr returns the error of a search whose context ended: errReplaced
@@ -106,7 +118,7 @@ func (s *Server) logSearch(
 
 	now := s.now()
 	attrs := []any{
-		"query", q, "offset", offset, "total", total,
+		"query", redact(q), "offset", offset, "total", total,
 		"ms", now.Sub(start).Milliseconds(), "run_ms", now.Sub(ran).Milliseconds(), "gc", gcs,
 	}
 
@@ -168,25 +180,37 @@ func (s *Server) searchPage(w http.ResponseWriter, r *http.Request) {
 	s.render(w, r, http.StatusOK, web.SearchPage(web.SearchView{
 		Chrome:  c,
 		Query:   canonical(x, q),
-		Results: s.results(q, res, err, c.Lang),
+		Results: s.results(r.Context(), q, res, err, c.Lang),
 		OG:      s.searchOG(q),
 	}))
 }
 
 // results makes the results part of the page: the sidebar, and the error or
 // the count and the first decks.
-func (s *Server) results(src string, res *deckindex.Result, err error, lg web.Lang) web.Results {
+func (s *Server) results(
+	ctx context.Context,
+	src string,
+	res *deckindex.Result,
+	err error,
+	lg web.Lang,
+) web.Results {
 	if err != nil {
-		return web.Results{Err: errorView(src, err), Controls: s.controls(src, nil)}
+		c := s.controls(src, nil)
+		c.Mine = s.mineFacets(ctx, src)
+
+		return web.Results{Err: errorView(src, err), Controls: c}
 	}
 
 	q := res.Query.String()
+	c := s.controls(q, res)
+	c.Mine = s.mineFacets(ctx, q)
 
 	return web.Results{
 		Total:    res.Total,
 		Decks:    s.previews(res.Decks, lg),
 		Next:     web.BatchURL(q, len(res.Decks), res.Total),
-		Controls: s.controls(q, res),
+		Controls: c,
+		SignIn:   s.signInHint(ctx, q),
 	}
 }
 
@@ -353,7 +377,7 @@ func (s *Server) live(w http.ResponseWriter, r *http.Request) {
 
 	if !s.send(sse.PatchElementTempl(web.QueryError("")), "the error line") ||
 		!s.send(
-			sse.PatchElementTempl(web.ResultsView(s.results(q, res, err, s.lang(r)))),
+			sse.PatchElementTempl(web.ResultsView(s.results(ctx, q, res, err, s.lang(r)))),
 			"the results",
 		) {
 		return
@@ -431,6 +455,6 @@ func gcCycles() uint64 {
 // load or a commit. A query half typed does not count.
 func (s *Server) countError(q string, err error) {
 	if qe, ok := errors.AsType[*query.Error](err); ok {
-		s.qerrs.Add(qe.Msg, q)
+		s.qerrs.Add(qe.Msg, redact(q))
 	}
 }

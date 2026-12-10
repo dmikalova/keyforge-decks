@@ -50,6 +50,9 @@ type Config struct {
 	// DatabaseURL is the Postgres URL of the keyforge_data role: the
 	// deck_delta rows and the refresh queue. Empty turns both off.
 	DatabaseURL string
+	// TrackingURL is the Postgres URL of the keyforge_decks role: the deck
+	// data of each person. Empty turns the deck tracking off.
+	TrackingURL string
 	// DiscordWebhook is the webhook of the feedback form. Empty turns the
 	// form off.
 	DiscordWebhook string
@@ -71,6 +74,7 @@ type Config struct {
 // secrets mirrors the JSON that the cloud-run-app module writes.
 type secrets struct {
 	DatabaseURLTransaction string `json:"DATABASE_URL_TRANSACTION"`
+	DecksURLTransaction    string `json:"DECKS_DATABASE_URL_TRANSACTION"`
 	DiscordWebhook         string `json:"DISCORD_WEBHOOK"`
 }
 
@@ -88,6 +92,7 @@ func Load(path string) (Config, error) {
 
 	cfg := Config{
 		DatabaseURL:    strings.TrimSpace(s.DatabaseURLTransaction),
+		TrackingURL:    strings.TrimSpace(s.DecksURLTransaction),
 		DiscordWebhook: strings.TrimSpace(s.DiscordWebhook),
 		IndexURL:       strings.TrimSpace(os.Getenv(IndexURLEnv)),
 		IndexFile:      strings.TrimSpace(os.Getenv(IndexFileEnv)),

@@ -31,6 +31,7 @@ import (
 	"github.com/dmikalova/keyforge-decks/internal/fixture"
 	"github.com/dmikalova/keyforge-decks/internal/refresh"
 	"github.com/dmikalova/keyforge-decks/internal/server"
+	"github.com/dmikalova/keyforge-decks/internal/tracking"
 )
 
 const (
@@ -59,6 +60,10 @@ func run() error {
 	memoryQueue := flag.Bool(
 		"memory-queue", false,
 		"without a database, keep the refresh queue in memory, for local work",
+	)
+	devSignIn := flag.Bool(
+		"dev-sign-in", false,
+		"serve /dev/sign-in, which signs a test person in, for local work and the browser checks",
 	)
 	flag.Parse()
 
@@ -149,12 +154,28 @@ func run() error {
 	qe := feedback.NewQueryErrors("decks.keyforge.cards", log)
 	go qe.Run(ctx)
 
-	render := remoteRender(ctx, cfg.RenderURL, log)
-	app := server.New(server.Options{
+	track, closeTrack := openTracking(ctx, cfg.TrackingURL, *memoryQueue, log)
+	defer closeTrack()
+
+	opts := server.Options{
 		Catalog: cat, Queue: queue, Feedback: fb, Logger: log, Cards: ds,
-		Render:      render,
+		Render:      remoteRender(ctx, cfg.RenderURL, log),
 		QueryErrors: qe,
-	})
+		Tracking:    track,
+	}
+
+	if *devSignIn {
+		auth, h, err := server.DevSignIn()
+		if err != nil {
+			return err
+		}
+
+		log.Warn("/dev/sign-in is on: a test person can sign in")
+
+		opts.Auth, opts.DevSignIn = auth, h
+	}
+
+	app := server.New(opts)
 	go app.WarmImages(ctx)
 	go app.WarmShares(ctx)
 
@@ -274,4 +295,38 @@ func serve(ctx context.Context, srv *http.Server, log *slog.Logger, attrs ...any
 	}
 
 	return nil
+}
+
+// openTracking opens the store of the deck data of each person. Without the
+// URL, the deck tracking is off, or in memory for local work. A database
+// that does not answer at start is not fatal: the pool connects later.
+func openTracking(
+	ctx context.Context,
+	url string,
+	memory bool,
+	log *slog.Logger,
+) (tracking.Store, func()) {
+	if url == "" {
+		if memory {
+			log.Warn("no DECKS_DATABASE_URL_TRANSACTION: the deck tracking is in memory")
+
+			return tracking.NewMemory(), func() {}
+		}
+
+		log.Warn("no DECKS_DATABASE_URL_TRANSACTION: the deck tracking is off")
+
+		return nil, func() {}
+	}
+
+	dbCtx, cancel := context.WithTimeout(ctx, dbTimeout)
+	defer cancel()
+
+	pg, err := tracking.Open(dbCtx, url)
+	if err != nil {
+		log.Warn("open the deck tracking database: the deck tracking is off", "error", err)
+
+		return nil, func() {}
+	}
+
+	return pg, pg.Close
 }

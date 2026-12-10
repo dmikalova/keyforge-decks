@@ -29,6 +29,12 @@ is a fan project and is not affiliated with Ghost Galaxy.
 | `GET /d/{id}/{slug}`           | A deck. Another form of the path moves to this one (301)      |
 | `GET /d/{id}`                  | The request page of a deck that is not indexed, or a 301      |
 | `POST /d/{id}/refresh`         | Ask the crawler for new accolades, as events                  |
+| `GET /d/{id}/own`              | The deck data of the reader and the owner badge, as events    |
+| `POST /d/{id}/own?op=`         | Mark, unmark, note, tag or untag a deck, as events            |
+| `GET /account`                 | The sharing setting and the deck data of the reader           |
+| `POST /account?op=`            | Share, unshare or delete the deck data, as events             |
+| `GET /u/{id}`                  | The public page of the claimed decks of a person who shares   |
+| `GET, PUT /api/sharing`        | The sharing setting as JSON, for keyforge.cards/account       |
 | `GET /d/{id}/status`           | The poll of the hourglass, as events                          |
 | `GET, POST /admin/apply-delta` | Apply the `deck_delta` rows now                               |
 | `GET /health`                  | The index version and deck count; starts a delta apply        |
@@ -39,7 +45,8 @@ is a fan project and is not affiliated with Ghost Galaxy.
 | `GET /sitemap.xml`             | The sitemap: `/` and `/syntax`                                |
 | Any other `GET`                | The 404 page in the page frame                                |
 
-The site has no JSON API (project-standards ADR 0009). A `GET` of a path
+The site has no JSON API (project-standards ADR 0009), except `/api/sharing`.
+The account page of keyforge.cards reads the sharing setting there. A `GET` of a path
 with a trailing slash moves to the path without it (301). The mklv-ui
 `httpx` package sets the security headers, with HSTS on HTTPS.
 
@@ -51,12 +58,15 @@ with a trailing slash moves to the path without it (301). The mklv-ui
 | `DECK_INDEX_FILE`                | A local index file. It wins over `DECK_INDEX_URL`            |
 | `DATASET_URL`                    | The card dataset pointer: the packets and the card fields    |
 | `/secrets/config.json`           | `DATABASE_URL_TRANSACTION` and `DISCORD_WEBHOOK`             |
+| `/secrets/config.json`           | `DECKS_DATABASE_URL_TRANSACTION`: the deck tracking          |
 | `-secrets`                       | Another path of the secrets file                             |
-| `-memory-queue`                  | A refresh queue in memory, for local work without a database |
+| `-memory-queue`                  | The refresh queue and the deck tracking in memory, for local |
+| `-dev-sign-in`                   | `/dev/sign-in` signs a test person in, for local work        |
 
 Without the index variables, the site serves the fixture index (2,000 decks).
 Without the secrets file, the live updates, the refresh queue, and the
-feedback form are off. Without `DATASET_URL`, a deck page shows no
+feedback form are off. Without `DECKS_DATABASE_URL_TRANSACTION`, the deck
+tracking is off. Without `DATASET_URL`, a deck page shows no
 Menagerie packets.
 
 ## Local work
@@ -68,3 +78,20 @@ go run ./cmd/keyforge-decks -memory-queue
 Open <http://localhost:8080>. To use a full snapshot, download it and set
 `DECK_INDEX_FILE`, or set `DECK_INDEX_URL` with Application Default
 Credentials that can read the bucket.
+
+## Deck tracking
+
+A signed-in person can mark a deck as theirs, and keep a private note and
+private tags on a deck. The search finds them with `is:mine`, `tag:<tag>` and
+`note:<text>`. The rows are in the `keyforge_decks` schema, and the
+`keyforge_decks` role owns it. CI applies `db/schema.hcl` with Atlas before
+the deploy.
+
+The store tests run on a Postgres with the schema when
+`DECKS_TEST_DATABASE_URL` names it:
+
+```sh
+atlas schema apply --url "$DECKS_TEST_DATABASE_URL" --to file://db/schema.hcl \
+  --dev-url "docker://postgres/15/dev?search_path=public" --schema keyforge_decks
+go test ./internal/tracking/
+```

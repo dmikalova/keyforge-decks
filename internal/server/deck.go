@@ -146,6 +146,7 @@ func (s *Server) deckPageOf(w http.ResponseWriter, r *http.Request, slug string)
 		HouseName: x.HouseName, Sets: x.Sets(), Dataset: ds, Cards: v.Lang.Cards,
 	})
 
+	v.Own = s.trackOn()
 	v.Refresh = web.RefreshView{ID: id, State: web.RefreshIdle}
 	if s.queue == nil {
 		v.Refresh.State = web.RefreshOff

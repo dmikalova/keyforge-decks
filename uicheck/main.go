@@ -126,6 +126,9 @@ func run(base, out string, w width) bool {
 
 	c.tapTargets(c.firstDeckPath())
 
+	// The deck tracking signs a test person in, so it runs last.
+	c.tracking()
+
 	return !c.failed
 }
 

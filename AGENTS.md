@@ -26,6 +26,7 @@ screenshots in `tmp/ui`.
 | `internal/cards`     | The card dataset: the Menagerie packets and the related cards  |
 | `internal/config`    | Reading `/secrets/config.json` and the environment             |
 | `internal/refresh`   | The refresh queue interface, and a queue in memory             |
+| `internal/tracking`  | The deck data of each person: marks, notes, tags, sharing      |
 | `internal/fixture`   | The 2,000-deck index for tests and local work                  |
 | `internal/server`    | The routes, the search slots, the query edits                  |
 | `internal/web`       | templ pages, view models, the site frame, the static files     |
@@ -41,7 +42,9 @@ screenshots in `tmp/ui`.
 - **The site never calls Master Vault.** A missing deck or a refresh goes to
   the `deck_refresh` queue, and the crawler on den fetches it.
 - **No JSON API.** Pages and Datastar event streams only (project-standards
-  ADR 0009). `/health` and `/admin/apply-delta` answer in plain text.
+  ADR 0009). `/health` and `/admin/apply-delta` answer in plain text. The one
+  exception is `/api/sharing`: the account page of keyforge.cards reads and
+  sets the sharing setting there, with CORS for that origin only.
 - **The database is optional.** A database error is logged and never stops
   the site. The snapshot still serves.
 - **Every search goes through `Server.search`.** It holds a slot of the
@@ -122,3 +125,26 @@ screenshots in `tmp/ui`.
 - **Keep the fixture small.** Rebuild it with the command in
   `internal/fixture/fixture.go` after a snapshot format change. Keep it under
   2 MB.
+- **The deck data of a person stays out of memory and out of the caches.**
+  The `keyforge_decks` schema holds the marks, the notes, the tags and the
+  sharing setting (`internal/tracking`). The site reads them for each
+  request. A search with a user term (`is:mine`, `tag:`, `note:`) goes
+  through `deckindex.SearchFor`, which keeps its results out of the shared
+  caches. A page of a signed-in person has `Cache-Control: private,
+  no-store`. The log lines and the query error reports drop the values of
+  `tag:` and `note:` (`redact`).
+- **Notes and tags are private.** Only their owner sees them. The owner badge
+  and the profile page (`/u/{id}`) show the claimed decks of a person who
+  turned the sharing on, never the notes or the tags.
+- **Each change of the deck data checks the session and the origin.** The
+  routes are behind `client.CrossOrigin` and the session middleware of
+  login/client, and the write limit of each person (`allow`). The store
+  checks the sizes: `tracking.MaxNote`, `MaxTagLen`, `MaxDeckTags`,
+  `MaxTags` and `MaxMine`.
+- **A mark keeps its source.** The Mine button writes `site`. A later sync
+  from Master Vault (the Amasser extension) adds marks with its own source
+  and never removes a mark.
+- **The deck tracking is optional.** Without `DECKS_DATABASE_URL_TRANSACTION`
+  it is off, and a deck page has no deck data part. `-memory-queue` keeps it
+  in memory, and `-dev-sign-in` serves `/dev/sign-in` for local work and
+  `mage ui:check`. The production site never has `/dev/sign-in`.

@@ -74,6 +74,9 @@ type Results struct {
 	Decks    []DeckView
 	Next     string
 	Controls Controls
+	// SignIn is the sign-in link of a reader who searches their own decks
+	// (is:mine, tag:, note:) and is not signed in.
+	SignIn string
 }
 
 // ErrorView is a parse error, with the query split at the error.
@@ -309,6 +312,8 @@ type DeckView struct {
 	// DecklistVersion is the version of the deck list image, which the
 	// server sets on a deck page.
 	DecklistVersion string
+	// Own loads the deck data of the reader (OwnPanel): the deck tracking is on.
+	Own bool
 	// CardViews are the card views of the card rows (AddCardViews).
 	CardViews []CardTemplate
 	// Packets are the Menagerie packets of the deck.

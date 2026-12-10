@@ -38,7 +38,7 @@ func (UI) Check() error {
 
 	// The secrets path does not exist, so the site runs without the
 	// database and the feedback form.
-	srv := exec.Command(bin, "-secrets", "tmp/ui/none.json", "-memory-queue")
+	srv := exec.Command(bin, "-secrets", "tmp/ui/none.json", "-memory-queue", "-dev-sign-in")
 	srv.Env = append(
 		os.Environ(),
 		"PORT="+strconv.Itoa(port),

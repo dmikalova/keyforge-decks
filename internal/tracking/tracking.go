@@ -1,0 +1,172 @@
+// Package tracking keeps the deck data of each person: the decks that they
+// marked as theirs, their private notes and tags, and their sharing setting.
+// The rows are in the keyforge_decks schema, which only this service uses.
+// The site reads them for each request and keeps none of them in memory, so
+// they do not take the memory of the deck index.
+//
+// Anyone can mark any deck as theirs. The site does not check it. A mark
+// keeps its source: the site, or a later sync from Master Vault. A sync only
+// adds marks.
+package tracking
+
+import (
+	"context"
+	"errors"
+	"strings"
+	"unicode"
+	"unicode/utf8"
+
+	"github.com/dmikalova/keyforge-data/deckindex"
+	"github.com/google/uuid"
+)
+
+// The limits of the data of one person.
+const (
+	// MaxNote is the most characters of one note.
+	MaxNote = 2000
+	// MaxTagLen is the most characters of one tag.
+	MaxTagLen = 32
+	// MaxDeckTags is the most tags on one deck.
+	MaxDeckTags = 20
+	// MaxTags is the most different tags of one person.
+	MaxTags = 200
+	// MaxMine is the most decks that one person can mark as theirs.
+	MaxMine = 20000
+	// maxName is the most characters of a display name that the store keeps.
+	maxName = 100
+)
+
+// The errors of a write that the limits refuse.
+var (
+	ErrBadTag     = errors.New("a tag has letters, digits, - and _ only, and at most 32 characters")
+	ErrLongNote   = errors.New("a note has at most 2,000 characters")
+	ErrDeckTags   = errors.New("a deck has at most 20 tags")
+	ErrTooManyTag = errors.New("you have the most tags: remove a tag from all its decks first")
+	ErrTooMany    = errors.New("you marked the most decks")
+	ErrBadID      = errors.New("not a valid ID")
+)
+
+// Person is the signed-in person of a write. The store keeps the name for
+// the public profile and the owner badge.
+type Person struct {
+	ID   string
+	Name string
+}
+
+// Deck is the data of one person on one deck.
+type Deck struct {
+	Mine bool
+	Note string
+	Tags []string
+}
+
+// Tag is one tag of a person, with the number of decks that have it.
+type Tag struct {
+	Name  string
+	Decks int
+}
+
+// Owner is a person who marked a deck as theirs and shares their decks.
+type Owner struct {
+	ID   string
+	Name string
+}
+
+// Profile is the public part of a person.
+type Profile struct {
+	Name  string
+	Share bool
+	// Decks is the number of decks that the person marked as theirs.
+	Decks int
+}
+
+// Store keeps the deck data of each person.
+type Store interface {
+	// Deck returns the data of a person on a deck.
+	Deck(ctx context.Context, userID, deckID string) (Deck, error)
+	// SetMine marks a deck as the person's, or removes the mark.
+	SetMine(ctx context.Context, p Person, deckID string, mine bool) error
+	// SetNote keeps the note of a person on a deck. An empty note removes it.
+	SetNote(ctx context.Context, p Person, deckID, note string) error
+	// AddTag adds a tag of a person to a deck.
+	AddTag(ctx context.Context, p Person, deckID, tag string) error
+	// RemoveTag removes a tag of a person from a deck.
+	RemoveTag(ctx context.Context, userID, deckID, tag string) error
+	// Tags returns the tags of a person by name.
+	Tags(ctx context.Context, userID string) ([]Tag, error)
+	// Match returns the IDs of the decks that a user term of a query
+	// matches for a person.
+	Match(ctx context.Context, userID string, t deckindex.UserTerm) ([]string, error)
+	// Owners returns up to limit people who marked a deck as theirs and
+	// share their decks, the first mark first, and the number of all of them.
+	Owners(ctx context.Context, deckID string, limit int) ([]Owner, int, error)
+	// Profile returns the public part of a person. ok is false for a person
+	// without data.
+	Profile(ctx context.Context, userID string) (p Profile, ok bool, err error)
+	// SetShare turns the sharing of the person's decks on or off.
+	SetShare(ctx context.Context, p Person, share bool) error
+	// Delete removes all the data of a person.
+	Delete(ctx context.Context, userID string) error
+}
+
+// NormalizeTag returns the stored form of a tag: lower case, with a dash for
+// each run of spaces. It returns ErrBadTag for an empty or long tag, or for
+// a tag with another character.
+func NormalizeTag(tag string) (string, error) {
+	t := strings.Join(strings.Fields(strings.ToLower(tag)), "-")
+	if t == "" || utf8.RuneCountInString(t) > MaxTagLen {
+		return "", ErrBadTag
+	}
+
+	for _, r := range t {
+		if !unicode.IsLetter(r) && !unicode.IsDigit(r) && r != '-' && r != '_' {
+			return "", ErrBadTag
+		}
+	}
+
+	return t, nil
+}
+
+// CheckNote returns the stored form of a note: without the spaces at the
+// ends. It returns ErrLongNote for a long note.
+func CheckNote(note string) (string, error) {
+	n := strings.TrimSpace(note)
+	if utf8.RuneCountInString(n) > MaxNote {
+		return "", ErrLongNote
+	}
+
+	return n, nil
+}
+
+// ValidID reports whether an ID is a UUID: a person ID or a deck ID.
+func ValidID(id string) bool {
+	_, err := uuid.Parse(id)
+
+	return err == nil && len(id) == 36
+}
+
+// name returns the display name that the store keeps.
+func name(n string) string {
+	n = strings.TrimSpace(n)
+	if utf8.RuneCountInString(n) <= maxName {
+		return n
+	}
+
+	return string([]rune(n)[:maxName])
+}
+
+// checkIDs returns ErrBadID if an ID is not a UUID.
+func checkIDs(ids ...string) error {
+	for _, id := range ids {
+		if !ValidID(id) {
+			return ErrBadID
+		}
+	}
+
+	return nil
+}
+
+// noteMatch reports whether a note has the text of a note: term, in any case.
+func noteMatch(note, text string) bool {
+	return strings.Contains(strings.ToLower(note), strings.ToLower(strings.TrimSpace(text)))
+}

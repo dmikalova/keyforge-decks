@@ -1,0 +1,399 @@
+package tracking
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"time"
+
+	"github.com/dmikalova/keyforge-data/deckindex"
+	"github.com/dmikalova/keyforge-data/query"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+)
+
+// Postgres is the Store in the keyforge_decks schema. CI applies
+// db/schema.hcl before the deploy.
+type Postgres struct {
+	pool *pgxpool.Pool
+}
+
+// Open connects to the keyforge_decks schema through the transaction pooler
+// of Supabase.
+func Open(ctx context.Context, url string) (*Postgres, error) {
+	cfg, err := pgxpool.ParseConfig(url)
+	if err != nil {
+		return nil, fmt.Errorf("tracking: parse the database URL: %w", err)
+	}
+
+	// The transaction pooler gives each statement another backend, so a
+	// prepared statement of one is not on the next.
+	cfg.ConnConfig.DefaultQueryExecMode = pgx.QueryExecModeSimpleProtocol
+	cfg.ConnConfig.StatementCacheCapacity = 0
+	cfg.ConnConfig.DescriptionCacheCapacity = 0
+	cfg.MaxConns = 4
+	cfg.MaxConnIdleTime = time.Minute
+
+	pool, err := pgxpool.NewWithConfig(ctx, cfg)
+	if err != nil {
+		return nil, fmt.Errorf("tracking: connect: %w", err)
+	}
+
+	return &Postgres{pool: pool}, nil
+}
+
+// Close closes the pool.
+func (s *Postgres) Close() { s.pool.Close() }
+
+// Deck returns the data of a person on a deck.
+func (s *Postgres) Deck(ctx context.Context, userID, deckID string) (Deck, error) {
+	if err := checkIDs(userID, deckID); err != nil {
+		return Deck{}, err
+	}
+
+	const q = `
+		SELECT
+			EXISTS (SELECT 1 FROM keyforge_decks.marks WHERE user_id = $1 AND deck_id = $2),
+			COALESCE((SELECT body FROM keyforge_decks.notes WHERE user_id = $1 AND deck_id = $2), ''),
+			COALESCE((SELECT array_agg(tag ORDER BY tag) FROM keyforge_decks.tags
+				WHERE user_id = $1 AND deck_id = $2), '{}')`
+
+	var d Deck
+	if err := s.pool.QueryRow(ctx, q, userID, deckID).Scan(&d.Mine, &d.Note, &d.Tags); err != nil {
+		return Deck{}, fmt.Errorf("tracking: read the deck: %w", err)
+	}
+
+	if len(d.Tags) == 0 {
+		d.Tags = nil
+	}
+
+	return d, nil
+}
+
+// write runs fn in a transaction after it keeps the account row of the
+// person, with the newest name.
+func (s *Postgres) write(ctx context.Context, p Person, fn func(pgx.Tx) error) error {
+	return pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		const q = `
+			INSERT INTO keyforge_decks.accounts (user_id, name) VALUES ($1, $2)
+			ON CONFLICT (user_id) DO UPDATE SET name = EXCLUDED.name, updated_at = now()`
+		if _, err := tx.Exec(ctx, q, p.ID, name(p.Name)); err != nil {
+			return wrap("keep the account", err)
+		}
+
+		return fn(tx)
+	})
+}
+
+// SetMine marks a deck as the person's, or removes the mark.
+func (s *Postgres) SetMine(ctx context.Context, p Person, deckID string, mine bool) error {
+	if err := checkIDs(p.ID, deckID); err != nil {
+		return err
+	}
+
+	return s.write(ctx, p, func(tx pgx.Tx) error {
+		if !mine {
+			const q = `DELETE FROM keyforge_decks.marks WHERE user_id = $1 AND deck_id = $2`
+			_, err := tx.Exec(ctx, q, p.ID, deckID)
+
+			return wrap("remove the mark", err)
+		}
+
+		const count = `
+			SELECT count(*), bool_or(deck_id = $2)
+			FROM keyforge_decks.marks WHERE user_id = $1`
+
+		var (
+			n    int
+			have *bool
+		)
+
+		if err := tx.QueryRow(ctx, count, p.ID, deckID).Scan(&n, &have); err != nil {
+			return wrap("count the marks", err)
+		}
+
+		if have != nil && *have {
+			return nil
+		}
+
+		if n >= MaxMine {
+			return ErrTooMany
+		}
+
+		const q = `
+			INSERT INTO keyforge_decks.marks (user_id, deck_id) VALUES ($1, $2)
+			ON CONFLICT DO NOTHING`
+		_, err := tx.Exec(ctx, q, p.ID, deckID)
+
+		return wrap("mark the deck", err)
+	})
+}
+
+// SetNote keeps the note of a person on a deck.
+func (s *Postgres) SetNote(ctx context.Context, p Person, deckID, note string) error {
+	if err := checkIDs(p.ID, deckID); err != nil {
+		return err
+	}
+
+	n, err := CheckNote(note)
+	if err != nil {
+		return err
+	}
+
+	return s.write(ctx, p, func(tx pgx.Tx) error {
+		if n == "" {
+			const q = `DELETE FROM keyforge_decks.notes WHERE user_id = $1 AND deck_id = $2`
+			_, err := tx.Exec(ctx, q, p.ID, deckID)
+
+			return wrap("remove the note", err)
+		}
+
+		const q = `
+			INSERT INTO keyforge_decks.notes (user_id, deck_id, body) VALUES ($1, $2, $3)
+			ON CONFLICT (user_id, deck_id) DO UPDATE SET body = EXCLUDED.body, updated_at = now()`
+		_, err := tx.Exec(ctx, q, p.ID, deckID, n)
+
+		return wrap("keep the note", err)
+	})
+}
+
+// AddTag adds a tag of a person to a deck.
+func (s *Postgres) AddTag(ctx context.Context, p Person, deckID, tag string) error {
+	if err := checkIDs(p.ID, deckID); err != nil {
+		return err
+	}
+
+	t, err := NormalizeTag(tag)
+	if err != nil {
+		return err
+	}
+
+	return s.write(ctx, p, func(tx pgx.Tx) error {
+		const count = `
+			SELECT
+				count(*) FILTER (WHERE deck_id = $2),
+				bool_or(deck_id = $2 AND tag = $3),
+				count(DISTINCT tag),
+				bool_or(tag = $3)
+			FROM keyforge_decks.tags WHERE user_id = $1`
+
+		var (
+			onDeck, names int
+			have, used    *bool
+		)
+
+		if err := tx.QueryRow(ctx, count, p.ID, deckID, t).
+			Scan(&onDeck, &have, &names, &used); err != nil {
+			return wrap("count the tags", err)
+		}
+
+		switch {
+		case have != nil && *have:
+			return nil
+		case onDeck >= MaxDeckTags:
+			return ErrDeckTags
+		case (used == nil || !*used) && names >= MaxTags:
+			return ErrTooManyTag
+		}
+
+		const q = `
+			INSERT INTO keyforge_decks.tags (user_id, deck_id, tag) VALUES ($1, $2, $3)
+			ON CONFLICT DO NOTHING`
+		_, err := tx.Exec(ctx, q, p.ID, deckID, t)
+
+		return wrap("add the tag", err)
+	})
+}
+
+// RemoveTag removes a tag of a person from a deck. A tag that cannot exist
+// is already gone.
+func (s *Postgres) RemoveTag(ctx context.Context, userID, deckID, tag string) error {
+	if err := checkIDs(userID, deckID); err != nil {
+		return err
+	}
+
+	t, bad := NormalizeTag(tag)
+	if bad != nil {
+		return nil
+	}
+
+	const q = `DELETE FROM keyforge_decks.tags WHERE user_id = $1 AND deck_id = $2 AND tag = $3`
+	_, err := s.pool.Exec(ctx, q, userID, deckID, t)
+
+	return wrap("remove the tag", err)
+}
+
+// Tags returns the tags of a person by name.
+func (s *Postgres) Tags(ctx context.Context, userID string) ([]Tag, error) {
+	if err := checkIDs(userID); err != nil {
+		return nil, err
+	}
+
+	const q = `
+		SELECT tag, count(*) FROM keyforge_decks.tags WHERE user_id = $1
+		GROUP BY tag ORDER BY tag`
+
+	rows, err := s.pool.Query(ctx, q, userID)
+	if err != nil {
+		return nil, wrap("read the tags", err)
+	}
+
+	out, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (Tag, error) {
+		var t Tag
+		err := r.Scan(&t.Name, &t.Decks)
+
+		return t, err
+	})
+
+	return out, wrap("read the tags", err)
+}
+
+// Match returns the decks of a user term for a person. A tag that cannot
+// exist matches no deck.
+func (s *Postgres) Match(
+	ctx context.Context,
+	userID string,
+	t deckindex.UserTerm,
+) ([]string, error) {
+	if err := checkIDs(userID); err != nil {
+		return nil, err
+	}
+
+	var (
+		q    string
+		args = []any{userID}
+	)
+
+	switch t.Field {
+	case query.FlagField:
+		q = `SELECT deck_id::text FROM keyforge_decks.marks WHERE user_id = $1`
+	case deckindex.FieldTag:
+		tag, bad := NormalizeTag(t.Value)
+		if bad != nil {
+			return nil, nil
+		}
+
+		q = `SELECT deck_id::text FROM keyforge_decks.tags WHERE user_id = $1 AND tag = $2`
+		args = append(args, tag)
+	case deckindex.FieldNote:
+		// strpos has no wildcards, so a % or a _ in the text matches itself.
+		q = `SELECT deck_id::text FROM keyforge_decks.notes
+			WHERE user_id = $1 AND strpos(lower(body), lower($2)) > 0`
+		args = append(args, t.Value)
+	default:
+		return nil, nil
+	}
+
+	rows, err := s.pool.Query(ctx, q+` ORDER BY deck_id`, args...)
+	if err != nil {
+		return nil, wrap("match the decks", err)
+	}
+
+	out, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil || len(out) == 0 {
+		return nil, wrap("match the decks", err)
+	}
+
+	return out, nil
+}
+
+// Owners returns the people who marked a deck and share their decks.
+func (s *Postgres) Owners(ctx context.Context, deckID string, limit int) ([]Owner, int, error) {
+	if err := checkIDs(deckID); err != nil {
+		return nil, 0, err
+	}
+
+	const q = `
+		SELECT a.user_id::text, a.name, count(*) OVER ()
+		FROM keyforge_decks.marks m
+		JOIN keyforge_decks.accounts a ON a.user_id = m.user_id
+		WHERE m.deck_id = $1 AND a.share
+		ORDER BY m.created_at, a.user_id
+		LIMIT $2`
+
+	rows, err := s.pool.Query(ctx, q, deckID, max(limit, 1))
+	if err != nil {
+		return nil, 0, wrap("read the owners", err)
+	}
+	defer rows.Close()
+
+	var (
+		out   []Owner
+		total int
+	)
+
+	for rows.Next() {
+		var o Owner
+		if err := rows.Scan(&o.ID, &o.Name, &total); err != nil {
+			return nil, 0, wrap("read the owners", err)
+		}
+
+		out = append(out, o)
+	}
+
+	if err := rows.Err(); err != nil {
+		return nil, 0, wrap("read the owners", err)
+	}
+
+	return out[:min(max(limit, 0), len(out))], total, nil
+}
+
+// Profile returns the public part of a person.
+func (s *Postgres) Profile(ctx context.Context, userID string) (Profile, bool, error) {
+	if err := checkIDs(userID); err != nil {
+		return Profile{}, false, err
+	}
+
+	const q = `
+		SELECT name, share, (SELECT count(*) FROM keyforge_decks.marks WHERE user_id = $1)
+		FROM keyforge_decks.accounts WHERE user_id = $1`
+
+	var p Profile
+
+	err := s.pool.QueryRow(ctx, q, userID).Scan(&p.Name, &p.Share, &p.Decks)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return Profile{}, false, nil
+	}
+
+	if err != nil {
+		return Profile{}, false, wrap("read the profile", err)
+	}
+
+	return p, true, nil
+}
+
+// SetShare turns the sharing of the person's decks on or off.
+func (s *Postgres) SetShare(ctx context.Context, p Person, share bool) error {
+	if err := checkIDs(p.ID); err != nil {
+		return err
+	}
+
+	return s.write(ctx, p, func(tx pgx.Tx) error {
+		const q = `UPDATE keyforge_decks.accounts SET share = $2 WHERE user_id = $1`
+		_, err := tx.Exec(ctx, q, p.ID, share)
+
+		return wrap("keep the sharing", err)
+	})
+}
+
+// Delete removes all the data of a person. The marks, the notes and the
+// tags go with the account row (ON DELETE CASCADE).
+func (s *Postgres) Delete(ctx context.Context, userID string) error {
+	if err := checkIDs(userID); err != nil {
+		return err
+	}
+
+	const q = `DELETE FROM keyforge_decks.accounts WHERE user_id = $1`
+	_, err := s.pool.Exec(ctx, q, userID)
+
+	return wrap("delete the account", err)
+}
+
+// wrap adds the step to a database error.
+func wrap(step string, err error) error {
+	if err == nil {
+		return nil
+	}
+
+	return fmt.Errorf("tracking: %s: %w", step, err)
+}

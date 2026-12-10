@@ -1,0 +1,744 @@
+package server
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"io"
+	"net/http"
+	"regexp"
+	"slices"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/dmikalova/keyforge-data/deckindex"
+	"github.com/dmikalova/keyforge-data/query"
+	"github.com/dmikalova/login/client"
+	"github.com/starfederation/datastar-go/datastar"
+	"golang.org/x/time/rate"
+
+	"github.com/dmikalova/keyforge-decks/internal/tracking"
+	"github.com/dmikalova/keyforge-decks/internal/web"
+)
+
+// The bounds of the deck tracking.
+const (
+	// trackTimeout bounds one call to the tracking store.
+	trackTimeout = 5 * time.Second
+	// maxOwners is the number of owners that a deck page names.
+	maxOwners = 5
+	// maxProfileDecks is the number of decks that a profile page lists.
+	maxProfileDecks = 1000
+	// writesPerMinute and writeBurst limit the changes of one person.
+	writesPerMinute = 60
+	writeBurst      = 30
+	// maxLimiters is the number of people that the write limits remember.
+	// More people clear the memory.
+	maxLimiters = 10000
+	// tagCacheAge is how long the sidebar keeps the tags of a person.
+	tagCacheAge = 30 * time.Second
+	// maxTagCache is the number of people whose tags the sidebar keeps.
+	maxTagCache = 1000
+	// maxAPIBody is the largest body of the sharing endpoint.
+	maxAPIBody = 1 << 10
+)
+
+// accountOrigin is the origin of the account page of keyforge.cards. It
+// reads the sharing setting from /api/sharing.
+const accountOrigin = "https://keyforge.cards"
+
+// errTracking is the error of a search with a user term when the store
+// fails.
+var errTracking = errors.New("your decks are not available now: try again later")
+
+// errWriteLimit is the error of a change over the write limit.
+var errWriteLimit = errors.New("too many changes: wait a minute")
+
+// userTerm finds the value of a tag: or a note: term in a query, for the
+// log lines. The values are private.
+var userTerm = regexp.MustCompile(`(?i)\b(tag|note)\s*(!=|=|:)\s*("[^"]*"?|[^\s()]*)`)
+
+// redact returns a query without the values of its tag: and note: terms.
+func redact(q string) string { return userTerm.ReplaceAllString(q, "$1$2…") }
+
+// tracker holds the deck tracking parts of the server.
+type tracker struct {
+	store tracking.Store
+	auth  *client.Client
+	// writes guards the changes: the same-origin check of login/client.
+	writes func(http.Handler) http.Handler
+
+	lmu      sync.Mutex
+	limiters map[string]*rate.Limiter
+
+	tmu  sync.Mutex
+	tags map[string]cachedTags
+}
+
+type cachedTags struct {
+	tags []tracking.Tag
+	at   time.Time
+}
+
+func newTracker(store tracking.Store, auth *client.Client, dev bool) *tracker {
+	if auth == nil {
+		auth = client.New(client.Config{})
+	}
+
+	return &tracker{
+		store:    store,
+		auth:     auth,
+		writes:   client.CrossOrigin(client.OriginPolicy{Origins: []string{web.Origin}, Dev: dev}),
+		limiters: map[string]*rate.Limiter{},
+		tags:     map[string]cachedTags{},
+	}
+}
+
+// on reports whether the deck tracking is on.
+func (s *Server) trackOn() bool { return s.track.store != nil }
+
+// person returns the signed-in person of a request, or nil.
+func person(ctx context.Context) *client.User { return client.UserFrom(ctx) }
+
+// withUser adds the signed-in person to the request. A page with user data
+// is private, so no cache keeps it.
+func (s *Server) withUser(h http.HandlerFunc) http.Handler {
+	return s.track.auth.Middleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if person(r.Context()) != nil {
+			w.Header().Set("Cache-Control", "private, no-store")
+		}
+
+		h(w, r)
+	}))
+}
+
+// trackRoutes adds the routes of the deck tracking.
+func (s *Server) trackRoutes(mux *http.ServeMux) {
+	writes := func(h http.HandlerFunc) http.Handler { return s.track.writes(s.withUser(h)) }
+
+	mux.Handle("GET /d/{id}/own", s.withUser(s.ownPanel))
+	mux.Handle("POST /d/{id}/own", writes(s.ownChange))
+	mux.Handle(
+		"GET "+web.AccountPath,
+		s.withUser(s.track.auth.RequireUser(http.HandlerFunc(s.accountPage)).ServeHTTP),
+	)
+	mux.Handle("POST "+web.AccountPath, writes(s.accountChange))
+	mux.Handle("GET /u/{id}", s.withUser(s.profilePage))
+
+	mux.Handle("GET /api/sharing", s.cors(s.withUser(s.apiSharing)))
+	apiWrites := client.CrossOrigin(
+		client.OriginPolicy{Origins: []string{web.Origin, accountOrigin}},
+	)
+	mux.Handle("PUT /api/sharing", s.cors(apiWrites(s.withUser(s.apiSetSharing))))
+	mux.Handle("OPTIONS /api/sharing", s.cors(nil))
+}
+
+// userDecks returns the lookup of the user terms of a search for the person
+// of the request. Without a person or a store, a user term matches no deck.
+func (s *Server) userDecks(ctx context.Context) deckindex.UserDecks {
+	u := person(ctx)
+	if u == nil || !s.trackOn() {
+		return nil
+	}
+
+	return func(ctx context.Context, t deckindex.UserTerm) ([]string, error) {
+		ctx, cancel := context.WithTimeout(ctx, trackTimeout)
+		defer cancel()
+
+		ids, err := s.track.store.Match(ctx, u.ID, t)
+		if err != nil {
+			s.log.Warn("match a user term", "error", err)
+
+			return nil, errTracking
+		}
+
+		return ids, nil
+	}
+}
+
+// signInHint returns the sign-in link of a search page when the query has
+// a user term and the reader is not signed in.
+func (s *Server) signInHint(ctx context.Context, q string) string {
+	if !s.trackOn() || person(ctx) != nil {
+		return ""
+	}
+
+	pq, err := s.index().Parse(q)
+	if err != nil || len(deckindex.UserTerms(pq)) == 0 {
+		return ""
+	}
+
+	return s.track.auth.SignInURL(web.Origin + web.SearchURL(q))
+}
+
+// mineFacets returns the "My decks" list of the sidebar: is:mine and the
+// tags of the reader.
+func (s *Server) mineFacets(ctx context.Context, src string) []web.Facet {
+	u := person(ctx)
+	if u == nil || !s.trackOn() {
+		return nil
+	}
+
+	x := s.index()
+	q, err := x.Parse(src)
+
+	if err != nil {
+		return nil
+	}
+
+	facet := func(term, label string) web.Facet {
+		field, value, _ := strings.Cut(term, ":")
+		state, _, _ := facetState(x, q, field, value)
+
+		return web.Facet{
+			Term: term, Label: label, N: -1,
+			Active: state == stateActive, Excluded: state == stateExcluded,
+			URL: web.SearchURL(toggleFacet(x, src, term)),
+		}
+	}
+
+	out := []web.Facet{facet("is:"+deckindex.FlagMine, "Mine")}
+
+	for _, t := range s.cachedTags(ctx, u.ID) {
+		out = append(out, facet(deckindex.FieldTag+":"+t.Name, "#"+t.Name))
+	}
+
+	return out
+}
+
+// cachedTags returns the tags of a person for the sidebar. The sidebar
+// changes on each key of a search, so it keeps the tags for a short time.
+// A change of the person clears them.
+func (s *Server) cachedTags(ctx context.Context, userID string) []tracking.Tag {
+	t := s.track
+
+	t.tmu.Lock()
+	c, ok := t.tags[userID]
+	t.tmu.Unlock()
+
+	if ok && s.now().Sub(c.at) < tagCacheAge {
+		return c.tags
+	}
+
+	ctx, cancel := context.WithTimeout(ctx, trackTimeout)
+	defer cancel()
+
+	tags, err := t.store.Tags(ctx, userID)
+	if err != nil {
+		s.log.Warn("read the tags", "error", err)
+
+		return nil
+	}
+
+	t.tmu.Lock()
+	if len(t.tags) >= maxTagCache {
+		clear(t.tags)
+	}
+
+	t.tags[userID] = cachedTags{tags: tags, at: s.now()}
+	t.tmu.Unlock()
+
+	return tags
+}
+
+// changed clears the cached tags of a person after a change.
+func (s *Server) changed(userID string) {
+	s.track.tmu.Lock()
+	delete(s.track.tags, userID)
+	s.track.tmu.Unlock()
+}
+
+// allow reports whether a person can make one more change now.
+func (s *Server) allow(userID string) bool {
+	t := s.track
+
+	t.lmu.Lock()
+	defer t.lmu.Unlock()
+
+	l := t.limiters[userID]
+	if l == nil {
+		if len(t.limiters) >= maxLimiters {
+			clear(t.limiters)
+		}
+
+		l = rate.NewLimiter(rate.Every(time.Minute/writesPerMinute), writeBurst)
+		t.limiters[userID] = l
+	}
+
+	return l.AllowN(s.now(), 1)
+}
+
+// ownPanel sends the deck data part of a deck page.
+func (s *Server) ownPanel(w http.ResponseWriter, r *http.Request) {
+	id, ok := deckID(r)
+	if !ok || !s.trackOn() || !s.index().Has(id) {
+		http.NotFound(w, r)
+
+		return
+	}
+
+	w.Header().Set("Cache-Control", "private, no-store")
+	s.sendPanel(w, r, s.ownView(r.Context(), id))
+}
+
+// ownSignals are the Datastar signals of the note box and the tag box.
+type ownSignals struct {
+	Note string `json:"ownNote"`
+	Tag  string `json:"ownTag"`
+}
+
+// ownChange makes one change of the deck data of the reader: mark, unmark,
+// note, tag or untag.
+func (s *Server) ownChange(w http.ResponseWriter, r *http.Request) {
+	id, ok := deckID(r)
+	if !ok || !s.trackOn() || !s.index().Has(id) {
+		http.NotFound(w, r)
+
+		return
+	}
+
+	ctx := r.Context()
+	u := person(ctx)
+
+	if u == nil {
+		s.sendPanel(w, r, s.ownView(ctx, id))
+
+		return
+	}
+
+	var sig ownSignals
+	if err := datastar.ReadSignals(r, &sig); err != nil {
+		http.Error(w, "bad signals", http.StatusBadRequest)
+
+		return
+	}
+
+	op := r.URL.Query().Get("op")
+	saved, err := s.applyOwn(ctx, u, id, op, sig, r.URL.Query().Get("tag"))
+
+	v := s.ownView(ctx, id)
+	v.Saved = saved
+
+	if err != nil {
+		v.Err = s.changeError(err)
+		v.Note = sig.Note
+	}
+
+	s.sendPanel(w, r, v)
+}
+
+// applyOwn makes one change and returns its result text.
+func (s *Server) applyOwn(
+	ctx context.Context,
+	u *client.User,
+	id, op string,
+	sig ownSignals,
+	tag string,
+) (string, error) {
+	if !s.allow(u.ID) {
+		return "", errWriteLimit
+	}
+
+	ctx, cancel := context.WithTimeout(ctx, trackTimeout)
+	defer cancel()
+
+	p := tracking.Person{ID: u.ID, Name: u.Name}
+	st := s.track.store
+
+	defer s.changed(u.ID)
+
+	switch op {
+	case "mark":
+		return "Marked as yours.", st.SetMine(ctx, p, id, true)
+	case "unmark":
+		return "Removed from your decks.", st.SetMine(ctx, p, id, false)
+	case "note":
+		return "Note saved.", st.SetNote(ctx, p, id, sig.Note)
+	case "tag":
+		return "Tag added.", st.AddTag(ctx, p, id, sig.Tag)
+	case "untag":
+		return "Tag removed.", st.RemoveTag(ctx, u.ID, id, tag)
+	}
+
+	return "", nil
+}
+
+// changeError returns the text of a failed change. A limit of the store
+// says what to do. Another error is logged.
+func (s *Server) changeError(err error) string {
+	for _, known := range []error{
+		tracking.ErrBadTag, tracking.ErrLongNote, tracking.ErrDeckTags,
+		tracking.ErrTooManyTag, tracking.ErrTooMany, errWriteLimit,
+	} {
+		if errors.Is(err, known) {
+			return capitalize(known.Error()) + "."
+		}
+	}
+
+	s.log.Warn("change the deck data", "error", err)
+
+	return "The change did not save. Try again later."
+}
+
+// sendPanel sends the deck data part, and resets the tag box.
+func (s *Server) sendPanel(w http.ResponseWriter, r *http.Request, v web.OwnView) {
+	sse := datastar.NewSSE(w, r)
+	s.send(sse.PatchElementTempl(web.OwnPanel(v)), "the deck data")
+}
+
+// ownView reads the deck data of the reader and the owners of a deck.
+func (s *Server) ownView(ctx context.Context, id string) web.OwnView {
+	ctx, cancel := context.WithTimeout(ctx, trackTimeout)
+	defer cancel()
+
+	st := s.track.store
+	v := web.OwnView{DeckID: id}
+
+	owners, total, err := st.Owners(ctx, id, maxOwners)
+	if err != nil {
+		s.log.Warn("read the owners", "error", err)
+	}
+
+	for _, o := range owners {
+		v.Owners = append(
+			v.Owners,
+			web.OwnerView{Name: ownerName(o.Name), URL: web.ProfileURL(o.ID)},
+		)
+	}
+
+	v.MoreOwners = max(total-len(owners), 0)
+
+	u := person(ctx)
+	if u == nil {
+		name := ""
+		if d, ok := s.index().Deck(id); ok {
+			name = d.Name
+		}
+
+		v.SignIn = s.track.auth.SignInURL(web.Origin + web.DeckURL(id, name))
+
+		return v
+	}
+
+	d, err := st.Deck(ctx, u.ID, id)
+	if err != nil {
+		s.log.Warn("read the deck data", "error", err)
+
+		v.Err = "Your deck data is not available now. Try again later."
+	}
+
+	v.Mine, v.Note, v.Tags = d.Mine, d.Note, d.Tags
+
+	for _, t := range s.cachedTags(ctx, u.ID) {
+		if !slices.Contains(v.Tags, t.Name) {
+			v.AllTags = append(v.AllTags, t.Name)
+		}
+	}
+
+	if p, ok, err := st.Profile(ctx, u.ID); err == nil && ok {
+		v.Share = p.Share
+	}
+
+	return v
+}
+
+// ownerName is the name of an owner in the badge.
+func ownerName(n string) string {
+	if n == "" {
+		return "a player"
+	}
+
+	return n
+}
+
+// accountPage is the settings page of the deck data of the reader.
+func (s *Server) accountPage(w http.ResponseWriter, r *http.Request) {
+	if !s.trackOn() {
+		s.notFound(w, r)
+
+		return
+	}
+
+	v := s.accountView(r.Context())
+	v.Chrome = s.chrome(w, r)
+
+	s.render(w, r, http.StatusOK, web.AccountPage(v))
+}
+
+// accountView reads the settings of the reader.
+func (s *Server) accountView(ctx context.Context) web.AccountView {
+	u := person(ctx)
+	v := web.AccountView{UserID: u.ID, Name: u.Name}
+
+	ctx, cancel := context.WithTimeout(ctx, trackTimeout)
+	defer cancel()
+
+	p, _, err := s.track.store.Profile(ctx, u.ID)
+	if err != nil {
+		s.log.Warn("read the profile", "error", err)
+
+		v.Err = "Your deck data is not available now. Try again later."
+	}
+
+	v.Share, v.Decks = p.Share, p.Decks
+
+	tags, err := s.track.store.Tags(ctx, u.ID)
+	if err != nil {
+		s.log.Warn("read the tags", "error", err)
+	}
+
+	for _, t := range tags {
+		v.Tags = append(v.Tags, web.TagCount{Name: t.Name, Decks: t.Decks})
+	}
+
+	return v
+}
+
+// accountChange turns the sharing on or off, or deletes the deck data of
+// the reader.
+func (s *Server) accountChange(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	u := person(ctx)
+
+	if u == nil || !s.trackOn() {
+		http.Error(w, "sign in first", http.StatusUnauthorized)
+
+		return
+	}
+
+	var (
+		saved string
+		err   error
+	)
+
+	deleted := false
+
+	if !s.allow(u.ID) {
+		err = errWriteLimit
+	} else {
+		wctx, cancel := context.WithTimeout(ctx, trackTimeout)
+		p := tracking.Person{ID: u.ID, Name: u.Name}
+
+		switch r.URL.Query().Get("op") {
+		case "share":
+			saved, err = "Sharing is on.", s.track.store.SetShare(wctx, p, true)
+		case "unshare":
+			saved, err = "Sharing is off.", s.track.store.SetShare(wctx, p, false)
+		case "delete":
+			err = s.track.store.Delete(wctx, u.ID)
+			deleted = err == nil
+		}
+
+		cancel()
+		s.changed(u.ID)
+	}
+
+	v := s.accountView(ctx)
+	v.Saved, v.Deleted = saved, deleted
+
+	if err != nil {
+		v.Err = s.changeError(err)
+	}
+
+	sse := datastar.NewSSE(w, r)
+	s.send(sse.PatchElementTempl(web.AccountPanel(v)), "the account panel")
+}
+
+// profilePage is the public page of the decks of a person. A person who does
+// not share has no page, except for themselves.
+func (s *Server) profilePage(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+	if !s.trackOn() || !tracking.ValidID(id) {
+		s.notFound(w, r)
+
+		return
+	}
+
+	ctx := r.Context()
+	u := person(ctx)
+	self := u != nil && u.ID == id
+
+	pctx, cancel := context.WithTimeout(ctx, trackTimeout)
+	defer cancel()
+
+	p, ok, err := s.track.store.Profile(pctx, id)
+	if err != nil {
+		s.log.Warn("read the profile", "error", err)
+	}
+
+	if !self && (!ok || !p.Share) {
+		s.notFound(w, r)
+
+		return
+	}
+
+	if self && p.Name == "" {
+		p.Name = u.Name
+	}
+
+	mine := func(ctx context.Context, t deckindex.UserTerm) ([]string, error) {
+		if t.Field != query.FlagField {
+			return nil, nil
+		}
+
+		return s.track.store.Match(ctx, id, t)
+	}
+
+	v := web.ProfileView{UserID: id, Name: p.Name, Self: self, Share: p.Share}
+
+	res, err := s.searchWith(pctx, "is:mine sort:name", 0, maxProfileDecks, mine)
+	if err != nil {
+		s.log.Warn("list the decks of a profile", "error", err)
+	} else {
+		v.Total = res.Total
+		v.Decks = profileDecks(s.index(), res.Decks)
+	}
+
+	v.Chrome = s.chrome(w, r)
+	s.render(w, r, http.StatusOK, web.ProfilePage(v))
+}
+
+// profileDecks makes the rows of a profile page.
+func profileDecks(x *deckindex.Index, decks []deckindex.Summary) []web.ProfileDeck {
+	out := make([]web.ProfileDeck, 0, len(decks))
+
+	for _, d := range decks {
+		pd := web.ProfileDeck{Name: d.Name, URL: web.DeckURL(d.ID, d.Name), Set: web.NewSet(d.Set)}
+		for _, h := range d.Houses {
+			pd.Houses = append(pd.Houses, web.HouseIcon(h, x.HouseName(h)))
+		}
+
+		out = append(out, pd)
+	}
+
+	return out
+}
+
+// cors answers CORS for the account page of keyforge.cards, with
+// credentials. A nil handler answers a preflight.
+func (s *Server) cors(next http.Handler) http.Handler {
+	policy := client.OriginPolicy{Origins: []string{accountOrigin}}
+
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		h := w.Header()
+		h.Add("Vary", "Origin")
+
+		if o := r.Header.Get("Origin"); policy.Allows(o) {
+			h.Set("Access-Control-Allow-Origin", o)
+			h.Set("Access-Control-Allow-Credentials", "true")
+		}
+
+		if next == nil {
+			if h.Get("Access-Control-Allow-Origin") != "" {
+				h.Set("Access-Control-Allow-Methods", "GET, PUT")
+				h.Set("Access-Control-Allow-Headers", "Content-Type")
+				h.Set("Access-Control-Max-Age", "600")
+			}
+
+			w.WriteHeader(http.StatusNoContent)
+
+			return
+		}
+
+		next.ServeHTTP(w, r)
+	})
+}
+
+// sharing is the body of the sharing endpoint.
+type sharing struct {
+	Share bool `json:"share"`
+}
+
+// apiSharing answers the sharing setting of the reader as JSON, for the
+// account page of keyforge.cards: {"share": false}.
+func (s *Server) apiSharing(w http.ResponseWriter, r *http.Request) {
+	u, ok := s.apiPerson(w, r)
+	if !ok {
+		return
+	}
+
+	ctx, cancel := context.WithTimeout(r.Context(), trackTimeout)
+	defer cancel()
+
+	p, _, err := s.track.store.Profile(ctx, u.ID)
+	if err != nil {
+		s.log.Warn("read the sharing", "error", err)
+		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "unavailable"})
+
+		return
+	}
+
+	writeJSON(w, http.StatusOK, sharing{Share: p.Share})
+}
+
+// apiSetSharing sets the sharing setting of the reader: {"share": true}.
+func (s *Server) apiSetSharing(w http.ResponseWriter, r *http.Request) {
+	u, ok := s.apiPerson(w, r)
+	if !ok {
+		return
+	}
+
+	var body sharing
+
+	raw, err := io.ReadAll(io.LimitReader(r.Body, maxAPIBody))
+	if err != nil || json.Unmarshal(raw, &body) != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "bad_body"})
+
+		return
+	}
+
+	if !s.allow(u.ID) {
+		writeJSON(w, http.StatusTooManyRequests, map[string]string{"error": "too_many"})
+
+		return
+	}
+
+	ctx, cancel := context.WithTimeout(r.Context(), trackTimeout)
+	defer cancel()
+
+	if err := s.track.store.SetShare(
+		ctx,
+		tracking.Person{ID: u.ID, Name: u.Name},
+		body.Share,
+	); err != nil {
+		s.log.Warn("set the sharing", "error", err)
+		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "unavailable"})
+
+		return
+	}
+
+	writeJSON(w, http.StatusOK, body)
+}
+
+// apiPerson returns the signed-in person of an API request, or answers 401
+// as the login API does.
+func (s *Server) apiPerson(w http.ResponseWriter, r *http.Request) (*client.User, bool) {
+	if !s.trackOn() {
+		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "off"})
+
+		return nil, false
+	}
+
+	u := person(r.Context())
+	if u != nil {
+		return u, true
+	}
+
+	if client.StateFrom(r.Context()) == client.Expired {
+		writeJSON(w, http.StatusUnauthorized,
+			map[string]string{"error": "expired", "refresh": s.track.auth.RefreshFetchURL()})
+	} else {
+		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "signed_out"})
+	}
+
+	return nil, false
+}
+
+// writeJSON writes a JSON answer that no cache keeps.
+func writeJSON(w http.ResponseWriter, status int, v any) {
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", "private, no-store")
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(v)
+}

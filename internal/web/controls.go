@@ -15,6 +15,9 @@ type Controls struct {
 	Sets     []Facet
 	Houses   []Facet
 	Flags    []Facet
+	// Mine is the "My decks" list of a signed-in reader: is:mine and the
+	// tags of the reader. Empty for other readers.
+	Mine []Facet
 	// Cards are the card subqueries of the query, in canonical form.
 	Cards  []string
 	Ranges []Range

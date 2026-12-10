@@ -59,6 +59,9 @@ templ ResultsView(r Results) {
 					}
 				</div>
 			} else {
+				if r.SignIn != "" {
+					<p class="hint own-signin"><a href={ templ.SafeURL(r.SignIn) }>Sign in</a> to search your decks, tags and notes.</p>
+				}
 				if r.Total == 0 {
 					@emptyResults()
 				}

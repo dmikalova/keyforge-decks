@@ -17,6 +17,7 @@ import (
 	"github.com/dmikalova/keyforge-data/deckindex"
 	kfui "github.com/dmikalova/keyforge-ui"
 	"github.com/dmikalova/keyforge-ui/decklist"
+	"github.com/dmikalova/login/client"
 	"github.com/dmikalova/mklv-ui/feedback"
 	"github.com/dmikalova/mklv-ui/httpx"
 	"github.com/dmikalova/mklv-ui/ratelimit"
@@ -28,6 +29,7 @@ import (
 	"github.com/dmikalova/keyforge-decks/internal/cards"
 	"github.com/dmikalova/keyforge-decks/internal/catalog"
 	"github.com/dmikalova/keyforge-decks/internal/refresh"
+	"github.com/dmikalova/keyforge-decks/internal/tracking"
 	"github.com/dmikalova/keyforge-decks/internal/web"
 )
 
@@ -75,6 +77,16 @@ type Options struct {
 	// QueryErrors counts the search errors of the pages that people load.
 	// Nil counts nothing.
 	QueryErrors *feedback.QueryErrors
+	// Tracking keeps the deck data of each person: the marks, the notes, the
+	// tags and the sharing. Nil turns the deck tracking off.
+	Tracking tracking.Store
+	// Auth checks the session cookie of the login service. Nil means the
+	// login service of keyforge.cards.
+	Auth *client.Client
+	// DevSignIn signs a test person in at /dev/sign-in, for local work and
+	// the browser checks. Nil turns the route off. It also lets the
+	// changes come from a localhost origin.
+	DevSignIn http.Handler
 }
 
 // Server serves the pages.
@@ -85,10 +97,13 @@ type Server struct {
 	queue    refresh.Queue
 	feedback *feedback.Handler
 	qerrs    *feedback.QueryErrors
-	log      *slog.Logger
-	now      func() time.Time
-	seed     func() uint64
-	slots    chan struct{}
+	// track is the deck tracking (tracking.go).
+	track     *tracker
+	devSignIn http.Handler
+	log       *slog.Logger
+	now       func() time.Time
+	seed      func() uint64
+	slots     chan struct{}
 	// replace lets a newer search bar search of a page stop the older one
 	// (replace.go).
 	replace *replacer
@@ -114,16 +129,18 @@ type Server struct {
 // New returns a Server.
 func New(o Options) *Server {
 	s := &Server{
-		cat:      o.Catalog,
-		queue:    o.Queue,
-		feedback: o.Feedback,
-		qerrs:    o.QueryErrors,
-		log:      o.Logger,
-		cards:    o.Cards,
-		now:      o.Now,
-		seed:     o.Seed,
-		timeout:  o.Timeout,
-		replace:  newReplacer(),
+		cat:       o.Catalog,
+		queue:     o.Queue,
+		feedback:  o.Feedback,
+		qerrs:     o.QueryErrors,
+		track:     newTracker(o.Tracking, o.Auth, o.DevSignIn != nil),
+		devSignIn: o.DevSignIn,
+		log:       o.Logger,
+		cards:     o.Cards,
+		now:       o.Now,
+		seed:      o.Seed,
+		timeout:   o.Timeout,
+		replace:   newReplacer(),
 	}
 
 	if s.log == nil {
@@ -162,17 +179,17 @@ func New(o Options) *Server {
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
 
-	mux.HandleFunc("GET /{$}", s.searchPage)
-	mux.HandleFunc("GET /results", s.live)
-	mux.HandleFunc("GET /batch", s.batch)
+	mux.Handle("GET /{$}", s.withUser(s.searchPage))
+	mux.Handle("GET /results", s.withUser(s.live))
+	mux.Handle("GET /batch", s.withUser(s.batch))
 	mux.HandleFunc("GET /syntax", s.syntaxPage)
 	mux.HandleFunc("GET "+web.LabEnhancePath, s.labEnhance)
 	// The Help dialog loads the search examples from here.
 	mux.HandleFunc("GET /syntax/content", s.syntaxHelp)
 	mux.HandleFunc("GET "+web.NamesPath, s.cardNames)
-	mux.HandleFunc("GET /house/{house}", s.housePage)
-	mux.HandleFunc("GET /set/{set}", s.setPage)
-	mux.HandleFunc("GET /set/{set}/house/{house}", s.setHousePage)
+	mux.Handle("GET /house/{house}", s.withUser(s.housePage))
+	mux.Handle("GET /set/{set}", s.withUser(s.setPage))
+	mux.Handle("GET /set/{set}/house/{house}", s.withUser(s.setHousePage))
 	mux.HandleFunc("GET /d/{id}", s.deckPage)
 	mux.HandleFunc("GET /d/{id}/{slug}", s.deckPage)
 	mux.HandleFunc("POST /d/{id}/refresh", s.refreshDeck)
@@ -189,6 +206,12 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /D/{id}", upperDeck)
 	mux.HandleFunc("GET /admin/apply-delta", s.applyDelta)
 	mux.HandleFunc("POST /admin/apply-delta", s.applyDelta)
+	s.trackRoutes(mux)
+
+	if s.devSignIn != nil {
+		mux.Handle("GET /dev/sign-in", s.devSignIn)
+	}
+
 	mux.HandleFunc("GET /health", s.health)
 	mux.Handle("GET /favicon.svg", web.FaviconHandler())
 	mux.Handle("GET /robots.txt", robotsHandler())
@@ -222,7 +245,17 @@ func (s *Server) Handler() http.Handler {
 // noIndex is the path prefixes that search engines skip, with a query too:
 // the live results, the batches, the help text, the admin routes and the lab
 // pages.
-var noIndex = []string{"/results", "/batch", "/syntax/content", "/admin/", "/api/", "/lab/"}
+var noIndex = []string{
+	"/results",
+	"/batch",
+	"/syntax/content",
+	"/admin/",
+	"/api/",
+	"/lab/",
+	"/account",
+	"/u/",
+	"/dev/",
+}
 
 // Feedback returns the handler of the feedback form. On Cloud Run it sends
 // each message to the admin inbox, with the Discord webhook as the fallback

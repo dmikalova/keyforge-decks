@@ -310,7 +310,7 @@ func (s *Server) browsePage(w http.ResponseWriter, r *http.Request, st *browseSe
 	res, err := s.search(r.Context(), q, 0, web.BatchSize)
 
 	v.Query = q
-	v.Results = s.results(q, res, err, v.Lang)
+	v.Results = s.results(r.Context(), q, res, err, v.Lang)
 
 	if err == nil {
 		v.Total = res.Total

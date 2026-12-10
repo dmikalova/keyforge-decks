@@ -1,0 +1,308 @@
+package tracking_test
+
+import (
+	"context"
+	"errors"
+	"os"
+	"slices"
+	"strconv"
+	"strings"
+	"testing"
+
+	"github.com/dmikalova/keyforge-data/deckindex"
+	"github.com/dmikalova/keyforge-data/query"
+	"github.com/google/uuid"
+
+	"github.com/dmikalova/keyforge-decks/internal/tracking"
+)
+
+// stores returns the stores to test: the Memory store, and the Postgres
+// store when DECKS_TEST_DATABASE_URL names a database with db/schema.hcl
+// applied.
+func stores(t *testing.T) map[string]tracking.Store {
+	t.Helper()
+
+	out := map[string]tracking.Store{"memory": tracking.NewMemory()}
+
+	if url := os.Getenv("DECKS_TEST_DATABASE_URL"); url != "" {
+		pg, err := tracking.Open(context.Background(), url)
+		if err != nil {
+			t.Fatalf("Open: %v", err)
+		}
+
+		t.Cleanup(pg.Close)
+		out["postgres"] = pg
+	}
+
+	return out
+}
+
+// person returns a new person, so the tests on one database do not meet.
+func person(name string) tracking.Person {
+	return tracking.Person{ID: uuid.NewString(), Name: name}
+}
+
+var mine = deckindex.UserTerm{Field: query.FlagField, Value: deckindex.FlagMine}
+
+func TestStore(t *testing.T) {
+	for kind, s := range stores(t) {
+		t.Run(kind, func(t *testing.T) {
+			ctx := context.Background()
+			ada, bob := person("Ada"), person("Bob")
+			d1, d2 := uuid.NewString(), uuid.NewString()
+
+			must(t, s.SetMine(ctx, ada, d1, true))
+			must(t, s.SetMine(ctx, ada, d1, true))
+			must(t, s.SetMine(ctx, ada, d2, true))
+			must(t, s.SetMine(ctx, ada, d2, false))
+			must(t, s.SetNote(ctx, ada, d1, "  Trade at the Store Champs  "))
+			must(t, s.AddTag(ctx, ada, d1, "Combo Deck"))
+			must(t, s.AddTag(ctx, ada, d1, "combo-deck"))
+			must(t, s.AddTag(ctx, ada, d2, "sealed"))
+			must(t, s.AddTag(ctx, ada, d1, "sealed"))
+			must(t, s.RemoveTag(ctx, ada.ID, d1, "SEALED"))
+			must(t, s.RemoveTag(ctx, ada.ID, d1, "not a tag!"))
+
+			d, err := s.Deck(ctx, ada.ID, d1)
+			must(t, err)
+
+			if !d.Mine || d.Note != "Trade at the Store Champs" ||
+				!slices.Equal(d.Tags, []string{"combo-deck"}) {
+				t.Errorf("Deck = %+v", d)
+			}
+
+			if d, err := s.Deck(
+				ctx,
+				bob.ID,
+				d1,
+			); err != nil || d.Mine || d.Note != "" ||
+				d.Tags != nil {
+				t.Errorf("another person's Deck = %+v, %v", d, err)
+			}
+
+			tags, err := s.Tags(ctx, ada.ID)
+			must(t, err)
+
+			want := []tracking.Tag{{Name: "combo-deck", Decks: 1}, {Name: "sealed", Decks: 1}}
+			if !slices.Equal(tags, want) {
+				t.Errorf("Tags = %v, want %v", tags, want)
+			}
+
+			match := func(term deckindex.UserTerm) []string {
+				t.Helper()
+
+				ids, err := s.Match(ctx, ada.ID, term)
+				must(t, err)
+
+				return ids
+			}
+
+			if got := match(mine); !slices.Equal(got, []string{d1}) {
+				t.Errorf("is:mine = %v", got)
+			}
+
+			if got := match(
+				deckindex.UserTerm{Field: deckindex.FieldTag, Value: "Combo-Deck"},
+			); !slices.Equal(
+				got,
+				[]string{d1},
+			) {
+				t.Errorf("tag:Combo-Deck = %v", got)
+			}
+
+			if got := match(
+				deckindex.UserTerm{Field: deckindex.FieldTag, Value: "no tag!"},
+			); got != nil {
+				t.Errorf("a bad tag = %v", got)
+			}
+
+			if got := match(
+				deckindex.UserTerm{Field: deckindex.FieldNote, Value: "store CHAMPS"},
+			); !slices.Equal(
+				got,
+				[]string{d1},
+			) {
+				t.Errorf("note:store CHAMPS = %v", got)
+			}
+
+			if got := match(
+				deckindex.UserTerm{Field: deckindex.FieldNote, Value: "%"},
+			); got != nil {
+				t.Errorf("note:%% = %v", got)
+			}
+
+			if ids, err := s.Match(ctx, bob.ID, mine); err != nil || ids != nil {
+				t.Errorf("another person's is:mine = %v, %v", ids, err)
+			}
+
+			must(t, s.SetNote(ctx, ada, d1, " "))
+
+			if got := match(
+				deckindex.UserTerm{Field: deckindex.FieldNote, Value: "trade"},
+			); got != nil {
+				t.Errorf("a removed note matches %v", got)
+			}
+		})
+	}
+}
+
+func TestSharing(t *testing.T) {
+	for kind, s := range stores(t) {
+		t.Run(kind, func(t *testing.T) {
+			ctx := context.Background()
+			ada, bob, cy := person("Ada"), person("Bob"), person("Cy")
+			d := uuid.NewString()
+
+			if _, ok, err := s.Profile(ctx, ada.ID); ok || err != nil {
+				t.Errorf("a new person has a profile: %v, %v", ok, err)
+			}
+
+			must(t, s.SetMine(ctx, ada, d, true))
+			must(t, s.SetMine(ctx, bob, d, true))
+			must(t, s.SetMine(ctx, cy, d, true))
+
+			if o, n, err := s.Owners(ctx, d, 10); err != nil || n != 0 || len(o) != 0 {
+				t.Errorf("Owners without sharing = %v, %d, %v", o, n, err)
+			}
+
+			must(t, s.SetShare(ctx, ada, true))
+			must(t, s.SetShare(ctx, cy, true))
+
+			o, n, err := s.Owners(ctx, d, 1)
+			must(t, err)
+
+			if n != 2 || len(o) != 1 || o[0] != (tracking.Owner{ID: ada.ID, Name: "Ada"}) {
+				t.Errorf("Owners = %v, %d", o, n)
+			}
+
+			p, ok, err := s.Profile(ctx, ada.ID)
+			if err != nil || !ok || p != (tracking.Profile{Name: "Ada", Share: true, Decks: 1}) {
+				t.Errorf("Profile = %+v, %v, %v", p, ok, err)
+			}
+
+			ada.Name = "Ada L."
+			must(t, s.SetShare(ctx, ada, false))
+
+			if p, _, _ := s.Profile(ctx, ada.ID); p.Share || p.Name != "Ada L." {
+				t.Errorf("Profile after the change = %+v", p)
+			}
+
+			must(t, s.AddTag(ctx, cy, d, "x"))
+			must(t, s.Delete(ctx, cy.ID))
+
+			if _, ok, _ := s.Profile(ctx, cy.ID); ok {
+				t.Error("a deleted person has a profile")
+			}
+
+			if ids, _ := s.Match(ctx, cy.ID, mine); ids != nil {
+				t.Errorf("a deleted person has decks: %v", ids)
+			}
+		})
+	}
+}
+
+func TestLimits(t *testing.T) {
+	for kind, s := range stores(t) {
+		t.Run(kind, func(t *testing.T) {
+			ctx := context.Background()
+			ada := person("Ada")
+			d := uuid.NewString()
+
+			for i := range tracking.MaxDeckTags {
+				must(t, s.AddTag(ctx, ada, d, "t"+strconv.Itoa(i)))
+			}
+
+			if err := s.AddTag(ctx, ada, d, "one-more"); !errors.Is(err, tracking.ErrDeckTags) {
+				t.Errorf("tag 21 = %v", err)
+			}
+
+			must(t, s.AddTag(ctx, ada, d, "t0"))
+
+			if err := s.SetNote(
+				ctx,
+				ada,
+				d,
+				strings.Repeat("é", tracking.MaxNote+1),
+			); !errors.Is(
+				err,
+				tracking.ErrLongNote,
+			) {
+				t.Errorf("a long note = %v", err)
+			}
+
+			must(t, s.SetNote(ctx, ada, d, strings.Repeat("é", tracking.MaxNote)))
+
+			if err := s.SetMine(
+				ctx,
+				tracking.Person{ID: "not-a-uuid"},
+				d,
+				true,
+			); !errors.Is(
+				err,
+				tracking.ErrBadID,
+			) {
+				t.Errorf("a bad person ID = %v", err)
+			}
+
+			if err := s.SetMine(ctx, ada, "not-a-deck", true); !errors.Is(err, tracking.ErrBadID) {
+				t.Errorf("a bad deck ID = %v", err)
+			}
+		})
+	}
+}
+
+func TestMaxTags(t *testing.T) {
+	for kind, s := range stores(t) {
+		t.Run(kind, func(t *testing.T) {
+			ctx := context.Background()
+			ada := person("Ada")
+
+			for i := range tracking.MaxTags {
+				must(t, s.AddTag(ctx, ada, uuid.NewString(), "t"+strconv.Itoa(i)))
+			}
+
+			if err := s.AddTag(
+				ctx,
+				ada,
+				uuid.NewString(),
+				"new",
+			); !errors.Is(
+				err,
+				tracking.ErrTooManyTag,
+			) {
+				t.Errorf("a new tag over the limit = %v", err)
+			}
+
+			must(t, s.AddTag(ctx, ada, uuid.NewString(), "t7"))
+		})
+	}
+}
+
+func TestNormalizeTag(t *testing.T) {
+	cases := []struct{ in, want string }{
+		{"Combo", "combo"},
+		{" two   words ", "two-words"},
+		{"tier_1", "tier_1"},
+		{"Ællo", "ællo"},
+		{"", ""},
+		{"a,b", ""},
+		{`quote"`, ""},
+		{"tag:x", ""},
+		{strings.Repeat("a", 33), ""},
+	}
+	for _, c := range cases {
+		in, want := c.in, c.want
+		got, err := tracking.NormalizeTag(in)
+		if got != want || (want == "") != (err != nil) {
+			t.Errorf("NormalizeTag(%q) = %q, %v; want %q", in, got, err, want)
+		}
+	}
+}
+
+func must(t *testing.T, err error) {
+	t.Helper()
+
+	if err != nil {
+		t.Fatal(err)
+	}
+}

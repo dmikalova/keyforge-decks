@@ -72,3 +72,32 @@ It is for people. The ID is the key.
 A themed group of cards that the Menagerie set adds to a deck. The packet
 model of the card dataset finds the packets of a deck. A packet of a model
 with a low confidence, or of a model of one card, is "likely".
+
+**Mine**:
+A mark of a person on a deck: the person says that the deck is theirs. The
+site does not check it. `is:mine` finds the decks with the mark of the
+person who searches.
+
+**Claimed deck**:
+A deck with the mark of a person. A person who shares shows their claimed
+decks to others.
+
+**Tag**:
+A private word of a person on a deck, in lower case. `tag:<tag>` finds the
+decks with it. Only the person sees it.
+
+**Note**:
+A private text of a person on a deck. `note:<text>` finds the decks with the
+text in it. Only the person sees it.
+
+**Sharing**:
+The setting of a person that shows their claimed decks to others: on the
+profile page and in the owner badge. It is off by default, and it never
+shows the notes or the tags.
+
+**Owner badge**:
+The "Owned by" line of a deck page: the people who claimed the deck and
+share.
+
+**Profile page**:
+The public page of the claimed decks of a person who shares (`/u/{id}`).

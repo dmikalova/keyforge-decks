@@ -1,0 +1,341 @@
+package tracking
+
+import (
+	"cmp"
+	"context"
+	"slices"
+	"sync"
+
+	"github.com/dmikalova/keyforge-data/deckindex"
+	"github.com/dmikalova/keyforge-data/query"
+)
+
+// Memory is a Store in memory, for the tests and local work.
+type Memory struct {
+	mu     sync.Mutex
+	people map[string]*memPerson
+	// seq orders the marks, as the creation time does in Postgres.
+	seq int
+}
+
+type memPerson struct {
+	name  string
+	share bool
+	// mine maps a deck to the order of its mark.
+	mine  map[string]int
+	notes map[string]string
+	tags  map[string][]string
+}
+
+// NewMemory returns an empty Memory.
+func NewMemory() *Memory { return &Memory{people: map[string]*memPerson{}} }
+
+// person returns the data of a person, and makes it for a write.
+func (m *Memory) person(p Person) *memPerson {
+	mp := m.people[p.ID]
+	if mp == nil {
+		mp = &memPerson{
+			mine:  map[string]int{},
+			notes: map[string]string{},
+			tags:  map[string][]string{},
+		}
+		m.people[p.ID] = mp
+	}
+
+	mp.name = name(p.Name)
+
+	return mp
+}
+
+// Deck returns the data of a person on a deck.
+func (m *Memory) Deck(_ context.Context, userID, deckID string) (Deck, error) {
+	if err := checkIDs(userID, deckID); err != nil {
+		return Deck{}, err
+	}
+
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	mp := m.people[userID]
+	if mp == nil {
+		return Deck{}, nil
+	}
+
+	_, mine := mp.mine[deckID]
+
+	return Deck{Mine: mine, Note: mp.notes[deckID], Tags: slices.Clone(mp.tags[deckID])}, nil
+}
+
+// SetMine marks a deck as the person's, or removes the mark.
+func (m *Memory) SetMine(_ context.Context, p Person, deckID string, mine bool) error {
+	if err := checkIDs(p.ID, deckID); err != nil {
+		return err
+	}
+
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	mp := m.person(p)
+	if !mine {
+		delete(mp.mine, deckID)
+
+		return nil
+	}
+
+	if _, ok := mp.mine[deckID]; ok {
+		return nil
+	}
+
+	if len(mp.mine) >= MaxMine {
+		return ErrTooMany
+	}
+
+	m.seq++
+	mp.mine[deckID] = m.seq
+
+	return nil
+}
+
+// SetNote keeps the note of a person on a deck.
+func (m *Memory) SetNote(_ context.Context, p Person, deckID, note string) error {
+	if err := checkIDs(p.ID, deckID); err != nil {
+		return err
+	}
+
+	n, err := CheckNote(note)
+	if err != nil {
+		return err
+	}
+
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	mp := m.person(p)
+	if n == "" {
+		delete(mp.notes, deckID)
+	} else {
+		mp.notes[deckID] = n
+	}
+
+	return nil
+}
+
+// AddTag adds a tag of a person to a deck.
+func (m *Memory) AddTag(_ context.Context, p Person, deckID, tag string) error {
+	if err := checkIDs(p.ID, deckID); err != nil {
+		return err
+	}
+
+	t, err := NormalizeTag(tag)
+	if err != nil {
+		return err
+	}
+
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	mp := m.person(p)
+	have := mp.tags[deckID]
+
+	switch {
+	case slices.Contains(have, t):
+		return nil
+	case len(have) >= MaxDeckTags:
+		return ErrDeckTags
+	}
+
+	if names := tagCounts(mp); names[t] == 0 && len(names) >= MaxTags {
+		return ErrTooManyTag
+	}
+
+	have = append(have, t)
+	slices.Sort(have)
+	mp.tags[deckID] = have
+
+	return nil
+}
+
+// RemoveTag removes a tag of a person from a deck. A tag that cannot exist
+// is already gone.
+func (m *Memory) RemoveTag(_ context.Context, userID, deckID, tag string) error {
+	if err := checkIDs(userID, deckID); err != nil {
+		return err
+	}
+
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	mp := m.people[userID]
+	t, bad := NormalizeTag(tag)
+
+	if mp == nil || bad != nil {
+		return nil
+	}
+
+	mp.tags[deckID] = slices.DeleteFunc(mp.tags[deckID], func(s string) bool { return s == t })
+	if len(mp.tags[deckID]) == 0 {
+		delete(mp.tags, deckID)
+	}
+
+	return nil
+}
+
+// tagCounts returns the number of decks with each tag of a person.
+func tagCounts(mp *memPerson) map[string]int {
+	out := map[string]int{}
+
+	for _, ts := range mp.tags {
+		for _, t := range ts {
+			out[t]++
+		}
+	}
+
+	return out
+}
+
+// Tags returns the tags of a person by name.
+func (m *Memory) Tags(_ context.Context, userID string) ([]Tag, error) {
+	if err := checkIDs(userID); err != nil {
+		return nil, err
+	}
+
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	mp := m.people[userID]
+	if mp == nil {
+		return nil, nil
+	}
+
+	var out []Tag
+	for t, n := range tagCounts(mp) {
+		out = append(out, Tag{Name: t, Decks: n})
+	}
+
+	slices.SortFunc(out, func(a, b Tag) int { return cmp.Compare(a.Name, b.Name) })
+
+	return out, nil
+}
+
+// Match returns the decks of a user term for a person. A tag that cannot
+// exist matches no deck.
+func (m *Memory) Match(_ context.Context, userID string, t deckindex.UserTerm) ([]string, error) {
+	if err := checkIDs(userID); err != nil {
+		return nil, err
+	}
+
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	mp := m.people[userID]
+	if mp == nil {
+		return nil, nil
+	}
+
+	var out []string
+
+	switch t.Field {
+	case query.FlagField:
+		for d := range mp.mine {
+			out = append(out, d)
+		}
+	case deckindex.FieldTag:
+		if want, bad := NormalizeTag(t.Value); bad == nil {
+			for d, ts := range mp.tags {
+				if slices.Contains(ts, want) {
+					out = append(out, d)
+				}
+			}
+		}
+	case deckindex.FieldNote:
+		for d, n := range mp.notes {
+			if noteMatch(n, t.Value) {
+				out = append(out, d)
+			}
+		}
+	}
+
+	slices.Sort(out)
+
+	return out, nil
+}
+
+// Owners returns the people who marked a deck and share their decks.
+func (m *Memory) Owners(_ context.Context, deckID string, limit int) ([]Owner, int, error) {
+	if err := checkIDs(deckID); err != nil {
+		return nil, 0, err
+	}
+
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	type owner struct {
+		Owner
+
+		seq int
+	}
+
+	var all []owner
+
+	for id, mp := range m.people {
+		if seq, ok := mp.mine[deckID]; ok && mp.share {
+			all = append(all, owner{Owner{ID: id, Name: mp.name}, seq})
+		}
+	}
+
+	slices.SortFunc(all, func(a, b owner) int { return cmp.Compare(a.seq, b.seq) })
+
+	n := min(max(limit, 0), len(all))
+	out := make([]Owner, 0, n)
+
+	for _, o := range all[:n] {
+		out = append(out, o.Owner)
+	}
+
+	return out, len(all), nil
+}
+
+// Profile returns the public part of a person.
+func (m *Memory) Profile(_ context.Context, userID string) (Profile, bool, error) {
+	if err := checkIDs(userID); err != nil {
+		return Profile{}, false, err
+	}
+
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	mp := m.people[userID]
+	if mp == nil {
+		return Profile{}, false, nil
+	}
+
+	return Profile{Name: mp.name, Share: mp.share, Decks: len(mp.mine)}, true, nil
+}
+
+// SetShare turns the sharing of the person's decks on or off.
+func (m *Memory) SetShare(_ context.Context, p Person, share bool) error {
+	if err := checkIDs(p.ID); err != nil {
+		return err
+	}
+
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	m.person(p).share = share
+
+	return nil
+}
+
+// Delete removes all the data of a person.
+func (m *Memory) Delete(_ context.Context, userID string) error {
+	if err := checkIDs(userID); err != nil {
+		return err
+	}
+
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	delete(m.people, userID)
+
+	return nil
+}

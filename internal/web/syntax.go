@@ -81,8 +81,17 @@ var syntaxNotes = map[string]struct {
 	"is": {
 		"The deck has 1 or more such cards. is:mverror finds a deck with a Master Vault data " +
 			"error: wrong or blank art, a maverick without a house or in its own house, or a card " +
-			"outside the deck's houses. card(is:mverror) tests one copy.",
-		[]string{"is:maverick", "is:anomaly", "-is:enhanced", "is:mverror"},
+			"outside the deck's houses. card(is:mverror) tests one copy. is:mine finds the decks that you " +
+			"marked as yours: sign in first.",
+		[]string{"is:maverick", "is:anomaly", "-is:enhanced", "is:mverror", "is:mine"},
+	},
+	"tag": {
+		"Your decks with one of your private tags. Sign in, and add the tags on a deck page.",
+		[]string{"tag:sealed", "is:mine -tag:traded"},
+	},
+	"note": {
+		"Your decks with the text in your private note. Sign in, and write the note on a deck page.",
+		[]string{"note:trade", `note:"store champs"`},
 	},
 	"has": {
 		"The deck has 1 or more cards with the card flag. has:anomaly is card(is:anomaly). " +

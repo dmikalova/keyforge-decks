@@ -27,14 +27,16 @@ func TestLoad(t *testing.T) {
 	cfg, err := Load(
 		write(
 			t,
-			`{"DATABASE_URL_TRANSACTION":"postgres://x","DISCORD_WEBHOOK":" https://discord.test/hook "}`,
+			`{"DATABASE_URL_TRANSACTION":"postgres://x","DISCORD_WEBHOOK":" https://discord.test/hook ",`+
+				`"DECKS_DATABASE_URL_TRANSACTION":" postgres://decks "}`,
 		),
 	)
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	if cfg.DatabaseURL != "postgres://x" || cfg.DiscordWebhook != "https://discord.test/hook" ||
+	if cfg.DatabaseURL != "postgres://x" || cfg.TrackingURL != "postgres://decks" ||
+		cfg.DiscordWebhook != "https://discord.test/hook" ||
 		cfg.IndexURL != "gs://bucket/decks/index/manifest.json" || cfg.Port != defaultPort ||
 		cfg.RenderURL != "https://render.test" || cfg.Mode != ModeRender {
 		t.Errorf("cfg = %+v", cfg)
@@ -55,7 +57,8 @@ func TestLoadWithoutSecrets(t *testing.T) {
 			t.Fatal(err)
 		}
 
-		if cfg.DatabaseURL != "" || cfg.IndexFile != "decks.kfdi.zst" || cfg.Port != "9000" {
+		if cfg.DatabaseURL != "" || cfg.TrackingURL != "" || cfg.IndexFile != "decks.kfdi.zst" ||
+			cfg.Port != "9000" {
 			t.Errorf("cfg = %+v", cfg)
 		}
 	}
