@@ -917,3 +917,13 @@ func sortAccolades(as []AccoladeView) {
 		return cmp.Compare(accoladeYear(a.Name), accoladeYear(b.Name))
 	})
 }
+
+// TypeIcon returns the type icon of the row on a deck page. A prophecy is a
+// reference card, but it shows the prophecy icon.
+func (r CardRow) TypeIcon() Icon {
+	if r.house == "prophecy" {
+		return TypeIcon("Prophecy")
+	}
+
+	return TypeIcon(r.Type)
+}

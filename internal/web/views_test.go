@@ -406,3 +406,17 @@ func TestExamplesParse(t *testing.T) {
 		}
 	}
 }
+
+func TestCardRowTypeIcon(t *testing.T) {
+	t.Parallel()
+
+	prophecy := CardRow{Type: "Reference", house: "prophecy"}
+	if got := prophecy.TypeIcon(); !strings.HasSuffix(got.URL, "type/prophecy.svg") {
+		t.Errorf("prophecy row icon %q", got.URL)
+	}
+
+	creature := CardRow{Type: "Creature", house: "brobnar"}
+	if got := creature.TypeIcon(); !strings.HasSuffix(got.URL, "type/creature.svg") {
+		t.Errorf("creature row icon %q", got.URL)
+	}
+}

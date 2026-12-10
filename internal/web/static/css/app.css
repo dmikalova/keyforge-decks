@@ -1195,9 +1195,39 @@ button.site-link {
   place-items: center;
 }
 
+/* The image shows at most at its own size in device pixels: 1200 px wide
+   on a 1x screen, 600 px on a 2x screen. A larger image is blurry. */
+.decklist-pop {
+  --decklist-max: 1200px;
+}
+
+@media (resolution > 1dppx) {
+  .decklist-pop {
+    --decklist-max: 960px;
+  }
+}
+
+@media (resolution > 1.25dppx) {
+  .decklist-pop {
+    --decklist-max: 800px;
+  }
+}
+
+@media (resolution > 1.5dppx) {
+  .decklist-pop {
+    --decklist-max: 600px;
+  }
+}
+
+@media (resolution > 2dppx) {
+  .decklist-pop {
+    --decklist-max: 400px;
+  }
+}
+
 .decklist-pop img {
   display: block;
-  width: min(94vw, 1200px, calc(92dvh * 1200 / 860));
+  width: min(94vw, var(--decklist-max), calc(92dvh * 1200 / 860));
   height: auto;
   border-radius: 12px;
   /* The parchment box shows while the image loads. */

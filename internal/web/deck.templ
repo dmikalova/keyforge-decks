@@ -181,7 +181,7 @@ templ cardRow(c CardRow) {
 		</span>
 		<span class="num">{ c.Number }</span>
 		<span class="type">
-			@icon(TypeIcon(c.Type))
+			@icon(c.TypeIcon())
 		</span>
 		<a class="title" href={ templ.SafeURL(c.GalleryURL) }>{ c.Title }</a>
 		<span class="marks">
