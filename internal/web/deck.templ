@@ -21,7 +21,7 @@ templ DeckPage(v DeckView) {
 					<span class="deck-links">
 						@dataDate(v)
 						<button type="button" class="site-link decklist-toggle" popovertarget="decklist" aria-haspopup="dialog" title="Deck list image" aria-label="Deck list image">
-							@decklistIcon()
+							@cardview.DecklistIcon(templ.Attributes{"class": "decklist-icon"})
 						</button>
 						<a class="site-link" href={ templ.SafeURL(v.MasterVaultURL()) } rel="noopener" title="Master Vault">
 							<img src={ SiteIconURL("keyforging") } alt="Master Vault" width="32" height="32"/>

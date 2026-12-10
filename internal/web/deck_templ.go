@@ -116,7 +116,7 @@ func DeckPage(v DeckView) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = decklistIcon().Render(ctx, templ_7745c5c3_Buffer)
+			templ_7745c5c3_Err = cardview.DecklistIcon(templ.Attributes{"class": "decklist-icon"}).Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
