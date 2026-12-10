@@ -888,9 +888,11 @@ button.site-link {
 }
 
 /* At most 3 columns: the 3 houses. The extra column (the token creature
-   and the packets) goes under them. */
+   and the packets) goes under them. The deck list uses the card font, as
+   the printed deck list card does. */
 .decklist {
   display: grid;
+  font-family: var(--kf-font-card);
   grid-template-columns: repeat(auto-fit, minmax(max(280px, calc((100% - 2rem) / 3)), 1fr));
   gap: 1rem;
 }

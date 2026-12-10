@@ -49,7 +49,7 @@ func (c *checker) header() {
 		const parts = [
 			mark?.href === 'https://keyforge.cards/' ? 'mark' : 'no mark link',
 			svg && svg.getAttribute('fill') === 'var(--primary-container)' ? 'themed svg' : 'no themed svg',
-			logo && logo.textContent === 'KeyForge' && getComputedStyle(logo).fontFamily.includes('TeutonFett') ? 'logo' : 'no logo',
+			logo && logo.textContent === 'keyforge.cards' && getComputedStyle(logo).fontFamily.includes('TeutonFett') ? 'logo' : 'no logo',
 			name === 'Decks' ? 'Decks' : 'name ' + name,
 			h.querySelector('.mk-brand')?.getAttribute('href') === '/' ? 'home' : 'no home',
 			h.querySelector('.mk-middle #q[data-mk-search]') ? 'search' : 'no search',
@@ -68,8 +68,8 @@ func (c *checker) header() {
 	)
 	// At the top of the page the ? button in the header takes the place of
 	// the help item, on a phone too.
-	c.expect("the menu has About and Theme",
-		items == "true Feedback|About|Theme" || items == "true About|Theme",
+	c.expect("the menu has Sign in, About and Theme",
+		items == "true Sign in|Feedback|About|Theme" || items == "true Sign in|About|Theme",
 		items)
 	shown := c.eval(`String(document.querySelector('.mk-help-btn').checkVisibility())`)
 	c.expect("the header shows the ? button at the top of the page", shown == "true", shown)
@@ -184,7 +184,7 @@ func (c *checker) aboutDialog() {
 	c.jsClick(`#mk-menu [data-mk-open="mk-about"]`)
 
 	got := c.eval(
-		`(() => { const d = document.getElementById('mk-about'); if (!d.open) return 'closed'; const t = d.innerText; return ['Ghost Galaxy', 'The deck data comes from Master Vault', 'kf-theme-mode', 'does not track', 'Source code', 'Search examples'].filter(w => !t.includes(w)).join(',') || 'all' })()`,
+		`(() => { const d = document.getElementById('mk-about'); if (!d.open) return 'closed'; const t = d.innerText; return ['Ghost Galaxy', 'The deck data comes from Master Vault', 'Privacy policy', 'Terms of use', 'Source code', 'Search examples'].filter(w => !t.includes(w)).join(',') || 'all' })()`,
 	)
 	c.expect("About shows the credits, privacy, disclaimer and source", got == "all", got)
 	c.shot("about")
