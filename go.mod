@@ -8,7 +8,7 @@ require (
 	github.com/a-h/templ v0.3.1118
 	github.com/dmikalova/keyforge-data v1.139.0
 	github.com/dmikalova/keyforge-ui v0.50.0
-	github.com/dmikalova/mklv-ui v0.42.1
+	github.com/dmikalova/mklv-ui v0.42.2
 	github.com/dmikalova/project-standards v1.46.1
 	github.com/gen2brain/webp v0.6.4
 	github.com/jackc/pgx/v5 v5.13.0
