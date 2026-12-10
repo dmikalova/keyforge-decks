@@ -145,7 +145,7 @@ func TestIcons(t *testing.T) {
 		t.Error("set icons")
 	}
 
-	if houseIcon("elders", "Elders").URL != "" || houseIcon("elders", "Elders").Label != "Elders" {
+	if houseIcon("archon", "Archon").URL != "" || houseIcon("archon", "Archon").Label != "Archon" {
 		t.Error("a house without an icon keeps its name")
 	}
 }

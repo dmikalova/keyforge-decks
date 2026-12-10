@@ -59,8 +59,13 @@ func setOf(names ...string) map[string]bool {
 }
 
 // HouseIcon returns the round house badge of a house slug, as on the Master
-// Vault deck page, or the zero Icon (keyforge-data ADR 0013).
+// Vault deck page, or the zero Icon (keyforge-data ADR 0013). Elders has no
+// badge of its own, so it shows the badge of Mars.
 func HouseIcon(slug, label string) Icon {
+	if slug == "elders" {
+		slug = "mars"
+	}
+
 	if !houseIcons[slug] {
 		return Icon{}
 	}

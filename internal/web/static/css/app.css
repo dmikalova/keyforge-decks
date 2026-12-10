@@ -681,12 +681,12 @@ main {
   object-fit: cover;
 }
 
-/* The Decklist button is a squircle like the site links, with the icon as
-   its face. */
+/* The Decklist button is a black squircle like the site links, with the
+   deck list icon on it. */
 button.site-link {
   padding: 0;
   border: none;
-  background: none;
+  background: #000;
   cursor: pointer;
 }
 
