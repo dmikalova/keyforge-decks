@@ -8,7 +8,8 @@ require (
 	github.com/a-h/templ v0.3.1118
 	github.com/dmikalova/keyforge-data v1.139.0
 	github.com/dmikalova/keyforge-ui v0.52.0
-	github.com/dmikalova/mklv-ui v0.42.2
+	github.com/dmikalova/login v1.17.1
+	github.com/dmikalova/mklv-ui v0.43.0
 	github.com/dmikalova/project-standards v1.46.1
 	github.com/gen2brain/webp v0.6.4
 	github.com/jackc/pgx/v5 v5.13.0
@@ -49,7 +50,7 @@ require (
 	github.com/fatih/color v1.19.0 // indirect
 	github.com/felixge/httpsnoop v1.1.0 // indirect
 	github.com/fsnotify/fsnotify v1.10.1 // indirect
-	github.com/go-jose/go-jose/v4 v4.1.6 // indirect
+	github.com/go-jose/go-jose/v4 v4.1.9 // indirect
 	github.com/go-logr/logr v1.4.4 // indirect
 	github.com/go-logr/stdr v1.2.2 // indirect
 	github.com/google/s2a-go v0.1.11 // indirect
