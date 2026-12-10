@@ -918,8 +918,8 @@ func sortAccolades(as []AccoladeView) {
 	})
 }
 
-// TypeIcon returns the type icon of the row on a deck page. A prophecy is a
-// reference card, but it shows the prophecy icon.
+// TypeIcon returns the type icon of a row on a deck page or in a deck
+// preview. A prophecy is a reference card, but it shows the prophecy icon.
 func (r CardRow) TypeIcon() Icon {
 	if r.house == "prophecy" {
 		return TypeIcon("Prophecy")
