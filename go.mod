@@ -9,7 +9,7 @@ require (
 	github.com/dmikalova/keyforge-data v1.144.0
 	github.com/dmikalova/keyforge-ui v0.53.0
 	github.com/dmikalova/login v1.17.1
-	github.com/dmikalova/mklv-ui v0.44.0
+	github.com/dmikalova/mklv-ui v0.45.0
 	github.com/dmikalova/project-standards v1.46.1
 	github.com/gen2brain/webp v0.6.4
 	github.com/jackc/pgx/v5 v5.13.0
