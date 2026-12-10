@@ -42,9 +42,16 @@ screenshots in `tmp/ui`.
 - **The site never calls Master Vault.** A missing deck or a refresh goes to
   the `deck_refresh` queue, and the crawler on den fetches it.
 - **No JSON API.** Pages and Datastar event streams only (project-standards
-  ADR 0009). `/health` and `/admin/apply-delta` answer in plain text. The one
-  exception is `/api/sharing`: the account page of keyforge.cards reads and
-  sets the sharing setting there, with CORS for that origin only.
+  ADR 0009). `/health` and `/admin/apply-delta` answer in plain text. There are
+  two exceptions. The account page of keyforge.cards reads and sets the
+  sharing setting at `/api/sharing`, with CORS for that origin only. The
+  login service calls `/internal/users/{id}` to export and delete the deck
+  data of a person (login ADR 0004).
+- **Only the login service calls `/internal/`.** Each call has a Google ID
+  token of a service account in `ACCOUNT_DATA_CALLERS`, for the audience
+  `https://decks.keyforge.cards` (`login/idtoken`). No token or a bad token
+  gets a 401. Another account gets a 403. Put each new `/internal/` route
+  behind `loginOnly`.
 - **The database is optional.** A database error is logged and never stops
   the site. The snapshot still serves.
 - **Every search goes through `Server.search`.** It holds a slot of the

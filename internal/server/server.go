@@ -1,6 +1,7 @@
 // Package server holds the HTTP routes of decks.keyforge.cards. The pages
 // are templ pages, and the live parts are Datastar event streams. The site
-// has no JSON API (project-standards ADR 0009).
+// has no JSON API (project-standards ADR 0009), except the sharing setting
+// and the account data endpoints of the login service.
 package server
 
 import (
@@ -18,6 +19,7 @@ import (
 	kfui "github.com/dmikalova/keyforge-ui"
 	"github.com/dmikalova/keyforge-ui/decklist"
 	"github.com/dmikalova/login/client"
+	"github.com/dmikalova/login/idtoken"
 	"github.com/dmikalova/mklv-ui/feedback"
 	"github.com/dmikalova/mklv-ui/httpx"
 	"github.com/dmikalova/mklv-ui/ratelimit"
@@ -83,6 +85,9 @@ type Options struct {
 	// Auth checks the session cookie of the login service. Nil means the
 	// login service of keyforge.cards.
 	Auth *client.Client
+	// AccountData checks the calls of the login service to the account data
+	// endpoints. Nil turns every call away.
+	AccountData *idtoken.Verifier
 	// DevSignIn signs a test person in at /dev/sign-in, for local work and
 	// the browser checks. Nil turns the route off. It also lets the
 	// changes come from a localhost origin.
@@ -98,12 +103,14 @@ type Server struct {
 	feedback *feedback.Handler
 	qerrs    *feedback.QueryErrors
 	// track is the deck tracking (tracking.go).
-	track     *tracker
-	devSignIn http.Handler
-	log       *slog.Logger
-	now       func() time.Time
-	seed      func() uint64
-	slots     chan struct{}
+	track *tracker
+	// accountData checks the calls of the login service (accountdata.go).
+	accountData *idtoken.Verifier
+	devSignIn   http.Handler
+	log         *slog.Logger
+	now         func() time.Time
+	seed        func() uint64
+	slots       chan struct{}
 	// replace lets a newer search bar search of a page stop the older one
 	// (replace.go).
 	replace *replacer
@@ -129,22 +136,27 @@ type Server struct {
 // New returns a Server.
 func New(o Options) *Server {
 	s := &Server{
-		cat:       o.Catalog,
-		queue:     o.Queue,
-		feedback:  o.Feedback,
-		qerrs:     o.QueryErrors,
-		track:     newTracker(o.Tracking, o.Auth, o.DevSignIn != nil),
-		devSignIn: o.DevSignIn,
-		log:       o.Logger,
-		cards:     o.Cards,
-		now:       o.Now,
-		seed:      o.Seed,
-		timeout:   o.Timeout,
-		replace:   newReplacer(),
+		cat:         o.Catalog,
+		queue:       o.Queue,
+		feedback:    o.Feedback,
+		qerrs:       o.QueryErrors,
+		track:       newTracker(o.Tracking, o.Auth, o.DevSignIn != nil),
+		accountData: o.AccountData,
+		devSignIn:   o.DevSignIn,
+		log:         o.Logger,
+		cards:       o.Cards,
+		now:         o.Now,
+		seed:        o.Seed,
+		timeout:     o.Timeout,
+		replace:     newReplacer(),
 	}
 
 	if s.log == nil {
 		s.log = slog.Default()
+	}
+
+	if s.accountData == nil {
+		s.accountData = AccountDataVerifier(nil)
 	}
 
 	if s.now == nil {
@@ -207,6 +219,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /admin/apply-delta", s.applyDelta)
 	mux.HandleFunc("POST /admin/apply-delta", s.applyDelta)
 	s.trackRoutes(mux)
+	s.accountDataRoutes(mux)
 
 	if s.devSignIn != nil {
 		mux.Handle("GET /dev/sign-in", s.devSignIn)

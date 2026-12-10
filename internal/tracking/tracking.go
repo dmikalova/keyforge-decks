@@ -105,6 +105,8 @@ type Store interface {
 	Profile(ctx context.Context, userID string) (p Profile, ok bool, err error)
 	// SetShare turns the sharing of the person's decks on or off.
 	SetShare(ctx context.Context, p Person, share bool) error
+	// Export returns all the data of a person.
+	Export(ctx context.Context, userID string) (Export, error)
 	// Delete removes all the data of a person.
 	Delete(ctx context.Context, userID string) error
 }

@@ -10,7 +10,7 @@ require (
 	github.com/a-h/templ v0.3.1118
 	github.com/dmikalova/keyforge-data v1.154.0
 	github.com/dmikalova/keyforge-ui v0.61.0
-	github.com/dmikalova/login v1.17.1
+	github.com/dmikalova/login v1.25.0
 	github.com/dmikalova/mklv-ui v0.52.0
 	github.com/dmikalova/project-standards v1.46.1
 	github.com/gen2brain/webp v0.6.4
@@ -48,6 +48,7 @@ require (
 	github.com/cespare/xxhash/v2 v2.3.0 // indirect
 	github.com/cli/browser v1.3.0 // indirect
 	github.com/cncf/xds/go v0.0.0-20260202195803-dba9d589def2 // indirect
+	github.com/coreos/go-oidc/v3 v3.22.0 // indirect
 	github.com/ebitengine/purego v0.10.1 // indirect
 	github.com/envoyproxy/go-control-plane/envoy v1.39.1-0.20260819172001-e6e3fd93e4be // indirect
 	github.com/envoyproxy/protoc-gen-validate v1.3.3 // indirect

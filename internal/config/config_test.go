@@ -3,6 +3,7 @@ package config
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 )
 
@@ -23,6 +24,10 @@ func TestLoad(t *testing.T) {
 	t.Setenv(portEnv, "")
 	t.Setenv(RenderURLEnv, " https://render.test ")
 	t.Setenv(ModeEnv, ModeRender)
+	t.Setenv(
+		AccountDataCallersEnv,
+		" Login-Run@p.iam.gserviceaccount.com, o@p.iam.gserviceaccount.com ",
+	)
 
 	cfg, err := Load(
 		write(
@@ -38,7 +43,10 @@ func TestLoad(t *testing.T) {
 	if cfg.DatabaseURL != "postgres://x" || cfg.TrackingURL != "postgres://decks" ||
 		cfg.DiscordWebhook != "https://discord.test/hook" ||
 		cfg.IndexURL != "gs://bucket/decks/index/manifest.json" || cfg.Port != defaultPort ||
-		cfg.RenderURL != "https://render.test" || cfg.Mode != ModeRender {
+		cfg.RenderURL != "https://render.test" || cfg.Mode != ModeRender ||
+		!slices.Equal(cfg.AccountDataCallers, []string{
+			"login-run@p.iam.gserviceaccount.com", "o@p.iam.gserviceaccount.com",
+		}) {
 		t.Errorf("cfg = %+v", cfg)
 	}
 }

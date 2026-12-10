@@ -3,6 +3,7 @@ package tracking
 import (
 	"cmp"
 	"context"
+	"maps"
 	"slices"
 	"sync"
 
@@ -338,4 +339,39 @@ func (m *Memory) Delete(_ context.Context, userID string) error {
 	delete(m.people, userID)
 
 	return nil
+}
+
+// Export returns all the data of a person. Memory keeps no times.
+func (m *Memory) Export(_ context.Context, userID string) (Export, error) {
+	if err := checkIDs(userID); err != nil {
+		return Export{}, err
+	}
+
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	out := emptyExport()
+
+	mp := m.people[userID]
+	if mp == nil {
+		return out, nil
+	}
+
+	out.Account = &ExportAccount{Name: mp.name, Share: mp.share}
+
+	for _, d := range slices.Sorted(maps.Keys(mp.mine)) {
+		out.Marks = append(out.Marks, ExportMark{DeckID: d, Source: SourceSite})
+	}
+
+	for _, d := range slices.Sorted(maps.Keys(mp.notes)) {
+		out.Notes = append(out.Notes, ExportNote{DeckID: d, Body: mp.notes[d]})
+	}
+
+	for _, d := range slices.Sorted(maps.Keys(mp.tags)) {
+		for _, t := range mp.tags[d] {
+			out.Tags = append(out.Tags, ExportTag{DeckID: d, Tag: t})
+		}
+	}
+
+	return out, nil
 }

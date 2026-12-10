@@ -19,49 +19,59 @@ is a fan project and is not affiliated with Ghost Galaxy.
 
 ## Routes
 
-| Route                          | Purpose                                                       |
-| ------------------------------ | ------------------------------------------------------------- |
-| `GET /?q=`                     | The search page: the sidebar and the first deck previews      |
-| `GET /results`                 | A search bar or sidebar operation, as events                  |
-| `GET /batch`                   | The next batch of deck previews, as events                    |
-| `GET /syntax`                  | The search examples                                           |
-| `GET /syntax/content`          | The search examples alone, for the Help dialog                |
-| `GET /d/{id}/{slug}`           | A deck. Another form of the path moves to this one (301)      |
-| `GET /d/{id}`                  | The request page of a deck that is not indexed, or a 301      |
-| `POST /d/{id}/refresh`         | Ask the crawler for new accolades, as events                  |
-| `GET /d/{id}/own`              | The deck data of the reader and the owner badge, as events    |
-| `POST /d/{id}/own?op=`         | Mark, unmark, note, tag or untag a deck, as events            |
-| `GET /account`                 | The sharing setting and the deck data of the reader           |
-| `POST /account?op=`            | Share, unshare or delete the deck data, as events             |
-| `GET /u/{id}`                  | The public page of the claimed decks of a person who shares   |
-| `GET, PUT /api/sharing`        | The sharing setting as JSON, for keyforge.cards/account       |
-| `GET /d/{id}/status`           | The poll of the hourglass, as events                          |
-| `GET, POST /admin/apply-delta` | Apply the `deck_delta` rows now                               |
-| `GET /health`                  | The index version and deck count; starts a delta apply        |
-| `POST /api/feedback`           | The feedback form, to Discord                                 |
-| `GET /static/*`                | The embedded files, the mklv-ui files and the themes          |
-| `GET /favicon.svg`             | The favicon of the default theme                              |
-| `GET /robots.txt`              | The crawler policy, with the `Sitemap:` line                  |
-| `GET /sitemap.xml`             | The sitemap: `/` and `/syntax`                                |
-| Any other `GET`                | The 404 page in the page frame                                |
+| Route                             | Purpose                                                     |
+| --------------------------------- | ----------------------------------------------------------- |
+| `GET /?q=`                        | The search page: the sidebar and the first deck previews    |
+| `GET /results`                    | A search bar or sidebar operation, as events                |
+| `GET /batch`                      | The next batch of deck previews, as events                  |
+| `GET /syntax`                     | The search examples                                         |
+| `GET /syntax/content`             | The search examples alone, for the Help dialog              |
+| `GET /d/{id}/{slug}`              | A deck. Another form of the path moves to this one (301)    |
+| `GET /d/{id}`                     | The request page of a deck that is not indexed, or a 301    |
+| `POST /d/{id}/refresh`            | Ask the crawler for new accolades, as events                |
+| `GET /d/{id}/own`                 | The deck data of the reader and the owner badge, as events  |
+| `POST /d/{id}/own?op=`            | Mark, unmark, note, tag or untag a deck, as events          |
+| `GET /account`                    | The sharing setting and the deck data of the reader         |
+| `POST /account?op=`               | Share, unshare or delete the deck data, as events           |
+| `GET /u/{id}`                     | The public page of the claimed decks of a person who shares |
+| `GET, PUT /api/sharing`           | The sharing setting as JSON, for keyforge.cards/account     |
+| `GET /internal/users/{id}/export` | The deck data of a person as JSON, for the login service    |
+| `DELETE /internal/users/{id}`     | Delete the deck data of a person, for the login service     |
+| `GET /internal/users/{id}/export` | The deck data of a person as JSON, for the login service    |
+| `DELETE /internal/users/{id}`     | Delete the deck data of a person, for the login service     |
+| `GET /d/{id}/status`              | The poll of the hourglass, as events                        |
+| `GET, POST /admin/apply-delta`    | Apply the `deck_delta` rows now                             |
+| `GET /health`                     | The index version and deck count; starts a delta apply      |
+| `POST /api/feedback`              | The feedback form, to Discord                               |
+| `GET /static/*`                   | The embedded files, the mklv-ui files and the themes        |
+| `GET /favicon.svg`                | The favicon of the default theme                            |
+| `GET /robots.txt`                 | The crawler policy, with the `Sitemap:` line                |
+| `GET /sitemap.xml`                | The sitemap: `/` and `/syntax`                              |
+| Any other `GET`                   | The 404 page in the page frame                              |
 
-The site has no JSON API (project-standards ADR 0009), except `/api/sharing`.
-The account page of keyforge.cards reads the sharing setting there. A `GET` of a path
+The site has no JSON API (project-standards ADR 0009), except `/api/sharing`
+and `/internal/users/`. The account page of keyforge.cards reads the sharing
+setting at `/api/sharing`. The login service exports and deletes the deck data
+of a person at `/internal/users/` (login ADR 0004). Each call has a Google ID
+token of a service account in `ACCOUNT_DATA_CALLERS`. Other calls get a 401 or
+a 403. A `GET` of a path
 with a trailing slash moves to the path without it (301). The mklv-ui
 `httpx` package sets the security headers, with HSTS on HTTPS.
 
 ## Configuration
 
-| Source                           | Value                                                        |
-| -------------------------------- | ------------------------------------------------------------ |
-| `DECK_INDEX_URL`                 | The `gs://` URL of the index manifest                        |
-| `DECK_INDEX_FILE`                | A local index file. It wins over `DECK_INDEX_URL`            |
-| `DATASET_URL`                    | The card dataset pointer: the packets and the card fields    |
-| `/secrets/config.json`           | `DATABASE_URL_TRANSACTION` and `DISCORD_WEBHOOK`             |
-| `/secrets/config.json`           | `DECKS_DATABASE_URL_TRANSACTION`: the deck tracking          |
-| `-secrets`                       | Another path of the secrets file                             |
-| `-memory-queue`                  | The refresh queue and the deck tracking in memory, for local |
-| `-dev-sign-in`                   | `/dev/sign-in` signs a test person in, for local work        |
+| Source                 | Value                                                        |
+| ---------------------- | ------------------------------------------------------------ |
+| `DECK_INDEX_URL`       | The `gs://` URL of the index manifest                        |
+| `DECK_INDEX_FILE`      | A local index file. It wins over `DECK_INDEX_URL`            |
+| `DATASET_URL`          | The card dataset pointer: the packets and the card fields    |
+| `ACCOUNT_DATA_CALLERS` | The service accounts that may call `/internal/users/`        |
+| `ACCOUNT_DATA_CALLERS` | The service accounts that may call `/internal/users/`        |
+| `/secrets/config.json` | `DATABASE_URL_TRANSACTION` and `DISCORD_WEBHOOK`             |
+| `/secrets/config.json` | `DECKS_DATABASE_URL_TRANSACTION`: the deck tracking          |
+| `-secrets`             | Another path of the secrets file                             |
+| `-memory-queue`        | The refresh queue and the deck tracking in memory, for local |
+| `-dev-sign-in`         | `/dev/sign-in` signs a test person in, for local work        |
 
 Without the index variables, the site serves the fixture index (2,000 decks).
 Without the secrets file, the live updates, the refresh queue, and the

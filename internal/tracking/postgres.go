@@ -397,3 +397,100 @@ func wrap(step string, err error) error {
 
 	return fmt.Errorf("tracking: %s: %w", step, err)
 }
+
+// Export returns all the data of a person. One read-only transaction keeps
+// the lists consistent with each other.
+func (s *Postgres) Export(ctx context.Context, userID string) (Export, error) {
+	if err := checkIDs(userID); err != nil {
+		return Export{}, err
+	}
+
+	out := emptyExport()
+
+	err := pgx.BeginTxFunc(
+		ctx,
+		s.pool,
+		pgx.TxOptions{AccessMode: pgx.ReadOnly},
+		func(tx pgx.Tx) error {
+			const account = `
+			SELECT name, share, created_at, updated_at
+			FROM keyforge_decks.accounts WHERE user_id = $1`
+
+			var a ExportAccount
+
+			err := tx.QueryRow(ctx, account, userID).
+				Scan(&a.Name, &a.Share, &a.CreatedAt, &a.UpdatedAt)
+			if errors.Is(err, pgx.ErrNoRows) {
+				return nil
+			}
+
+			if err != nil {
+				return wrap("export the account", err)
+			}
+
+			out.Account = &a
+
+			if out.Marks, err = exportRows(ctx, tx, `
+			SELECT deck_id::text, source, created_at FROM keyforge_decks.marks
+			WHERE user_id = $1 ORDER BY deck_id`, userID,
+				func(r pgx.CollectableRow) (ExportMark, error) {
+					var m ExportMark
+					err := r.Scan(&m.DeckID, &m.Source, &m.CreatedAt)
+
+					return m, err
+				}); err != nil {
+				return wrap("export the marks", err)
+			}
+
+			if out.Notes, err = exportRows(ctx, tx, `
+			SELECT deck_id::text, body, updated_at FROM keyforge_decks.notes
+			WHERE user_id = $1 ORDER BY deck_id`, userID,
+				func(r pgx.CollectableRow) (ExportNote, error) {
+					var n ExportNote
+					err := r.Scan(&n.DeckID, &n.Body, &n.UpdatedAt)
+
+					return n, err
+				}); err != nil {
+				return wrap("export the notes", err)
+			}
+
+			out.Tags, err = exportRows(ctx, tx, `
+			SELECT deck_id::text, tag, created_at FROM keyforge_decks.tags
+			WHERE user_id = $1 ORDER BY deck_id, tag`, userID,
+				func(r pgx.CollectableRow) (ExportTag, error) {
+					var t ExportTag
+					err := r.Scan(&t.DeckID, &t.Tag, &t.CreatedAt)
+
+					return t, err
+				})
+
+			return wrap("export the tags", err)
+		},
+	)
+	if err != nil {
+		return Export{}, err
+	}
+
+	return out, nil
+}
+
+// exportRows reads the rows of one list of an export. No rows give an
+// empty list, not nil.
+func exportRows[T any](
+	ctx context.Context,
+	tx pgx.Tx,
+	q, userID string,
+	scan pgx.RowToFunc[T],
+) ([]T, error) {
+	rows, err := tx.Query(ctx, q, userID)
+	if err != nil {
+		return nil, err
+	}
+
+	out, err := pgx.CollectRows(rows, scan)
+	if out == nil {
+		out = []T{}
+	}
+
+	return out, err
+}

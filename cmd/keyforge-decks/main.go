@@ -162,6 +162,7 @@ func run() error {
 		Render:      remoteRender(ctx, cfg.RenderURL, log),
 		QueryErrors: qe,
 		Tracking:    track,
+		AccountData: server.AccountDataVerifier(cfg.AccountDataCallers),
 	}
 
 	if *devSignIn {

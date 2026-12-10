@@ -306,3 +306,65 @@ func must(t *testing.T, err error) {
 		t.Fatal(err)
 	}
 }
+
+func TestExport(t *testing.T) {
+	for kind, s := range stores(t) {
+		t.Run(kind, func(t *testing.T) {
+			ctx := context.Background()
+			ada, bob := person("Ada"), person("Bob")
+			d1, d2 := uuid.NewString(), uuid.NewString()
+
+			ex, err := s.Export(ctx, ada.ID)
+			must(t, err)
+
+			if ex.Account != nil || ex.Marks == nil || len(ex.Marks) != 0 ||
+				ex.Notes == nil || ex.Tags == nil {
+				t.Errorf("Export without data = %+v", ex)
+			}
+
+			must(t, s.SetMine(ctx, ada, d1, true))
+			must(t, s.SetNote(ctx, ada, d2, "sealed pool"))
+			must(t, s.AddTag(ctx, ada, d1, "combo"))
+			must(t, s.AddTag(ctx, ada, d1, "aember"))
+			must(t, s.SetShare(ctx, ada, true))
+			must(t, s.SetMine(ctx, bob, d2, true))
+			must(t, s.SetNote(ctx, bob, d1, "Bob's note"))
+
+			ex, err = s.Export(ctx, ada.ID)
+			must(t, err)
+
+			if ex.Account == nil || ex.Account.Name != "Ada" || !ex.Account.Share {
+				t.Errorf("Account = %+v", ex.Account)
+			}
+
+			if len(ex.Marks) != 1 || ex.Marks[0].DeckID != d1 ||
+				ex.Marks[0].Source != tracking.SourceSite {
+				t.Errorf("Marks = %+v", ex.Marks)
+			}
+
+			if len(ex.Notes) != 1 || ex.Notes[0].DeckID != d2 || ex.Notes[0].Body != "sealed pool" {
+				t.Errorf("Notes = %+v", ex.Notes)
+			}
+
+			if len(ex.Tags) != 2 || ex.Tags[0].Tag != "aember" || ex.Tags[1].Tag != "combo" {
+				t.Errorf("Tags = %+v", ex.Tags)
+			}
+
+			must(t, s.Delete(ctx, ada.ID))
+
+			if ex, err := s.Export(ctx, ada.ID); err != nil || ex.Account != nil ||
+				len(ex.Marks)+len(ex.Notes)+len(ex.Tags) != 0 {
+				t.Errorf("Export after Delete = %+v, %v", ex, err)
+			}
+
+			if ex, err := s.Export(ctx, bob.ID); err != nil || len(ex.Marks) != 1 ||
+				len(ex.Notes) != 1 {
+				t.Errorf("Bob's Export after Ada's Delete = %+v, %v", ex, err)
+			}
+
+			if _, err := s.Export(ctx, "not-an-id"); !errors.Is(err, tracking.ErrBadID) {
+				t.Errorf("Export of a bad ID: %v", err)
+			}
+		})
+	}
+}

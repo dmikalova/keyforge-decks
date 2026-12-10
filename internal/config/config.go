@@ -34,6 +34,10 @@ const (
 	// RenderURLEnv is the https URL of the render service. The site sends
 	// the deck list images to it. Empty draws them in the site.
 	RenderURLEnv = "RENDER_URL"
+	// AccountDataCallersEnv lists the service account emails that may call
+	// the account data endpoints: the login service. Empty turns every call
+	// away.
+	AccountDataCallersEnv = "ACCOUNT_DATA_CALLERS"
 	// ModeEnv selects what the process serves: the site (empty) or the
 	// render service (ModeRender).
 	ModeEnv     = "MODE"
@@ -66,6 +70,9 @@ type Config struct {
 	// RenderURL is the URL of the render service. Empty draws the deck
 	// list images in the site.
 	RenderURL string
+	// AccountDataCallers are the service account emails that may call the
+	// account data endpoints.
+	AccountDataCallers []string
 	// Mode is empty for the site, or ModeRender.
 	Mode string
 	Port string
@@ -91,15 +98,16 @@ func Load(path string) (Config, error) {
 	}
 
 	cfg := Config{
-		DatabaseURL:    strings.TrimSpace(s.DatabaseURLTransaction),
-		TrackingURL:    strings.TrimSpace(s.DecksURLTransaction),
-		DiscordWebhook: strings.TrimSpace(s.DiscordWebhook),
-		IndexURL:       strings.TrimSpace(os.Getenv(IndexURLEnv)),
-		IndexFile:      strings.TrimSpace(os.Getenv(IndexFileEnv)),
-		DatasetURL:     strings.TrimSpace(os.Getenv(DatasetURLEnv)),
-		RenderURL:      strings.TrimSpace(os.Getenv(RenderURLEnv)),
-		Mode:           strings.TrimSpace(os.Getenv(ModeEnv)),
-		Port:           os.Getenv(portEnv),
+		DatabaseURL:        strings.TrimSpace(s.DatabaseURLTransaction),
+		TrackingURL:        strings.TrimSpace(s.DecksURLTransaction),
+		DiscordWebhook:     strings.TrimSpace(s.DiscordWebhook),
+		IndexURL:           strings.TrimSpace(os.Getenv(IndexURLEnv)),
+		IndexFile:          strings.TrimSpace(os.Getenv(IndexFileEnv)),
+		DatasetURL:         strings.TrimSpace(os.Getenv(DatasetURLEnv)),
+		RenderURL:          strings.TrimSpace(os.Getenv(RenderURLEnv)),
+		Mode:               strings.TrimSpace(os.Getenv(ModeEnv)),
+		AccountDataCallers: callers(os.Getenv(AccountDataCallersEnv)),
+		Port:               os.Getenv(portEnv),
 	}
 
 	if cfg.Port == "" {
@@ -155,4 +163,10 @@ func (c Config) validate() error {
 	}
 
 	return nil
+}
+
+// callers splits a list of service account emails at commas and spaces,
+// in lower case.
+func callers(s string) []string {
+	return strings.FieldsFunc(strings.ToLower(s), func(r rune) bool { return r == ',' || r == ' ' })
 }
