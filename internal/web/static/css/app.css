@@ -241,12 +241,15 @@ main {
   background: var(--secondary-container);
 }
 
+/* The deck name has the font and the size of the deck page title (the h1
+   of .deck-head). */
 .preview-name {
   flex: 1;
   min-width: 0;
-  font-weight: 700;
-  font-size: 1rem;
-  line-height: 1.4;
+  font-family: var(--mk-font-heading, inherit);
+  font-weight: var(--mk-font-heading-weight, 700);
+  font-size: 1.6rem;
+  line-height: 1.2;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
