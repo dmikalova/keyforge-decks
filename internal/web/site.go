@@ -5,7 +5,6 @@ import (
 	"embed"
 	"io/fs"
 	"net/http"
-	"slices"
 
 	kfui "github.com/dmikalova/keyforge-ui"
 	"github.com/dmikalova/mklv-ui/assets"
@@ -48,14 +47,6 @@ var Site = func() *layout.Site {
 			},
 			kfui.CreditDatastar,
 		},
-		Storage: []layout.Entry{
-			{Name: facetStore, Purpose: "the order of the values in each list of the sidebar"},
-		},
-		Server: []string{
-			"A refresh or a deck that is not indexed yet puts the deck ID in the crawl queue.",
-		},
-		// The server sets the languages of each request (Lang).
-		Languages: true,
 		// WithFeedback turns the form off when the server has no webhook.
 		Feedback: true,
 		Help: layout.Help{
@@ -85,13 +76,6 @@ var Site = func() *layout.Site {
 func WithFeedback(on bool) *layout.Site {
 	s := *Site
 	s.Feedback = on
-
-	if !on {
-		s.About.Privacy.Server = slices.DeleteFunc(
-			slices.Clone(s.About.Privacy.Server),
-			func(l string) bool { return l == kfui.ServerFeedback },
-		)
-	}
 
 	return &s
 }

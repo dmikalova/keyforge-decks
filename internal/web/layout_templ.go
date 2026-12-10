@@ -84,7 +84,7 @@ func aboutText() templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "<p>KeyForge decks searches the decks of Master Vault by set, house, card, bonus icon and accolade. Type a query in the search bar, such as <code>house:mars card(\"library access\")</code>, and the results change as you type. The filters write terms into the query. Paste a deck ID or a Master Vault link to open the deck.</p><p><a href=\"/syntax\">Search examples</a> lists every field of the query. Press <kbd>?</kbd> to open them on any page.</p>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "<p>KeyForge decks searches the decks of Master Vault by set, house, card, bonus icon and accolade. Type a query in the search bar, such as <code>house:mars card(\"library access\")</code>, and the results change as you type. The filters write terms into the query. Paste a deck ID or a Master Vault link to open the deck.</p><p><a href=\"/syntax\">Search examples</a> lists every field of the query. Press <kbd>?</kbd> on any page to open it.</p>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

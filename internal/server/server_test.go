@@ -726,7 +726,6 @@ func TestFeedbackRoute(t *testing.T) {
 		e.get("/").Body.String(),
 		`data-mk-open="mk-feedback"`,
 		`id="feedback-form"`,
-		"A feedback message goes to the maintainer",
 	)
 
 	w := e.do(http.MethodPost, "/api/feedback", strings.NewReader(`{"message":"hi"}`))
