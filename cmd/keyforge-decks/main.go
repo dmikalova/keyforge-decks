@@ -22,6 +22,7 @@ import (
 	"github.com/dmikalova/keyforge-data/deckdb"
 	"github.com/dmikalova/keyforge-data/deckindex"
 	"github.com/dmikalova/keyforge-ui/decklist"
+	"github.com/dmikalova/mklv-ui/feedback"
 	"google.golang.org/api/idtoken"
 
 	"github.com/dmikalova/keyforge-decks/internal/cards"
@@ -145,10 +146,14 @@ func run() error {
 
 	go ds.Run(ctx, cards.DefaultInterval)
 
+	qe := feedback.NewQueryErrors("decks.keyforge.cards", log)
+	go qe.Run(ctx)
+
 	render := remoteRender(ctx, cfg.RenderURL, log)
 	app := server.New(server.Options{
 		Catalog: cat, Queue: queue, Feedback: fb, Logger: log, Cards: ds,
-		Render: render,
+		Render:      render,
+		QueryErrors: qe,
 	})
 	go app.WarmImages(ctx)
 	go app.WarmShares(ctx)

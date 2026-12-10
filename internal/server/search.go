@@ -163,6 +163,7 @@ func (s *Server) searchPage(w http.ResponseWriter, r *http.Request) {
 
 	c := s.chrome(w, r)
 	res, err := s.search(r.Context(), q, 0, web.BatchSize)
+	s.countError(q, err)
 
 	s.render(w, r, http.StatusOK, web.SearchPage(web.SearchView{
 		Chrome:  c,
@@ -340,6 +341,10 @@ func (s *Server) live(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if op == opCommit {
+		s.countError(q, err)
+	}
+
 	if err != nil && keep {
 		s.send(sse.PatchElementTempl(web.QueryError(errorLine(q, err))), "the error line")
 
@@ -420,4 +425,12 @@ func gcCycles() uint64 {
 	}
 
 	return s[0].Value.Uint64()
+}
+
+// countError counts the parse error of a search that a person sent: a page
+// load or a commit. A query half typed does not count.
+func (s *Server) countError(q string, err error) {
+	if qe, ok := errors.AsType[*query.Error](err); ok {
+		s.qerrs.Add(qe.Msg, q)
+	}
 }

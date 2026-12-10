@@ -72,6 +72,9 @@ type Options struct {
 	// Cards is the card dataset: the Menagerie packets and the related
 	// cards. Nil turns them off.
 	Cards *cards.Source
+	// QueryErrors counts the search errors of the pages that people load.
+	// Nil counts nothing.
+	QueryErrors *feedback.QueryErrors
 }
 
 // Server serves the pages.
@@ -81,6 +84,7 @@ type Server struct {
 	shares   shareCache
 	queue    refresh.Queue
 	feedback *feedback.Handler
+	qerrs    *feedback.QueryErrors
 	log      *slog.Logger
 	now      func() time.Time
 	seed     func() uint64
@@ -113,6 +117,7 @@ func New(o Options) *Server {
 		cat:      o.Catalog,
 		queue:    o.Queue,
 		feedback: o.Feedback,
+		qerrs:    o.QueryErrors,
 		log:      o.Logger,
 		cards:    o.Cards,
 		now:      o.Now,
