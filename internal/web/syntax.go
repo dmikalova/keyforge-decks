@@ -40,11 +40,14 @@ var syntaxNotes = map[string]struct {
 			"deckhouse: is the house that the copy is in: a maverick is in another house. bonus:mars " +
 			"finds a copy with the Mars house bonus icon, and bonus:house a house icon of any " +
 			"house. icons: counts the printed æmber of the card with the bonus icons of the copy: " +
-			"icons:amber>=2 matches 1 printed and 1 bonus æmber. Add a count to ask for more copies.",
+			"icons:amber>=2 matches 1 printed and 1 bonus æmber. type:prophecy, type:\"archon power\", " +
+			"type:tide, and type:\"token creature\" find the cards outside the 36. Add a count to ask " +
+			"for more copies.",
 		[]string{
 			`card("library access")`, "card(type:creature power>=5)>=3",
 			`card("arise" is:maverick deckhouse:logos)`, "card(bonus:capture>=2)",
 			"-card(name:ghosthawk)", `card("whirlpool" bonus:house)`, "card(icons:amber>=2)",
+			`card(type:"token creature")`,
 		},
 	},
 	"type": {
