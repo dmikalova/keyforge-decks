@@ -13,6 +13,7 @@ import (
 	"github.com/dmikalova/keyforge-data/deckindex"
 	"github.com/dmikalova/keyforge-data/sets"
 	kfui "github.com/dmikalova/keyforge-ui"
+	"github.com/dmikalova/keyforge-ui/cardview"
 	"github.com/dmikalova/mklv-ui/layout"
 
 	"github.com/dmikalova/keyforge-decks/internal/cards"
@@ -912,10 +913,16 @@ func sortAccolades(as []AccoladeView) {
 }
 
 // TypeIcon returns the type icon of a row on a deck page or in a deck
-// preview. A prophecy is a reference card, but it shows the prophecy icon.
+// preview. A reference card shows the icon of its kind, such as the
+// prophecy icon (cardview.ReferenceType).
 func (r CardRow) TypeIcon() Icon {
-	if r.house == "prophecy" {
-		return TypeIcon("Prophecy")
+	g := r.house
+	if c := r.copy.Card; c != nil && c.Group != "" {
+		g = c.Group
+	}
+
+	if t := cardview.ReferenceType(g); t != "" {
+		return TypeIcon(t)
 	}
 
 	return TypeIcon(r.Type)

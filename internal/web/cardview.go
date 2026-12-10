@@ -156,7 +156,7 @@ func deckCard(
 		ID:    c.ID,
 		Title: c.Title,
 		Image: row.Image,
-		Type:  cardview.Value{Value: titleWords(c.Type), Icon: cardview.TypeIcon(c.Type, c.Type)},
+		Type:  cardview.TypeValue(c.Type, group(full, cp), titleWords(c.Type)),
 		Print: -1,
 	}
 
@@ -347,4 +347,14 @@ func mentions(ms []card.Mention) []cardview.Mention {
 	}
 
 	return out
+}
+
+// group is the reference card group of a copy, such as "prophecy": the
+// group of the card, or the house of the copy in the deck.
+func group(c *card.Card, cp deckindex.Copy) string {
+	if c.Group != "" {
+		return c.Group
+	}
+
+	return cp.Print.DeckHouse
 }
