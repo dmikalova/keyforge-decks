@@ -135,15 +135,6 @@ main {
   min-width: 0;
 }
 
-.sort-row {
-  display: flex;
-  gap: 0.35rem;
-}
-
-.sort-row select {
-  flex: 1;
-}
-
 .card-picker {
   position: relative;
   display: flex;
@@ -1250,9 +1241,6 @@ button.site-link {
   margin: 0;
 }
 .enh-pixel {
-  image-rendering: pixelated;
-}
-.enh-sprite {
   image-rendering: pixelated;
 }
 .enh-error {
