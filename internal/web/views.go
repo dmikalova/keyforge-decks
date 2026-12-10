@@ -485,7 +485,7 @@ func NewCardRow(cp deckindex.Copy, houseName func(string) string) CardRow {
 		Title:      c.Title,
 		Type:       c.Type,
 		GalleryURL: galleryBase + url.PathEscape(c.ID),
-		Peek:       kfui.PeekURL(c.ID, PeekSections),
+		Peek:       kfui.PeekURL(c.ID),
 		Maverick:   cp.Print.Maverick,
 		Legacy:     cp.Legacy,
 		Anomaly:    cp.Print.Anomaly,
@@ -887,13 +887,6 @@ func (r RefreshView) retryAttrs() templ.Attributes {
 		"data-on-interval__duration." + strconv.Itoa(r.RetryIn) + "s": "@post('" + r.Retry + "')",
 	}
 }
-
-// PeekSections are the sections of the card view of a card row of a deck
-// preview, from the gallery: the line, the stats, the traits, the text, the
-// flavor text and the gallery link. A deck page has its own card views
-// (DeckSections).
-const PeekSections = kfui.SectionLine | kfui.SectionStats | kfui.SectionTraits |
-	kfui.SectionText | kfui.SectionFlavor | kfui.SectionGallery
 
 // accoladeYear returns the last year (2018 to 2099) in an accolade name, or
 // 0 if the name has none.

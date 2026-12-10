@@ -1,6 +1,10 @@
 package web
 
-import "github.com/dmikalova/keyforge-decks/internal/cards"
+import (
+	"github.com/dmikalova/keyforge-ui/cardview"
+
+	"github.com/dmikalova/keyforge-decks/internal/cards"
+)
 
 // DeckPage is the deck list of one deck, grouped by house as Master Vault
 // shows it. A hover over a card, or a tap on a phone, shows its card view (mklv-ui peek).
@@ -39,7 +43,7 @@ templ DeckPage(v DeckView) {
 				}
 			</section>
 			for _, t := range v.CardViews {
-				@t.Card.Template(t.ID, deckOptions())
+				@t.Card.Template(t.ID, cardview.Standard())
 			}
 			<div class="deck-info">
 				<section class="stat-list" aria-labelledby="stats-head">

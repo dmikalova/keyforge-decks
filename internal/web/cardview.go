@@ -17,14 +17,6 @@ import (
 	"github.com/dmikalova/keyforge-decks/internal/cards"
 )
 
-// deckOptions are the options of the card view of a deck page: the shared
-// card view of keyforge-ui, with the title as a link to the gallery in a
-// new tab. The view has no set list, no Menagerie packets and no related
-// cards: the gallery shows them.
-func deckOptions() cardview.Options {
-	return cardview.Options{GalleryTitle: true, HideSets: true}
-}
-
 // CardTemplate is the card view of one card copy of a deck page, in a
 // template with the element ID ID.
 type CardTemplate struct {
@@ -114,7 +106,7 @@ func CardViewURL(deckID, id string) string {
 func (v DeckView) CardView(id string) (templ.Component, bool) {
 	for i := range v.CardViews {
 		if v.CardViews[i].ID == id {
-			return peek.Card(v.CardViews[i].Card.View(deckOptions())), true
+			return peek.Card(v.CardViews[i].Card.View(cardview.Standard())), true
 		}
 	}
 
@@ -311,7 +303,7 @@ func keywordValues(c *card.Card, ds *cards.Data) (keywords, abilities, enhance [
 
 // prints are the printings of a card, and the index of the printing of the
 // deck, or -1. Only the printing of the deck gets its text and its artist.
-// The deck page shows no set list (deckOptions).
+// The deck page shows no set list (cardview.Standard).
 func prints(
 	c *card.Card,
 	shown *card.Printing,

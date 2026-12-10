@@ -9,6 +9,7 @@ import (
 	"github.com/dmikalova/keyforge-data/card"
 	"github.com/dmikalova/keyforge-data/deckindex"
 	"github.com/dmikalova/keyforge-data/sets"
+	"github.com/dmikalova/keyforge-ui/cardview"
 
 	"github.com/dmikalova/keyforge-decks/internal/cards"
 )
@@ -82,7 +83,7 @@ func TestAddCardViews(t *testing.T) {
 		t.Errorf("notes %v, related %+v, packets %+v", k.Notes, k.Related, k.Packets)
 	}
 
-	view := render(t, k.Template("card-0", deckOptions()))
+	view := render(t, k.Template("card-0", cardview.Standard()))
 	for _, want := range []string{
 		`<a href="https://gallery.keyforge.cards/card/troll-brobnar" target="_blank" rel="noopener">Troll</a>`,
 		`<dt>This copy</dt>`,
