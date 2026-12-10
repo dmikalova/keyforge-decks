@@ -41,7 +41,11 @@ var syntaxNotes = map[string]struct {
 			"finds a copy with the Mars house bonus icon, and bonus:house a house icon of any " +
 			"house. icons: counts the printed æmber of the card with the bonus icons of the copy: " +
 			"icons:amber>=2 matches 1 printed and 1 bonus æmber. type:prophecy, type:\"archon power\", " +
-			"type:tide, and type:\"token creature\" find the cards outside the 36. Add a count to ask " +
+			"type:tide, and type:\"token creature\" find the cards outside the 36. A prophecy card " +
+			"has a prophecy on each side. pair: is the name of the other side: card(\"forge ahead\" " +
+			"pair:\"stars aligned\") finds the decks with these two prophecies on one card. pair: " +
+			"finds only the decks with a known prophecy order. Master Vault gives the order one deck " +
+			"at a time, so the results grow until about early January 2027. Add a count to ask " +
 			"for more copies.",
 		[]string{
 			`card("library access")`, "card(type:creature power>=5)>=3",
