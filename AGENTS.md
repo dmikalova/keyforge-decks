@@ -42,8 +42,9 @@ screenshots in `tmp/ui`.
 - **The site never calls Master Vault.** A missing deck or a refresh goes to
   the `deck_refresh` queue, and the crawler on den fetches it.
 - **No JSON API.** Pages and Datastar event streams only (project-standards
-  ADR 0009). `/health` and `/admin/apply-delta` answer in plain text. There are
-  two exceptions. The account page of keyforge.cards reads and sets the
+  ADR 0009). `/health` and `/admin/apply-delta` answer in plain text. The note box of a deck
+  page posts its text as text/plain to `/d/{id}/note`, and gets a 204 or a
+  short text to show, never the note. There are two exceptions. The account page of keyforge.cards reads and sets the
   sharing setting at `/api/sharing`, with CORS for that origin only. The
   login service calls `/internal/users/{id}` to export and delete the deck
   data of a person (login ADR 0004).
@@ -155,3 +156,9 @@ screenshots in `tmp/ui`.
   it is off, and a deck page has no deck data part. `-memory-queue` keeps it
   in memory, and `-dev-sign-in` serves `/dev/sign-in` for local work and
   `mage ui:check`. The production site never has `/dev/sign-in`.
+- **The deck page has the deck data in the first paint.** The deck page
+  reads the session (`withUser`), so the header shows the reader at once
+  (`layout.Page.Reader`), and the third column under the deck list has the
+  chips and the note. A change of a chip sends `#own-chips` only. No answer
+  of the server writes into the note box: `decks.js` saves the note one
+  post at a time, 800 ms after the last key and on blur and page exit.

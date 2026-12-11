@@ -114,44 +114,77 @@ func (e *trackEnv) search(p *tracking.Person, q string) string {
 	return e.as(p, http.MethodGet, "/?q="+url.QueryEscape(q), "").Body.String()
 }
 
-func TestDeckPagePlace(t *testing.T) {
+func TestDeckPageColumn(t *testing.T) {
 	e := newTrackEnv(t)
 	id := e.firstDeck("")
-	body := e.get(e.deckPath(id)).Body.String()
-	expectContains(t, "deck page", body, `id="deck-own"`, `@get(&#39;/d/`+id+`/own&#39;)`)
+
+	out := e.as(nil, http.MethodGet, e.deckPath(id), "").Body.String()
+	if strings.Contains(out, `id="deck-own"`) {
+		t.Error("a signed-out deck page without owners has the deck data column")
+	}
+
+	expectContains(
+		t,
+		"signed-out header",
+		out,
+		`data-mk-reader="{&#34;v&#34;:1,&#34;in&#34;:false}"`,
+	)
+
+	w := e.as(&ada, http.MethodGet, e.deckPath(id), "")
+	if cc := w.Header().Get("Cache-Control"); cc != "private, no-store" {
+		t.Errorf("the deck page of a person: Cache-Control %q", cc)
+	}
+
+	expectContains(t, "signed-in deck page", w.Body.String(), `id="deck-own"`, `id="own-note"`,
+		`data-note-url="/d/`+id+`/note"`, `placeholder="Add notes"`, `maxlength="5000"`,
+		`&#34;in&#34;:true,&#34;name&#34;:&#34;Ada&#34;`)
+
+	if bytes.Contains(w.Body.Bytes(), []byte("Sharing o")) {
+		t.Error("the deck data column has the sharing link")
+	}
 
 	off := newEnv(t, Options{})
 	if bytes.Contains(off.get(e.deckPath(id)).Body.Bytes(), []byte(`id="deck-own"`)) {
-		t.Error("a deck page without the tracking has the deck data part")
+		t.Error("a deck page without the tracking has the deck data column")
 	}
 
-	if w := off.get("/d/" + id + "/own"); w.Code != http.StatusNotFound {
-		t.Errorf("the panel without the tracking: %d", w.Code)
+	if w := off.get("/d/" + id + "/note"); w.Code == http.StatusOK {
+		t.Errorf("the note without the tracking: %d", w.Code)
 	}
 }
 
-func TestOwnPanelSignedOut(t *testing.T) {
+func TestOwnSignedOut(t *testing.T) {
 	e := newTrackEnv(t)
 	id := e.firstDeck("")
 
-	w := e.as(nil, http.MethodGet, "/d/"+id+"/own", "")
-	body := w.Body.String()
-
-	expectContains(t, "signed-out panel", body, "Sign in", "login.keyforge.cards")
-
-	if strings.Contains(body, "own-mine") || strings.Contains(body, "own-note") {
-		t.Error("the signed-out panel has the Mine button or the note box")
+	body := e.as(nil, http.MethodGet, e.deckPath(id), "").Body.String()
+	if strings.Contains(body, `class="own-chip own-mine"`) ||
+		strings.Contains(body, `id="own-note"`) ||
+		strings.Contains(body, "to mark this deck as yours") {
+		t.Error("the signed-out deck page has the Mine chip, the note box or the sign-in line")
 	}
 
 	// A change without a session changes nothing.
-	e.change(nil, id, "op=mark", `{}`)
+	if w := e.as(
+		nil,
+		http.MethodPost,
+		"/d/"+id+"/own?op=mark",
+		`{}`,
+	); w.Code != http.StatusUnauthorized {
+		t.Errorf("a change without a session: %d", w.Code)
+	}
 
 	if d, _ := e.store.Deck(t.Context(), ada.ID, id); d.Mine {
 		t.Error("a change without a session marked the deck")
 	}
 
-	if w := e.as(nil, http.MethodGet, "/d/"+unknownID+"/own", ""); w.Code != http.StatusNotFound {
-		t.Errorf("the panel of a deck that the index does not have: %d", w.Code)
+	if w := e.as(
+		&ada,
+		http.MethodPost,
+		"/d/"+unknownID+"/own?op=mark",
+		`{}`,
+	); w.Code != http.StatusNotFound {
+		t.Errorf("a change of a deck that the index does not have: %d", w.Code)
 	}
 }
 
@@ -161,21 +194,34 @@ func TestOwnChanges(t *testing.T) {
 	other := e.firstDeck("sort:name")
 
 	body := e.change(&ada, id, "op=mark", `{}`)
-	expectContains(t, "mark", body, `aria-pressed="true"`, "Marked as yours.")
+	expectContains(t, "mark", body, `aria-pressed="true" title="Remove this deck from your decks"`)
 
-	body = e.change(&ada, id, "op=note", `{"ownNote":"Trade at the Store Champs"}`)
-	expectContains(t, "note", body, "Note saved.", "Trade at the Store Champs")
+	e.note(&ada, id, "Trade at the Store Champs")
 
 	body = e.change(&ada, id, "op=tag", `{"ownTag":"Combo Deck"}`)
-	expectContains(t, "tag", body, "Tag added.", "combo-deck", `tag%3Acombo-deck`)
+	expectContains(
+		t,
+		"tag",
+		body,
+		`aria-pressed="true" title="Remove the tag combo-deck from this deck"`,
+	)
 
 	e.change(&ada, other, "op=tag", `{"ownTag":"sealed"}`)
 
 	body = e.change(&ada, id, "op=tag", `{"ownTag":"no, commas"}`)
 	expectContains(t, "bad tag", body, "A tag has letters")
 
-	// The tag box completes the other tags of the person.
-	expectContains(t, "datalist", body, `<option value="sealed">`)
+	// Each tag of the person is a chip, off for a tag of another deck.
+	expectContains(t, "chips", body, `aria-pressed="false" title="Add the tag sealed to this deck"`)
+
+	body = e.change(&ada, id, "op=tag&tag=sealed", `{}`)
+	expectContains(
+		t,
+		"tag chip",
+		body,
+		`aria-pressed="true" title="Remove the tag sealed from this deck"`,
+	)
+	e.change(&ada, id, "op=untag&tag=sealed", `{}`)
 
 	for q, want := range map[string]string{
 		"is:mine":                "<strong>1</strong> deck",
@@ -195,7 +241,7 @@ func TestOwnChanges(t *testing.T) {
 		"to search your decks")
 
 	body = e.change(&ada, id, "op=untag&tag=combo-deck", `{}`)
-	if strings.Contains(body, `tag%3Acombo-deck`) {
+	if strings.Contains(body, `aria-pressed="true" title="Remove the tag combo-deck`) {
 		t.Error("the removed tag is still on the deck")
 	}
 
@@ -208,7 +254,7 @@ func TestOwnPrivacy(t *testing.T) {
 	id := e.firstDeck("")
 
 	e.change(&ada, id, "op=mark", `{}`)
-	e.change(&ada, id, "op=note", `{"ownNote":"secret note"}`)
+	e.note(&ada, id, "secret note")
 	e.change(&ada, id, "op=tag", `{"ownTag":"secret-tag"}`)
 
 	w := e.as(&ada, http.MethodGet, "/?q=is:mine", "")
@@ -218,7 +264,7 @@ func TestOwnPrivacy(t *testing.T) {
 
 	// Without sharing, nobody else sees the owner or the profile.
 	if bytes.Contains(
-		e.as(&bob, http.MethodGet, "/d/"+id+"/own", "").Body.Bytes(),
+		e.as(&bob, http.MethodGet, e.deckPath(id), "").Body.Bytes(),
 		[]byte("Owned by"),
 	) {
 		t.Error("the badge shows an owner who does not share")
@@ -237,8 +283,8 @@ func TestOwnPrivacy(t *testing.T) {
 	expectContains(t, "share", w.Body.String(), "Sharing is on.")
 
 	for label, body := range map[string]string{
-		"badge of bob":      e.as(&bob, http.MethodGet, "/d/"+id+"/own", "").Body.String(),
-		"badge, signed out": e.as(nil, http.MethodGet, "/d/"+id+"/own", "").Body.String(),
+		"badge of bob":      e.as(&bob, http.MethodGet, e.deckPath(id), "").Body.String(),
+		"badge, signed out": e.as(nil, http.MethodGet, e.deckPath(id), "").Body.String(),
 		"profile":           e.as(nil, http.MethodGet, web.ProfileURL(ada.ID), "").Body.String(),
 	} {
 		if strings.Contains(body, "secret") {
@@ -372,7 +418,14 @@ func TestMineSidebar(t *testing.T) {
 
 	e.change(&ada, id, "op=tag", `{"ownTag":"combo"}`)
 
-	expectContains(t, "sidebar", e.search(&ada, ""), "My decks", "is:mine", "#combo")
+	expectContains(
+		t,
+		"sidebar",
+		e.search(&ada, ""),
+		"My decks",
+		"is:mine",
+		"<span class=\"mk-facet-label\"> combo</span>",
+	)
 
 	if strings.Contains(e.search(nil, ""), "My decks") {
 		t.Error("the sidebar of a reader without a session has My decks")
@@ -419,5 +472,99 @@ func TestDevSignIn(t *testing.T) {
 
 	if w := newEnv(t, Options{}).get("/dev/sign-in"); w.Code == http.StatusSeeOther {
 		t.Error("the dev sign-in is on without the option")
+	}
+}
+
+// note saves the note of a person as decks.js does.
+func (e *trackEnv) note(p *tracking.Person, id, text string) {
+	e.t.Helper()
+
+	w := e.as(p, http.MethodPost, web.NoteURL(id), text)
+	if w.Code != http.StatusNoContent {
+		e.t.Fatalf("note %s: %d %s", id, w.Code, w.Body)
+	}
+}
+
+func TestNoteSave(t *testing.T) {
+	e := newTrackEnv(t)
+	id := e.firstDeck("")
+
+	e.note(&ada, id, "  Trade at the Store Champs  ")
+
+	if d, _ := e.store.Deck(t.Context(), ada.ID, id); d.Note != "Trade at the Store Champs" {
+		t.Errorf("the note is %q", d.Note)
+	}
+
+	// The answer never has the note: it cannot write into the box.
+	w := e.as(&ada, http.MethodPost, web.NoteURL(id), "the newest text")
+	if w.Code != http.StatusNoContent || w.Body.Len() != 0 {
+		t.Errorf("a save: %d %q", w.Code, w.Body)
+	}
+
+	long := strings.Repeat("é", tracking.MaxNote+1)
+	w = e.as(&ada, http.MethodPost, web.NoteURL(id), long)
+	if w.Code != http.StatusRequestEntityTooLarge ||
+		!bytes.Contains(w.Body.Bytes(), []byte("5,000")) {
+		t.Errorf("a long note: %d %q", w.Code, w.Body)
+	}
+
+	e.note(&ada, id, strings.Repeat("é", tracking.MaxNote))
+
+	if w := e.as(nil, http.MethodPost, web.NoteURL(id), "x"); w.Code != http.StatusUnauthorized {
+		t.Errorf("signed out: %d", w.Code)
+	}
+
+	w = e.as(&ada, http.MethodPost, web.NoteURL(id), "x", "Origin", "https://evil.example")
+	if w.Code != http.StatusForbidden {
+		t.Errorf("another origin: %d", w.Code)
+	}
+
+	e.note(&ada, id, "")
+
+	if d, _ := e.store.Deck(t.Context(), ada.ID, id); d.Note != "" {
+		t.Errorf("an empty save kept the note %q", d.Note)
+	}
+
+	if web.MaxNote != tracking.MaxNote || web.MaxTagLen != tracking.MaxTagLen {
+		t.Error("the page limits are not the store limits")
+	}
+}
+
+func TestAccountTags(t *testing.T) {
+	e := newTrackEnv(t)
+	id := e.firstDeck("")
+
+	e.change(&ada, id, "op=tag", `{"ownTag":"combo"}`)
+
+	body := e.as(&ada, http.MethodGet, web.AccountPath, "").Body.String()
+	expectContains(
+		t,
+		"tag list",
+		body,
+		"Your tags",
+		`class="tag-name"`,
+		">combo<",
+		"Rename",
+		"Delete",
+	)
+
+	body = e.as(&ada, http.MethodPost, web.AccountPath+"?op=rename&tag=combo&to=Big+Combo", `{}`).
+		Body.String()
+	expectContains(t, "rename", body, "Tag renamed.", ">big-combo<")
+
+	body = e.as(&ada, http.MethodPost, web.AccountPath+"?op=rename&tag=big-combo&to=%23x", `{}`).
+		Body.String()
+	expectContains(t, "bad rename", body, "A tag has letters")
+
+	body = e.as(
+		&ada,
+		http.MethodPost,
+		web.AccountPath+"?op=deltag&tag=big-combo",
+		`{}`,
+	).Body.String()
+	expectContains(t, "delete", body, "Tag removed from all its decks.", "No tags yet")
+
+	if d, _ := e.store.Deck(t.Context(), ada.ID, id); len(d.Tags) != 0 {
+		t.Errorf("the deck keeps the tags %v", d.Tags)
 	}
 }

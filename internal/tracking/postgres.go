@@ -494,3 +494,64 @@ func exportRows[T any](
 
 	return out, err
 }
+
+// RenameTag gives a tag of a person a new name on all its decks. A deck
+// that has both names keeps one.
+func (s *Postgres) RenameTag(ctx context.Context, userID, tag, to string) error {
+	if err := checkIDs(userID); err != nil {
+		return err
+	}
+
+	from, err := NormalizeTag(tag)
+	if err != nil {
+		return err
+	}
+
+	t, err := NormalizeTag(to)
+	if err != nil {
+		return err
+	}
+
+	if from == t {
+		return nil
+	}
+
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return wrap("start the rename", err)
+	}
+
+	defer func() { _ = tx.Rollback(ctx) }()
+
+	const add = `
+		INSERT INTO keyforge_decks.tags (user_id, deck_id, tag)
+		SELECT user_id, deck_id, $3 FROM keyforge_decks.tags WHERE user_id = $1 AND tag = $2
+		ON CONFLICT DO NOTHING`
+	if _, err := tx.Exec(ctx, add, userID, from, t); err != nil {
+		return wrap("add the new tag", err)
+	}
+
+	const drop = `DELETE FROM keyforge_decks.tags WHERE user_id = $1 AND tag = $2`
+	if _, err := tx.Exec(ctx, drop, userID, from); err != nil {
+		return wrap("remove the old tag", err)
+	}
+
+	return wrap("commit the rename", tx.Commit(ctx))
+}
+
+// DeleteTag removes a tag of a person from all its decks.
+func (s *Postgres) DeleteTag(ctx context.Context, userID, tag string) error {
+	if err := checkIDs(userID); err != nil {
+		return err
+	}
+
+	t, bad := NormalizeTag(tag)
+	if bad != nil {
+		return nil
+	}
+
+	const q = `DELETE FROM keyforge_decks.tags WHERE user_id = $1 AND tag = $2`
+	_, err := s.pool.Exec(ctx, q, userID, t)
+
+	return wrap("delete the tag", err)
+}

@@ -1,16 +1,19 @@
 package web
 
-// OwnPlace is the place of the deck data on a deck page. It loads the data
-// after the page, so the page stays the same for every reader.
-templ OwnPlace(id string) {
-	<section id="deck-own" class="deck-own" aria-label="Your deck" data-init={ "@get('/d/" + id + "/own')" }></section>
-}
-
-// OwnPanel is the deck data of the reader of a deck page: the Mine button,
-// the tags and the note. A reader who is not signed in gets a sign-in link.
-// Every reader sees the owner badge.
-templ OwnPanel(v OwnView) {
-	<section id="deck-own" class="deck-own" aria-label="Your deck" data-signals={ v.signals() }>
+// OwnColumn is the deck data of the reader of a deck page, in the third
+// column under the deck list: the owner badge, which every reader sees,
+// and for a signed-in reader the Mine chip, the tag chips and the note.
+// The server renders it with the page, so the page does not move when it
+// loads.
+templ OwnColumn(v OwnView) {
+	<section id="deck-own" class="deck-own" aria-labelledby="own-head" data-signals="{ownTag: '', ownAdding: false}">
+		<h2 id="own-head">
+			if v.SignedIn() {
+				Notes and tags
+			} else {
+				Owners
+			}
+		</h2>
 		if len(v.Owners) > 0 {
 			<p class="own-owners">
 				Owned by
@@ -25,64 +28,58 @@ templ OwnPanel(v OwnView) {
 				}
 			</p>
 		}
-		if !v.SignedIn() {
-			<p class="hint own-signin"><a href={ templ.SafeURL(v.SignIn) }>Sign in</a> to mark this deck as yours, and to keep private notes and tags.</p>
-		} else {
-			<div class="own-row">
+		if v.SignedIn() {
+			@OwnChips(v)
+			<div class="own-note">
+				// decks.js saves the note as the reader types. No answer of the
+				// server writes into the box.
+				<textarea id="own-note" rows="3" maxlength={ itoa(MaxNote) } placeholder="Add notes" aria-label="Notes" data-note-url={ v.noteURL() }>{ v.Note }</textarea>
+				<p class="own-note-foot">
+					<span id="own-note-status" class="own-status" role="status"></span>
+					<span id="own-note-count" class="own-count" hidden></span>
+				</p>
+			</div>
+		}
+	</section>
+}
+
+// OwnChips are the chips of the reader on a deck: Mine, then each tag of
+// the reader, on for a tag of the deck, and the + chip that adds a new
+// tag. A change replaces them.
+templ OwnChips(v OwnView) {
+	<div id="own-chips" class="own-chips">
+		<ul class="chip-row" aria-label="Your chips">
+			<li>
 				if v.Mine {
-					<button type="button" class="own-mine" aria-pressed="true" title="Remove this deck from your decks" data-on:click={ v.action("unmark") }>
+					<button type="button" class="own-chip own-mine" aria-pressed="true" title="Remove this deck from your decks" data-on:click={ v.action("unmark") }>
 						@starIcon(true)
 						Mine
 					</button>
 				} else {
-					<button type="button" class="own-mine" aria-pressed="false" title="Mark this deck as yours" data-on:click={ v.action("mark") }>
+					<button type="button" class="own-chip own-mine" aria-pressed="false" title="Mark this deck as yours" data-on:click={ v.action("mark") }>
 						@starIcon(false)
 						Mine
 					</button>
 				}
-				<ul class="own-tags" aria-label="Your tags">
-					for _, t := range v.Tags {
-						<li class="own-tag">
-							<a href={ templ.SafeURL(tagSearch(t)) } title={ "Your decks with the tag " + t }>{ t }</a>
-							<button type="button" class="drop" aria-label={ "Remove the tag " + t } title="Remove" data-on:click={ v.action("untag", "tag", t) }>
-								@closeIcon()
-							</button>
-						</li>
+			</li>
+			for _, t := range v.TagChips() {
+				<li>
+					if t.On {
+						<button type="button" class="own-chip own-tag" aria-pressed="true" title={ "Remove the tag " + t.Name + " from this deck" } data-on:click={ v.action("untag", "tag", t.Name) }>{ t.Name }</button>
+					} else {
+						<button type="button" class="own-chip own-tag" aria-pressed="false" title={ "Add the tag " + t.Name + " to this deck" } data-on:click={ v.action("tag", "tag", t.Name) }>{ t.Name }</button>
 					}
-				</ul>
-				<span class="own-add">
-					<input id="own-tag" type="text" list="own-tag-list" maxlength="32" placeholder="Add a tag" aria-label="Add a tag" autocomplete="off" data-bind:own-tag data-on:keydown={ "evt.key === 'Enter' && " + v.action("tag") }/>
-					<datalist id="own-tag-list">
-						for _, t := range v.AllTags {
-							<option value={ t }></option>
-						}
-					</datalist>
-					<button type="button" data-on:click={ v.action("tag") }>Add</button>
-				</span>
-			</div>
-			<div class="own-note">
-				<label for="own-note">Private note</label>
-				<textarea id="own-note" rows="2" maxlength="2000" placeholder="Only you see your notes and tags." data-bind:own-note>{ v.Note }</textarea>
-				<span class="own-foot">
-					<button type="button" data-on:click={ v.action("note") }>Save note</button>
-					<span class="own-status" role="status">
-						if v.Err != "" {
-							<span class="own-err">{ v.Err }</span>
-						} else if v.Saved != "" {
-							{ v.Saved }
-						}
-					</span>
-					<a class="own-share" href={ templ.SafeURL(AccountPath) }>
-						if v.Share {
-							Sharing on
-						} else {
-							Sharing off
-						}
-					</a>
-				</span>
-			</div>
+				</li>
+			}
+			<li class="own-new">
+				<button type="button" class="own-chip own-plus" aria-label="Add a new tag" title="Add a new tag" data-show="!$ownAdding" data-on:click="$ownAdding = true; setTimeout(() => document.getElementById('own-tag')?.focus())">+</button>
+				<input id="own-tag" type="text" maxlength={ itoa(MaxTagLen) } placeholder="New tag" aria-label="New tag" autocomplete="off" style="display: none" data-show="$ownAdding" data-bind:own-tag data-on:keydown={ "evt.key === 'Enter' && (evt.preventDefault(), " + v.action("tag") + "); evt.key === 'Escape' && ($ownTag = '', $ownAdding = false)" } data-on:blur="$ownTag.trim() === '' && ($ownAdding = false)"/>
+			</li>
+		</ul>
+		if v.Err != "" {
+			<p class="own-status" role="status"><span class="own-err">{ v.Err }</span></p>
 		}
-	</section>
+	</div>
 }
 
 // starIcon marks the Mine button: full for a deck of the reader.
@@ -108,6 +105,13 @@ templ AccountPanel(v AccountView) {
 		if v.Deleted {
 			<p role="status">Your deck data on this site is deleted.</p>
 		} else {
+			<p class="own-status" role="status">
+				if v.Err != "" {
+					<span class="own-err">{ v.Err }</span>
+				} else if v.Saved != "" {
+					{ v.Saved }
+				}
+			</p>
 			<section aria-labelledby="share-head">
 				<h2 id="share-head">Sharing</h2>
 				<div class="share-row">
@@ -125,13 +129,6 @@ templ AccountPanel(v AccountView) {
 						Only you see <a href={ templ.SafeURL(ProfileURL(v.UserID)) }>your profile page</a>.
 					}
 				</p>
-				<p class="own-status" role="status">
-					if v.Err != "" {
-						<span class="own-err">{ v.Err }</span>
-					} else if v.Saved != "" {
-						{ v.Saved }
-					}
-				</p>
 			</section>
 			<section aria-labelledby="mine-head">
 				<h2 id="mine-head">Your decks</h2>
@@ -139,10 +136,20 @@ templ AccountPanel(v AccountView) {
 					<a href={ templ.SafeURL(SearchURL("is:mine")) }>{ commas(v.Decks) } { plural(v.Decks, "deck", "decks") }</a> marked as yours.
 					Search them with <code>is:mine</code>, your tags with <code>tag:name</code>, and your notes with <code>note:text</code>.
 				</p>
-				if len(v.Tags) > 0 {
-					<ul class="own-tags" aria-label="Your tags">
+			</section>
+			<section aria-labelledby="tags-head">
+				<h2 id="tags-head">Your tags</h2>
+				if len(v.Tags) == 0 {
+					<p class="hint">No tags yet. Add a tag with the + chip on a deck page.</p>
+				} else {
+					<ul class="tag-list" aria-label="Your tags">
 						for _, t := range v.Tags {
-							<li class="own-tag"><a href={ templ.SafeURL(tagSearch(t.Name)) }>{ t.Name } <b>{ itoa(t.Decks) }</b></a></li>
+							<li>
+								<a class="tag-name" href={ templ.SafeURL(tagSearch(t.Name)) } title={ "Your decks with the tag " + t.Name }>{ t.Name }</a>
+								<span class="tag-count">{ commas(t.Decks) } { plural(t.Decks, "deck", "decks") }</span>
+								<button type="button" data-on:click={ renameAction(t.Name) }>Rename</button>
+								<button type="button" data-on:click={ deleteTagAction(t.Name) }>Delete</button>
+							</li>
 						}
 					</ul>
 				}

@@ -7,24 +7,30 @@ import (
 	"time"
 )
 
-// tracking checks the deck tracking: the deck data part of a deck page for
-// a reader who is not signed in, the Mine button, a tag and a note of a
-// signed-in reader, the searches is:mine and tag:, the account page, the
-// owner badge and the profile page. The site serves /dev/sign-in for the
-// check (mage ui:check), and keeps the deck data in memory.
+// tracking checks the deck tracking: a deck page of a reader who is not
+// signed in, the header and the deck data column of a signed-in reader in
+// the first paint, the Mine chip, a new tag chip, the note that saves as
+// the reader types and never changes under the keys, the searches is:mine
+// and tag:, the account page, the owner badge and the profile page. The
+// site serves /dev/sign-in for the check (mage ui:check), and keeps the
+// deck data in memory.
 func (c *checker) tracking() {
 	c.clearCookies()
 
 	deck := c.firstDeckPath()
 	c.open(deck)
-	c.waitFor("the deck data part loads", `!!document.querySelector('#deck-own .own-signin')`)
-	c.expect("a reader who is not signed in gets no Mine button",
-		c.count("#deck-own .own-mine, #deck-own textarea") == 0, c.text("#deck-own"))
+	c.expect("a reader who is not signed in gets no chips and no note box",
+		c.count("#deck-own .own-mine, #deck-own textarea, .own-signin") == 0, c.text(".deck-info"))
 	c.noSideScroll("signed-out deck page")
 	c.viewShot("deck-signed-out")
 
 	c.open("/dev/sign-in?next=" + url.QueryEscape(deck))
-	c.waitFor("the Mine button shows", `!!document.querySelector('#deck-own .own-mine')`)
+	// The server renders the avatar and the column: no load moves them.
+	c.expect("the header shows the avatar in the first paint",
+		c.eval(`String(!document.querySelector('#mk-menu-button .mk-avatar').hidden)`) == "true",
+		c.eval(`document.getElementById('mk-header').dataset.mkReader ?? ''`))
+	c.expect("the deck data column is in the page", c.count("#deck-own #own-note") == 1,
+		c.text(".deck-info"))
 
 	if c.eval(
 		`document.querySelector('#deck-own .own-mine').getAttribute('aria-pressed')`,
@@ -32,20 +38,18 @@ func (c *checker) tracking() {
 		c.jsClick("#deck-own .own-mine")
 	}
 
-	c.waitFor("the Mine button turns on",
+	c.waitFor("the Mine chip turns on",
 		`document.querySelector('#deck-own .own-mine')?.getAttribute('aria-pressed') === 'true'`)
 
+	c.jsClick("#deck-own .own-plus")
+	c.waitFor("the new tag box shows", `document.activeElement?.id === 'own-tag'`)
 	c.typeInto("#own-tag", "uicheck tag")
-	c.jsClick(".own-add button")
-	c.waitFor("the tag shows", `[...document.querySelectorAll('#deck-own .own-tag a')]`+
-		`.some(a => a.textContent === 'uicheck-tag')`)
+	c.eval(`document.getElementById('own-tag').dispatchEvent(` +
+		`new KeyboardEvent('keydown', {key: 'Enter', bubbles: true})); ''`)
+	c.waitFor("the tag chip shows on", `[...document.querySelectorAll('#deck-own .own-tag')]`+
+		`.some(b => b.textContent === 'uicheck-tag' && b.getAttribute('aria-pressed') === 'true')`)
 
-	c.typeInto("#own-note", "uicheck note")
-	c.jsClick(".own-foot button")
-	c.waitFor(
-		"the note saves",
-		`document.querySelector('#deck-own .own-status')?.innerText.includes('saved')`,
-	)
+	c.noteNoClobber()
 	c.noSideScroll("signed-in deck page")
 	c.viewShot("deck-signed-in")
 
@@ -55,7 +59,7 @@ func (c *checker) tracking() {
 	// A phone folds the sidebar into a dialog, so the check reads the text
 	// that does not show.
 	side := c.eval(`document.querySelector("#controls")?.textContent ?? ""`)
-	c.expect("the sidebar has My decks", strings.Contains(side, "#uicheck-tag"), side)
+	c.expect("the sidebar has My decks", strings.Contains(side, "uicheck-tag"), side)
 	c.shot("mine")
 
 	c.open("/?q=" + url.QueryEscape(`tag:uicheck-tag note:"uicheck NOTE"`))
@@ -90,7 +94,11 @@ func (c *checker) tracking() {
 	)
 
 	c.open("/dev/sign-in?other=1&next=" + url.QueryEscape(deck))
-	c.waitFor("the badge loads", `!!document.querySelector('#deck-own .own-owners')`)
+	c.expect(
+		"the badge is in the page",
+		c.count("#deck-own .own-owners") == 1,
+		c.text(".deck-info"),
+	)
 	badge := c.text("#deck-own")
 	c.expect(
 		"another reader sees the owner, not the note or the tag",
@@ -120,4 +128,50 @@ func (c *checker) typeInto(sel, text string) {
 		`e.value = ` + strconv.Quote(text) + `; ` +
 		`e.dispatchEvent(new Event('input', {bubbles: true})); return '' })()`)
 	c.wait(200 * time.Millisecond)
+}
+
+// noteNoClobber types a note while a slow save is on its way. The text in
+// the box must stay what the reader typed, and the last save must have all
+// of it.
+func (c *checker) noteNoClobber() {
+	c.eval(`(() => { const f = window.fetch; window.fetch = async (u, o) => { ` +
+		`if (o?.method === 'POST' && String(u).endsWith('/note')) ` +
+		`await new Promise(r => setTimeout(r, 1500)); return f(u, o) }; return '' })()`)
+
+	// The keys take the place of a note of an earlier run.
+	c.eval(
+		`document.getElementById('own-note').focus(); document.getElementById('own-note').select(); ''`,
+	)
+	c.typeKeys("uicheck note")
+	// The idle time starts the first save, and the keys go on while it is
+	// on its way.
+	c.wait(1000 * time.Millisecond)
+	c.typeKeys(" more")
+
+	want := "uicheck note more"
+	c.expect("the box keeps the keys while a save is on its way",
+		c.eval(`document.getElementById('own-note').value`) == want,
+		c.eval(`document.getElementById('own-note').value`))
+
+	for range 60 {
+		if c.eval(`document.getElementById('own-note-status').textContent`) == "Saved" {
+			break
+		}
+
+		c.wait(100 * time.Millisecond)
+	}
+
+	c.expect(
+		"the note saves",
+		c.eval(`document.getElementById('own-note-status').textContent`) == "Saved",
+		c.eval(`document.getElementById('own-note-status').textContent`),
+	)
+	c.expect("the box still has all the keys",
+		c.eval(`document.getElementById('own-note').value`) == want,
+		c.eval(`document.getElementById('own-note').value`))
+
+	c.open(c.eval(`location.pathname`))
+	c.expect("the server has the whole note",
+		c.eval(`document.getElementById('own-note').value`) == want,
+		c.eval(`document.getElementById('own-note').value`))
 }

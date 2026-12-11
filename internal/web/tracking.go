@@ -1,8 +1,8 @@
 package web
 
 import (
-	"encoding/json"
 	"net/url"
+	"slices"
 )
 
 // The paths of the deck tracking pages.
@@ -13,28 +13,63 @@ const (
 	ShareLine = "Shares your claimed decks, not notes or tags."
 )
 
+// The limits of the deck data that the pages show. They are the limits of
+// the tracking store (tracking.MaxNote, tracking.MaxTagLen).
+const (
+	MaxNote   = 5000
+	MaxTagLen = 32
+)
+
 // OwnView is the part of a deck page for the deck data of the person who
-// reads it: the Mine button, the tags and the note. It also has the owner
+// reads it: the Mine chip, the tag chips and the note. It also has the owner
 // badge, which every reader sees.
 type OwnView struct {
 	DeckID string
-	// SignIn is the sign-in link for a reader who is not signed in. Empty
-	// for a signed-in reader.
-	SignIn string
-	Mine   bool
-	Note   string
-	Tags   []string
-	// AllTags are the tags of the reader, for the completion of the tag box.
+	// User is true for a signed-in reader.
+	User bool
+	Mine bool
+	Note string
+	// Tags are the tags of the reader on the deck.
+	Tags []string
+	// AllTags are all the tags of the reader, by name.
 	AllTags []string
 	Owners  []OwnerView
 	// MoreOwners is the number of the owners that the badge does not name.
 	MoreOwners int
-	// Share is the sharing setting of the reader.
-	Share bool
-	// Err is the error of the last change, and Saved its result.
-	Err   string
-	Saved string
+	// Err is the error of the last change.
+	Err string
 }
+
+// TagChip is one tag of the reader on a deck page: on for a tag of the
+// deck.
+type TagChip struct {
+	Name string
+	On   bool
+}
+
+// TagChips returns a chip for each tag of the reader, by name. A tag of the
+// deck that the list of all tags does not have yet shows too.
+func (v OwnView) TagChips() []TagChip {
+	names := slices.Clone(v.AllTags)
+	for _, t := range v.Tags {
+		if !slices.Contains(names, t) {
+			names = append(names, t)
+		}
+	}
+
+	slices.Sort(names)
+
+	out := make([]TagChip, 0, len(names))
+	for _, n := range names {
+		out = append(out, TagChip{Name: n, On: slices.Contains(v.Tags, n)})
+	}
+
+	return out
+}
+
+// Show reports whether the deck page has the deck data column: for a
+// signed-in reader, or for a deck with owners.
+func (v OwnView) Show() bool { return v.User || len(v.Owners) > 0 }
 
 // OwnerView is one owner in the badge of a deck page.
 type OwnerView struct {
@@ -46,9 +81,9 @@ type OwnerView struct {
 func ProfileURL(userID string) string { return "/u/" + userID }
 
 // SignedIn reports whether the reader is signed in.
-func (v OwnView) SignedIn() bool { return v.SignIn == "" }
+func (v OwnView) SignedIn() bool { return v.User }
 
-// action returns the Datastar post of one change of the deck data.
+// action returns the Datastar post of one change of the chips.
 func (v OwnView) action(op string, params ...string) string {
 	q := url.Values{"op": {op}}
 	for i := 0; i+1 < len(params); i += 2 {
@@ -58,15 +93,11 @@ func (v OwnView) action(op string, params ...string) string {
 	return "@post('/d/" + v.DeckID + "/own?" + q.Encode() + "')"
 }
 
-// signals are the Datastar signals of the note box and the tag box.
-func (v OwnView) signals() string {
-	b, err := json.Marshal(map[string]string{"ownNote": v.Note, "ownTag": ""})
-	if err != nil {
-		return "{}"
-	}
+// noteURL is the URL that decks.js posts the note to.
+func (v OwnView) noteURL() string { return NoteURL(v.DeckID) }
 
-	return string(b)
-}
+// NoteURL returns the URL that saves the note of the reader on a deck.
+func NoteURL(deckID string) string { return "/d/" + deckID + "/note" }
 
 // tagSearch returns the search of the decks with a tag.
 func tagSearch(tag string) string { return SearchURL("tag:" + tag) }
@@ -152,4 +183,20 @@ func starFill(full bool) string {
 	}
 
 	return "none"
+}
+
+// renameAction asks for the new name of a tag and posts it. A tag has
+// letters, digits, - and _ only, so it is safe in a script string.
+func renameAction(tag string) string {
+	return "(el.dataset.to = prompt('Rename the tag " + tag + " on all its decks', '" + tag + "') || '') && " +
+		"@post('" + AccountPath + "?op=rename&tag=" + url.QueryEscape(
+		tag,
+	) +
+		"&to=' + encodeURIComponent(el.dataset.to))"
+}
+
+// deleteTagAction asks before it removes a tag from all its decks.
+func deleteTagAction(tag string) string {
+	return "confirm('Remove the tag " + tag + " from all its decks?') && " +
+		"@post('" + AccountPath + "?op=deltag&tag=" + url.QueryEscape(tag) + "')"
 }

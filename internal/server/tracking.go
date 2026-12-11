@@ -7,10 +7,10 @@ import (
 	"io"
 	"net/http"
 	"regexp"
-	"slices"
 	"strings"
 	"sync"
 	"time"
+	"unicode/utf8"
 
 	"github.com/dmikalova/keyforge-data/deckindex"
 	"github.com/dmikalova/keyforge-data/query"
@@ -43,6 +43,12 @@ const (
 	maxTagCache = 1000
 	// maxAPIBody is the largest body of the sharing endpoint.
 	maxAPIBody = 1 << 10
+	// maxNoteBody is the largest body of a note save: MaxNote characters of
+	// up to 4 bytes.
+	maxNoteBody = tracking.MaxNote * 4
+	// pageTrackWait bounds the reads of the deck data for a deck page, so a
+	// slow database does not hold the page.
+	pageTrackWait = 1500 * time.Millisecond
 )
 
 // accountOrigin is the origin of the account page of keyforge.cards. It
@@ -120,8 +126,8 @@ func (s *Server) withUser(h http.HandlerFunc) http.Handler {
 func (s *Server) trackRoutes(mux *http.ServeMux) {
 	writes := func(h http.HandlerFunc) http.Handler { return s.track.writes(s.withUser(h)) }
 
-	mux.Handle("GET /d/{id}/own", s.withUser(s.ownPanel))
 	mux.Handle("POST /d/{id}/own", writes(s.ownChange))
+	mux.Handle("POST /d/{id}/note", writes(s.noteSave))
 	mux.Handle(
 		"GET "+web.AccountPath,
 		s.withUser(s.track.auth.RequireUser(http.HandlerFunc(s.accountPage)).ServeHTTP),
@@ -204,7 +210,7 @@ func (s *Server) mineFacets(ctx context.Context, src string) []web.Facet {
 	out := []web.Facet{facet("is:"+deckindex.FlagMine, "Mine")}
 
 	for _, t := range s.cachedTags(ctx, u.ID) {
-		out = append(out, facet(deckindex.FieldTag+":"+t.Name, "#"+t.Name))
+		out = append(out, facet(deckindex.FieldTag+":"+t.Name, t.Name))
 	}
 
 	return out
@@ -272,27 +278,14 @@ func (s *Server) allow(userID string) bool {
 	return l.AllowN(s.now(), 1)
 }
 
-// ownPanel sends the deck data part of a deck page.
-func (s *Server) ownPanel(w http.ResponseWriter, r *http.Request) {
-	id, ok := deckID(r)
-	if !ok || !s.trackOn() || !s.index().Has(id) {
-		http.NotFound(w, r)
-
-		return
-	}
-
-	w.Header().Set("Cache-Control", "private, no-store")
-	s.sendPanel(w, r, s.ownView(r.Context(), id))
-}
-
-// ownSignals are the Datastar signals of the note box and the tag box.
+// ownSignals are the Datastar signals of the new tag box.
 type ownSignals struct {
-	Note string `json:"ownNote"`
-	Tag  string `json:"ownTag"`
+	Tag string `json:"ownTag"`
 }
 
-// ownChange makes one change of the deck data of the reader: mark, unmark,
-// note, tag or untag.
+// ownChange makes one change of the chips of the reader on a deck: mark,
+// unmark, tag or untag. It sends the chips again, and never the note box,
+// so a change does not undo what the reader types in the note.
 func (s *Server) ownChange(w http.ResponseWriter, r *http.Request) {
 	id, ok := deckID(r)
 	if !ok || !s.trackOn() || !s.index().Has(id) {
@@ -305,7 +298,7 @@ func (s *Server) ownChange(w http.ResponseWriter, r *http.Request) {
 	u := person(ctx)
 
 	if u == nil {
-		s.sendPanel(w, r, s.ownView(ctx, id))
+		http.Error(w, "sign in first", http.StatusUnauthorized)
 
 		return
 	}
@@ -317,30 +310,31 @@ func (s *Server) ownChange(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	op := r.URL.Query().Get("op")
-	saved, err := s.applyOwn(ctx, u, id, op, sig, r.URL.Query().Get("tag"))
-
-	v := s.ownView(ctx, id)
-	v.Saved = saved
-
-	if err != nil {
-		v.Err = s.changeError(err)
-		v.Note = sig.Note
+	tag := r.URL.Query().Get("tag")
+	if tag == "" {
+		tag = sig.Tag
 	}
 
-	s.sendPanel(w, r, v)
+	err := s.applyOwn(ctx, u, id, r.URL.Query().Get("op"), tag)
+
+	v := s.ownView(ctx, id, trackTimeout)
+	if err != nil {
+		v.Err = s.changeError(err)
+	}
+
+	sse := datastar.NewSSE(w, r)
+	s.send(sse.PatchElementTempl(web.OwnChips(v)), "the chips")
+
+	if err == nil {
+		s.send(sse.MarshalAndPatchSignals(map[string]any{"ownTag": "", "ownAdding": false}),
+			"the chip signals")
+	}
 }
 
-// applyOwn makes one change and returns its result text.
-func (s *Server) applyOwn(
-	ctx context.Context,
-	u *client.User,
-	id, op string,
-	sig ownSignals,
-	tag string,
-) (string, error) {
+// applyOwn makes one change of the chips.
+func (s *Server) applyOwn(ctx context.Context, u *client.User, id, op, tag string) error {
 	if !s.allow(u.ID) {
-		return "", errWriteLimit
+		return errWriteLimit
 	}
 
 	ctx, cancel := context.WithTimeout(ctx, trackTimeout)
@@ -353,18 +347,87 @@ func (s *Server) applyOwn(
 
 	switch op {
 	case "mark":
-		return "Marked as yours.", st.SetMine(ctx, p, id, true)
+		return st.SetMine(ctx, p, id, true)
 	case "unmark":
-		return "Removed from your decks.", st.SetMine(ctx, p, id, false)
-	case "note":
-		return "Note saved.", st.SetNote(ctx, p, id, sig.Note)
+		return st.SetMine(ctx, p, id, false)
 	case "tag":
-		return "Tag added.", st.AddTag(ctx, p, id, sig.Tag)
+		return st.AddTag(ctx, p, id, tag)
 	case "untag":
-		return "Tag removed.", st.RemoveTag(ctx, u.ID, id, tag)
+		return st.RemoveTag(ctx, u.ID, id, tag)
 	}
 
-	return "", nil
+	return nil
+}
+
+// noteSave keeps the note of the reader on a deck. decks.js posts the text
+// of the box as text/plain while the reader types. The answer is 204, or a
+// short text that says what went wrong. It never has the note, so it
+// cannot undo what the reader typed after the post.
+func (s *Server) noteSave(w http.ResponseWriter, r *http.Request) {
+	id, ok := deckID(r)
+	if !ok || !s.trackOn() || !s.index().Has(id) {
+		http.NotFound(w, r)
+
+		return
+	}
+
+	w.Header().Set("Cache-Control", "private, no-store")
+
+	u := person(r.Context())
+	if u == nil {
+		plainError(w, http.StatusUnauthorized, "Sign in again to save the note.")
+
+		return
+	}
+
+	raw, err := io.ReadAll(io.LimitReader(r.Body, maxNoteBody+1))
+	if err != nil {
+		plainError(w, http.StatusBadRequest, "The note did not arrive. Try again.")
+
+		return
+	}
+
+	note, err := tracking.CheckNote(string(raw))
+	if len(raw) > maxNoteBody || !utf8.Valid(raw) || err != nil {
+		plainError(
+			w,
+			http.StatusRequestEntityTooLarge,
+			capitalize(tracking.ErrLongNote.Error())+".",
+		)
+
+		return
+	}
+
+	if !s.allow(u.ID) {
+		plainError(w, http.StatusTooManyRequests, capitalize(errWriteLimit.Error())+".")
+
+		return
+	}
+
+	ctx, cancel := context.WithTimeout(r.Context(), trackTimeout)
+	defer cancel()
+
+	if err := s.track.store.SetNote(
+		ctx,
+		tracking.Person{ID: u.ID, Name: u.Name},
+		id,
+		note,
+	); err != nil {
+		s.log.Warn("save the note", "error", err)
+		plainError(w, http.StatusServiceUnavailable, "The note did not save. Try again later.")
+
+		return
+	}
+
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// plainError answers a short text for decks.js to show.
+func plainError(w http.ResponseWriter, status int, msg string) {
+	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+	w.Header().Set("Cache-Control", "private, no-store")
+	w.WriteHeader(status)
+	_, _ = io.WriteString(w, msg)
 }
 
 // changeError returns the text of a failed change. A limit of the store
@@ -384,15 +447,10 @@ func (s *Server) changeError(err error) string {
 	return "The change did not save. Try again later."
 }
 
-// sendPanel sends the deck data part, and resets the tag box.
-func (s *Server) sendPanel(w http.ResponseWriter, r *http.Request, v web.OwnView) {
-	sse := datastar.NewSSE(w, r)
-	s.send(sse.PatchElementTempl(web.OwnPanel(v)), "the deck data")
-}
-
-// ownView reads the deck data of the reader and the owners of a deck.
-func (s *Server) ownView(ctx context.Context, id string) web.OwnView {
-	ctx, cancel := context.WithTimeout(ctx, trackTimeout)
+// ownView reads the deck data of the reader and the owners of a deck, in
+// at most wait.
+func (s *Server) ownView(ctx context.Context, id string, wait time.Duration) web.OwnView {
+	ctx, cancel := context.WithTimeout(ctx, wait)
 	defer cancel()
 
 	st := s.track.store
@@ -414,15 +472,10 @@ func (s *Server) ownView(ctx context.Context, id string) web.OwnView {
 
 	u := person(ctx)
 	if u == nil {
-		name := ""
-		if d, ok := s.index().Deck(id); ok {
-			name = d.Name
-		}
-
-		v.SignIn = s.track.auth.SignInURL(web.Origin + web.DeckURL(id, name))
-
 		return v
 	}
+
+	v.User = true
 
 	d, err := st.Deck(ctx, u.ID, id)
 	if err != nil {
@@ -434,13 +487,7 @@ func (s *Server) ownView(ctx context.Context, id string) web.OwnView {
 	v.Mine, v.Note, v.Tags = d.Mine, d.Note, d.Tags
 
 	for _, t := range s.cachedTags(ctx, u.ID) {
-		if !slices.Contains(v.Tags, t.Name) {
-			v.AllTags = append(v.AllTags, t.Name)
-		}
-	}
-
-	if p, ok, err := st.Profile(ctx, u.ID); err == nil && ok {
-		v.Share = p.Share
+		v.AllTags = append(v.AllTags, t.Name)
 	}
 
 	return v
@@ -528,6 +575,20 @@ func (s *Server) accountChange(w http.ResponseWriter, r *http.Request) {
 			saved, err = "Sharing is on.", s.track.store.SetShare(wctx, p, true)
 		case "unshare":
 			saved, err = "Sharing is off.", s.track.store.SetShare(wctx, p, false)
+		case "rename":
+			q := r.URL.Query()
+			saved, err = "Tag renamed.", s.track.store.RenameTag(
+				wctx,
+				u.ID,
+				q.Get("tag"),
+				q.Get("to"),
+			)
+		case "deltag":
+			saved, err = "Tag removed from all its decks.", s.track.store.DeleteTag(
+				wctx,
+				u.ID,
+				r.URL.Query().Get("tag"),
+			)
 		case "delete":
 			err = s.track.store.Delete(wctx, u.ID)
 			deleted = err == nil

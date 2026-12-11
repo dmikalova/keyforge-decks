@@ -315,8 +315,9 @@ type DeckView struct {
 	// DecklistVersion is the version of the deck list image, which the
 	// server sets on a deck page.
 	DecklistVersion string
-	// Own loads the deck data of the reader (OwnPanel): the deck tracking is on.
-	Own bool
+	// Own is the deck data of the reader (OwnColumn), or nil when the deck
+	// tracking is off.
+	Own *OwnView
 	// CardViews are the card views of the card rows (AddCardViews).
 	CardViews []CardTemplate
 	// Packets are the Menagerie packets of the deck.

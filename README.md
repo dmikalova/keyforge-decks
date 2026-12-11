@@ -29,14 +29,12 @@ is a fan project and is not affiliated with Ghost Galaxy.
 | `GET /d/{id}/{slug}`              | A deck. Another form of the path moves to this one (301)    |
 | `GET /d/{id}`                     | The request page of a deck that is not indexed, or a 301    |
 | `POST /d/{id}/refresh`            | Ask the crawler for new accolades, as events                |
-| `GET /d/{id}/own`                 | The deck data of the reader and the owner badge, as events  |
-| `POST /d/{id}/own?op=`            | Mark, unmark, note, tag or untag a deck, as events          |
+| `POST /d/{id}/own?op=`            | Mark, unmark, tag or untag a deck: the chips, as events     |
+| `POST /d/{id}/note`               | Save the note of the reader (text/plain); 204 or a message  |
 | `GET /account`                    | The sharing setting and the deck data of the reader         |
-| `POST /account?op=`               | Share, unshare or delete the deck data, as events           |
+| `POST /account?op=`               | Share, rename or delete a tag, or delete all, as events     |
 | `GET /u/{id}`                     | The public page of the claimed decks of a person who shares |
 | `GET, PUT /api/sharing`           | The sharing setting as JSON, for keyforge.cards/account     |
-| `GET /internal/users/{id}/export` | The deck data of a person as JSON, for the login service    |
-| `DELETE /internal/users/{id}`     | Delete the deck data of a person, for the login service     |
 | `GET /internal/users/{id}/export` | The deck data of a person as JSON, for the login service    |
 | `DELETE /internal/users/{id}`     | Delete the deck data of a person, for the login service     |
 | `GET /d/{id}/status`              | The poll of the hourglass, as events                        |

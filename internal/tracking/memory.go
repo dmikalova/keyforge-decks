@@ -375,3 +375,72 @@ func (m *Memory) Export(_ context.Context, userID string) (Export, error) {
 
 	return out, nil
 }
+
+// RenameTag gives a tag of a person a new name on all its decks.
+func (m *Memory) RenameTag(_ context.Context, userID, tag, to string) error {
+	if err := checkIDs(userID); err != nil {
+		return err
+	}
+
+	from, err := NormalizeTag(tag)
+	if err != nil {
+		return err
+	}
+
+	t, err := NormalizeTag(to)
+	if err != nil {
+		return err
+	}
+
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	mp := m.people[userID]
+	if mp == nil || from == t {
+		return nil
+	}
+
+	for deck, have := range mp.tags {
+		if !slices.Contains(have, from) {
+			continue
+		}
+
+		have = slices.DeleteFunc(have, func(s string) bool { return s == from })
+		if !slices.Contains(have, t) {
+			have = append(have, t)
+		}
+
+		slices.Sort(have)
+		mp.tags[deck] = have
+	}
+
+	return nil
+}
+
+// DeleteTag removes a tag of a person from all its decks.
+func (m *Memory) DeleteTag(_ context.Context, userID, tag string) error {
+	if err := checkIDs(userID); err != nil {
+		return err
+	}
+
+	t, bad := NormalizeTag(tag)
+
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	mp := m.people[userID]
+	if mp == nil || bad != nil {
+		return nil
+	}
+
+	for deck, have := range mp.tags {
+		have = slices.DeleteFunc(have, func(s string) bool { return s == t })
+		if len(have) == 0 {
+			delete(mp.tags, deck)
+		} else {
+			mp.tags[deck] = have
+		}
+	}
+
+	return nil
+}

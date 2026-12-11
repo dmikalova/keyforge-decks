@@ -754,11 +754,12 @@ button.site-link {
   }
 }
 
-/* Under the deck list: the stats, the keywords and the accolades, each in
-   a column. */
+/* Under the deck list: the stats and the keywords, the accolades, and the
+   notes and tags of the reader, each in a column. A narrow screen stacks
+   them. */
 .deck-info {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(max(280px, calc((100% - 1rem) / 2)), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(max(260px, calc((100% - 2rem) / 3)), 1fr));
   gap: 1rem;
   margin-top: 1.25rem;
 }
@@ -1413,20 +1414,15 @@ button.site-link {
   margin-bottom: 0.6rem;
 }
 
-/* Deck tracking: the deck data of the reader on a deck page (the Mine
-   button, the tags and the note), the owner badge, the account page and
+/* Deck tracking: the deck data of the reader in the third column under the
+   deck list (the owner badge, the chips and the note), the account page and
    the profile page. */
 
 .deck-own {
   display: flex;
   flex-direction: column;
-  gap: 0.5rem;
-  margin: -0.25rem 0 1rem;
-  padding-inline: 0.8rem;
-}
-
-.deck-own:empty {
-  display: none;
+  gap: 0.6rem;
+  min-width: 0;
 }
 
 .deck-own p {
@@ -1438,8 +1434,6 @@ button.site-link {
   color: var(--muted);
 }
 
-.own-row,
-.own-foot,
 .share-row {
   display: flex;
   flex-wrap: wrap;
@@ -1447,62 +1441,41 @@ button.site-link {
   gap: 0.4rem 0.6rem;
 }
 
-.own-mine[aria-pressed="true"] {
+.chip-row {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+  margin: 0;
+  padding: 0;
+}
+
+/* The Mine chip and the tag chips are toggles: on, they have the secondary
+   container color. */
+.own-chip {
+  min-height: 28px;
+  padding: 0.15rem 0.75rem;
+  font-weight: 500;
+}
+
+.own-chip[aria-pressed="true"] {
   background: var(--secondary-container);
   border-color: var(--secondary-container);
   color: var(--on-secondary-container);
 }
 
-.own-tags {
-  list-style: none;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.3rem;
-  margin: 0;
-  padding: 0;
+.own-plus {
+  min-width: 28px;
+  padding: 0.15rem 0.6rem;
+  font-size: 1.1rem;
+  line-height: 1;
 }
 
-.own-tag {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.15rem;
-  min-height: 28px;
-  padding: 0 0.2rem 0 0.6rem;
-  border-radius: 999px;
-  background: var(--surface-container-high);
-}
-
-.own-tag a {
-  color: var(--on-surface);
-  text-decoration: none;
-}
-
-.own-tag a::before {
-  content: "#";
-  color: var(--muted);
-}
-
-.own-tag .drop {
-  width: 1.5rem;
-  height: 1.5rem;
-  padding: 0;
-  border-color: transparent;
-  background: none;
-}
-
-.account .own-tag {
-  padding-right: 0.6rem;
-}
-
-.own-add {
-  display: inline-flex;
-  gap: 0.3rem;
-}
-
-.own-add input {
+.own-new input {
   width: 9rem;
   min-height: 28px;
-  padding: 0.2rem 0.5rem;
+  padding: 0.2rem 0.6rem;
   border: 1px solid var(--outline);
   border-radius: 999px;
   background: var(--card);
@@ -1511,28 +1484,45 @@ button.site-link {
 .own-note {
   display: flex;
   flex-direction: column;
-  gap: 0.3rem;
+  gap: 0.25rem;
 }
 
-.own-note label {
-  font-size: 0.9rem;
-  color: var(--muted);
-}
-
+/* The box grows with its text. A browser without field-sizing gets the
+   height from decks.js. */
 .own-note textarea {
+  field-sizing: content;
   width: 100%;
-  max-width: 48rem;
-  min-height: 3rem;
-  padding: 0.4rem 0.6rem;
+  min-height: 4.5rem;
+  padding: 0.45rem 0.6rem;
   border: 1px solid var(--outline);
   border-radius: var(--radius);
   background: var(--card);
-  resize: vertical;
+  line-height: 1.4;
+  resize: none;
+  overflow: hidden;
 }
 
-.own-status {
+/* The status line keeps its height, so a status does not move the page. */
+.own-note-foot {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  min-height: 1.3rem;
+}
+
+.own-status,
+.own-count {
   color: var(--muted);
-  font-size: 0.9rem;
+  font-size: 0.85rem;
+}
+
+.own-count {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+
+.own-count.own-full {
+  color: var(--on-error-container);
 }
 
 .own-err {
@@ -1542,10 +1532,35 @@ button.site-link {
   border-radius: 0.35rem;
 }
 
-.own-share {
-  margin-left: auto;
+.tag-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding: 0;
+}
+
+.tag-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.6rem;
+}
+
+.tag-list .tag-name {
+  font-weight: 600;
+}
+
+.tag-list .tag-count {
+  margin-right: auto;
+  color: var(--muted);
   font-size: 0.9rem;
-  line-height: 24px;
+}
+
+.tag-list button {
+  min-height: 28px;
+  padding: 0.15rem 0.75rem;
+  font-weight: 500;
 }
 
 .account,

@@ -368,3 +368,58 @@ func TestExport(t *testing.T) {
 		})
 	}
 }
+
+func TestRenameTag(t *testing.T) {
+	for kind, s := range stores(t) {
+		t.Run(kind, func(t *testing.T) {
+			ctx := context.Background()
+			ada := person("Ada")
+			d1, d2 := uuid.NewString(), uuid.NewString()
+
+			must(t, s.AddTag(ctx, ada, d1, "combo"))
+			must(t, s.AddTag(ctx, ada, d2, "combo"))
+			must(t, s.AddTag(ctx, ada, d2, "trade"))
+
+			must(t, s.RenameTag(ctx, ada.ID, "combo", "Trade"))
+
+			tags, err := s.Tags(ctx, ada.ID)
+			must(t, err)
+
+			if len(tags) != 1 || tags[0] != (tracking.Tag{Name: "trade", Decks: 2}) {
+				t.Errorf("after the rename, tags %v, want trade on 2 decks", tags)
+			}
+
+			if err := s.RenameTag(ctx, ada.ID, "trade", "no way"); err != nil {
+				t.Errorf("a name with a space: %v", err)
+			}
+
+			if err := s.RenameTag(
+				ctx,
+				ada.ID,
+				"no-way",
+				"#bad",
+			); !errors.Is(
+				err,
+				tracking.ErrBadTag,
+			) {
+				t.Errorf("a bad name: %v, want ErrBadTag", err)
+			}
+
+			must(t, s.DeleteTag(ctx, ada.ID, "no-way"))
+
+			tags, err = s.Tags(ctx, ada.ID)
+			must(t, err)
+
+			if len(tags) != 0 {
+				t.Errorf("after the delete, tags %v", tags)
+			}
+
+			d, err := s.Deck(ctx, ada.ID, d2)
+			must(t, err)
+
+			if len(d.Tags) != 0 {
+				t.Errorf("the deck keeps the tags %v", d.Tags)
+			}
+		})
+	}
+}

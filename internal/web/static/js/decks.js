@@ -199,3 +199,112 @@
     sync();
   }
 })();
+
+// The note of a deck page saves as the reader types: 800 ms after the last
+// key, and at once when the box loses the focus or the page goes away. One
+// save is on its way at a time, so the server gets the saves in order. The
+// answer only sets the quiet status line: it never writes into the box, so
+// a slow answer cannot undo the keys that the reader typed after the post.
+(() => {
+  const box = document.getElementById("own-note");
+  if (!box) return;
+
+  const url = box.dataset.noteUrl;
+  const status = document.getElementById("own-note-status");
+  const count = document.getElementById("own-note-count");
+  const max = Number(box.getAttribute("maxlength")) || 5000;
+  const idle = 800;
+  // The count shows near the limit only.
+  const near = max - 500;
+
+  // saved is the text that the server has, and sent the text of the save
+  // on its way.
+  let saved = box.value;
+  let sent = null;
+  let seq = 0;
+  let busy = false;
+  let again = false;
+  let timer = 0;
+
+  const show = (text, error) => {
+    status.textContent = text;
+    status.classList.toggle("own-err", Boolean(error));
+  };
+
+  // grow makes the box as tall as its text. A browser with field-sizing
+  // does it in CSS.
+  const grows = CSS.supports?.("field-sizing", "content");
+  const grow = () => {
+    if (grows) return;
+    box.style.height = "auto";
+    box.style.height = box.scrollHeight + 2 + "px";
+  };
+
+  const counter = () => {
+    const n = box.value.length;
+    count.hidden = n < near;
+    count.textContent = n.toLocaleString() + " / " + max.toLocaleString();
+    count.classList.toggle("own-full", n >= max);
+  };
+
+  const save = async (keepalive = false) => {
+    clearTimeout(timer);
+    const text = box.value;
+    // A save on its way sends the newest text when it ends, also a text
+    // that is the same as the saved one again. Only the page exit sends at
+    // once, because the page may not live to the end.
+    if (busy) {
+      if (text === sent) return;
+      if (!keepalive) {
+        again = true;
+        return;
+      }
+    } else if (text === saved) {
+      return;
+    }
+    const n = ++seq;
+    busy = true;
+    sent = text;
+    show("Saving…");
+    try {
+      const r = await fetch(url, {
+        method: "POST",
+        body: text,
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        credentials: "same-origin",
+        keepalive,
+      });
+      if (r.ok) saved = text;
+      // A newer save owns the status line.
+      if (n === seq) {
+        if (r.ok) show(box.value === saved ? "Saved" : "");
+        else show((await r.text()).trim() || "The note did not save. Try again.", true);
+      }
+    } catch {
+      if (n === seq) show("The note did not save. Check the connection.", true);
+    } finally {
+      busy = false;
+      sent = null;
+      if (again) {
+        again = false;
+        save();
+      }
+    }
+  };
+
+  box.addEventListener("input", () => {
+    grow();
+    counter();
+    if (status.textContent === "Saved") show("");
+    clearTimeout(timer);
+    timer = setTimeout(save, idle);
+  });
+  box.addEventListener("blur", () => save());
+  addEventListener("pagehide", () => save(true));
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "hidden") save(true);
+  });
+
+  grow();
+  counter();
+})();

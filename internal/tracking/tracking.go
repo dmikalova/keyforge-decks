@@ -23,7 +23,7 @@ import (
 // The limits of the data of one person.
 const (
 	// MaxNote is the most characters of one note.
-	MaxNote = 2000
+	MaxNote = 5000
 	// MaxTagLen is the most characters of one tag.
 	MaxTagLen = 32
 	// MaxDeckTags is the most tags on one deck.
@@ -39,7 +39,7 @@ const (
 // The errors of a write that the limits refuse.
 var (
 	ErrBadTag     = errors.New("a tag has letters, digits, - and _ only, and at most 32 characters")
-	ErrLongNote   = errors.New("a note has at most 2,000 characters")
+	ErrLongNote   = errors.New("a note has at most 5,000 characters")
 	ErrDeckTags   = errors.New("a deck has at most 20 tags")
 	ErrTooManyTag = errors.New("you have the most tags: remove a tag from all its decks first")
 	ErrTooMany    = errors.New("you marked the most decks")
@@ -92,6 +92,11 @@ type Store interface {
 	AddTag(ctx context.Context, p Person, deckID, tag string) error
 	// RemoveTag removes a tag of a person from a deck.
 	RemoveTag(ctx context.Context, userID, deckID, tag string) error
+	// RenameTag gives a tag of a person a new name on all its decks. A deck
+	// that has both names keeps one.
+	RenameTag(ctx context.Context, userID, tag, to string) error
+	// DeleteTag removes a tag of a person from all its decks.
+	DeleteTag(ctx context.Context, userID, tag string) error
 	// Tags returns the tags of a person by name.
 	Tags(ctx context.Context, userID string) ([]Tag, error)
 	// Match returns the IDs of the decks that a user term of a query
