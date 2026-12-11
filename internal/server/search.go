@@ -373,9 +373,9 @@ func (s *Server) live(w http.ResponseWriter, r *http.Request) {
 	default: // opType
 		keep = true
 
-		// The replace above already stopped the older search of the page,
-		// so the page keeps its results until the name is longer or Enter.
-		if partialCard(x, q) {
+		// A newer keystroke replaces this request and ends ctx, so a short
+		// name searches only after a longer pause. Enter runs it at once.
+		if partialCard(x, q) && !pause(ctx, shortNameWait) {
 			return
 		}
 	}
