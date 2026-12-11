@@ -22,6 +22,8 @@ import (
 
 	// mage:import ci
 	"github.com/dmikalova/project-standards/ci"
+	// mage:import db
+	_ "github.com/dmikalova/project-standards/db"
 	"github.com/magefile/mage/sh"
 )
 
