@@ -287,7 +287,7 @@ main {
 
 .preview-body {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr)) 6.2rem;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) 7rem;
   gap: 0.5rem;
 }
 
@@ -332,7 +332,7 @@ main {
    icons of its card rows. */
 .cards.compact .mark-tag,
 .cards.compact .pip,
-.bonus-total .pip {
+.pstat-ico .pip {
   width: 0.95rem;
   height: 0.95rem;
   font-size: 0.6rem;
@@ -382,28 +382,77 @@ main {
      in the first column of a deck without extra cards. */
   grid-column: 4;
   grid-row: 1 / span 2;
-  gap: 0.1rem;
+  gap: 0.25rem;
   padding-left: 0.5rem;
   border-left: 1px solid var(--line);
   font-size: 0.75rem;
 }
 
-.preview-stats div {
+.pstat-group {
   display: flex;
-  justify-content: space-between;
+  flex-direction: column;
+  gap: 0.1rem;
+}
+
+/* A line between the groups: the stats, the enhanced cards, the
+   keywords. */
+.pstat-group + .pstat-group {
+  padding-top: 0.25rem;
+  border-top: 1px solid var(--line);
+}
+
+/* Each row is the icon, the name and the count, as on the deck page. The
+   icon column has a fixed width and the count is right-aligned in its own
+   column, so the names and the numbers of all the rows line up. */
+.pstat {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: 0.3rem;
 }
 
-.preview-stats dt {
-  color: var(--muted);
-  display: inline-flex;
+.pstat dt {
+  display: flex;
   align-items: center;
+  gap: 0.3rem;
+  min-width: 0;
+  color: var(--muted);
 }
 
-.preview-stats dd {
+.pstat-ico {
+  display: inline-flex;
+  flex: none;
+  justify-content: center;
+  width: 1rem;
+}
+
+.pstat-ico .ico {
+  width: 0.95rem;
+  height: 0.95rem;
+}
+
+.pstat-name {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.pstat dd {
+  min-width: 2ch;
+  text-align: right;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
+}
+
+/* The number of enhancement icons ends the bonus icon group after a gap
+   of half a row. A line would stack on the line of the next group. */
+.pstat-enhanced {
+  margin-top: 0.5lh;
+}
+
+.stat-list .pstat.pstat-enhanced dt,
+.pstat-enhanced dt {
+  color: var(--muted);
 }
 
 /* The rows of the accolades, the tags and the note sit under the extra
@@ -426,17 +475,31 @@ main {
   min-width: 0;
 }
 
-.preview-accolades span,
 .preview-note {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
 }
 
-.preview-accolades svg {
+.preview-accolades {
+  flex-wrap: wrap;
+}
+
+/* Each accolade is its image, one text line high. The images have no fixed
+   shape, so the width follows the image. An accolade without an image is
+   the trophy. */
+.accolade-ico {
+  display: inline-flex;
   flex: none;
-  width: 1rem;
-  height: 1rem;
+  align-items: center;
+  width: auto;
+  height: 1lh;
+}
+
+.accolade-ico svg {
+  width: 1lh;
+  height: 1lh;
+  padding: 0.1rem;
 }
 
 .preview-tags {
@@ -474,14 +537,6 @@ main {
   flex: none;
 }
 
-.sr {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-}
-
 @media (width <= 720px) {
   .layout {
     grid-template-columns: minmax(0, 1fr);
@@ -502,11 +557,21 @@ main {
   .preview-stats {
     grid-column: 1 / -1;
     grid-row: auto;
-    flex-flow: row wrap;
-    gap: 0.2rem 0.8rem;
     padding: 0.4rem 0 0;
     border-left: none;
     border-top: 1px solid var(--line);
+  }
+
+  /* On a phone each group is a grid of cells of one width, so the counts
+     still line up in columns. */
+  .pstat-group {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(7rem, 1fr));
+    gap: 0.1rem 1rem;
+  }
+
+  .pstat-enhanced {
+    grid-column: 1 / -1;
   }
 }
 
@@ -841,8 +906,44 @@ button.site-link {
   height: 1.2rem;
 }
 
-.stat-list h2 + .stat-rows + h2 {
+.stat-list * + h2 {
   margin-top: 1rem;
+}
+
+/* The bonus icon group of a deck page has the rows of the preview group
+   (results.templ), at the size of the stat rows: the count is in the
+   column of the stat counts. */
+.stat-list .pstat {
+  grid-template-columns: minmax(0, 1fr) 3rem 3rem;
+  gap: 0.5rem;
+  min-height: 28px;
+  padding: 0.1rem 0.5rem;
+  border: 1px solid transparent;
+}
+
+.stat-list .pstat dt {
+  gap: 0.45rem;
+  color: var(--on-surface);
+}
+
+.stat-list .pstat-ico {
+  width: 1.2rem;
+}
+
+.stat-list .pstat-ico .ico,
+.stat-list .pstat-ico .pip {
+  width: 1.2rem;
+  height: 1.2rem;
+}
+
+.stat-list .pstat dd {
+  font-weight: 700;
+}
+
+.stat-list .pstat-group {
+  padding-top: 0;
+  border-top: none;
+  gap: 2px;
 }
 
 /* A count of the deck on its own line. The bar behind it is the share of
@@ -1204,13 +1305,6 @@ button.site-link {
   word-break: break-all;
 }
 
-/* The keyword counts of a deck preview start under a line. */
-.preview-stats div:not(.keyword-total) + .keyword-total {
-  margin-top: 0.2rem;
-  padding-top: 0.2rem;
-  border-top: 1px solid var(--line);
-}
-
 /* Tap targets: each link is 24px tall or more (WCAG 2.5.8). */
 .card-row .title,
 .preview-name,
@@ -1222,16 +1316,6 @@ button.site-link {
 
 .cards.compact .card-row {
   padding-block: 0;
-}
-
-/* On a phone the stats of a preview are one wrapped row, so the keyword
-   counts get no line of their own. */
-@media (width <= 720px) {
-  .preview-stats div:not(.keyword-total) + .keyword-total {
-    margin-top: 0;
-    padding-top: 0;
-    border-top: none;
-  }
 }
 
 /* The deck list image of a deck page, in a popover (deck.templ): the image

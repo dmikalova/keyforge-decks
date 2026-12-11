@@ -151,31 +151,56 @@ templ preview(d DeckView) {
 			if d.HasRows() {
 				@previewRows(d)
 			}
-			<dl class="preview-stats">
-				for _, s := range d.Stats {
-					<div>
-						<dt>{ s.Label }</dt>
-						<dd>{ itoa(s.Value) }</dd>
-					</div>
-				}
-				for _, b := range d.BonusTotals {
-					<div class="bonus-total">
-						<dt>
-							@bonusPip(b.Bonus)
-							<span class="sr">{ b.Label }</span>
-						</dt>
-						<dd>{ itoa(b.N) }</dd>
-					</div>
-				}
-				for _, k := range d.Keywords {
-					<div class="keyword-total">
-						<dt>{ k.Label }</dt>
-						<dd>{ itoa(k.Value) }</dd>
-					</div>
-				}
-			</dl>
+			@previewStats(d)
 		</div>
 	</article>
+}
+
+// previewStats are the counts of a deck preview in three groups: the
+// stats, the bonus icons with the number of enhancement icons last, and
+// the keywords. Each row is the icon, the name and the count, as on the
+// deck page and in the sidebar.
+templ previewStats(d DeckView) {
+	<div class="preview-stats">
+		<dl class="pstat-group">
+			for _, s := range d.MainStats() {
+				@pstat(s.Label, s.Value, "") {
+					@icon(s.Icon)
+				}
+			}
+		</dl>
+		@bonusIcons(d)
+		if len(d.Keywords) > 0 {
+			<dl class="pstat-group pstat-keywords">
+				for _, k := range d.Keywords {
+					@pstat(k.Label, k.Value, "")
+				}
+			</dl>
+		}
+	</div>
+}
+
+// pstat is one row of the preview stats. The children are the icon. The
+// name is visible, so the icon is hidden from screen readers. A split
+// names the parts of the count, on hover and for screen readers.
+templ pstat(label string, n int, split string) {
+	<div class="pstat">
+		<dt>
+			<span class="pstat-ico" aria-hidden="true">
+				{ children... }
+			</span>
+			if split != "" {
+				<span class="pstat-name" title={ label + ": " + split }>{ label }</span>
+			} else {
+				<span class="pstat-name" title={ label }>{ label }</span>
+			}
+		</dt>
+		if split != "" {
+			<dd title={ split }>{ itoa(n) }<span class="mk-sr">, { split }</span></dd>
+		} else {
+			<dd>{ itoa(n) }</dd>
+		}
+	</div>
 }
 
 // compactRow is one card copy in a deck preview: the rarity, the number,
@@ -231,10 +256,17 @@ templ emptyResults() {
 templ previewRows(d DeckView) {
 	<div class="preview-rows">
 		if len(d.Accolades) > 0 {
-			<p class="preview-row preview-accolades" title={ d.AccoladeNames() }>
-				@trophyIcon()
+			<p class="preview-row preview-accolades">
 				<span class="mk-sr">Accolades:</span>
-				<span>{ d.AccoladeNames() }</span>
+				for _, a := range d.Accolades {
+					if a.Image != "" {
+						<img class="accolade-ico" src={ a.Image } alt={ a.Name } title={ a.Name } height="16" loading="lazy"/>
+					} else {
+						<span class="accolade-ico" role="img" aria-label={ a.Name } title={ a.Name }>
+							@trophyIcon()
+						</span>
+					}
+				}
 			</p>
 		}
 		if len(d.MyTags) > 0 {
@@ -252,4 +284,23 @@ templ previewRows(d DeckView) {
 			</p>
 		}
 	</div>
+}
+
+// bonusIcons is the bonus icon group of a deck preview and of a deck
+// page: a row for each bonus icon kind, then the number of enhancement
+// icons after a small gap.
+templ bonusIcons(d DeckView) {
+	<dl class="pstat-group pstat-bonus">
+		for _, b := range d.BonusRows() {
+			@pstat(b.Label, b.N, b.Split) {
+				@bonusPip(b.Bonus)
+			}
+		}
+		if n := d.EnhancementIcons(); n > 0 {
+			<div class="pstat pstat-enhanced">
+				<dt><span class="pstat-ico"></span><span class="pstat-name" title="Enhancement icons">Enhanced</span></dt>
+				<dd>{ itoa(n) }</dd>
+			</div>
+		}
+	</dl>
 }

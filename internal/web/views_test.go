@@ -420,3 +420,48 @@ func TestCardRowTypeIcon(t *testing.T) {
 		t.Errorf("creature row icon %q", got.URL)
 	}
 }
+
+// TestPreviewBonusRows checks the bonus icon group of a preview: the æmber
+// row first with the printed and the enhanced æmber, then the fixed kinds,
+// then the house icons by name.
+func TestPreviewBonusRows(t *testing.T) {
+	house := func(slug string) string { return map[string]string{"mars": "Mars", "brobnar": "Brobnar"}[slug] }
+	v := DeckView{
+		Stats: deckStats(map[string]int{statCreatures: 18, statAember: 9, statEnhanced: 4}),
+	}
+	v.BonusTotals = addBonus(
+		nil,
+		BonusIcons(
+			[]string{"mars", "draw", "amber", "capture", "brobnar", "draw", "amber", "amber"},
+			house,
+		),
+	)
+
+	var got []string
+	for _, r := range v.BonusRows() {
+		got = append(got, r.Label+"="+itoa(r.N))
+	}
+
+	want := []string{"Æmber=12", "Capture=1", "Draw=2", "Brobnar=1", "Mars=1"}
+	if !slices.Equal(got, want) {
+		t.Errorf("BonusRows = %v, want %v", got, want)
+	}
+
+	if s := v.BonusRows()[0].Split; s != "9 printed, 3 enhanced" {
+		t.Errorf("æmber split = %q", s)
+	}
+
+	if v.EnhancementIcons() != 8 {
+		t.Errorf("EnhancementIcons = %d, want 8", v.EnhancementIcons())
+	}
+
+	for _, s := range v.MainStats() {
+		if s.Field == statEnhanced || s.Field == statAember {
+			t.Errorf("MainStats has %s", s.Field)
+		}
+	}
+
+	if rows := (DeckView{}).BonusRows(); len(rows) != 1 || rows[0].N != 0 {
+		t.Errorf("a deck without bonus icons has the rows %+v", rows)
+	}
+}

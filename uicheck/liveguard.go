@@ -17,15 +17,14 @@ import (
 // to it.
 const liveDomain = "keyforge.cards"
 
-// signedOut is the answer of the login service to a reader without a
-// session.
-var signedOut = stub{status: 401, typ: "application/json", body: []byte(`{"error":"signed_out"}`)}
+// meURL is the account API of the login service. A page without the
+// sign-in hint cookie must not ask it, so it has no stub: the guard blocks
+// it, and the check fails. devSignIn adds a stub for a signed-in check.
+const meURL = "https://login." + liveDomain + "/api/me"
 
-// accountStubs answer the account calls of the mklv-ui frame as the login
-// service answers a signed-out reader. Each page asks /api/me, and the page
-// view counter posts to /api/view.
+// accountStubs answer the account calls of the mklv-ui frame for a
+// signed-out reader. The page view counter posts to /api/view.
 var accountStubs = map[string]stub{
-	"https://login." + liveDomain + "/api/me":   signedOut,
 	"https://login." + liveDomain + "/api/view": {status: 204},
 }
 
@@ -46,6 +45,8 @@ type liveGuard struct {
 	mu    sync.Mutex
 	stubs map[string]stub
 	hits  []string
+	// asks are the requests of the pages to meURL, from the network events.
+	asks []string
 }
 
 // newLiveGuard returns a guard that lets the local origins through and
@@ -66,13 +67,20 @@ func newLiveGuard(local []string, stubs map[string]stub) *liveGuard {
 // the first page loads.
 func (g *liveGuard) start(ctx context.Context) error {
 	chromedp.ListenTarget(ctx, func(ev any) {
-		if e, ok := ev.(*fetch.EventRequestPaused); ok {
+		switch e := ev.(type) {
+		case *fetch.EventRequestPaused:
 			// A listener must not block, and the answer is a call to Chrome.
 			go g.answer(ctx, e)
+		case *network.EventRequestWillBeSent:
+			if strings.HasPrefix(e.Request.URL, meURL) {
+				g.mu.Lock()
+				g.asks = append(g.asks, e.Request.Method+" "+e.Request.URL)
+				g.mu.Unlock()
+			}
 		}
 	})
 
-	return chromedp.Run(ctx, fetch.Enable().WithPatterns([]*fetch.RequestPattern{
+	return chromedp.Run(ctx, network.Enable(), fetch.Enable().WithPatterns([]*fetch.RequestPattern{
 		{URLPattern: "*" + liveDomain + "*"},
 	}))
 }
@@ -148,4 +156,12 @@ func (g *liveGuard) blocked() []string {
 	defer g.mu.Unlock()
 
 	return append([]string(nil), g.hits...)
+}
+
+// meAsks returns the requests of the pages to meURL.
+func (g *liveGuard) meAsks() []string {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+
+	return append([]string(nil), g.asks...)
 }

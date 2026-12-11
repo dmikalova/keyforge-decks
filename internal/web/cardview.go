@@ -290,13 +290,10 @@ func keywordValues(c *card.Card, ds *cards.Data) (keywords, abilities, enhance [
 		abilities = append(abilities, cardview.Value{Value: label("abilities", a)})
 	}
 
-	for _, k := range slices.Sorted(maps.Keys(c.Enhance)) {
-		name := label("enhance", k)
-		enhance = append(enhance, cardview.Value{
-			Value: name + " ×" + strconv.Itoa(c.Enhance[k]),
-			Icon:  cardview.EnhanceIcon(k, name),
-		})
-	}
+	enhance = cardview.EnhanceValues(
+		c.Enhance,
+		func(k string) string { return label("enhance", k) },
+	)
 
 	return keywords, abilities, enhance
 }

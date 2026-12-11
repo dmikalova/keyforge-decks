@@ -954,14 +954,87 @@ func (v DeckView) NoteLine() string {
 	return strings.TrimSpace(string(r[:previewNote-1])) + "…"
 }
 
-// AccoladeNames returns the names of the accolades, for a deck preview.
-func (v DeckView) AccoladeNames() string {
-	names := make([]string, 0, len(v.Accolades))
-	for _, a := range v.Accolades {
-		names = append(names, a.Name)
+// MainStats returns the stats of a deck preview without the æmber and the
+// enhanced counts: the bonus icon group shows them.
+func (v DeckView) MainStats() []Stat {
+	return slices.DeleteFunc(slices.Clone(v.Stats), func(s Stat) bool {
+		return s.Field == statEnhanced || s.Field == statAember
+	})
+}
+
+// BonusRow is one bonus icon kind of a deck preview: the total of the
+// printed and the enhanced icons. Split names the two parts of the æmber
+// row, such as "9 printed, 3 enhanced".
+type BonusRow struct {
+	Bonus
+	N     int
+	Split string
+}
+
+// previewBonusOrder is the order of the bonus icon rows before the house
+// icons.
+var previewBonusOrder = []string{"aember", "capture", "damage", "draw", "discard", "power"}
+
+// BonusRows returns the bonus icon rows of a deck preview. The æmber row
+// is always there and counts the printed æmber too. The dataset has no
+// other printed bonus icons, so the other rows count the enhancements.
+// The house icons come after the fixed kinds, by name.
+func (v DeckView) BonusRows() []BonusRow {
+	printed := 0
+
+	for _, s := range v.Stats {
+		if s.Field == statAember {
+			printed = s.Value
+		}
 	}
 
-	return strings.Join(names, ", ")
+	enhanced := map[string]BonusCount{}
+	for _, b := range v.BonusTotals {
+		enhanced[b.Kind+"/"+b.Label] = b
+	}
+
+	out := make([]BonusRow, 0, len(v.BonusTotals)+1)
+
+	for _, k := range previewBonusOrder {
+		b, ok := enhanced[k+"/"+bonusLabels[k]]
+		delete(enhanced, k+"/"+bonusLabels[k])
+
+		if k == "aember" {
+			out = append(out, BonusRow{
+				Bonus: NewBonus(k, nil), N: printed + b.N,
+				Split: itoa(printed) + " printed, " + itoa(b.N) + " enhanced",
+			})
+		} else if ok {
+			out = append(out, BonusRow{Bonus: b.Bonus, N: b.N})
+		}
+	}
+
+	rest := make([]BonusRow, 0, len(enhanced))
+	for _, b := range enhanced {
+		rest = append(rest, BonusRow{Bonus: b.Bonus, N: b.N})
+	}
+
+	// The house icons come first, then any kind without an icon.
+	slices.SortFunc(rest, func(a, b BonusRow) int {
+		if c := cmp.Compare(boolRank(a.Kind != "house"), boolRank(b.Kind != "house")); c != 0 {
+			return c
+		}
+
+		return cmp.Compare(a.Label, b.Label)
+	})
+
+	return append(out, rest...)
+}
+
+// EnhancementIcons returns the number of enhancement bonus icons of the
+// deck.
+func (v DeckView) EnhancementIcons() int {
+	n := 0
+	for _, b := range v.BonusTotals {
+		n += b.N
+	}
+
+	return n
 }
 
 // HasRows reports whether a deck preview has a row of accolades, tags or

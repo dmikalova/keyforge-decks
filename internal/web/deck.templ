@@ -48,7 +48,9 @@ templ DeckPage(v DeckView) {
 			<div class="deck-info">
 				<section class="stat-list" aria-labelledby="stats-head">
 					<h2 id="stats-head">Stats</h2>
-					@statRows(v.Stats)
+					@statRows(v.MainStats())
+					<h2 id="bonus-head">Bonus icons</h2>
+					@bonusIcons(v)
 					if len(v.Keywords) > 0 {
 						<h2 id="keywords-head">Keywords</h2>
 						@statRows(v.Keywords)

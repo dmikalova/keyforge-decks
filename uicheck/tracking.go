@@ -268,6 +268,18 @@ func (c *checker) answerMe(s stub) {
 	}
 
 	c.guard.mu.Lock()
-	c.guard.stubs["https://login."+liveDomain+"/api/me"] = s
+	c.guard.stubs[meURL] = s
+	c.guard.mu.Unlock()
+}
+
+// forgetMe removes the answer of the guard to /api/me of login. A page of
+// a signed-out reader must not ask it, so the guard blocks it again.
+func (c *checker) forgetMe() {
+	if c.guard == nil {
+		return
+	}
+
+	c.guard.mu.Lock()
+	delete(c.guard.stubs, meURL)
 	c.guard.mu.Unlock()
 }

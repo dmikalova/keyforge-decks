@@ -135,6 +135,9 @@ func run(base, out string, w width) bool {
 
 	c.tapTargets(c.firstDeckPath())
 
+	// The checks so far have no sign-in hint cookie.
+	c.noMeRequests(guard)
+
 	// The deck tracking signs a test person in, so it runs last.
 	c.tracking()
 
@@ -485,4 +488,15 @@ func (c *checker) noLiveRequests(g *liveGuard) {
 	if hits := g.blocked(); len(hits) > 0 {
 		c.fail("no request to a live "+liveDomain+" host", strings.Join(hits, " "))
 	}
+}
+
+// noMeRequests checks that a signed-out page sends no request to /api/me
+// of login: only a page with the sign-in hint cookie asks it.
+func (c *checker) noMeRequests(g *liveGuard) {
+	if g == nil {
+		return
+	}
+
+	asks := g.meAsks()
+	c.expect("no request to /api/me while signed out", len(asks) == 0, strings.Join(asks, " "))
 }

@@ -25,7 +25,7 @@ func (c *checker) scheme(mode string) {
 // the defaults and no reader.
 func (c *checker) clearCookies() {
 	c.must(chromedp.Run(c.ctx, network.ClearBrowserCookies()))
-	c.answerMe(signedOut)
+	c.forgetMe()
 }
 
 // key sends a key press to the page.
