@@ -257,10 +257,13 @@ templ previewRows(d DeckView) {
 	<div class="preview-rows">
 		if len(d.Accolades) > 0 {
 			<p class="preview-row preview-accolades">
+				<span class="preview-row-ico" aria-hidden="true">
+					@trophyIcon()
+				</span>
 				<span class="mk-sr">Accolades:</span>
 				for _, a := range d.Accolades {
 					if a.Image != "" {
-						<img class="accolade-ico" src={ a.Image } alt={ a.Name } title={ a.Name } height="16" loading="lazy"/>
+						<img class="accolade-ico" src={ a.Image } alt={ a.Name } title={ a.Name } height="32" loading="lazy"/>
 					} else {
 						<span class="accolade-ico" role="img" aria-label={ a.Name } title={ a.Name }>
 							@trophyIcon()
@@ -298,7 +301,12 @@ templ bonusIcons(d DeckView) {
 		}
 		if n := d.EnhancementIcons(); n > 0 {
 			<div class="pstat pstat-enhanced">
-				<dt><span class="pstat-ico"></span><span class="pstat-name" title="Enhancement icons">Enhanced</span></dt>
+				<dt>
+					<span class="pstat-ico" aria-hidden="true">
+						@sigmaIcon()
+					</span>
+					<span class="pstat-name" title="Enhancement icons">Enhanced</span>
+				</dt>
 				<dd>{ itoa(n) }</dd>
 			</div>
 		}

@@ -444,12 +444,6 @@ main {
   font-variant-numeric: tabular-nums;
 }
 
-/* The number of enhancement icons ends the bonus icon group after a gap
-   of half a row. A line would stack on the line of the next group. */
-.pstat-enhanced {
-  margin-top: 0.5lh;
-}
-
 .stat-list .pstat.pstat-enhanced dt,
 .pstat-enhanced dt {
   color: var(--muted);
@@ -485,21 +479,32 @@ main {
   flex-wrap: wrap;
 }
 
-/* Each accolade is its image, one text line high. The images have no fixed
-   shape, so the width follows the image. An accolade without an image is
-   the trophy. */
+/* Each accolade is its image, two text lines high. The images have no
+   fixed shape, so the width follows the image. An accolade without an
+   image is the trophy. */
 .accolade-ico {
   display: inline-flex;
   flex: none;
   align-items: center;
   width: auto;
-  height: 1lh;
+  height: 2lh;
 }
 
 .accolade-ico svg {
+  width: 2lh;
+  height: 2lh;
+  padding: 0.2rem;
+}
+
+.preview-row-ico {
+  display: inline-flex;
+  flex: none;
+  color: var(--muted);
+}
+
+.preview-row-ico svg {
   width: 1lh;
   height: 1lh;
-  padding: 0.1rem;
 }
 
 .preview-tags {
