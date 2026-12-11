@@ -136,7 +136,7 @@ func TestDeckPageColumn(t *testing.T) {
 	}
 
 	expectContains(t, "signed-in deck page", w.Body.String(), `id="deck-own"`, `id="own-note"`,
-		`data-note-url="/d/`+id+`/note"`, `placeholder="Add notes"`, `maxlength="5000"`,
+		`data-note-url="/d/`+id+`/note"`, `placeholder="Add notes"`, `maxlength="2000"`,
 		`&#34;in&#34;:true,&#34;name&#34;:&#34;Ada&#34;`)
 
 	if bytes.Contains(w.Body.Bytes(), []byte("Sharing o")) {
@@ -504,7 +504,7 @@ func TestNoteSave(t *testing.T) {
 	long := strings.Repeat("é", tracking.MaxNote+1)
 	w = e.as(&ada, http.MethodPost, web.NoteURL(id), long)
 	if w.Code != http.StatusRequestEntityTooLarge ||
-		!bytes.Contains(w.Body.Bytes(), []byte("5,000")) {
+		!bytes.Contains(w.Body.Bytes(), []byte("2,000")) {
 		t.Errorf("a long note: %d %q", w.Code, w.Body)
 	}
 

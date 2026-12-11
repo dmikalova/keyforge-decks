@@ -212,7 +212,7 @@
   const url = box.dataset.noteUrl;
   const status = document.getElementById("own-note-status");
   const count = document.getElementById("own-note-count");
-  const max = Number(box.getAttribute("maxlength")) || 5000;
+  const max = Number(box.getAttribute("maxlength")) || 2000;
   const idle = 800;
   // The count shows near the limit only.
   const near = max - 500;

@@ -16,7 +16,7 @@ const (
 // The limits of the deck data that the pages show. They are the limits of
 // the tracking store (tracking.MaxNote, tracking.MaxTagLen).
 const (
-	MaxNote   = 5000
+	MaxNote   = 2000
 	MaxTagLen = 32
 )
 
