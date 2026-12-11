@@ -194,7 +194,7 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("GET /{$}", s.withUser(s.searchPage))
 	mux.Handle("GET /results", s.withUser(s.live))
 	mux.Handle("GET /batch", s.withUser(s.batch))
-	mux.HandleFunc("GET /syntax", s.syntaxPage)
+	mux.Handle("GET /syntax", s.withUser(s.syntaxPage))
 	mux.HandleFunc("GET "+web.LabEnhancePath, s.labEnhance)
 	// The Help dialog loads the search examples from here.
 	mux.HandleFunc("GET /syntax/content", s.syntaxHelp)
@@ -202,8 +202,8 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("GET /house/{house}", s.withUser(s.housePage))
 	mux.Handle("GET /set/{set}", s.withUser(s.setPage))
 	mux.Handle("GET /set/{set}/house/{house}", s.withUser(s.setHousePage))
-	mux.HandleFunc("GET /d/{id}", s.deckPage)
-	mux.HandleFunc("GET /d/{id}/{slug}", s.deckPage)
+	mux.Handle("GET /d/{id}", s.withUser(s.deckPage))
+	mux.Handle("GET /d/{id}/{slug}", s.withUser(s.deckPage))
 	mux.HandleFunc("POST /d/{id}/refresh", s.refreshDeck)
 	mux.HandleFunc("POST /d/{id}/retry", s.retryDeck)
 	mux.HandleFunc("GET /d/{id}/status", s.status)
@@ -300,6 +300,7 @@ func (s *Server) chrome(w http.ResponseWriter, r *http.Request) web.Chrome {
 		Feedback: s.feedback.Enabled(),
 		Complete: s.completions(),
 		Lang:     s.pageLang(w, r),
+		Reader:   s.reader(r),
 	}
 }
 

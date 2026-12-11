@@ -45,6 +45,7 @@ func frame(m Meta, c Chrome, q string, live bool) layout.Page {
 		Head:          jsonLD(append([]map[string]any{webSite()}, m.LD...)),
 		Middle:        searchBar(q, live, c.Complete.Query),
 		Wide:          true,
+		Reader:        c.Reader,
 	}
 
 	// The skip link of the search page jumps to the results.

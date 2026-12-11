@@ -50,6 +50,11 @@ func DevSignIn() (*client.Client, http.Handler, error) {
 			Expires:  now.Add(devTokenAge).Unix(),
 			AuthTime: now.Unix(),
 			Name:     name,
+			// A card image of the public bucket, so the check sees an
+			// avatar in the header.
+			Avatar: &client.Avatar{
+				CardID: "dev", Image: "callofthearchons/002.webp", Crop: [3]int{60, 40, 180},
+			},
 		})
 		if err != nil {
 			http.Error(w, "sign the token", http.StatusInternalServerError)

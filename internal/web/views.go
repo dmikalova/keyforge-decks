@@ -56,6 +56,9 @@ type Chrome struct {
 	// Lang is the language of the page. The zero Lang is English without
 	// the Language dialog.
 	Lang Lang
+	// Reader is the sign-in state of the reader for the header, or nil when
+	// the route does not read the session.
+	Reader *layout.Reader
 }
 
 // SearchView is the search page.

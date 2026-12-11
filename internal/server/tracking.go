@@ -15,6 +15,7 @@ import (
 	"github.com/dmikalova/keyforge-data/deckindex"
 	"github.com/dmikalova/keyforge-data/query"
 	"github.com/dmikalova/login/client"
+	"github.com/dmikalova/mklv-ui/layout"
 	"github.com/starfederation/datastar-go/datastar"
 	"golang.org/x/time/rate"
 
@@ -105,6 +106,8 @@ func person(ctx context.Context) *client.User { return client.UserFrom(ctx) }
 // is private, so no cache keeps it.
 func (s *Server) withUser(h http.HandlerFunc) http.Handler {
 	return s.track.auth.Middleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		r = r.WithContext(context.WithValue(r.Context(), sessionRead{}, true))
+
 		if person(r.Context()) != nil {
 			w.Header().Set("Cache-Control", "private, no-store")
 		}
@@ -742,3 +745,36 @@ func writeJSON(w http.ResponseWriter, status int, v any) {
 	w.WriteHeader(status)
 	_ = json.NewEncoder(w).Encode(v)
 }
+
+// reader returns the sign-in state of the reader for the header. A route
+// behind withUser knows it: the session cookie lives as long as the
+// session, so a request without a valid cookie is signed out. Another route
+// does not read the session, and the browser shows the state that it
+// knows.
+func (s *Server) reader(r *http.Request) *layout.Reader {
+	ctx := r.Context()
+	if !s.trackOn() || ctx.Value(sessionRead{}) == nil {
+		return nil
+	}
+
+	u := person(ctx)
+	if u == nil {
+		if client.StateFrom(ctx) == client.Expired {
+			return nil
+		}
+
+		return &layout.Reader{}
+	}
+
+	return &layout.Reader{
+		SignedIn:   true,
+		Name:       u.Name,
+		Image:      u.Avatar.ImageURL(),
+		Style:      u.Avatar.ImageStyle(),
+		Admin:      u.Admin,
+		AccountURL: s.track.auth.AccountURL(),
+	}
+}
+
+// sessionRead marks a request whose session withUser read.
+type sessionRead struct{}
