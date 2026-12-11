@@ -38,8 +38,11 @@ func stores(t *testing.T) map[string]tracking.Store {
 }
 
 // person returns a new person, so the tests on one database do not meet.
+// The user name has a random part for the same reason.
 func person(name string) tracking.Person {
-	return tracking.Person{ID: uuid.NewString(), Name: name}
+	id := uuid.NewString()
+
+	return tracking.Person{ID: id, Name: name, Username: name + "-" + id[:8]}
 }
 
 var mine = deckindex.UserTerm{Field: query.FlagField, Value: deckindex.FlagMine}
@@ -78,6 +81,19 @@ func TestStore(t *testing.T) {
 			); err != nil || d.Mine || d.Note != "" ||
 				d.Tags != nil {
 				t.Errorf("another person's Deck = %+v, %v", d, err)
+			}
+
+			batch, err := s.Decks(ctx, ada.ID, []string{d1, d2, uuid.NewString()})
+			must(t, err)
+
+			if len(batch) != 2 || batch[d1].Note != "Trade at the Store Champs" ||
+				!slices.Equal(batch[d1].Tags, []string{"combo-deck"}) ||
+				batch[d2].Note != "" || !slices.Equal(batch[d2].Tags, []string{"sealed"}) {
+				t.Errorf("Decks = %+v", batch)
+			}
+
+			if batch, err := s.Decks(ctx, bob.ID, []string{d1}); err != nil || len(batch) != 0 {
+				t.Errorf("another person's Decks = %+v, %v", batch, err)
 			}
 
 			tags, err := s.Tags(ctx, ada.ID)
@@ -165,19 +181,51 @@ func TestSharing(t *testing.T) {
 				t.Errorf("Owners without sharing = %v, %d, %v", o, n, err)
 			}
 
+			noName := bob
+			noName.Username = ""
+
+			if err := s.SetShare(ctx, noName, true); !errors.Is(err, tracking.ErrNoUsername) {
+				t.Errorf("SetShare without a user name = %v", err)
+			}
+
 			must(t, s.SetShare(ctx, ada, true))
 			must(t, s.SetShare(ctx, cy, true))
 
 			o, n, err := s.Owners(ctx, d, 1)
 			must(t, err)
 
-			if n != 2 || len(o) != 1 || o[0] != (tracking.Owner{ID: ada.ID, Name: "Ada"}) {
+			if n != 2 || len(o) != 1 ||
+				o[0] != (tracking.Owner{ID: ada.ID, Name: "Ada", Username: ada.Username}) {
 				t.Errorf("Owners = %v, %d", o, n)
 			}
 
 			p, ok, err := s.Profile(ctx, ada.ID)
-			if err != nil || !ok || p != (tracking.Profile{Name: "Ada", Share: true, Decks: 1}) {
+			if err != nil || !ok ||
+				p != (tracking.Profile{Name: "Ada", Username: ada.Username, Share: true, Decks: 1}) {
 				t.Errorf("Profile = %+v, %v, %v", p, ok, err)
+			}
+
+			id, sp, ok, err := s.Shared(ctx, strings.ToUpper(ada.Username))
+			if err != nil || !ok || id != ada.ID || sp != p {
+				t.Errorf("Shared = %q, %+v, %v, %v", id, sp, ok, err)
+			}
+
+			if _, _, ok, err := s.Shared(ctx, bob.Username); ok || err != nil {
+				t.Errorf("Shared finds a person who does not share: %v, %v", ok, err)
+			}
+
+			cy.Username = "renamed-" + cy.ID[:8]
+			must(t, s.KeepPerson(ctx, cy))
+
+			if _, sp, ok, _ := s.Shared(ctx, cy.Username); !ok || sp.Username != cy.Username {
+				t.Errorf("Shared after a rename = %+v, %v", sp, ok)
+			}
+
+			nobody := person("Nobody")
+			must(t, s.KeepPerson(ctx, nobody))
+
+			if _, ok, _ := s.Profile(ctx, nobody.ID); ok {
+				t.Error("KeepPerson adds a person without data")
 			}
 
 			ada.Name = "Ada L."
@@ -185,6 +233,10 @@ func TestSharing(t *testing.T) {
 
 			if p, _, _ := s.Profile(ctx, ada.ID); p.Share || p.Name != "Ada L." {
 				t.Errorf("Profile after the change = %+v", p)
+			}
+
+			if _, _, ok, _ := s.Shared(ctx, ada.Username); ok {
+				t.Error("Shared finds a person who stopped sharing")
 			}
 
 			must(t, s.AddTag(ctx, cy, d, "x"))

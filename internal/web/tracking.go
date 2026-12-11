@@ -77,8 +77,9 @@ type OwnerView struct {
 	URL  string
 }
 
-// ProfileURL returns the public page of the decks of a person.
-func ProfileURL(userID string) string { return "/u/" + userID }
+// ProfileURL returns the public page of the decks of a person: the user
+// name, or the user ID for the own page of a person without a user name.
+func ProfileURL(key string) string { return "/u/" + url.PathEscape(key) }
 
 // SignedIn reports whether the reader is signed in.
 func (v OwnView) SignedIn() bool { return v.User }
@@ -108,7 +109,12 @@ type AccountView struct {
 
 	UserID string
 	Name   string
-	Share  bool
+	// Username is the user name of the login service, or "".
+	Username string
+	// LoginAccount is the account page of the login service, where the
+	// person sets the user name.
+	LoginAccount string
+	Share        bool
 	// Decks is the number of decks that the person marked as theirs.
 	Decks int
 	Tags  []TagCount
@@ -130,7 +136,9 @@ type ProfileView struct {
 	Chrome
 
 	UserID string
-	Name   string
+	// Key is the path part of the page: the user name, or the user ID.
+	Key  string
+	Name string
 	// Self is true when the person reads their own page.
 	Self  bool
 	Share bool
@@ -161,7 +169,7 @@ func (v ProfileView) Meta() Meta {
 	return Meta{
 		Title:       v.Heading() + " · " + siteTitle,
 		Description: "The KeyForge decks that a player claimed.",
-		Canonical:   Canonical(ProfileURL(v.UserID), nil),
+		Canonical:   Canonical(ProfileURL(v.Key), nil),
 		NoIndex:     true,
 	}
 }
@@ -200,3 +208,16 @@ func deleteTagAction(tag string) string {
 	return "confirm('Remove the tag " + tag + " from all its decks?') && " +
 		"@post('" + AccountPath + "?op=deltag&tag=" + url.QueryEscape(tag) + "')"
 }
+
+// ProfileLink returns the profile page of the reader of the account page.
+func (v AccountView) ProfileLink() string {
+	if v.Username != "" {
+		return ProfileURL(v.Username)
+	}
+
+	return ProfileURL(v.UserID)
+}
+
+// CanShare reports whether the reader can turn the sharing on: the profile
+// URL and the user: term need a user name.
+func (v AccountView) CanShare() bool { return v.Username != "" }

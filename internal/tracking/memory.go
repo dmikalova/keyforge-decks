@@ -5,6 +5,7 @@ import (
 	"context"
 	"maps"
 	"slices"
+	"strings"
 	"sync"
 
 	"github.com/dmikalova/keyforge-data/deckindex"
@@ -20,8 +21,11 @@ type Memory struct {
 }
 
 type memPerson struct {
-	name  string
-	share bool
+	name     string
+	username string
+	share    bool
+	// updated orders the writes, as updated_at does in Postgres.
+	updated int
 	// mine maps a deck to the order of its mark.
 	mine  map[string]int
 	notes map[string]string
@@ -44,6 +48,9 @@ func (m *Memory) person(p Person) *memPerson {
 	}
 
 	mp.name = name(p.Name)
+	mp.username = p.Username
+	m.seq++
+	mp.updated = m.seq
 
 	return mp
 }
@@ -279,8 +286,8 @@ func (m *Memory) Owners(_ context.Context, deckID string, limit int) ([]Owner, i
 	var all []owner
 
 	for id, mp := range m.people {
-		if seq, ok := mp.mine[deckID]; ok && mp.share {
-			all = append(all, owner{Owner{ID: id, Name: mp.name}, seq})
+		if seq, ok := mp.mine[deckID]; ok && mp.share && mp.username != "" {
+			all = append(all, owner{Owner{ID: id, Name: mp.name, Username: mp.username}, seq})
 		}
 	}
 
@@ -310,13 +317,17 @@ func (m *Memory) Profile(_ context.Context, userID string) (Profile, bool, error
 		return Profile{}, false, nil
 	}
 
-	return Profile{Name: mp.name, Share: mp.share, Decks: len(mp.mine)}, true, nil
+	return mp.profile(), true, nil
 }
 
 // SetShare turns the sharing of the person's decks on or off.
 func (m *Memory) SetShare(_ context.Context, p Person, share bool) error {
 	if err := checkIDs(p.ID); err != nil {
 		return err
+	}
+
+	if share && p.Username == "" {
+		return ErrNoUsername
 	}
 
 	m.mu.Lock()
@@ -443,4 +454,80 @@ func (m *Memory) DeleteTag(_ context.Context, userID, tag string) error {
 	}
 
 	return nil
+}
+
+// Decks returns the notes and tags of a person on a list of decks.
+func (m *Memory) Decks(
+	_ context.Context,
+	userID string,
+	deckIDs []string,
+) (map[string]Deck, error) {
+	if err := checkIDs(append([]string{userID}, deckIDs...)...); err != nil {
+		return nil, err
+	}
+
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	mp := m.people[userID]
+	if mp == nil {
+		return nil, nil
+	}
+
+	out := map[string]Deck{}
+
+	for _, id := range deckIDs {
+		note, tags := mp.notes[id], mp.tags[id]
+		if note != "" || len(tags) > 0 {
+			out[id] = Deck{Note: note, Tags: slices.Clone(tags)}
+		}
+	}
+
+	return out, nil
+}
+
+func (mp *memPerson) profile() Profile {
+	return Profile{Name: mp.name, Username: mp.username, Share: mp.share, Decks: len(mp.mine)}
+}
+
+// KeepPerson keeps the newest name and user name of a person who has data.
+func (m *Memory) KeepPerson(_ context.Context, p Person) error {
+	if err := checkIDs(p.ID); err != nil {
+		return err
+	}
+
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	if m.people[p.ID] != nil {
+		m.person(p)
+	}
+
+	return nil
+}
+
+// Shared returns the person with a user name who shares their decks. Two
+// rows can have the same user name after a rename on the login service:
+// the newest write wins.
+func (m *Memory) Shared(_ context.Context, username string) (string, Profile, bool, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	var (
+		best   string
+		latest = -1
+	)
+
+	for id, mp := range m.people {
+		if mp.share && mp.username != "" && strings.EqualFold(mp.username, username) &&
+			mp.updated > latest {
+			best, latest = id, mp.updated
+		}
+	}
+
+	if best == "" {
+		return "", Profile{}, false, nil
+	}
+
+	return best, m.people[best].profile(), true, nil
 }

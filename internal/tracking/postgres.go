@@ -70,14 +70,76 @@ func (s *Postgres) Deck(ctx context.Context, userID, deckID string) (Deck, error
 	return d, nil
 }
 
+// Decks returns the notes and tags of a person on a list of decks.
+func (s *Postgres) Decks(
+	ctx context.Context,
+	userID string,
+	deckIDs []string,
+) (map[string]Deck, error) {
+	if err := checkIDs(append([]string{userID}, deckIDs...)...); err != nil {
+		return nil, err
+	}
+
+	if len(deckIDs) == 0 {
+		return nil, nil
+	}
+
+	const q = `
+		SELECT deck_id::text, max(body), COALESCE(array_agg(tag ORDER BY tag) FILTER (WHERE tag IS NOT NULL), '{}')
+		FROM (
+			SELECT deck_id, body, NULL::text AS tag FROM keyforge_decks.notes
+			WHERE user_id = $1 AND deck_id = ANY($2::uuid[])
+			UNION ALL
+			SELECT deck_id, NULL, tag FROM keyforge_decks.tags
+			WHERE user_id = $1 AND deck_id = ANY($2::uuid[])
+		) AS d
+		GROUP BY deck_id`
+
+	rows, err := s.pool.Query(ctx, q, userID, deckIDs)
+	if err != nil {
+		return nil, fmt.Errorf("tracking: read the decks: %w", err)
+	}
+
+	out := map[string]Deck{}
+
+	for rows.Next() {
+		var (
+			id   string
+			note *string
+			d    Deck
+		)
+
+		if err := rows.Scan(&id, &note, &d.Tags); err != nil {
+			return nil, fmt.Errorf("tracking: read the decks: %w", err)
+		}
+
+		if note != nil {
+			d.Note = *note
+		}
+
+		if len(d.Tags) == 0 {
+			d.Tags = nil
+		}
+
+		out[id] = d
+	}
+
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("tracking: read the decks: %w", err)
+	}
+
+	return out, nil
+}
+
 // write runs fn in a transaction after it keeps the account row of the
 // person, with the newest name.
 func (s *Postgres) write(ctx context.Context, p Person, fn func(pgx.Tx) error) error {
 	return pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		const q = `
-			INSERT INTO keyforge_decks.accounts (user_id, name) VALUES ($1, $2)
-			ON CONFLICT (user_id) DO UPDATE SET name = EXCLUDED.name, updated_at = now()`
-		if _, err := tx.Exec(ctx, q, p.ID, name(p.Name)); err != nil {
+			INSERT INTO keyforge_decks.accounts (user_id, name, username) VALUES ($1, $2, NULLIF($3, ''))
+			ON CONFLICT (user_id) DO UPDATE
+			SET name = EXCLUDED.name, username = EXCLUDED.username, updated_at = now()`
+		if _, err := tx.Exec(ctx, q, p.ID, name(p.Name), p.Username); err != nil {
 			return wrap("keep the account", err)
 		}
 
@@ -304,10 +366,10 @@ func (s *Postgres) Owners(ctx context.Context, deckID string, limit int) ([]Owne
 	}
 
 	const q = `
-		SELECT a.user_id::text, a.name, count(*) OVER ()
+		SELECT a.user_id::text, a.name, a.username, count(*) OVER ()
 		FROM keyforge_decks.marks m
 		JOIN keyforge_decks.accounts a ON a.user_id = m.user_id
-		WHERE m.deck_id = $1 AND a.share
+		WHERE m.deck_id = $1 AND a.share AND a.username IS NOT NULL
 		ORDER BY m.created_at, a.user_id
 		LIMIT $2`
 
@@ -324,7 +386,7 @@ func (s *Postgres) Owners(ctx context.Context, deckID string, limit int) ([]Owne
 
 	for rows.Next() {
 		var o Owner
-		if err := rows.Scan(&o.ID, &o.Name, &total); err != nil {
+		if err := rows.Scan(&o.ID, &o.Name, &o.Username, &total); err != nil {
 			return nil, 0, wrap("read the owners", err)
 		}
 
@@ -345,12 +407,13 @@ func (s *Postgres) Profile(ctx context.Context, userID string) (Profile, bool, e
 	}
 
 	const q = `
-		SELECT name, share, (SELECT count(*) FROM keyforge_decks.marks WHERE user_id = $1)
+		SELECT name, COALESCE(username, ''), share,
+			(SELECT count(*) FROM keyforge_decks.marks WHERE user_id = $1)
 		FROM keyforge_decks.accounts WHERE user_id = $1`
 
 	var p Profile
 
-	err := s.pool.QueryRow(ctx, q, userID).Scan(&p.Name, &p.Share, &p.Decks)
+	err := s.pool.QueryRow(ctx, q, userID).Scan(&p.Name, &p.Username, &p.Share, &p.Decks)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Profile{}, false, nil
 	}
@@ -368,12 +431,60 @@ func (s *Postgres) SetShare(ctx context.Context, p Person, share bool) error {
 		return err
 	}
 
+	if share && p.Username == "" {
+		return ErrNoUsername
+	}
+
 	return s.write(ctx, p, func(tx pgx.Tx) error {
 		const q = `UPDATE keyforge_decks.accounts SET share = $2 WHERE user_id = $1`
 		_, err := tx.Exec(ctx, q, p.ID, share)
 
 		return wrap("keep the sharing", err)
 	})
+}
+
+// KeepPerson keeps the newest name and user name of a person who has data.
+func (s *Postgres) KeepPerson(ctx context.Context, p Person) error {
+	if err := checkIDs(p.ID); err != nil {
+		return err
+	}
+
+	const q = `
+		UPDATE keyforge_decks.accounts
+		SET name = $2, username = NULLIF($3, ''), updated_at = now()
+		WHERE user_id = $1 AND (name, COALESCE(username, '')) IS DISTINCT FROM ($2, $3)`
+	_, err := s.pool.Exec(ctx, q, p.ID, name(p.Name), p.Username)
+
+	return wrap("keep the person", err)
+}
+
+// Shared returns the person with a user name who shares their decks. Two
+// rows can have the same user name after a rename on the login service:
+// the newest write wins.
+func (s *Postgres) Shared(ctx context.Context, username string) (string, Profile, bool, error) {
+	const q = `
+		SELECT a.user_id::text, a.name, a.username, a.share,
+			(SELECT count(*) FROM keyforge_decks.marks m WHERE m.user_id = a.user_id)
+		FROM keyforge_decks.accounts a
+		WHERE lower(a.username) = lower($1) AND a.share
+		ORDER BY a.updated_at DESC
+		LIMIT 1`
+
+	var (
+		id string
+		p  Profile
+	)
+
+	err := s.pool.QueryRow(ctx, q, username).Scan(&id, &p.Name, &p.Username, &p.Share, &p.Decks)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", Profile{}, false, nil
+	}
+
+	if err != nil {
+		return "", Profile{}, false, wrap("read the shared person", err)
+	}
+
+	return id, p, true, nil
 }
 
 // Delete removes all the data of a person. The marks, the notes and the

@@ -322,6 +322,10 @@ type DeckView struct {
 	CardViews []CardTemplate
 	// Packets are the Menagerie packets of the deck.
 	Packets []cards.Packet
+	// MyTags and MyNote are the tags and the note of the signed-in reader,
+	// which a deck preview shows.
+	MyTags []string
+	MyNote string
 }
 
 // HouseGroup is the cards of one house of a deck.
@@ -935,4 +939,33 @@ func (r CardRow) TypeIcon() Icon {
 	}
 
 	return TypeIcon(r.Type)
+}
+
+// previewNote is the most of a note that a deck preview shows.
+const previewNote = 160
+
+// NoteLine returns the note of the reader, cut for a deck preview.
+func (v DeckView) NoteLine() string {
+	r := []rune(strings.Join(strings.Fields(v.MyNote), " "))
+	if len(r) <= previewNote {
+		return string(r)
+	}
+
+	return strings.TrimSpace(string(r[:previewNote-1])) + "…"
+}
+
+// AccoladeNames returns the names of the accolades, for a deck preview.
+func (v DeckView) AccoladeNames() string {
+	names := make([]string, 0, len(v.Accolades))
+	for _, a := range v.Accolades {
+		names = append(names, a.Name)
+	}
+
+	return strings.Join(names, ", ")
+}
+
+// HasRows reports whether a deck preview has a row of accolades, tags or
+// a note.
+func (v DeckView) HasRows() bool {
+	return len(v.Accolades) > 0 || len(v.MyTags) > 0 || v.MyNote != ""
 }

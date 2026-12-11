@@ -18,6 +18,13 @@ table "accounts" {
     default = ""
   }
 
+  // The user name of the login service at the last write, or NULL. The
+  // login service keeps it unique. The profile URL and the user: term use it.
+  column "username" {
+    type = text
+    null = true
+  }
+
   // Others see the decks of the person on the profile page and the owner
   // badge. Never the notes or the tags.
   column "share" {
@@ -40,6 +47,12 @@ table "accounts" {
 
   primary_key {
     columns = [column.user_id]
+  }
+
+  index "accounts_username" {
+    on {
+      expr = "lower(username)"
+    }
   }
 
   check "accounts_name_length" {

@@ -44,13 +44,17 @@ var (
 	ErrTooManyTag = errors.New("you have the most tags: remove a tag from all its decks first")
 	ErrTooMany    = errors.New("you marked the most decks")
 	ErrBadID      = errors.New("not a valid ID")
+	// ErrNoUsername refuses to share the decks of a person without a user
+	// name: the profile URL and the user: term use the user name.
+	ErrNoUsername = errors.New("set a user name on your account first")
 )
 
-// Person is the signed-in person of a write. The store keeps the name for
-// the public profile and the owner badge.
+// Person is the signed-in person of a write. The store keeps the name and
+// the user name for the public profile and the owner badge.
 type Person struct {
-	ID   string
-	Name string
+	ID       string
+	Name     string
+	Username string
 }
 
 // Deck is the data of one person on one deck.
@@ -68,14 +72,16 @@ type Tag struct {
 
 // Owner is a person who marked a deck as theirs and shares their decks.
 type Owner struct {
-	ID   string
-	Name string
+	ID       string
+	Name     string
+	Username string
 }
 
 // Profile is the public part of a person.
 type Profile struct {
-	Name  string
-	Share bool
+	Name     string
+	Username string
+	Share    bool
 	// Decks is the number of decks that the person marked as theirs.
 	Decks int
 }
@@ -84,6 +90,9 @@ type Profile struct {
 type Store interface {
 	// Deck returns the data of a person on a deck.
 	Deck(ctx context.Context, userID, deckID string) (Deck, error)
+	// Decks returns the notes and tags of a person on a list of decks. A deck
+	// without a note or a tag is not in the map. The Mine mark is not read.
+	Decks(ctx context.Context, userID string, deckIDs []string) (map[string]Deck, error)
 	// SetMine marks a deck as the person's, or removes the mark.
 	SetMine(ctx context.Context, p Person, deckID string, mine bool) error
 	// SetNote keeps the note of a person on a deck. An empty note removes it.
@@ -109,7 +118,14 @@ type Store interface {
 	// without data.
 	Profile(ctx context.Context, userID string) (p Profile, ok bool, err error)
 	// SetShare turns the sharing of the person's decks on or off.
+	// It returns ErrNoUsername to share without a user name.
 	SetShare(ctx context.Context, p Person, share bool) error
+	// KeepPerson keeps the newest name and user name of a person who has
+	// data. It adds no row for a person without data.
+	KeepPerson(ctx context.Context, p Person) error
+	// Shared returns the ID and the profile of the person with a user name
+	// who shares their decks. ok is false if no such person shares.
+	Shared(ctx context.Context, username string) (userID string, p Profile, ok bool, err error)
 	// Export returns all the data of a person.
 	Export(ctx context.Context, userID string) (Export, error)
 	// Delete removes all the data of a person.

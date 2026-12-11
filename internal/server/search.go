@@ -207,7 +207,7 @@ func (s *Server) results(
 
 	return web.Results{
 		Total:    res.Total,
-		Decks:    s.previews(res.Decks, lg),
+		Decks:    s.previews(ctx, res.Decks, lg),
 		Next:     web.BatchURL(q, len(res.Decks), res.Total),
 		Controls: c,
 		SignIn:   s.signInHint(ctx, q),
@@ -215,9 +215,13 @@ func (s *Server) results(
 }
 
 // previews makes the deck previews of a page of decks, with the Menagerie
-// packets. A deck that a delta removed between the search and the read is
-// left out.
-func (s *Server) previews(decks []deckindex.Summary, lg web.Lang) []web.DeckView {
+// packets, and the tags and the note of the signed-in reader. A deck that a
+// delta removed between the search and the read is left out.
+func (s *Server) previews(
+	ctx context.Context,
+	decks []deckindex.Summary,
+	lg web.Lang,
+) []web.DeckView {
 	x := s.index()
 	c := web.Chrome{Feedback: s.feedback.Enabled(), Complete: s.completions(), Lang: lg}
 	ds := s.cards.Data()
@@ -231,6 +235,8 @@ func (s *Server) previews(decks []deckindex.Summary, lg web.Lang) []web.DeckView
 			out = append(out, dv)
 		}
 	}
+
+	s.addMarks(ctx, out)
 
 	return out
 }
@@ -429,7 +435,7 @@ func (s *Server) batch(w http.ResponseWriter, r *http.Request) {
 	sse := datastar.NewSSE(w, r)
 
 	if !s.send(sse.PatchElementTempl(
-		web.Previews(s.previews(res.Decks, s.lang(r))),
+		web.Previews(s.previews(r.Context(), res.Decks, s.lang(r))),
 		datastar.WithSelectorID("decks"),
 		datastar.WithModeAppend(),
 	), "a batch") {

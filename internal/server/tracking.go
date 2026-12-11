@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -108,6 +109,11 @@ func (s *Server) trackOn() bool { return s.track.store != nil }
 // person returns the signed-in person of a request, or nil.
 func person(ctx context.Context) *client.User { return client.UserFrom(ctx) }
 
+// personOf returns the store person of a signed-in user.
+func personOf(u *client.User) tracking.Person {
+	return tracking.Person{ID: u.ID, Name: u.Name, Username: u.Username}
+}
+
 // withUser adds the signed-in person to the request. A page with user data
 // is private, so no cache keeps it.
 func (s *Server) withUser(h http.HandlerFunc) http.Handler {
@@ -144,16 +150,26 @@ func (s *Server) trackRoutes(mux *http.ServeMux) {
 }
 
 // userDecks returns the lookup of the user terms of a search for the person
-// of the request. Without a person or a store, a user term matches no deck.
+// of the request. The user: term needs no person. Without a person, the
+// other user terms match no deck. Without a store, no user term matches.
 func (s *Server) userDecks(ctx context.Context) deckindex.UserDecks {
-	u := person(ctx)
-	if u == nil || !s.trackOn() {
+	if !s.trackOn() {
 		return nil
 	}
+
+	u := person(ctx)
 
 	return func(ctx context.Context, t deckindex.UserTerm) ([]string, error) {
 		ctx, cancel := context.WithTimeout(ctx, trackTimeout)
 		defer cancel()
+
+		if t.Field == deckindex.FieldUser {
+			return s.sharedDecks(ctx, t.Value)
+		}
+
+		if u == nil {
+			return nil, nil
+		}
 
 		ids, err := s.track.store.Match(ctx, u.ID, t)
 		if err != nil {
@@ -167,14 +183,14 @@ func (s *Server) userDecks(ctx context.Context) deckindex.UserDecks {
 }
 
 // signInHint returns the sign-in link of a search page when the query has
-// a user term and the reader is not signed in.
+// a user term of the reader (not user:) and the reader is not signed in.
 func (s *Server) signInHint(ctx context.Context, q string) string {
 	if !s.trackOn() || person(ctx) != nil {
 		return ""
 	}
 
 	pq, err := s.index().Parse(q)
-	if err != nil || len(deckindex.UserTerms(pq)) == 0 {
+	if err != nil || !slices.ContainsFunc(deckindex.UserTerms(pq), personal) {
 		return ""
 	}
 
@@ -340,7 +356,7 @@ func (s *Server) applyOwn(ctx context.Context, u *client.User, id, op, tag strin
 	ctx, cancel := context.WithTimeout(ctx, trackTimeout)
 	defer cancel()
 
-	p := tracking.Person{ID: u.ID, Name: u.Name}
+	p := personOf(u)
 	st := s.track.store
 
 	defer s.changed(u.ID)
@@ -409,7 +425,7 @@ func (s *Server) noteSave(w http.ResponseWriter, r *http.Request) {
 
 	if err := s.track.store.SetNote(
 		ctx,
-		tracking.Person{ID: u.ID, Name: u.Name},
+		personOf(u),
 		id,
 		note,
 	); err != nil {
@@ -435,7 +451,7 @@ func plainError(w http.ResponseWriter, status int, msg string) {
 func (s *Server) changeError(err error) string {
 	for _, known := range []error{
 		tracking.ErrBadTag, tracking.ErrLongNote, tracking.ErrDeckTags,
-		tracking.ErrTooManyTag, tracking.ErrTooMany, errWriteLimit,
+		tracking.ErrTooManyTag, tracking.ErrTooMany, errWriteLimit, tracking.ErrNoUsername,
 	} {
 		if errors.Is(err, known) {
 			return capitalize(known.Error()) + "."
@@ -464,7 +480,7 @@ func (s *Server) ownView(ctx context.Context, id string, wait time.Duration) web
 	for _, o := range owners {
 		v.Owners = append(
 			v.Owners,
-			web.OwnerView{Name: ownerName(o.Name), URL: web.ProfileURL(o.ID)},
+			web.OwnerView{Name: ownerName(o.Name), URL: web.ProfileURL(o.Username)},
 		)
 	}
 
@@ -519,10 +535,19 @@ func (s *Server) accountPage(w http.ResponseWriter, r *http.Request) {
 // accountView reads the settings of the reader.
 func (s *Server) accountView(ctx context.Context) web.AccountView {
 	u := person(ctx)
-	v := web.AccountView{UserID: u.ID, Name: u.Name}
+	v := web.AccountView{
+		UserID: u.ID, Name: u.Name, Username: u.Username,
+		LoginAccount: s.track.auth.AccountURL(),
+	}
 
 	ctx, cancel := context.WithTimeout(ctx, trackTimeout)
 	defer cancel()
+
+	// A new user name on the login service reaches the profile and the
+	// owner badges here, before the next write.
+	if err := s.track.store.KeepPerson(ctx, personOf(u)); err != nil {
+		s.log.Warn("keep the person", "error", err)
+	}
 
 	p, _, err := s.track.store.Profile(ctx, u.ID)
 	if err != nil {
@@ -568,7 +593,7 @@ func (s *Server) accountChange(w http.ResponseWriter, r *http.Request) {
 		err = errWriteLimit
 	} else {
 		wctx, cancel := context.WithTimeout(ctx, trackTimeout)
-		p := tracking.Person{ID: u.ID, Name: u.Name}
+		p := personOf(u)
 
 		switch r.URL.Query().Get("op") {
 		case "share":
@@ -609,11 +634,13 @@ func (s *Server) accountChange(w http.ResponseWriter, r *http.Request) {
 	s.send(sse.PatchElementTempl(web.AccountPanel(v)), "the account panel")
 }
 
-// profilePage is the public page of the decks of a person. A person who does
-// not share has no page, except for themselves.
+// profilePage is the public page of the decks of a person: /u/<user name>.
+// A person who shares their decks and has a user name has a page. A person
+// without one sees their own page at /u/<user ID>. An old /u/<user ID> link
+// moves to the user name, and is not found for a person who does not share.
 func (s *Server) profilePage(w http.ResponseWriter, r *http.Request) {
-	id := r.PathValue("id")
-	if !s.trackOn() || !tracking.ValidID(id) {
+	key := r.PathValue("id")
+	if !s.trackOn() || key == "" {
 		s.notFound(w, r)
 
 		return
@@ -621,24 +648,34 @@ func (s *Server) profilePage(w http.ResponseWriter, r *http.Request) {
 
 	ctx := r.Context()
 	u := person(ctx)
-	self := u != nil && u.ID == id
 
 	pctx, cancel := context.WithTimeout(ctx, trackTimeout)
 	defer cancel()
 
-	p, ok, err := s.track.store.Profile(pctx, id)
+	id, p, ok, err := s.profileOf(pctx, key)
 	if err != nil {
 		s.log.Warn("read the profile", "error", err)
 	}
 
-	if !self && (!ok || !p.Share) {
+	self := u != nil && ((ok && u.ID == id) || u.ID == key ||
+		(u.Username != "" && strings.EqualFold(u.Username, key)))
+	public := ok && p.Share && p.Username != ""
+
+	switch {
+	case public && key != p.Username:
+		http.Redirect(w, r, web.ProfileURL(p.Username), http.StatusMovedPermanently)
+
+		return
+	case !public && !self:
 		s.notFound(w, r)
 
 		return
-	}
+	case self:
+		id = u.ID
 
-	if self && p.Name == "" {
-		p.Name = u.Name
+		if p.Name == "" {
+			p.Name = u.Name
+		}
 	}
 
 	mine := func(ctx context.Context, t deckindex.UserTerm) ([]string, error) {
@@ -649,7 +686,7 @@ func (s *Server) profilePage(w http.ResponseWriter, r *http.Request) {
 		return s.track.store.Match(ctx, id, t)
 	}
 
-	v := web.ProfileView{UserID: id, Name: p.Name, Self: self, Share: p.Share}
+	v := web.ProfileView{UserID: id, Key: key, Name: p.Name, Self: self, Share: public}
 
 	res, err := s.searchWith(pctx, "is:mine sort:name", 0, maxProfileDecks, mine)
 	if err != nil {
@@ -661,6 +698,56 @@ func (s *Server) profilePage(w http.ResponseWriter, r *http.Request) {
 
 	v.Chrome = s.chrome(w, r)
 	s.render(w, r, http.StatusOK, web.ProfilePage(v))
+}
+
+// profileOf reads the profile of a /u/ path part: a user ID, or the user
+// name of a person who shares their decks.
+func (s *Server) profileOf(
+	ctx context.Context,
+	key string,
+) (string, tracking.Profile, bool, error) {
+	if tracking.ValidID(key) {
+		p, ok, err := s.track.store.Profile(ctx, key)
+
+		return key, p, ok, err
+	}
+
+	return s.track.store.Shared(ctx, key)
+}
+
+// errNoSharer is the error of a user: term for a person who does not share
+// their decks, or who does not exist. The two look the same.
+type errNoSharer string
+
+func (e errNoSharer) Error() string {
+	return "no one with the user name " + string(e) + " shares their decks"
+}
+
+// sharedDecks returns the decks of a user: term.
+func (s *Server) sharedDecks(ctx context.Context, name string) ([]string, error) {
+	id, _, ok, err := s.track.store.Shared(ctx, name)
+	if err != nil {
+		s.log.Warn("read the shared person", "error", err)
+
+		return nil, errTracking
+	}
+
+	if !ok {
+		return nil, errNoSharer(name)
+	}
+
+	ids, err := s.track.store.Match(
+		ctx,
+		id,
+		deckindex.UserTerm{Field: query.FlagField, Value: deckindex.FlagMine},
+	)
+	if err != nil {
+		s.log.Warn("match a user term", "error", err)
+
+		return nil, errTracking
+	}
+
+	return ids, nil
 }
 
 // profileDecks makes the rows of a profile page.
@@ -763,9 +850,15 @@ func (s *Server) apiSetSharing(w http.ResponseWriter, r *http.Request) {
 
 	if err := s.track.store.SetShare(
 		ctx,
-		tracking.Person{ID: u.ID, Name: u.Name},
+		personOf(u),
 		body.Share,
 	); err != nil {
+		if errors.Is(err, tracking.ErrNoUsername) {
+			writeJSON(w, http.StatusConflict, map[string]string{"error": "no_username"})
+
+			return
+		}
+
 		s.log.Warn("set the sharing", "error", err)
 		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "unavailable"})
 
@@ -839,3 +932,37 @@ func (s *Server) reader(r *http.Request) *layout.Reader {
 
 // sessionRead marks a request whose session withUser read.
 type sessionRead struct{}
+
+// addMarks adds the tags and the note of the signed-in reader to the deck
+// previews. A store error leaves the previews without them.
+func (s *Server) addMarks(ctx context.Context, views []web.DeckView) {
+	u := person(ctx)
+	if u == nil || !s.trackOn() || len(views) == 0 {
+		return
+	}
+
+	ids := make([]string, len(views))
+	for i := range views {
+		ids[i] = views[i].ID
+	}
+
+	ctx, cancel := context.WithTimeout(ctx, trackTimeout)
+	defer cancel()
+
+	marks, err := s.track.store.Decks(ctx, u.ID, ids)
+	if err != nil {
+		s.log.Warn("read the deck marks", "error", err)
+
+		return
+	}
+
+	for i := range views {
+		if m, ok := marks[views[i].ID]; ok {
+			views[i].MyTags, views[i].MyNote = m.Tags, m.Note
+		}
+	}
+}
+
+// personal reports whether a user term reads the data of the reader. The
+// user: term reads the shared decks of another person.
+func personal(t deckindex.UserTerm) bool { return t.Field != deckindex.FieldUser }

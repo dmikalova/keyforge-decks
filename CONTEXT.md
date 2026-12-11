@@ -92,12 +92,17 @@ text in it. Only the person sees it.
 
 **Sharing**:
 The setting of a person that shows their claimed decks to others: on the
-profile page and in the owner badge. It is off by default, and it never
-shows the notes or the tags.
+profile page, in the owner badge and with `user:<user name>`. It is off by
+default, and it never shows the notes or the tags. It needs a user name.
+
+**User name**:
+The unique name of a person on the login service. The site keeps the newest
+user name of each person, for the profile URL and the `user:` term.
 
 **Owner badge**:
 The "Owned by" line of a deck page: the people who claimed the deck and
 share.
 
 **Profile page**:
-The public page of the claimed decks of a person who shares (`/u/{id}`).
+The public page of the claimed decks of a person who shares
+(`/u/<user name>`). An old `/u/<user ID>` link moves to it.

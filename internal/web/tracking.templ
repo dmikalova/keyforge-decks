@@ -117,16 +117,21 @@ templ AccountPanel(v AccountView) {
 				<div class="share-row">
 					if v.Share {
 						<button type="button" class="primary" aria-pressed="true" data-on:click="@post('/account?op=unshare')">Sharing on</button>
-					} else {
+					} else if v.CanShare() {
 						<button type="button" aria-pressed="false" data-on:click="@post('/account?op=share')">Sharing off</button>
+					} else {
+						<button type="button" aria-pressed="false" disabled aria-describedby="share-need">Sharing off</button>
 					}
 					<span class="hint">{ ShareLine }</span>
 				</div>
+				if !v.CanShare() {
+					<p id="share-need" class="hint">To share your decks, set a user name on <a href={ templ.SafeURL(v.LoginAccount) }>your account</a> first. Your profile page has the user name in its address.</p>
+				}
 				<p>
-					if v.Share {
-						Others see your claimed decks on <a href={ templ.SafeURL(ProfileURL(v.UserID)) }>your profile page</a>, and your name on the pages of these decks.
+					if v.Share && v.CanShare() {
+						Others see your claimed decks on <a href={ templ.SafeURL(v.ProfileLink()) }>your profile page</a>, and your name on the pages of these decks. They can search them with <code>user:{ v.Username }</code>.
 					} else {
-						Only you see <a href={ templ.SafeURL(ProfileURL(v.UserID)) }>your profile page</a>.
+						Only you see <a href={ templ.SafeURL(v.ProfileLink()) }>your profile page</a>.
 					}
 				</p>
 			</section>

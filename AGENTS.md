@@ -142,8 +142,10 @@ screenshots in `tmp/ui`.
   no-store`. The log lines and the query error reports drop the values of
   `tag:` and `note:` (`redact`).
 - **Notes and tags are private.** Only their owner sees them. The owner badge
-  and the profile page (`/u/{id}`) show the claimed decks of a person who
-  turned the sharing on, never the notes or the tags.
+  and the profile page (`/u/<user name>`) show the claimed decks of a person
+  who turned the sharing on, never the notes or the tags. Sharing needs the
+  user name of the login service. `user:<user name>` finds the claimed decks
+  of a person who shares.
 - **Each change of the deck data checks the session and the origin.** The
   routes are behind `client.CrossOrigin` and the session middleware of
   login/client, and the write limit of each person (`allow`). The store

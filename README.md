@@ -33,7 +33,7 @@ is a fan project and is not affiliated with Ghost Galaxy.
 | `POST /d/{id}/note`               | Save the note of the reader (text/plain); 204 or a message  |
 | `GET /account`                    | The sharing setting and the deck data of the reader         |
 | `POST /account?op=`               | Share, rename or delete a tag, or delete all, as events     |
-| `GET /u/{id}`                     | The public page of the claimed decks of a person who shares |
+| `GET /u/{name}`                   | The public page of the claimed decks of a person who shares |
 | `GET, PUT /api/sharing`           | The sharing setting as JSON, for keyforge.cards/account     |
 | `GET /internal/users/{id}/export` | The deck data of a person as JSON, for the login service    |
 | `DELETE /internal/users/{id}`     | Delete the deck data of a person, for the login service     |
@@ -91,7 +91,8 @@ Credentials that can read the bucket.
 
 A signed-in person can mark a deck as theirs, and keep a private note and
 private tags on a deck. The search finds them with `is:mine`, `tag:<tag>` and
-`note:<text>`. The rows are in the `keyforge_decks` schema, and the
+`note:<text>`. `user:<user name>` finds the claimed decks of a person who
+shares. Sharing needs a user name on the login service. The rows are in the `keyforge_decks` schema, and the
 `keyforge_decks` role owns it. CI applies `db/schema.hcl` with Atlas before
 the deploy.
 

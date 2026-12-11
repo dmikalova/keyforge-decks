@@ -8,9 +8,9 @@ tool github.com/a-h/templ/cmd/templ
 
 require (
 	github.com/a-h/templ v0.3.1118
-	github.com/dmikalova/keyforge-data v1.154.0
+	github.com/dmikalova/keyforge-data v1.156.0
 	github.com/dmikalova/keyforge-ui v0.61.0
-	github.com/dmikalova/login v1.25.0
+	github.com/dmikalova/login v1.27.0
 	github.com/dmikalova/mklv-ui v0.53.0
 	github.com/dmikalova/project-standards v1.46.1
 	github.com/gen2brain/webp v0.6.4

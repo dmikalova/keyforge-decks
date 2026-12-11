@@ -34,9 +34,9 @@ func DevSignIn() (*client.Client, http.Handler, error) {
 	auth := client.New(client.Config{Keys: client.StaticKeys{devKeyID: pub}})
 
 	h := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		id, name := DevUserID, "Dev Tester"
+		id, name, username := DevUserID, "Dev Tester", "dev-tester"
 		if r.URL.Query().Get("other") != "" {
-			id, name = DevOtherID, "Other Tester"
+			id, name, username = DevOtherID, "Other Tester", "other-tester"
 		}
 
 		now := time.Now()
@@ -50,6 +50,7 @@ func DevSignIn() (*client.Client, http.Handler, error) {
 			Expires:  now.Add(devTokenAge).Unix(),
 			AuthTime: now.Unix(),
 			Name:     name,
+			Username: username,
 			// A card image of the public bucket, so the check sees an
 			// avatar in the header.
 			Avatar: &client.Avatar{

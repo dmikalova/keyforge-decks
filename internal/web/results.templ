@@ -148,6 +148,9 @@ templ preview(d DeckView) {
 					}
 				</div>
 			}
+			if d.HasRows() {
+				@previewRows(d)
+			}
 			<dl class="preview-stats">
 				for _, s := range d.Stats {
 					<div>
@@ -219,5 +222,34 @@ templ emptyResults() {
 			<li>Search the deck names with the Deck name box.</li>
 			<li>See the <a href="/syntax">search examples</a>.</li>
 		</ul>
+	</div>
+}
+
+// previewRows are the read-only rows of a deck preview under the cards:
+// the accolades, then the tags and the note of the signed-in reader. A row
+// without data is left out.
+templ previewRows(d DeckView) {
+	<div class="preview-rows">
+		if len(d.Accolades) > 0 {
+			<p class="preview-row preview-accolades" title={ d.AccoladeNames() }>
+				@trophyIcon()
+				<span class="mk-sr">Accolades:</span>
+				<span>{ d.AccoladeNames() }</span>
+			</p>
+		}
+		if len(d.MyTags) > 0 {
+			<p class="preview-row preview-tags">
+				<span class="mk-sr">Your tags:</span>
+				for _, t := range d.MyTags {
+					<a class="tag-chip" href={ templ.SafeURL(SearchURL("tag:" + t)) }>{ t }</a>
+				}
+			</p>
+		}
+		if d.MyNote != "" {
+			<p class="preview-row preview-note" title={ d.MyNote }>
+				<span class="mk-sr">Your note:</span>
+				{ d.NoteLine() }
+			</p>
+		}
 	</div>
 }

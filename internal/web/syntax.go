@@ -93,6 +93,11 @@ var syntaxNotes = map[string]struct {
 		"Your decks with the text in your private note. Sign in, and write the note on a deck page.",
 		[]string{"note:trade", `note:"store champs"`},
 	},
+	"user": {
+		"The decks that a player marked as theirs. It finds them only if the player shares " +
+			"their decks. The value is the user name of the player.",
+		[]string{"user:ada", "user:ada house:mars"},
+	},
 	"has": {
 		"The deck has 1 or more cards with the card flag. has:anomaly is card(is:anomaly). " +
 			"Every flag of is: in a card query works.",

@@ -406,6 +406,61 @@ main {
   font-variant-numeric: tabular-nums;
 }
 
+/* The rows of the accolades, the tags and the note sit under the extra
+   cards, beside the stats. */
+.preview-rows {
+  grid-column: 1 / 4;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  padding-top: 0.35rem;
+  border-top: 1px solid var(--line);
+  font-size: 0.85rem;
+  min-width: 0;
+}
+
+.preview-row {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  min-width: 0;
+}
+
+.preview-accolades span,
+.preview-note {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.preview-accolades svg {
+  flex: none;
+  width: 1rem;
+  height: 1rem;
+}
+
+.preview-tags {
+  flex-wrap: wrap;
+}
+
+.tag-chip {
+  padding: 0 0.5rem;
+  border-radius: 999px;
+  background: var(--secondary-container);
+  color: var(--on-secondary-container);
+  text-decoration: none;
+  line-height: 1.5;
+}
+
+.tag-chip:hover {
+  text-decoration: underline;
+}
+
+.preview-note {
+  display: block;
+  color: var(--muted);
+}
+
 .badge {
   display: inline-flex;
   align-items: center;
@@ -437,6 +492,10 @@ main {
   }
 
   .preview-extras {
+    grid-column: 1 / -1;
+  }
+
+  .preview-rows {
     grid-column: 1 / -1;
   }
 

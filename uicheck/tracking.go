@@ -60,6 +60,17 @@ func (c *checker) tracking() {
 	// that does not show.
 	side := c.eval(`document.querySelector("#controls")?.textContent ?? ""`)
 	c.expect("the sidebar has My decks", strings.Contains(side, "uicheck-tag"), side)
+	rows := c.eval(
+		`[...document.querySelectorAll(".preview-tags .tag-chip")].map(a => a.textContent).join(",") +
+		" / " + (document.querySelector(".preview-note")?.textContent.trim() ?? "")`,
+	)
+	c.expect(
+		"the preview shows the tag and the note",
+		strings.Contains(rows, "uicheck-tag") &&
+			strings.Contains(strings.ToLower(rows), "uicheck note"),
+		rows,
+	)
+	c.noSideScroll("search with preview rows")
 	c.shot("mine")
 
 	c.open("/?q=" + url.QueryEscape(`tag:uicheck-tag note:"uicheck NOTE"`))
@@ -106,6 +117,12 @@ func (c *checker) tracking() {
 			!strings.Contains(badge, "uicheck"),
 		badge,
 	)
+
+	c.expect("the profile URL has the user name", profile == "/u/dev-tester", profile)
+
+	c.open("/?q=" + url.QueryEscape("user:dev-tester"))
+	n = c.text("#count")
+	c.expect("another reader finds the shared deck with user:", strings.HasPrefix(n, "1 deck"), n)
 
 	c.open(profile)
 	got := c.text("main")

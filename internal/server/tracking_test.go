@@ -20,8 +20,10 @@ import (
 
 // The people of the tracking tests.
 var (
-	ada = tracking.Person{ID: "00000000-0000-4000-8000-0000000000a1", Name: "Ada"}
-	bob = tracking.Person{ID: "00000000-0000-4000-8000-0000000000b1", Name: "Bob"}
+	ada = tracking.Person{ID: "00000000-0000-4000-8000-0000000000a1", Name: "Ada", Username: "ada"}
+	bob = tracking.Person{ID: "00000000-0000-4000-8000-0000000000b1", Name: "Bob", Username: "bob"}
+	// cy has no user name, so cy cannot share.
+	cy = tracking.Person{ID: "00000000-0000-4000-8000-0000000000c1", Name: "Cy"}
 )
 
 // trackEnv is an env with the deck tracking in memory, and a login key of
@@ -57,6 +59,7 @@ func (e *trackEnv) token(p tracking.Person) string {
 		Issuer: client.DefaultLoginURL, Audience: client.DefaultAudience,
 		Subject: p.ID, Session: "s", IssuedAt: now.Unix(),
 		Expires: now.Add(time.Hour).Unix(), AuthTime: now.Unix(), Name: p.Name,
+		Username: p.Username,
 	})
 	if err != nil {
 		e.t.Fatal(err)
@@ -270,6 +273,15 @@ func TestOwnPrivacy(t *testing.T) {
 		t.Error("the badge shows an owner who does not share")
 	}
 
+	if w := e.as(
+		&bob,
+		http.MethodGet,
+		web.ProfileURL(ada.Username),
+		"",
+	); w.Code != http.StatusNotFound {
+		t.Errorf("the profile by user name without sharing: %d", w.Code)
+	}
+
 	if w := e.as(&bob, http.MethodGet, web.ProfileURL(ada.ID), ""); w.Code != http.StatusNotFound {
 		t.Errorf("the profile without sharing: %d", w.Code)
 	}
@@ -285,7 +297,7 @@ func TestOwnPrivacy(t *testing.T) {
 	for label, body := range map[string]string{
 		"badge of bob":      e.as(&bob, http.MethodGet, e.deckPath(id), "").Body.String(),
 		"badge, signed out": e.as(nil, http.MethodGet, e.deckPath(id), "").Body.String(),
-		"profile":           e.as(nil, http.MethodGet, web.ProfileURL(ada.ID), "").Body.String(),
+		"profile":           e.as(nil, http.MethodGet, web.ProfileURL(ada.Username), "").Body.String(),
 	} {
 		if strings.Contains(body, "secret") {
 			t.Errorf("%s shows a note or a tag", label)
@@ -299,12 +311,22 @@ func TestOwnPrivacy(t *testing.T) {
 	expectContains(
 		t,
 		"profile",
-		e.as(nil, http.MethodGet, web.ProfileURL(ada.ID), "").Body.String(),
+		e.as(nil, http.MethodGet, web.ProfileURL(ada.Username), "").Body.String(),
 		"Ada&#39;s decks",
 		"<strong>1</strong> deck",
 		e.deckPath(id),
 		"noindex",
 	)
+
+	for path, want := range map[string]string{
+		web.ProfileURL(ada.ID): "/u/ada",
+		"/u/ADA":               "/u/ada",
+	} {
+		w := e.as(nil, http.MethodGet, path, "")
+		if w.Code != http.StatusMovedPermanently || w.Header().Get("Location") != want {
+			t.Errorf("%s: %d %q", path, w.Code, w.Header().Get("Location"))
+		}
+	}
 
 	if w := e.as(nil, http.MethodGet, "/u/not-an-id", ""); w.Code != http.StatusNotFound {
 		t.Errorf("a bad profile ID: %d", w.Code)
@@ -566,5 +588,59 @@ func TestAccountTags(t *testing.T) {
 
 	if d, _ := e.store.Deck(t.Context(), ada.ID, id); len(d.Tags) != 0 {
 		t.Errorf("the deck keeps the tags %v", d.Tags)
+	}
+}
+
+func TestPreviewRows(t *testing.T) {
+	e := newTrackEnv(t)
+	id := e.firstDeck("")
+
+	e.note(&ada, id, "Trade at the Store Champs")
+	e.change(&ada, id, "op=tag", `{"ownTag":"sealed"}`)
+
+	body := e.search(&ada, "tag:sealed")
+	expectContains(t, "tags", body, `<a class="tag-chip" href="/?q=tag%3Asealed">sealed</a>`)
+	expectContains(t, "note", body, `Your note:</span> Trade at the Store Champs`)
+
+	for who, p := range map[string]*tracking.Person{"bob": &bob, "signed out": nil} {
+		if body := e.search(p, ""); strings.Contains(body, `class="preview-row preview-tags"`) ||
+			strings.Contains(body, `class="preview-row preview-note"`) {
+			t.Errorf("%s sees the tags or the note of another person", who)
+		}
+	}
+}
+
+func TestUserTerm(t *testing.T) {
+	e := newTrackEnv(t)
+	id := e.firstDeck("")
+
+	e.change(&ada, id, "op=mark", `{}`)
+	e.change(&cy, id, "op=mark", `{}`)
+
+	w := e.as(&cy, http.MethodPost, web.AccountPath+"?op=share", `{}`)
+	expectContains(t, "share without a user name", w.Body.String(),
+		"Set a user name on your account first", "set a user name on")
+
+	noSharer := "No one with the user name ada shares their decks"
+	expectContains(t, "before the sharing", e.search(nil, "user:ada"), noSharer)
+
+	e.as(&ada, http.MethodPost, web.AccountPath+"?op=share", `{}`)
+
+	// The user: term works without a session, and shows no sign-in hint.
+	body := e.search(nil, "user:ADA")
+	expectContains(t, "user:ADA", body, "<strong>1</strong> deck")
+
+	if strings.Contains(body, "to search your decks") {
+		t.Error("user: asks the reader to sign in")
+	}
+
+	expectContains(t, "user:bob", e.search(&ada, "user:bob"),
+		"No one with the user name bob shares their decks")
+	expectContains(t, "owner link", e.as(nil, http.MethodGet, e.deckPath(id), "").Body.String(),
+		`href="/u/ada"`)
+
+	if body := e.as(nil, http.MethodGet, e.deckPath(id), "").Body.String(); strings.Contains(
+		body, "Cy") {
+		t.Error("the badge names an owner without a user name")
 	}
 }
