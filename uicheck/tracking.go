@@ -24,7 +24,7 @@ func (c *checker) tracking() {
 	c.noSideScroll("signed-out deck page")
 	c.viewShot("deck-signed-out")
 
-	c.open("/dev/sign-in?next=" + url.QueryEscape(deck))
+	c.devSignIn("Dev Tester", "/dev/sign-in?next="+url.QueryEscape(deck))
 	// The server renders the avatar and the column: no load moves them.
 	c.expect("the header shows the avatar in the first paint",
 		c.eval(`String(!document.querySelector('#mk-menu-button .mk-avatar').hidden)`) == "true",
@@ -104,7 +104,7 @@ func (c *checker) tracking() {
 		`document.querySelector('.account-panel a[href^="/u/"]')?.getAttribute('href') ?? ''`,
 	)
 
-	c.open("/dev/sign-in?other=1&next=" + url.QueryEscape(deck))
+	c.devSignIn("Other Tester", "/dev/sign-in?other=1&next="+url.QueryEscape(deck))
 	c.expect(
 		"the badge is in the page",
 		c.count("#deck-own .own-owners") == 1,
@@ -191,4 +191,31 @@ func (c *checker) noteNoClobber() {
 	c.expect("the server has the whole note",
 		c.eval(`document.getElementById('own-note').value`) == want,
 		c.eval(`document.getElementById('own-note').value`))
+}
+
+// devAvatar is the avatar of the test people of /dev/sign-in, as login
+// gives it in /api/me.
+const devAvatar = `{"image":"https://storage.googleapis.com/mklv-keyforge-cards-public/images/cards/callofthearchons/002.webp",` +
+	`"style":"width:166.667%;margin-left:-33.333%;margin-top:-22.222%"}`
+
+// devSignIn signs a test person in at /dev/sign-in of the site. The guard
+// then answers /api/me of login for that person, so the account check of
+// the page agrees with the site.
+func (c *checker) devSignIn(name, path string) {
+	c.answerMe(stub{status: 200, typ: "application/json", body: []byte(
+		`{"user":{"name":` + strconv.Quote(name) + `,"avatar":` + devAvatar + `},` +
+			`"urls":{"account":"https://login.` + liveDomain + `/account"},"identities":[]}`,
+	)})
+	c.open(path)
+}
+
+// answerMe sets the answer of the guard to /api/me of login.
+func (c *checker) answerMe(s stub) {
+	if c.guard == nil {
+		return
+	}
+
+	c.guard.mu.Lock()
+	c.guard.stubs["https://login."+liveDomain+"/api/me"] = s
+	c.guard.mu.Unlock()
 }

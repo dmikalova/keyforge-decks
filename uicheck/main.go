@@ -13,6 +13,7 @@ import (
 	"context"
 	"flag"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -67,6 +68,7 @@ type checker struct {
 	base   string
 	out    string
 	w      width
+	guard  *liveGuard
 	failed bool
 }
 
@@ -96,6 +98,13 @@ func run(base, out string, w width) bool {
 			c.fail("exception", e.ExceptionDetails.Text+" "+exception(e.ExceptionDetails))
 		}
 	})
+
+	var guard *liveGuard
+	if localSite(base) {
+		guard = newLiveGuard([]string{base}, maps.Clone(accountStubs))
+		c.guard = guard
+		c.must(guard.start(ctx))
+	}
 
 	c.must(chromedp.Run(ctx, emulation.SetDeviceMetricsOverride(w.w, w.h, 2, w.mobile)))
 
@@ -128,6 +137,8 @@ func run(base, out string, w width) bool {
 
 	// The deck tracking signs a test person in, so it runs last.
 	c.tracking()
+
+	c.noLiveRequests(guard)
 
 	return !c.failed
 }
@@ -462,4 +473,16 @@ func (c *checker) waitFor(label, js string) {
 	}
 
 	c.fail(label, "timed out: "+js)
+}
+
+// noLiveRequests fails the run for each live request that the guard
+// blocked.
+func (c *checker) noLiveRequests(g *liveGuard) {
+	if g == nil {
+		return
+	}
+
+	if hits := g.blocked(); len(hits) > 0 {
+		c.fail("no request to a live "+liveDomain+" host", strings.Join(hits, " "))
+	}
 }

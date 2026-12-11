@@ -21,9 +21,11 @@ func (c *checker) scheme(mode string) {
 	)))
 }
 
-// clearCookies removes the theme cookies, so the page has the defaults.
+// clearCookies removes the theme cookies and the sign-in, so the page has
+// the defaults and no reader.
 func (c *checker) clearCookies() {
 	c.must(chromedp.Run(c.ctx, network.ClearBrowserCookies()))
+	c.answerMe(signedOut)
 }
 
 // key sends a key press to the page.
