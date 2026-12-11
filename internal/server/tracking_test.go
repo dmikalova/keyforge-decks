@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	kfui "github.com/dmikalova/keyforge-ui"
 	"github.com/dmikalova/login/client"
 
 	"github.com/dmikalova/keyforge-decks/internal/tracking"
@@ -479,9 +480,12 @@ func TestDevSignIn(t *testing.T) {
 		t.Errorf("next: %q", w.Header().Get("Location"))
 	}
 
+	hint := false
+
 	r := httptest.NewRequest(http.MethodGet, web.AccountPath, nil)
 	for _, c := range w.Result().Cookies() {
 		r.AddCookie(c)
+		hint = hint || c.Name == kfui.SignedInCookie && c.Value == "1" && !c.HttpOnly
 	}
 
 	rec := httptest.NewRecorder()
@@ -490,6 +494,10 @@ func TestDevSignIn(t *testing.T) {
 	body, _ := io.ReadAll(rec.Body)
 	if rec.Code != http.StatusOK || !bytes.Contains(body, []byte(web.ShareLine)) {
 		t.Errorf("the account page after the dev sign-in: %d", rec.Code)
+	}
+
+	if !hint {
+		t.Error("the dev sign-in sets no readable sign-in hint cookie")
 	}
 
 	if w := newEnv(t, Options{}).get("/dev/sign-in"); w.Code == http.StatusSeeOther {

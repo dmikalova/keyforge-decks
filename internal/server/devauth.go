@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	kfui "github.com/dmikalova/keyforge-ui"
 	"github.com/dmikalova/login/client"
 )
 
@@ -66,6 +67,10 @@ func DevSignIn() (*client.Client, http.Handler, error) {
 		http.SetCookie(w, &http.Cookie{
 			Name: client.CookieName, Value: token, Path: "/",
 			HttpOnly: true, SameSite: http.SameSiteLaxMode,
+		})
+		// The header asks login about the reader only with the sign-in hint.
+		http.SetCookie(w, &http.Cookie{
+			Name: kfui.SignedInCookie, Value: "1", Path: "/", SameSite: http.SameSiteLaxMode,
 		})
 
 		next := r.URL.Query().Get("next")
