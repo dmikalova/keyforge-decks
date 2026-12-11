@@ -268,13 +268,18 @@ func (c *checker) modes() {
 	c.clearCookies()
 }
 
-// notFound checks the 404 page: the shell, the header and a way home.
+// notFound checks the 404 page: the search page with the notice at the top,
+// at the same URL, and the words of the path in the search bar.
 func (c *checker) notFound() {
-	c.open("/no-such-page")
+	c.open("/d/no-such-page")
 	got := c.eval(
-		`[document.querySelector('#mk-header') !== null, document.querySelector('.mk-not-found h1')?.textContent].join(' ')`,
+		`[location.pathname, document.querySelector('#mk-header') !== null, document.querySelector('.mk-not-found-note')?.textContent, document.querySelector('#q')?.value, document.querySelector('#result-list') !== null].join(' / ')`,
 	)
-	c.expect("the 404 page has the header and the text", got == "true Page not found", got)
+	c.expect(
+		"the 404 page is the search page with the notice and the words of the path",
+		got == "/d/no-such-page / true / Page not found / no such page / true",
+		got,
+	)
 	c.shot("404")
 
 	c.open("/syntax/")

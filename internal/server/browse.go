@@ -8,6 +8,7 @@ import (
 	"github.com/dmikalova/keyforge-data/deckindex"
 	"github.com/dmikalova/keyforge-data/query"
 	"github.com/dmikalova/keyforge-data/sets"
+	"github.com/dmikalova/mklv-ui/layout"
 	"github.com/dmikalova/mklv-ui/robots"
 
 	"github.com/dmikalova/keyforge-decks/internal/web"
@@ -236,7 +237,7 @@ func (h browseHouse) thin() bool { return h.n <= thinDecks }
 func (s *Server) housePage(w http.ResponseWriter, r *http.Request) {
 	h, ok := findHouse(s.browse().houses, r.PathValue("house"))
 	if !ok {
-		s.notFound(w, r)
+		s.notFoundWith(w, r, layout.PathWords(r.PathValue("house")))
 
 		return
 	}
@@ -247,7 +248,7 @@ func (s *Server) housePage(w http.ResponseWriter, r *http.Request) {
 func (s *Server) setPage(w http.ResponseWriter, r *http.Request) {
 	st, ok := s.browse().findSet(r.PathValue("set"))
 	if !ok {
-		s.notFound(w, r)
+		s.notFoundWith(w, r, layout.PathWords(r.PathValue("set")))
 
 		return
 	}
@@ -258,14 +259,14 @@ func (s *Server) setPage(w http.ResponseWriter, r *http.Request) {
 func (s *Server) setHousePage(w http.ResponseWriter, r *http.Request) {
 	st, ok := s.browse().findSet(r.PathValue("set"))
 	if !ok {
-		s.notFound(w, r)
+		s.notFoundWith(w, r, layout.PathWords(r.PathValue("set")+" "+r.PathValue("house")))
 
 		return
 	}
 
 	h, ok := findHouse(st.houses, r.PathValue("house"))
 	if !ok {
-		s.notFound(w, r)
+		s.notFoundWith(w, r, layout.PathWords(r.PathValue("set")+" "+r.PathValue("house")))
 
 		return
 	}
@@ -323,10 +324,4 @@ func (s *Server) browsePage(w http.ResponseWriter, r *http.Request, st *browseSe
 	}
 
 	s.render(w, r, http.StatusOK, web.BrowsePage(v))
-}
-
-// notFound serves the 404 page in the page shell, with the search bar and
-// the completions of the current index.
-func (s *Server) notFound(w http.ResponseWriter, r *http.Request) {
-	web.NotFoundHandler(s.feedback.Enabled(), s.completions().Query).ServeHTTP(w, r)
 }

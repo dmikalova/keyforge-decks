@@ -521,7 +521,7 @@ func ownerName(n string) string {
 // accountPage is the settings page of the deck data of the reader.
 func (s *Server) accountPage(w http.ResponseWriter, r *http.Request) {
 	if !s.trackOn() {
-		s.notFound(w, r)
+		s.notFoundWith(w, r, "")
 
 		return
 	}
@@ -641,7 +641,7 @@ func (s *Server) accountChange(w http.ResponseWriter, r *http.Request) {
 func (s *Server) profilePage(w http.ResponseWriter, r *http.Request) {
 	key := r.PathValue("id")
 	if !s.trackOn() || key == "" {
-		s.notFound(w, r)
+		s.notFoundWith(w, r, "")
 
 		return
 	}
@@ -666,8 +666,9 @@ func (s *Server) profilePage(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, web.ProfileURL(p.Username), http.StatusMovedPermanently)
 
 		return
+	// A hidden profile gets the 404 page without its name as the query.
 	case !public && !self:
-		s.notFound(w, r)
+		s.notFoundWith(w, r, "")
 
 		return
 	case self:

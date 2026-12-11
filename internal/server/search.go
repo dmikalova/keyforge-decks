@@ -12,6 +12,7 @@ import (
 
 	"github.com/dmikalova/keyforge-data/deckindex"
 	"github.com/dmikalova/keyforge-data/query"
+	"github.com/dmikalova/mklv-ui/layout"
 	"github.com/starfederation/datastar-go/datastar"
 
 	"github.com/dmikalova/keyforge-decks/internal/web"
@@ -144,14 +145,17 @@ func queryOf(r *http.Request) string {
 func (s *Server) searchPage(w http.ResponseWriter, r *http.Request) {
 	q := queryOf(r)
 	x := s.index()
+	// A 404 keeps its URL, and the words of its path are not a search of
+	// the reader: no redirect and no search error count.
+	notFound := layout.IsNotFound(r.Context())
 
-	if id, ok := deckIDOf(q); ok {
+	if id, ok := deckIDOf(q); ok && !notFound {
 		http.Redirect(w, r, s.deckURL(id), http.StatusSeeOther)
 
 		return
 	}
 
-	if key := r.URL.Query().Get("sort"); key != "" {
+	if key := r.URL.Query().Get("sort"); key != "" && !notFound {
 		http.Redirect(w, r, web.SearchURL(withSort(x, q, key, s.seed())), http.StatusSeeOther)
 
 		return
@@ -160,7 +164,7 @@ func (s *Server) searchPage(w http.ResponseWriter, r *http.Request) {
 	// A query of a browse page moves to the page. ?sort= moved into the
 	// query above, so only q picks what the page shows. The other params,
 	// such as utm_source, go along.
-	if path, ok := s.browsePath(q); ok && path != "/" {
+	if path, ok := s.browsePath(q); ok && path != "/" && !notFound {
 		rest := r.URL.Query()
 		rest.Del("q")
 
@@ -175,11 +179,18 @@ func (s *Server) searchPage(w http.ResponseWriter, r *http.Request) {
 
 	c := s.chrome(w, r)
 	res, err := s.search(r.Context(), q, 0, web.BatchSize)
-	s.countError(q, err)
+	shown := canonical(x, q)
+
+	if notFound {
+		// The bar shows the words of the path as they are, without "and".
+		shown = q
+	} else {
+		s.countError(q, err)
+	}
 
 	s.render(w, r, http.StatusOK, web.SearchPage(web.SearchView{
 		Chrome:  c,
-		Query:   canonical(x, q),
+		Query:   shown,
 		Results: s.results(r.Context(), q, res, err, c.Lang),
 		OG:      s.searchOG(q),
 	}))

@@ -1002,21 +1002,35 @@ func TestUpperDeck(t *testing.T) {
 func TestNotFoundPage(t *testing.T) {
 	e := newEnv(t, Options{})
 
-	w := e.get("/no/such/page")
-	if w.Code != http.StatusNotFound {
-		t.Fatalf("status %d", w.Code)
-	}
+	for path, words := range map[string]string{
+		"/no/such/page":     "no such page",
+		"/d/some-typo-name": "some typo name",
+		"/house/brobnr":     "brobnr",
+		"/wp-login.php":     "",
+	} {
+		w := e.get(path)
+		if w.Code != http.StatusNotFound {
+			t.Fatalf("%s: status %d", path, w.Code)
+		}
 
-	body := w.Body.String()
-	expectContains(t, "404 page", body,
-		"<h1>Page not found</h1>",
-		`<form id="bar" class="mk-query" action="/"`,
-		`id="q"`, `data-mk-complete="q-ac-data"`, `id="q-ac-data"`,
-		`<a class="mk-skip" href="#mk-content">Skip to content</a>`,
-	)
+		// The 404 page is the search page with the notice, and the words of
+		// the path as the query.
+		body := w.Body.String()
+		expectContains(t, "404 page "+path, body,
+			`<p class="mk-not-found-note">Page not found</p>`,
+			`<meta name="robots" content="noindex">`,
+			`<form id="bar" class="mk-query" action="/"`,
+			`id="q"`, `data-mk-complete="q-ac-data"`, `id="q-ac-data"`,
+			`<a class="mk-skip" href="#result-list">Skip to results</a>`,
+		)
 
-	if strings.Contains(body, "canonical") {
-		t.Error("the 404 page has a canonical link")
+		if words != "" {
+			expectContains(t, "404 query "+path, body, `value="`+words+`"`)
+		}
+
+		if strings.Contains(body, "canonical") {
+			t.Errorf("the 404 page %s has a canonical link", path)
+		}
 	}
 }
 

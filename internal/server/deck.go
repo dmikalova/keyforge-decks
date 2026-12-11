@@ -10,6 +10,7 @@ import (
 	"github.com/dmikalova/keyforge-data/card"
 	"github.com/dmikalova/keyforge-data/deckdb"
 	"github.com/dmikalova/keyforge-data/deckindex"
+	"github.com/dmikalova/mklv-ui/layout"
 	"github.com/starfederation/datastar-go/datastar"
 
 	"github.com/dmikalova/keyforge-decks/internal/cards"
@@ -111,7 +112,8 @@ func (s *Server) deckPage(w http.ResponseWriter, r *http.Request) {
 func (s *Server) deckPageOf(w http.ResponseWriter, r *http.Request, slug string) {
 	id, ok := deckID(r)
 	if !ok {
-		http.NotFound(w, r)
+		// A path that is not a deck ID is likely a deck name.
+		s.notFoundWith(w, r, layout.PathWords(r.PathValue("id")+" "+slug))
 
 		return
 	}
