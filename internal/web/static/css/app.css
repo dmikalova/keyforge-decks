@@ -1541,18 +1541,17 @@ button.site-link {
 }
 
 .own-note {
-  display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
+  position: relative;
 }
 
 /* The box grows with its text. A browser without field-sizing gets the
-   height from decks.js. */
+   height from decks.js. The bottom padding keeps the text clear of the save
+   icon and the count in the bottom corner. */
 .own-note textarea {
   field-sizing: content;
   width: 100%;
   min-height: 4.5rem;
-  padding: 0.45rem 0.6rem;
+  padding: 0.45rem 0.6rem 1.6rem;
   border: 1px solid var(--outline);
   border-radius: var(--radius);
   background: var(--card);
@@ -1561,27 +1560,75 @@ button.site-link {
   overflow: hidden;
 }
 
-/* The status line keeps its height, so a status does not move the page. */
-.own-note-foot {
-  display: flex;
-  justify-content: space-between;
-  gap: 0.5rem;
-  min-height: 1.3rem;
-}
-
-.own-status,
-.own-count {
+.own-state {
+  position: absolute;
+  right: 0.45rem;
+  bottom: 0.4rem;
+  width: 1.05rem;
+  height: 1.05rem;
   color: var(--muted);
-  font-size: 0.85rem;
 }
 
+.own-icon {
+  display: none;
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.own-state[data-state="saving"] .own-icon-saving,
+.own-state[data-state="saved"] .own-icon-saved,
+.own-state[data-state="error"] .own-icon-error {
+  display: block;
+}
+
+.own-icon-saving {
+  stroke-dasharray: 40 60;
+  animation: note-spin 0.9s linear infinite;
+}
+
+.own-state[data-state="saved"] {
+  color: var(--primary);
+}
+
+.own-state[data-state="error"] {
+  color: var(--on-error-container);
+}
+
+@keyframes note-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .own-icon-saving {
+    animation-duration: 3s;
+  }
+}
+
+/* The count sits left of the icon, so the two never meet. */
 .own-count {
-  margin-left: auto;
+  position: absolute;
+  right: 1.9rem;
+  bottom: 0.4rem;
+  color: var(--muted);
+  font-size: 0.8rem;
+  line-height: 1.05rem;
   font-variant-numeric: tabular-nums;
 }
 
 .own-count.own-full {
   color: var(--on-error-container);
+}
+
+.own-status {
+  color: var(--muted);
+  font-size: 0.85rem;
 }
 
 .own-err {

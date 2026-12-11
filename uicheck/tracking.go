@@ -149,7 +149,8 @@ func (c *checker) typeInto(sel, text string) {
 
 // noteNoClobber types a note while a slow save is on its way. The text in
 // the box must stay what the reader typed, and the last save must have all
-// of it.
+// of it. The save icon in the corner of the box spins while a save is on
+// its way, then shows the note as saved.
 func (c *checker) noteNoClobber() {
 	c.eval(`(() => { const f = window.fetch; window.fetch = async (u, o) => { ` +
 		`if (o?.method === 'POST' && String(u).endsWith('/note')) ` +
@@ -169,29 +170,80 @@ func (c *checker) noteNoClobber() {
 	c.expect("the box keeps the keys while a save is on its way",
 		c.eval(`document.getElementById('own-note').value`) == want,
 		c.eval(`document.getElementById('own-note').value`))
+	c.expect("the spinner shows in the box while a save is on its way",
+		c.eval(noteIconJS) == "saving in box: Saving…", c.eval(noteIconJS))
+	c.viewShot("note-saving")
 
-	for range 60 {
-		if c.eval(`document.getElementById('own-note-status').textContent`) == "Saved" {
-			break
-		}
-
-		c.wait(100 * time.Millisecond)
-	}
-
+	c.waitFor("the note saves",
+		`document.getElementById('own-note-status').textContent === 'Saved'`)
+	c.expect("the saved icon shows in the box",
+		c.eval(noteIconJS) == "saved in box: Saved", c.eval(noteIconJS))
 	c.expect(
-		"the note saves",
-		c.eval(`document.getElementById('own-note-status').textContent`) == "Saved",
-		c.eval(`document.getElementById('own-note-status').textContent`),
+		"no note status shows outside the box",
+		c.eval(
+			`String(document.getElementById('own-note-status').getBoundingClientRect().width <= 1)`,
+		) == "true",
+		c.eval(`document.getElementById('own-note-status').className`),
 	)
 	c.expect("the box still has all the keys",
 		c.eval(`document.getElementById('own-note').value`) == want,
 		c.eval(`document.getElementById('own-note').value`))
+	c.viewShot("note-saved")
+
+	c.noteError()
 
 	c.open(c.eval(`location.pathname`))
 	c.expect("the server has the whole note",
 		c.eval(`document.getElementById('own-note').value`) == want,
 		c.eval(`document.getElementById('own-note').value`))
 }
+
+// noteError makes the next note save fail with a long note in the box. The
+// error icon shows in the box with the answer as its label, and the count
+// shows beside the icon, not on it. Then the box gets its saved text back.
+func (c *checker) noteError() {
+	c.eval(`(() => { window.realFetch = window.fetch; window.fetch = async (u, o) => ` +
+		`o?.method === 'POST' && String(u).endsWith('/note') ` +
+		`? new Response('A uicheck error.', {status: 500}) : window.realFetch(u, o); return '' })()`)
+	c.eval(`(() => { const b = document.getElementById('own-note'); window.savedNote = b.value; ` +
+		`b.value = 'x'.repeat(4800); b.dispatchEvent(new Event('input')); b.blur(); ` +
+		`b.scrollIntoView({block: 'end'}); return '' })()`)
+	c.waitFor("the note save fails",
+		`document.getElementById('own-note-state').dataset.state === 'error'`)
+	c.expect("the error icon shows in the box with the answer as its label",
+		c.eval(noteIconJS) == "error in box: A uicheck error.", c.eval(noteIconJS))
+	c.expect("the error icon has the answer as its tooltip",
+		c.eval(`document.getElementById('own-note-state').title`) == "A uicheck error.",
+		c.eval(`document.getElementById('own-note-state').title`))
+
+	clear := c.eval(
+		`(() => { const b = document.getElementById('own-note').getBoundingClientRect(); ` +
+			`const n = document.getElementById('own-note-count'); const r = n.getBoundingClientRect(); ` +
+			`const i = document.getElementById('own-note-state').getBoundingClientRect(); ` +
+			`if (n.hidden) return 'count hidden'; ` +
+			`if (r.left < b.left || r.right > b.right || r.bottom > b.bottom) return 'count outside the box'; ` +
+			`return r.right <= i.left ? 'clear' : 'count ' + r.right + ' meets icon ' + i.left })()`,
+	)
+	c.expect("the count shows in the box beside the icon", clear == "clear", clear)
+	c.viewShot("note-error")
+
+	c.eval(
+		`(() => { window.fetch = window.realFetch; const b = document.getElementById('own-note'); ` +
+			`b.value = window.savedNote; b.dispatchEvent(new Event('input')); return '' })()`,
+	)
+}
+
+// noteIconJS reports the shown save icon of the note as "<state> in box:
+// <label>", or "<state> outside: <label>" when it is not inside the box. It
+// measures the icon's frame, because the spinner turns inside it.
+const noteIconJS = `(() => { const s = document.getElementById('own-note-state'); ` +
+	`if (s.hidden) return 'hidden'; ` +
+	`const b = document.getElementById('own-note').getBoundingClientRect(); ` +
+	`const i = [...s.querySelectorAll('svg')].find(e => getComputedStyle(e).display !== 'none'); ` +
+	`if (!i) return s.dataset.state + ' with no icon'; const r = s.getBoundingClientRect(); ` +
+	`const inside = r.width > 0 && r.left >= b.left && r.right <= b.right && r.top >= b.top && r.bottom <= b.bottom; ` +
+	`return s.dataset.state + (inside ? ' in box: ' : ' outside: ') + ` +
+	`document.getElementById('own-note-status').textContent })()`
 
 // devAvatar is the avatar of the test people of /dev/sign-in, as login
 // gives it in /api/me.

@@ -203,13 +203,14 @@
 // The note of a deck page saves as the reader types: 800 ms after the last
 // key, and at once when the box loses the focus or the page goes away. One
 // save is on its way at a time, so the server gets the saves in order. The
-// answer only sets the quiet status line: it never writes into the box, so
+// answer only sets the save icon in the box: it never writes into the box, so
 // a slow answer cannot undo the keys that the reader typed after the post.
 (() => {
   const box = document.getElementById("own-note");
   if (!box) return;
 
   const url = box.dataset.noteUrl;
+  const state = document.getElementById("own-note-state");
   const status = document.getElementById("own-note-status");
   const count = document.getElementById("own-note-count");
   const max = Number(box.getAttribute("maxlength")) || 5000;
@@ -226,9 +227,14 @@
   let again = false;
   let timer = 0;
 
-  const show = (text, error) => {
-    status.textContent = text;
-    status.classList.toggle("own-err", Boolean(error));
+  // show sets the icon in the corner of the box: saving, saved or error,
+  // or none. The label is the tooltip of the icon, and the hidden status
+  // line reads it out to a screen reader.
+  const show = (kind, label = "") => {
+    state.hidden = !kind;
+    state.dataset.state = kind;
+    state.title = label;
+    status.textContent = label;
   };
 
   // grow makes the box as tall as its text. A browser with field-sizing
@@ -265,7 +271,7 @@
     const n = ++seq;
     busy = true;
     sent = text;
-    show("Saving…");
+    show("saving", "Saving…");
     try {
       const r = await fetch(url, {
         method: "POST",
@@ -275,13 +281,15 @@
         keepalive,
       });
       if (r.ok) saved = text;
-      // A newer save owns the status line.
+      // A newer save owns the icon. A text typed after the post is not
+      // saved yet, so it shows no icon.
       if (n === seq) {
-        if (r.ok) show(box.value === saved ? "Saved" : "");
-        else show((await r.text()).trim() || "The note did not save. Try again.", true);
+        if (r.ok && box.value === saved) show("saved", "Saved");
+        else if (r.ok) show("");
+        else show("error", (await r.text()).trim() || "The note did not save. Try again.");
       }
     } catch {
-      if (n === seq) show("The note did not save. Check the connection.", true);
+      if (n === seq) show("error", "The note did not save. Check the connection.");
     } finally {
       busy = false;
       sent = null;
@@ -295,7 +303,7 @@
   box.addEventListener("input", () => {
     grow();
     counter();
-    if (status.textContent === "Saved") show("");
+    if (state.dataset.state === "saved") show("");
     clearTimeout(timer);
     timer = setTimeout(save, idle);
   });

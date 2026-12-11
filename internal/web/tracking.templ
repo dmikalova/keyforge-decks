@@ -32,12 +32,16 @@ templ OwnColumn(v OwnView) {
 			@OwnChips(v)
 			<div class="own-note">
 				// decks.js saves the note as the reader types. No answer of the
-				// server writes into the box.
-				<textarea id="own-note" rows="3" maxlength={ itoa(MaxNote) } placeholder="Add notes" aria-label="Notes" data-note-url={ v.noteURL() }>{ v.Note }</textarea>
-				<p class="own-note-foot">
-					<span id="own-note-status" class="own-status" role="status"></span>
-					<span id="own-note-count" class="own-count" hidden></span>
-				</p>
+				// server writes into the box. The save state is an icon in the
+				// corner of the box; the hidden status line reads it out.
+				<textarea id="own-note" rows="3" maxlength={ itoa(MaxNote) } placeholder="Add notes" aria-label="Notes" aria-describedby="own-note-status" data-note-url={ v.noteURL() }>{ v.Note }</textarea>
+				<span id="own-note-count" class="own-count" hidden></span>
+				<span id="own-note-state" class="own-state" hidden>
+					<svg class="own-icon own-icon-saving" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle></svg>
+					<svg class="own-icon own-icon-saved" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg>
+					<svg class="own-icon own-icon-error" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v6M12 16.5v.5"></path></svg>
+				</span>
+				<span id="own-note-status" class="mk-sr" role="status" aria-live="polite"></span>
 			</div>
 		}
 	</section>
