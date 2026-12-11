@@ -145,7 +145,7 @@ table "notes" {
   }
 
   check "notes_body_length" {
-    expr = "char_length(body) BETWEEN 1 AND 2000"
+    expr = "char_length(body) BETWEEN 1 AND 5000"
   }
 }
 
