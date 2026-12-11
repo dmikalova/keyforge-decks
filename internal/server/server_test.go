@@ -350,6 +350,20 @@ func TestLive(t *testing.T) {
 		t.Error("a typing error replaces the results")
 	}
 
+	for _, q := range []string{"card(c)", "card(cr)", "house:mars card(n:", "-card(n:ab)", "pod(x)>=2"} {
+		if body = e.live("/results?op=type", q); strings.Contains(body, `id="results"`) {
+			t.Errorf("typing %q searches with a short card name", q)
+		}
+	}
+
+	for _, q := range []string{"card(cro)", "card(n:\"crogg\" type:creature)", "card(type:creature)>=12"} {
+		body = e.live("/results?op=type", q)
+		expectContains(t, "type "+q, body, `id="results"`)
+	}
+
+	body = e.live("/results?op=commit", "card(c)")
+	expectContains(t, "commit a short card name", body, `id="results"`, `"push":true`)
+
 	body = e.live("/results?op=commit", "House:Mars")
 	expectContains(t, "commit", body, `"q":"house:mars"`, `"push":true`)
 

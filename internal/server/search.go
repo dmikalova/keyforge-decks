@@ -372,6 +372,12 @@ func (s *Server) live(w http.ResponseWriter, r *http.Request) {
 		q = cycleSort(x, q, p.Get("key"), s.seed())
 	default: // opType
 		keep = true
+
+		// The replace above already stopped the older search of the page,
+		// so the page keeps its results until the name is longer or Enter.
+		if partialCard(x, q) {
+			return
+		}
 	}
 
 	res, err := s.search(ctx, q, 0, web.BatchSize)
