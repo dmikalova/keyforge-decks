@@ -185,9 +185,7 @@ func deckCard(
 	text, flavor, traits := c.Text, "", c.Traits
 	if p := cp.Printing; p != nil {
 		flavor = p.Flavor
-		if p.Text != "" {
-			text = p.Text
-		}
+		text = c.PrintedText(p)
 	}
 
 	if l := cd.Cards; l != nil {
