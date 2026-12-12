@@ -50,7 +50,7 @@ templ DeckPage(v DeckView) {
 					<h2 id="stats-head">Stats</h2>
 					@statRows(v.MainStats())
 					<h2 id="bonus-head">Bonus icons</h2>
-					@bonusIcons(v)
+					@bonusIcons(v, true)
 					if len(v.Keywords) > 0 {
 						<h2 id="keywords-head">Keywords</h2>
 						@statRows(v.Keywords)

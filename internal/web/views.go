@@ -969,6 +969,8 @@ type BonusRow struct {
 	Bonus
 	N     int
 	Split string
+	// Query is the search for the decks with at least this many icons.
+	Query string
 }
 
 // previewBonusOrder is the order of the bonus icon rows before the house
@@ -1000,18 +1002,24 @@ func (v DeckView) BonusRows() []BonusRow {
 		delete(enhanced, k+"/"+bonusLabels[k])
 
 		if k == "aember" {
+			q := atLeast(statAember, printed)
+			if b.N > 0 {
+				q += " and " + atLeast("bonus:"+bonusKey(k), b.N)
+			}
+
 			out = append(out, BonusRow{
 				Bonus: NewBonus(k, nil), N: printed + b.N,
 				Split: itoa(printed) + " printed, " + itoa(b.N) + " enhanced",
+				Query: q,
 			})
 		} else if ok {
-			out = append(out, BonusRow{Bonus: b.Bonus, N: b.N})
+			out = append(out, BonusRow{Bonus: b.Bonus, N: b.N, Query: atLeast("bonus:"+b.Key, b.N)})
 		}
 	}
 
 	rest := make([]BonusRow, 0, len(enhanced))
 	for _, b := range enhanced {
-		rest = append(rest, BonusRow{Bonus: b.Bonus, N: b.N})
+		rest = append(rest, BonusRow{Bonus: b.Bonus, N: b.N, Query: atLeast("bonus:"+b.Key, b.N)})
 	}
 
 	// The house icons come first, then any kind without an icon.

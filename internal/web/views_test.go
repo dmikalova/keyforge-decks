@@ -451,6 +451,19 @@ func TestPreviewBonusRows(t *testing.T) {
 		t.Errorf("æmber split = %q", s)
 	}
 
+	var queries []string
+	for _, r := range v.BonusRows() {
+		queries = append(queries, r.Query)
+	}
+
+	wantQ := []string{
+		"aember>=9 and bonus:amber>=3", "bonus:capture>=1", "bonus:draw>=2",
+		"bonus:brobnar>=1", "bonus:mars>=1",
+	}
+	if !slices.Equal(queries, wantQ) {
+		t.Errorf("BonusRows queries = %v, want %v", queries, wantQ)
+	}
+
 	if v.EnhancementIcons() != 8 {
 		t.Errorf("EnhancementIcons = %d, want 8", v.EnhancementIcons())
 	}

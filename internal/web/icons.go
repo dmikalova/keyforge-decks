@@ -103,6 +103,8 @@ type Bonus struct {
 	Kind  string
 	Label string
 	Icon  Icon
+	// Key is the key of the icon in the bonus: search field.
+	Key string
 }
 
 // bonusLabels name the bonus icon kinds that have a published bonus icon.
@@ -127,7 +129,7 @@ func NewBonus(kind string, houseName func(string) string) Bonus {
 
 	if label, ok := bonusLabels[k]; ok {
 		return Bonus{
-			Kind: k, Label: label,
+			Kind: k, Label: label, Key: bonusKey(k),
 			Icon: Icon{URL: iconBase + "bonus/" + k + ".svg", Label: label},
 		}
 	}
@@ -136,10 +138,20 @@ func NewBonus(kind string, houseName func(string) string) Bonus {
 	if slug := strings.NewReplacer(" ", "", "-", "").Replace(k); houseIcons[slug] {
 		name := houseName(slug)
 
-		return Bonus{Kind: "house", Label: name, Icon: HouseIcon(slug, name)}
+		return Bonus{Kind: "house", Label: name, Icon: HouseIcon(slug, name), Key: slug}
 	}
 
-	return Bonus{Kind: "other", Label: kind}
+	return Bonus{Kind: "other", Label: kind, Key: k}
+}
+
+// bonusKey returns the key of a bonus icon kind in the bonus: search field.
+// The deck index keeps the Master Vault name "amber" for Æmber.
+func bonusKey(kind string) string {
+	if kind == "aember" {
+		return "amber"
+	}
+
+	return kind
 }
 
 // BonusIcons returns the bonus icons of a copy in the order that the card

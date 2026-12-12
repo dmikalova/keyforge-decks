@@ -164,16 +164,16 @@ templ previewStats(d DeckView) {
 	<div class="preview-stats">
 		<dl class="pstat-group">
 			for _, s := range d.MainStats() {
-				@pstat(s.Label, s.Value, "") {
+				@pstat(s.Label, s.Value, "", "") {
 					@icon(s.Icon)
 				}
 			}
 		</dl>
-		@bonusIcons(d)
+		@bonusIcons(d, false)
 		if len(d.Keywords) > 0 {
 			<dl class="pstat-group pstat-keywords">
 				for _, k := range d.Keywords {
-					@pstat(k.Label, k.Value, "")
+					@pstat(k.Label, k.Value, "", "")
 				}
 			</dl>
 		}
@@ -182,14 +182,17 @@ templ previewStats(d DeckView) {
 
 // pstat is one row of the preview stats. The children are the icon. The
 // name is visible, so the icon is hidden from screen readers. A split
-// names the parts of the count, on hover and for screen readers.
-templ pstat(label string, n int, split string) {
+// names the parts of the count, on hover and for screen readers. With a
+// query, the name links to the search, and the link covers the row.
+templ pstat(label string, n int, split, query string) {
 	<div class="pstat">
 		<dt>
 			<span class="pstat-ico" aria-hidden="true">
 				{ children... }
 			</span>
-			if split != "" {
+			if query != "" {
+				<a class="pstat-name pstat-link" href={ templ.SafeURL(SearchURL(query)) } title={ "Decks with " + query }>{ label }</a>
+			} else if split != "" {
 				<span class="pstat-name" title={ label + ": " + split }>{ label }</span>
 			} else {
 				<span class="pstat-name" title={ label }>{ label }</span>
@@ -292,11 +295,17 @@ templ previewRows(d DeckView) {
 // bonusIcons is the bonus icon group of a deck preview and of a deck
 // page: a row for each bonus icon kind, then the number of enhancement
 // icons after a small gap.
-templ bonusIcons(d DeckView) {
+templ bonusIcons(d DeckView, linked bool) {
 	<dl class="pstat-group pstat-bonus">
 		for _, b := range d.BonusRows() {
-			@pstat(b.Label, b.N, b.Split) {
-				@bonusPip(b.Bonus)
+			if linked {
+				@pstat(b.Label, b.N, b.Split, b.Query) {
+					@bonusPip(b.Bonus)
+				}
+			} else {
+				@pstat(b.Label, b.N, b.Split, "") {
+					@bonusPip(b.Bonus)
+				}
 			}
 		}
 		if n := d.EnhancementIcons(); n > 0 {
@@ -305,7 +314,11 @@ templ bonusIcons(d DeckView) {
 					<span class="pstat-ico" aria-hidden="true">
 						@sigmaIcon()
 					</span>
-					<span class="pstat-name" title="Enhancement icons">Enhanced</span>
+					if linked {
+						<a class="pstat-name pstat-link" href={ templ.SafeURL(SearchURL(atLeast("bonus", n))) } title={ "Decks with " + atLeast("bonus", n) }>Enhanced</a>
+					} else {
+						<span class="pstat-name" title="Enhancement icons">Enhanced</span>
+					}
 				</dt>
 				<dd>{ itoa(n) }</dd>
 			</div>
