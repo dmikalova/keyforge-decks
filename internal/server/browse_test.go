@@ -77,7 +77,7 @@ func TestBrowsePages(t *testing.T) {
 		expectContains(t, c.path, body,
 			"The catalog has "+commaInt(res.Total)+" decks",
 			`"@type":"BreadcrumbList"`,
-			`value="`+c.query+`"`,
+			`>`+c.query+`</textarea>`,
 		)
 
 		if got := canonicalOf(t, body); got != "https://decks.keyforge.cards"+c.path {

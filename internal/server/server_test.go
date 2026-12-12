@@ -270,7 +270,7 @@ func TestSearchQuery(t *testing.T) {
 		t,
 		"query",
 		body,
-		`value="house:mars and set:windsofexchange sort:name"`,
+		`>house:mars and set:windsofexchange sort:name</textarea>`,
 		`noindex`,
 		`class="active"`,
 		`data-term="set:WoE"`,
@@ -1025,7 +1025,7 @@ func TestNotFoundPage(t *testing.T) {
 		)
 
 		if words != "" {
-			expectContains(t, "404 query "+path, body, `value="`+words+`"`)
+			expectContains(t, "404 query "+path, body, `>`+words+`</textarea>`)
 		}
 
 		if strings.Contains(body, "canonical") {
