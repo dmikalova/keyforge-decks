@@ -242,7 +242,7 @@ main {
 }
 
 /* The deck name has the font and the size of the deck page title (the h1
-   of .deck-head). */
+   of the deck page). */
 .preview-name {
   flex: 1;
   min-width: 0;
@@ -688,7 +688,13 @@ main {
   margin: 0.5rem 0 1rem;
 }
 
-.deck-head h1 {
+/* The deck name stays under the header while the page scrolls. The header
+   height comes from mklv-ui (--mk-top). */
+.deck > h1 {
+  position: sticky;
+  top: var(--mk-top, 0px);
+  z-index: 10;
+  margin-top: 0.5rem;
   padding: 0.4rem 0.8rem;
   border-radius: var(--radius);
   background: var(--secondary-container);

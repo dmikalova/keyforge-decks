@@ -11,8 +11,8 @@ import (
 templ DeckPage(v DeckView) {
 	@page(deckMeta(v), v.Chrome, "", false) {
 		<main class="deck">
+			<h1>{ v.Name }</h1>
 			<section class="deck-head">
-				<h1>{ v.Name }</h1>
 				<p class="deck-meta">
 					<a class="chip set-chip" href={ templ.SafeURL(SetURL(v.Set.Slug)) } title={ "The decks of " + v.Set.Name }>
 						@icon(v.Set.Icon)
