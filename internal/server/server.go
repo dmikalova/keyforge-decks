@@ -1,7 +1,8 @@
 // Package server holds the HTTP routes of decks.keyforge.cards. The pages
 // are templ pages, and the live parts are Datastar event streams. The site
 // has no JSON API (project-standards ADR 0009), except the sharing setting
-// and the account data endpoints of the login service.
+// the account data endpoints of the login service, and the sync API of the
+// Amasser extension.
 package server
 
 import (
@@ -219,6 +220,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /admin/apply-delta", s.applyDelta)
 	mux.HandleFunc("POST /admin/apply-delta", s.applyDelta)
 	s.trackRoutes(mux)
+	s.amasserRoutes(mux)
 	s.accountDataRoutes(mux)
 
 	if s.devSignIn != nil {

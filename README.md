@@ -35,6 +35,9 @@ is a fan project and is not affiliated with Ghost Galaxy.
 | `POST /account?op=`               | Share, rename or delete a tag, or delete all, as events     |
 | `GET /u/{name}`                   | The public page of the claimed decks of a person who shares |
 | `GET, PUT /api/sharing`           | The sharing setting as JSON, for keyforge.cards/account     |
+| `GET, PUT /api/amasser/settings`  | The Amasser extension settings: `{"settings": {...}}`       |
+| `POST /api/amasser/mine, unmine`  | Add or remove the Amasser marks: `{"ids": [...]}`, 500 max  |
+| `GET, POST /api/amasser/notes`    | The notes and tags: `{"decks": [{id, note, tags}]}`         |
 | `GET /internal/users/{id}/export` | The deck data of a person as JSON, for the login service    |
 | `DELETE /internal/users/{id}`     | Delete the deck data of a person, for the login service     |
 | `GET /d/{id}/status`              | The poll of the hourglass, as events                        |
@@ -47,9 +50,11 @@ is a fan project and is not affiliated with Ghost Galaxy.
 | `GET /sitemap.xml`                | The sitemap: `/` and `/syntax`                              |
 | Any other `GET`                   | The 404 page in the page frame                              |
 
-The site has no JSON API (project-standards ADR 0009), except `/api/sharing`
-and `/internal/users/`. The account page of keyforge.cards reads the sharing
-setting at `/api/sharing`. The login service exports and deletes the deck data
+The site has no JSON API (project-standards ADR 0009), except `/api/sharing`,
+`/api/amasser/` and `/internal/users/`. The account page of keyforge.cards
+reads the sharing setting at `/api/sharing`. The Amasser extension syncs the
+deck data of the person at `/api/amasser/`, with a login access token in the
+`Authorization` header. A note request has at most 200 decks. The login service exports and deletes the deck data
 of a person at `/internal/users/` (login ADR 0004). Each call has a Google ID
 token of a service account in `ACCOUNT_DATA_CALLERS`. Other calls get a 401 or
 a 403. A `GET` of a path

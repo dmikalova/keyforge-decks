@@ -1,6 +1,9 @@
 package tracking
 
-import "time"
+import (
+	"encoding/json"
+	"time"
+)
 
 // SourceSite is the source of a mark that the Mine button made.
 const SourceSite = "site"
@@ -13,6 +16,8 @@ type Export struct {
 	Marks   []ExportMark   `json:"marks"`
 	Notes   []ExportNote   `json:"notes"`
 	Tags    []ExportTag    `json:"tags"`
+	// AmasserSettings is the settings of the Amasser extension, or null.
+	AmasserSettings json.RawMessage `json:"amasser_settings"`
 }
 
 // ExportAccount is the account row of a person.

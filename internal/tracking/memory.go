@@ -27,9 +27,12 @@ type memPerson struct {
 	// updated orders the writes, as updated_at does in Postgres.
 	updated int
 	// mine maps a deck to the order of its mark.
-	mine  map[string]int
-	notes map[string]string
-	tags  map[string][]string
+	mine map[string]int
+	// sources has the source of each mark that is not from the site.
+	sources  map[string]string
+	notes    map[string]string
+	tags     map[string][]string
+	settings []byte
 }
 
 // NewMemory returns an empty Memory.
@@ -40,9 +43,10 @@ func (m *Memory) person(p Person) *memPerson {
 	mp := m.people[p.ID]
 	if mp == nil {
 		mp = &memPerson{
-			mine:  map[string]int{},
-			notes: map[string]string{},
-			tags:  map[string][]string{},
+			mine:    map[string]int{},
+			sources: map[string]string{},
+			notes:   map[string]string{},
+			tags:    map[string][]string{},
 		}
 		m.people[p.ID] = mp
 	}
@@ -86,6 +90,7 @@ func (m *Memory) SetMine(_ context.Context, p Person, deckID string, mine bool) 
 	mp := m.person(p)
 	if !mine {
 		delete(mp.mine, deckID)
+		delete(mp.sources, deckID)
 
 		return nil
 	}
@@ -371,7 +376,10 @@ func (m *Memory) Export(_ context.Context, userID string) (Export, error) {
 	out.Account = &ExportAccount{Name: mp.name, Share: mp.share}
 
 	for _, d := range slices.Sorted(maps.Keys(mp.mine)) {
-		out.Marks = append(out.Marks, ExportMark{DeckID: d, Source: SourceSite})
+		out.Marks = append(
+			out.Marks,
+			ExportMark{DeckID: d, Source: cmp.Or(mp.sources[d], SourceSite)},
+		)
 	}
 
 	for _, d := range slices.Sorted(maps.Keys(mp.notes)) {
@@ -383,6 +391,8 @@ func (m *Memory) Export(_ context.Context, userID string) (Export, error) {
 			out.Tags = append(out.Tags, ExportTag{DeckID: d, Tag: t})
 		}
 	}
+
+	out.AmasserSettings = slices.Clone(mp.settings)
 
 	return out, nil
 }
@@ -530,4 +540,171 @@ func (m *Memory) Shared(_ context.Context, username string) (string, Profile, bo
 	}
 
 	return best, m.people[best].profile(), true, nil
+}
+
+// AddMarks marks decks as the person's, with a source that is not the site.
+func (m *Memory) AddMarks(_ context.Context, p Person, deckIDs []string, source string) error {
+	if err := checkIDs(p.ID); err != nil {
+		return err
+	}
+
+	ids, err := checkMarks(deckIDs, source)
+	if err != nil {
+		return err
+	}
+
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	mp := m.person(p)
+
+	added := 0
+
+	for _, d := range ids {
+		if _, ok := mp.mine[d]; !ok {
+			added++
+		}
+	}
+
+	if len(mp.mine)+added > MaxMine {
+		return ErrTooMany
+	}
+
+	for _, d := range ids {
+		if _, ok := mp.mine[d]; ok {
+			continue
+		}
+
+		m.seq++
+		mp.mine[d] = m.seq
+		mp.sources[d] = source
+	}
+
+	return nil
+}
+
+// RemoveMarks removes the marks of a person with the source on the decks.
+func (m *Memory) RemoveMarks(
+	_ context.Context,
+	userID string,
+	deckIDs []string,
+	source string,
+) error {
+	if err := checkIDs(userID); err != nil {
+		return err
+	}
+
+	ids, err := checkMarks(deckIDs, source)
+	if err != nil {
+		return err
+	}
+
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	mp := m.people[userID]
+	if mp == nil {
+		return nil
+	}
+
+	for _, d := range ids {
+		if mp.sources[d] == source {
+			delete(mp.mine, d)
+			delete(mp.sources, d)
+		}
+	}
+
+	return nil
+}
+
+// SetDecks sets the note and all the tags of a person on each deck.
+func (m *Memory) SetDecks(_ context.Context, p Person, edits []Edit) error {
+	if err := checkIDs(p.ID); err != nil {
+		return err
+	}
+
+	edits, err := checkEdits(edits)
+	if err != nil {
+		return err
+	}
+
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	mp := m.person(p)
+
+	names := map[string]bool{}
+	edited := map[string]bool{}
+
+	for _, e := range edits {
+		edited[e.DeckID] = true
+
+		for _, t := range e.Tags {
+			names[t] = true
+		}
+	}
+
+	for d, tags := range mp.tags {
+		if edited[d] {
+			continue
+		}
+
+		for _, t := range tags {
+			names[t] = true
+		}
+	}
+
+	if len(names) > MaxTags {
+		return ErrTooManyTag
+	}
+
+	for _, e := range edits {
+		if e.Note == "" {
+			delete(mp.notes, e.DeckID)
+		} else {
+			mp.notes[e.DeckID] = e.Note
+		}
+
+		if len(e.Tags) == 0 {
+			delete(mp.tags, e.DeckID)
+		} else {
+			mp.tags[e.DeckID] = e.Tags
+		}
+	}
+
+	return nil
+}
+
+// AmasserSettings returns the settings of the Amasser extension of a person.
+func (m *Memory) AmasserSettings(_ context.Context, userID string) ([]byte, error) {
+	if err := checkIDs(userID); err != nil {
+		return nil, err
+	}
+
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	if mp := m.people[userID]; mp != nil {
+		return slices.Clone(mp.settings), nil
+	}
+
+	return nil, nil
+}
+
+// SetAmasserSettings keeps the settings of the Amasser extension of a person.
+func (m *Memory) SetAmasserSettings(_ context.Context, p Person, data []byte) error {
+	if err := checkIDs(p.ID); err != nil {
+		return err
+	}
+
+	if err := checkSettings(data); err != nil {
+		return err
+	}
+
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	m.person(p).settings = slices.Clone(data)
+
+	return nil
 }

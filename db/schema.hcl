@@ -61,8 +61,8 @@ table "accounts" {
 }
 
 // One row per deck that a person marked as theirs. The site does not check
-// the mark. A sync from Master Vault adds rows with its own source, and
-// never removes a row.
+// the mark. A sync from Master Vault (the Amasser extension) adds rows with
+// its own source, and removes only rows with its own source.
 table "marks" {
   schema = schema.keyforge_decks
 
@@ -76,7 +76,8 @@ table "marks" {
     null = false
   }
 
-  // Where the mark comes from: "site" for the Mine button.
+  // Where the mark comes from: "site" for the Mine button, "amasser" for
+  // the Amasser extension.
   column "source" {
     type    = text
     null    = false
@@ -192,5 +193,42 @@ table "tags" {
 
   check "tags_tag_length" {
     expr = "char_length(tag) BETWEEN 1 AND 32"
+  }
+}
+
+// The settings of the Amasser extension of a person, as the extension
+// writes them. The extension keeps its own copy, and the newer copy wins.
+table "amasser_settings" {
+  schema = schema.keyforge_decks
+
+  column "user_id" {
+    type = uuid
+    null = false
+  }
+
+  column "data" {
+    type = jsonb
+    null = false
+  }
+
+  column "updated_at" {
+    type    = timestamptz
+    null    = false
+    default = sql("now()")
+  }
+
+  primary_key {
+    columns = [column.user_id]
+  }
+
+  foreign_key "amasser_settings_user_fk" {
+    columns     = [column.user_id]
+    ref_columns = [table.accounts.column.user_id]
+    on_delete   = CASCADE
+  }
+
+  check "amasser_settings_size" {
+    // The app keeps the input under 16 KiB. jsonb adds spaces to its text.
+    expr = "octet_length(data::text) <= 65536"
   }
 }

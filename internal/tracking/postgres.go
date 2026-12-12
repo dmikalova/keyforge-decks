@@ -565,7 +565,7 @@ func (s *Postgres) Export(ctx context.Context, userID string) (Export, error) {
 				return wrap("export the notes", err)
 			}
 
-			out.Tags, err = exportRows(ctx, tx, `
+			if out.Tags, err = exportRows(ctx, tx, `
 			SELECT deck_id::text, tag, created_at FROM keyforge_decks.tags
 			WHERE user_id = $1 ORDER BY deck_id, tag`, userID,
 				func(r pgx.CollectableRow) (ExportTag, error) {
@@ -573,9 +573,13 @@ func (s *Postgres) Export(ctx context.Context, userID string) (Export, error) {
 					err := r.Scan(&t.DeckID, &t.Tag, &t.CreatedAt)
 
 					return t, err
-				})
+				}); err != nil {
+				return wrap("export the tags", err)
+			}
 
-			return wrap("export the tags", err)
+			out.AmasserSettings, err = amasserSettings(ctx, tx, userID)
+
+			return err
 		},
 	)
 	if err != nil {
@@ -665,4 +669,208 @@ func (s *Postgres) DeleteTag(ctx context.Context, userID, tag string) error {
 	_, err := s.pool.Exec(ctx, q, userID, t)
 
 	return wrap("delete the tag", err)
+}
+
+// AddMarks marks decks as the person's, with a source that is not the site.
+func (s *Postgres) AddMarks(ctx context.Context, p Person, deckIDs []string, source string) error {
+	if err := checkIDs(p.ID); err != nil {
+		return err
+	}
+
+	ids, err := checkMarks(deckIDs, source)
+	if err != nil {
+		return err
+	}
+
+	if len(ids) == 0 {
+		return nil
+	}
+
+	return s.write(ctx, p, func(tx pgx.Tx) error {
+		const count = `
+			SELECT
+				(SELECT count(*) FROM keyforge_decks.marks WHERE user_id = $1),
+				(SELECT count(*) FROM unnest($2::uuid[]) AS d(id) WHERE NOT EXISTS (
+					SELECT 1 FROM keyforge_decks.marks m WHERE m.user_id = $1 AND m.deck_id = d.id))`
+
+		var have, added int
+		if err := tx.QueryRow(ctx, count, p.ID, ids).Scan(&have, &added); err != nil {
+			return wrap("count the marks", err)
+		}
+
+		if have+added > MaxMine {
+			return ErrTooMany
+		}
+
+		const q = `
+			INSERT INTO keyforge_decks.marks (user_id, deck_id, source)
+			SELECT $1, d, $3 FROM unnest($2::uuid[]) AS d
+			ON CONFLICT DO NOTHING`
+		_, err := tx.Exec(ctx, q, p.ID, ids, source)
+
+		return wrap("add the marks", err)
+	})
+}
+
+// RemoveMarks removes the marks of a person with the source on the decks.
+func (s *Postgres) RemoveMarks(
+	ctx context.Context,
+	userID string,
+	deckIDs []string,
+	source string,
+) error {
+	if err := checkIDs(userID); err != nil {
+		return err
+	}
+
+	ids, err := checkMarks(deckIDs, source)
+	if err != nil || len(ids) == 0 {
+		return err
+	}
+
+	const q = `
+		DELETE FROM keyforge_decks.marks
+		WHERE user_id = $1 AND deck_id = ANY($2::uuid[]) AND source = $3`
+	_, err = s.pool.Exec(ctx, q, userID, ids, source)
+
+	return wrap("remove the marks", err)
+}
+
+// SetDecks sets the note and all the tags of a person on each deck, in one
+// transaction with a few statements for all the decks.
+func (s *Postgres) SetDecks(ctx context.Context, p Person, edits []Edit) error {
+	if err := checkIDs(p.ID); err != nil {
+		return err
+	}
+
+	edits, err := checkEdits(edits)
+	if err != nil || len(edits) == 0 {
+		return err
+	}
+
+	var all, empty, noteIDs, notes, tagIDs, tags []string
+
+	for _, e := range edits {
+		all = append(all, e.DeckID)
+
+		if e.Note == "" {
+			empty = append(empty, e.DeckID)
+		} else {
+			noteIDs, notes = append(noteIDs, e.DeckID), append(notes, e.Note)
+		}
+
+		for _, t := range e.Tags {
+			tagIDs, tags = append(tagIDs, e.DeckID), append(tags, t)
+		}
+	}
+
+	return s.write(ctx, p, func(tx pgx.Tx) error {
+		steps := []struct {
+			step string
+			q    string
+			args []any
+		}{
+			{"remove the notes", `
+				DELETE FROM keyforge_decks.notes WHERE user_id = $1 AND deck_id = ANY($2::uuid[])`,
+				[]any{p.ID, empty}},
+			// A note with the same text keeps its time.
+			{"keep the notes", `
+				INSERT INTO keyforge_decks.notes (user_id, deck_id, body)
+				SELECT $1, d, b FROM unnest($2::uuid[], $3::text[]) AS x(d, b)
+				ON CONFLICT (user_id, deck_id) DO UPDATE SET body = EXCLUDED.body, updated_at = now()
+				WHERE notes.body <> EXCLUDED.body`,
+				[]any{p.ID, noteIDs, notes}},
+			{"remove the tags", `
+				DELETE FROM keyforge_decks.tags t
+				WHERE t.user_id = $1 AND t.deck_id = ANY($2::uuid[]) AND NOT EXISTS (
+					SELECT 1 FROM unnest($3::uuid[], $4::text[]) AS x(d, tag)
+					WHERE x.d = t.deck_id AND x.tag = t.tag)`,
+				[]any{p.ID, all, tagIDs, tags}},
+			{"add the tags", `
+				INSERT INTO keyforge_decks.tags (user_id, deck_id, tag)
+				SELECT $1, d, tag FROM unnest($2::uuid[], $3::text[]) AS x(d, tag)
+				ON CONFLICT DO NOTHING`,
+				[]any{p.ID, tagIDs, tags}},
+		}
+
+		for _, st := range steps {
+			if _, err := tx.Exec(ctx, st.q, st.args...); err != nil {
+				return wrap(st.step, err)
+			}
+		}
+
+		const count = `SELECT count(DISTINCT tag) FROM keyforge_decks.tags WHERE user_id = $1`
+
+		var names int
+		if err := tx.QueryRow(ctx, count, p.ID).Scan(&names); err != nil {
+			return wrap("count the tags", err)
+		}
+
+		if names > MaxTags {
+			return ErrTooManyTag
+		}
+
+		return nil
+	})
+}
+
+// AmasserSettings returns the settings of the Amasser extension of a person.
+func (s *Postgres) AmasserSettings(ctx context.Context, userID string) ([]byte, error) {
+	if err := checkIDs(userID); err != nil {
+		return nil, err
+	}
+
+	var out []byte
+
+	err := pgx.BeginTxFunc(
+		ctx,
+		s.pool,
+		pgx.TxOptions{AccessMode: pgx.ReadOnly},
+		func(tx pgx.Tx) error {
+			var err error
+			out, err = amasserSettings(ctx, tx, userID)
+
+			return err
+		},
+	)
+
+	return out, err
+}
+
+// SetAmasserSettings keeps the settings of the Amasser extension of a person.
+func (s *Postgres) SetAmasserSettings(ctx context.Context, p Person, data []byte) error {
+	if err := checkIDs(p.ID); err != nil {
+		return err
+	}
+
+	if err := checkSettings(data); err != nil {
+		return err
+	}
+
+	return s.write(ctx, p, func(tx pgx.Tx) error {
+		const q = `
+			INSERT INTO keyforge_decks.amasser_settings (user_id, data) VALUES ($1, $2::jsonb)
+			ON CONFLICT (user_id) DO UPDATE SET data = EXCLUDED.data, updated_at = now()`
+		_, err := tx.Exec(ctx, q, p.ID, string(data))
+
+		return wrap("keep the Amasser settings", err)
+	})
+}
+
+// amasserSettings reads the Amasser settings of a person in tx, or nil.
+func amasserSettings(ctx context.Context, tx pgx.Tx, userID string) ([]byte, error) {
+	const q = `SELECT data::text FROM keyforge_decks.amasser_settings WHERE user_id = $1`
+
+	var data string
+
+	err := tx.QueryRow(ctx, q, userID).Scan(&data)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+
+	if err != nil {
+		return nil, wrap("read the Amasser settings", err)
+	}
+
+	return []byte(data), nil
 }

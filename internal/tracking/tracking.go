@@ -5,8 +5,8 @@
 // they do not take the memory of the deck index.
 //
 // Anyone can mark any deck as theirs. The site does not check it. A mark
-// keeps its source: the site, or a later sync from Master Vault. A sync only
-// adds marks.
+// keeps its source: the site, or a sync from Master Vault (the Amasser
+// extension). A sync removes only the marks of its own source.
 package tracking
 
 import (
@@ -126,6 +126,22 @@ type Store interface {
 	// Shared returns the ID and the profile of the person with a user name
 	// who shares their decks. ok is false if no such person shares.
 	Shared(ctx context.Context, username string) (userID string, p Profile, ok bool, err error)
+	// AddMarks marks decks as the person's, with a source that is not the
+	// site. A deck that the person marked keeps its mark and its source. It
+	// returns ErrTooMany, and adds no mark, if the marks pass MaxMine.
+	AddMarks(ctx context.Context, p Person, deckIDs []string, source string) error
+	// RemoveMarks removes the marks of a person with the source on the
+	// decks. A mark with another source stays.
+	RemoveMarks(ctx context.Context, userID string, deckIDs []string, source string) error
+	// SetDecks sets the note and all the tags of a person on each deck. It
+	// returns ErrTooManyTag, and changes nothing, if the tags pass MaxTags.
+	SetDecks(ctx context.Context, p Person, edits []Edit) error
+	// AmasserSettings returns the settings of the Amasser extension of a
+	// person, or nil.
+	AmasserSettings(ctx context.Context, userID string) ([]byte, error)
+	// SetAmasserSettings keeps the settings of the Amasser extension of a
+	// person: a JSON object of at most MaxSettings bytes.
+	SetAmasserSettings(ctx context.Context, p Person, data []byte) error
 	// Export returns all the data of a person.
 	Export(ctx context.Context, userID string) (Export, error)
 	// Delete removes all the data of a person.
