@@ -172,7 +172,7 @@ func DeckPage(v DeckView) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 12, "\" alt=\"Decks of KeyForge\" width=\"32\" height=\"32\"></a></span></p></section><section class=\"decklist\" aria-label=\"Cards\" data-mk-peek-group>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 12, "\" alt=\"Decks of KeyForge\" width=\"32\" height=\"32\"></a></span></p></section><section class=\"decklist\" aria-label=\"Cards\" data-mk-peek-group=\"document\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

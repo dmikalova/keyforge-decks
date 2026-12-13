@@ -11,7 +11,7 @@ require (
 	github.com/dmikalova/keyforge-data v1.178.0
 	github.com/dmikalova/keyforge-ui v0.69.1
 	github.com/dmikalova/login v1.32.0
-	github.com/dmikalova/mklv-ui v0.58.0
+	github.com/dmikalova/mklv-ui v0.60.0
 	github.com/dmikalova/project-standards v1.48.0
 	github.com/gen2brain/webp v0.6.4
 	github.com/google/uuid v1.6.0
