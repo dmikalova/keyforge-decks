@@ -380,6 +380,7 @@ func (c *checker) deck() {
 	c.shot("deck")
 
 	c.peekIn(".card-row a.title", "peek")
+	c.lockKeepsWidth()
 
 	if c.jsClick("#refresh button") {
 		c.wait(1200 * time.Millisecond)
@@ -511,4 +512,28 @@ func (c *checker) noMeRequests(g *liveGuard) {
 
 	asks := g.meAsks()
 	c.expect("no request to /api/me while signed out", len(asks) == 0, strings.Join(asks, " "))
+}
+
+// lockKeepsWidth opens the card view dialog of a card row and checks that
+// the scroll lock keeps the width of the page: the page does not move
+// sideways when the scroll bar goes away.
+func (c *checker) lockKeepsWidth() {
+	width := `String(document.querySelector('main').getBoundingClientRect().width)`
+	before := c.eval(width)
+
+	c.jsClick(".decklist .card-row")
+	c.wait(800 * time.Millisecond)
+
+	locked := c.eval(`String(document.documentElement.classList.contains('mk-locked'))`)
+	c.expect("card view locks the page scroll", locked == "true", locked)
+
+	after := c.eval(width)
+	c.expect("card view keeps the page width", before == after, before+" -> "+after)
+
+	c.key("Escape")
+	c.wait(500 * time.Millisecond)
+
+	locked = c.eval(`String(document.documentElement.classList.contains('mk-locked') || ` +
+		`document.documentElement.classList.contains('mk-gutter'))`)
+	c.expect("closing the card view unlocks the page", locked == "false", locked)
 }
