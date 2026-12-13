@@ -271,7 +271,7 @@ func TestEnhanceLogo(t *testing.T) {
 	maverick := same
 	maverick.Print = deckindex.Print{DeckHouse: "dis", Maverick: true}
 	if s := enhanceSpec(NewCardRow(maverick, titleWords)); s == nil ||
-		s.Logo != "dis" || s.Was != "brobnar" || len(s.Icons) != 0 {
+		s.Logo != "dis" || s.Was != "brobnar" || s.Type != "creature" || len(s.Icons) != 0 {
 		t.Errorf("maverick: %+v", s)
 	}
 

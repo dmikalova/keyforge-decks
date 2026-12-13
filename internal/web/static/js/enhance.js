@@ -231,20 +231,48 @@
 
   // coverLogo hides the house logo of the card (was) where the logo of the
   // deck house does not cover it. A card with no house has no logo to hide.
-  async function coverLogo(ctx, layout, was, logo, f) {
+  // Each region of the corner (the card border, the plate outline, the
+  // plate, the art) fills only from itself, so the edges stay sharp.
+  async function coverLogo(ctx, layout, was, logo, type, f) {
     if (!layout.has.has("logo-" + was)) return;
+    const box = logoBox(layout, f);
     await refill(
       ctx,
-      logoBox(layout, f),
+      box,
       f,
       (m) => drawLogo(m, layout, was, f),
       (m) => drawLogo(m, layout, logo, f),
+      logoRegions(layout, type, box, f),
     );
   }
 
+  // logoRegions is the region of each pixel of the box: 1 + the index of
+  // the first region of the card type that has the pixel, or 0 for art. It
+  // is null for a type with no regions.
+  function logoRegions(layout, type, [bx, by, bw, bh], f) {
+    const R = layout.logo.regions?.[type];
+    if (!R) return null;
+    const c = newCanvas(bw, bh);
+    const m = c.getContext("2d", { willReadFrequently: true });
+    const out = new Uint8Array(bw * bh);
+    for (let r = R.length - 1; r >= 0; r--) {
+      m.clearRect(0, 0, bw, bh);
+      m.beginPath();
+      for (const [x, y] of R[r].poly) {
+        m.lineTo(f.x + (layout.logo.x + x) * f.s - bx, f.y + (layout.logo.y + y) * f.s - by);
+      }
+      m.closePath();
+      m.fill();
+      const a = m.getImageData(0, 0, bw, bh).data;
+      for (let i = 0; i < out.length; i++) if (a[4 * i + 3] >= 128) out[i] = r + 1;
+    }
+    return { of: out, count: R.length + 1 };
+  }
+
   // refill fills the old mask (drawOld) in the box from the art around it,
-  // where the new parts (drawNew) do not cover it.
-  async function refill(ctx, [bx, by, bw, bh], f, drawOld, drawNew) {
+  // where the new parts (drawNew) do not cover it. With regions, a pixel
+  // fills only from the known pixels of its own region.
+  async function refill(ctx, [bx, by, bw, bh], f, drawOld, drawNew, regions = null) {
     const mask = newCanvas(bw, bh);
     const m = mask.getContext("2d", { willReadFrequently: true });
     m.translate(-bx, -by);
@@ -265,7 +293,25 @@
     for (let i = 0; i < n; i++) known[i] = old[4 * i + 3] > 128 ? 0 : 1;
     for (let pass = 0; pass < Math.ceil(2 * f.s); pass++) known = grow(known, bw, bh);
     const img = ctx.getImageData(bx, by, bw, bh);
-    bleed(img.data, known, bw, bh);
+    if (!regions) {
+      bleed(img.data, known, bw, bh);
+    } else {
+      for (let r = 0; r < regions.count; r++) {
+        const own = new Uint8Array(n);
+        let any = false;
+        for (let i = 0; i < n; i++) {
+          own[i] = known[i] && regions.of[i] === r ? 1 : 0;
+          any ||= own[i] === 1;
+        }
+        // A region with no known pixel fills from all known pixels.
+        const px = img.data.slice();
+        bleed(px, any ? own : known, bw, bh);
+        for (let i = 0; i < n; i++) {
+          if (known[i] || regions.of[i] !== r) continue;
+          for (let j = 0; j < 3; j++) img.data[4 * i + j] = px[4 * i + j];
+        }
+      }
+    }
     ctx.putImageData(img, bx, by);
   }
 
@@ -374,7 +420,8 @@
   // gigantic card. scale is the canvas size over 300 x 420. redraw draws
   // our printed Æmber even where the base image has it. logo is the deck
   // house to show at the top left of a maverick card or a card with no
-  // house, and was the house logo that the card image shows, or "".
+  // house, and was the house logo that the card image shows, or "". type is
+  // the card type, which sets the regions of the logo corner.
   async function compose({
     card,
     house = "",
@@ -385,6 +432,7 @@
     redraw = false,
     logo = "",
     was = "",
+    type = "",
   }) {
     const layout = await loadLayout();
     const url = /^(https?:|\/|\.)/.test(card) ? card : config.cards + card;
@@ -409,7 +457,7 @@
     // keepPrinted takes the printed Æmber from the image without the old logo.
     let printedBase = base;
     if (swap) {
-      await coverLogo(ctx, layout, slug(was), slug(logo), f);
+      await coverLogo(ctx, layout, slug(was), slug(logo), type, f);
       printedBase = newCanvas(canvas.width, canvas.height);
       printedBase.getContext("2d").drawImage(canvas, 0, 0);
     }

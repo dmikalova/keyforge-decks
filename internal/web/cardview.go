@@ -35,7 +35,8 @@ type CardTemplate struct {
 // bonus icons in the Master Vault order (house slugs and icon kinds).
 // Gigantic marks a gigantic card, whose image shows a smaller frame. Logo
 // is the deck house when the image shows another house logo (Was) or none:
-// a maverick, or a card that prints in the house of the deck.
+// a maverick, or a card that prints in the house of the deck. Type is the
+// card type of a logo swap: it sets the regions of the logo corner.
 type EnhanceSpec struct {
 	Card     string   `json:"card"`
 	House    string   `json:"house"`
@@ -44,6 +45,7 @@ type EnhanceSpec struct {
 	Gigantic bool     `json:"gigantic,omitempty"`
 	Logo     string   `json:"logo,omitempty"`
 	Was      string   `json:"was,omitempty"`
+	Type     string   `json:"type,omitempty"`
 }
 
 // enhanceIDPrefix starts the element ID of the image of an enhanced card
@@ -85,7 +87,7 @@ func enhanceSpec(row CardRow) *EnhanceSpec {
 		Gigantic: row.copy.Card.HasFlag("gigantic"),
 	}
 	if swap {
-		s.Logo, s.Was = row.house, was
+		s.Logo, s.Was, s.Type = row.house, was, row.copy.Card.Type
 	}
 	for _, b := range row.bonus {
 		// The index names the Æmber icon aember; enhance.js names it amber.
