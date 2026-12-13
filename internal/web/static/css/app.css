@@ -1137,7 +1137,6 @@ button.site-link {
 /* A card that a card condition of the search matches. */
 .card-row.match {
   background: color-mix(in srgb, var(--primary) 22%, transparent);
-  box-shadow: inset 3px 0 0 var(--primary);
 }
 
 .match-note {

@@ -116,6 +116,7 @@ func run(base, out string, w width) bool {
 	c.complete()
 	c.deck()
 	c.matchMarks()
+	c.dialogCovers()
 	c.missing()
 
 	// The mklv-ui frame and the SEO parts.
@@ -536,4 +537,22 @@ func (c *checker) lockKeepsWidth() {
 	locked = c.eval(`String(document.documentElement.classList.contains('mk-locked') || ` +
 		`document.documentElement.classList.contains('mk-gutter'))`)
 	c.expect("closing the card view unlocks the page", locked == "false", locked)
+}
+
+// dialogCovers opens the card view dialog of a deck preview on the search
+// page and checks that its scrim covers the whole screen below the header.
+func (c *checker) dialogCovers() {
+	c.open("/")
+	c.jsClick(".preview .card-row")
+	c.wait(1200 * time.Millisecond)
+
+	got := c.eval(`(() => { const d = document.querySelector('.mk-peek-dialog[open]'); ` +
+		`if (!d) return 'no dialog'; const r = d.getBoundingClientRect(); ` +
+		`return Math.round(r.left) + ' ' + Math.round(r.right) + ' ' + Math.round(r.bottom) + ' ' + ` +
+		`document.documentElement.clientWidth + ' ' + innerHeight })()`)
+	f := strings.Fields(got)
+	ok := len(f) == 5 && f[0] == "0" && f[1] == f[3] && f[2] == f[4]
+	c.expect("card view scrim covers the screen", ok, got)
+	c.shot("dialog-covers")
+	c.key("Escape")
 }
