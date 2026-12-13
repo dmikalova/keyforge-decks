@@ -813,7 +813,7 @@ func TestCompletions(t *testing.T) {
 		`<ul id="q-ac" class="mk-ac" role="listbox"`,
 		`<script type="application/json" id="q-ac-data">`,
 		`"name":"house"`,
-		`"name":"card","alias":"cards"`,
+		`"name":"card","alias":"c"`,
 		`"sub":true`,
 		`aria-controls="c-card-ac"`,
 		`"mode":"names"`,
