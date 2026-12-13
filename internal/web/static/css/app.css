@@ -790,26 +790,6 @@ main {
   height: 1.6rem;
 }
 
-/* Browse pages: the h1 and the count line above the results. */
-.browse-head {
-  margin: 0.25rem 0 1rem;
-}
-
-.browse-head h1 {
-  font-size: 1.6rem;
-  line-height: 1.2;
-}
-
-.browse-head .intro {
-  color: var(--muted);
-  margin-top: 0.3rem;
-}
-
-.browse-head .intro a {
-  display: inline-block;
-  min-height: 24px;
-}
-
 /* The links of a deck page: the date of the data, the Decklist button and
    the links to the other sites. They are on the right of the set row. */
 .deck-links {

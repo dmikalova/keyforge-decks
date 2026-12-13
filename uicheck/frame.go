@@ -356,8 +356,8 @@ func (c *checker) statsRight() {
 	c.expect("the preview stats are after the houses", strings.HasPrefix(got, "0 of "), got)
 }
 
-// browse checks a browse page: the one visible h1, the count line, the
-// deck previews, and the canonical link. A sidebar click runs a new query,
+// browse checks a browse page: the one h1 and the count line for screen
+// readers, the deck previews, and the canonical link. A sidebar click runs a new query,
 // and the h1 becomes the hidden h1 of the search page.
 func (c *checker) browse() {
 	c.open("/house/mars")
@@ -370,6 +370,8 @@ func (c *checker) browse() {
 	c.expect("a house page has the count line",
 		strings.HasPrefix(c.text(".browse-head .intro"), "The catalog has "),
 		c.text(".browse-head .intro"))
+	c.expect("the browse heading is for screen readers only",
+		c.count(".browse-head.mk-sr") == 1, strconv.Itoa(c.count(".browse-head.mk-sr")))
 	c.expect("a house page shows the decks", c.count("#decks .preview") == 12,
 		strconv.Itoa(c.count("#decks .preview")))
 	c.noSideScroll("house page")

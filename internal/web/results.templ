@@ -14,19 +14,16 @@ templ SearchPage(v SearchView) {
 }
 
 // BrowsePage is a fixed page of one house, one set, or one house of one
-// set: the results of its query, with a visible h1 and a count line. The
-// live search removes the heading when the query changes (decks.js).
+// set: the results of its query, with an h1 and a count line for screen
+// readers and search engines. The sidebar already shows the query and the
+// count. The live search removes the heading when the query changes
+// (decks.js).
 templ BrowsePage(v BrowseView) {
 	@page(v.Meta(), v.Chrome, v.Query, true) {
 		<main class="search">
-			<header id="browse-head" class="browse-head">
+			<header id="browse-head" class="browse-head mk-sr">
 				<h1>{ v.Heading() }</h1>
-				<p class="intro">
-					{ v.Intro() }
-					if v.SetPath != "" && v.House != "" {
-						{ " " }<a href={ templ.SafeURL(v.SetPath) }>All { v.Set } decks</a>.
-					}
-				</p>
+				<p class="intro">{ v.Intro() }</p>
 			</header>
 			@ResultsView(v.Results)
 		</main>

@@ -108,9 +108,16 @@ func TestBrowsePages(t *testing.T) {
 		}
 	}
 
-	// The page of a house in a set links to the page of the set.
-	expectContains(t, "combined page", e.get("/set/windsofexchange/house/mars").Body.String(),
-		`href="/set/windsofexchange">All Winds of Exchange decks</a>`)
+	// The page of a house in a set links to the page of the set in its
+	// breadcrumbs. The heading is for screen readers only, so it has no link.
+	combined := e.get("/set/windsofexchange/house/mars").Body.String()
+	expectContains(
+		t,
+		"combined page",
+		combined,
+		`"item":"https://decks.keyforge.cards/set/windsofexchange","name":"Winds of Exchange decks"`,
+	)
+	expectContains(t, "combined page", combined, `class="browse-head mk-sr"`)
 }
 
 // commaInt writes a count with thousands commas, as the pages do.
