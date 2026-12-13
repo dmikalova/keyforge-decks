@@ -99,7 +99,6 @@ var RangeFields = []RangeField{
 	{"amber", "", "Æmber"},
 	{"power", "", "Power"},
 	{"armor", "", "Armor"},
-	{"is", "maverick", "Mavericks"},
 	{"bonus", "", "Bonus icons"},
 }
 

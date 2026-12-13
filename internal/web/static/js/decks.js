@@ -316,3 +316,17 @@
   grow();
   counter();
 })();
+
+// A value of a card view (a house, a trait, a keyword) links to the decks
+// with it. On a search page the link adds its term to the query in the
+// search box, so it narrows the search. On a deck page it starts a search.
+(() => {
+  document.addEventListener("click", (e) => {
+    const a = e.target.closest?.("a[data-term]");
+    if (!a || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey) return;
+    const q = document.getElementById("q")?.value.trim();
+    if (!q || location.pathname.startsWith("/d/")) return;
+    e.preventDefault();
+    location.assign("/?q=" + encodeURIComponent(q + " " + a.dataset.term));
+  });
+})();

@@ -358,3 +358,15 @@ templ decklistPopover(v DeckView) {
 		/>
 	</div>
 }
+
+// termLink is a value of a card view as a link to the decks with it. On a
+// search page, decks.js adds the term to the query in place.
+templ termLink(v cardview.Value, label templ.Component) {
+	if v.Term == "" {
+		@label
+	} else {
+		<a class="cv-term" href={ templ.SafeURL(SearchURL(v.Term)) } data-term={ v.Term } title={ "Decks with " + v.Term }>
+			@label
+		</a>
+	}
+}

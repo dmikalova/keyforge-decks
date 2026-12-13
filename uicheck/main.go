@@ -430,7 +430,18 @@ func (c *checker) peekIn(sel, name string) {
 	c.shot(name)
 
 	if c.w.mobile {
-		c.must(chromedp.Run(c.ctx, chromedp.MouseClickXY(5, 5)))
+		// The dialog covers the page below the header, and the header stays
+		// usable: a click on the scrim, just under the header, closes it.
+		top := c.eval(`String(` + view + `.getBoundingClientRect().top)`)
+
+		var y float64
+		if _, err := fmt.Sscanf(top, "%g", &y); err != nil {
+			c.fail("peek scrim", top)
+
+			return
+		}
+
+		c.must(chromedp.Run(c.ctx, chromedp.MouseClickXY(5, y+5)))
 	} else {
 		c.must(chromedp.Run(c.ctx, input.DispatchMouseEvent(input.MouseMoved, 1, 1)))
 	}

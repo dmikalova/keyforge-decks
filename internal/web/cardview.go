@@ -70,6 +70,8 @@ func (t CardTemplate) Options() cardview.Options {
 		o.ImageID = t.Enhance.ImageID()
 	}
 
+	o.Value = termLink
+
 	return o
 }
 
@@ -249,25 +251,31 @@ func deckCard(
 		Type:  cardview.TypeValue(c.Type, group(full, cp), titleWords(c.Type)),
 		Print: -1,
 	}
+	k.Type.Term = cardTerm("type", c.Type)
 
 	if h := cp.Print.DeckHouse; h != "" && cd.HouseName != nil {
 		name := cd.HouseName(h)
-		k.House = cardview.Value{Value: name, Icon: cardview.HouseIcon(h, name)}
+		k.House = cardview.Value{
+			Value: name, Icon: cardview.HouseIcon(h, name), Term: "house:" + h,
+		}
 	}
 
-	rarity := titleWords(row.Rarity)
+	rarity, rarityTerm := titleWords(row.Rarity), cardTerm("rarity", row.Rarity)
 	if row.Anomaly {
-		rarity = "Anomaly"
+		rarity, rarityTerm = "Anomaly", "is:anomaly"
 	}
 
 	if rarity != "" {
-		k.Rarities = []cardview.Value{{Value: rarity, Icon: cardview.RarityIcon(rarity)}}
+		k.Rarities = []cardview.Value{
+			{Value: rarity, Icon: cardview.RarityIcon(rarity), Term: rarityTerm},
+		}
 	}
 
 	k.Copy = copyMarks(cp)
 	for _, b := range row.Bonus {
 		k.Copy = append(k.Copy, cardview.Value{
 			Value: b.Label, Icon: cardview.Icon{URL: b.Icon.URL, Mask: b.Icon.Mask},
+			Term: "bonus:" + b.Key,
 		})
 	}
 	k.Stats = stats(c)
@@ -300,8 +308,17 @@ func deckCard(
 		}
 	}
 
-	for _, t := range traits {
-		k.Traits = append(k.Traits, cardview.Value{Value: titleWords(t)})
+	for i, t := range traits {
+		// A translated trait searches by its English name, in the same place.
+		en := t
+		if len(c.Traits) == len(traits) {
+			en = c.Traits[i]
+		}
+
+		k.Traits = append(
+			k.Traits,
+			cardview.Value{Value: titleWords(t), Term: cardTerm("trait", en)},
+		)
 	}
 
 	k.Prints, k.Print = prints(full, cp.Printing, setByID)
@@ -310,7 +327,8 @@ func deckCard(
 		p := &k.Prints[k.Print]
 		p.Text = cardview.TextLines(text, ms, c.ID)
 		p.Flavor = cardview.FlavorLines(flavor, ms, c.ID)
-		p.Artist = cardview.Value{Value: full.Printings[k.Print].Artist}
+		artist := full.Printings[k.Print].Artist
+		p.Artist = cardview.Value{Value: artist, Term: cardTerm("artist", artist)}
 
 		for _, e := range full.Printings[k.Print].Errors {
 			p.Errors = append(p.Errors, cardview.Capitalize(e))
@@ -328,12 +346,14 @@ func copyMarks(cp deckindex.Copy) []cardview.Value {
 	if cp.Print.Maverick {
 		out = append(out, cardview.Value{
 			Value: "Maverick", Icon: cardview.Icon{URL: kfui.MarkIcon("maverick"), Mask: true},
+			Term: "is:maverick",
 		})
 	}
 
 	if cp.Legacy {
 		out = append(out, cardview.Value{
 			Value: "Legacy", Icon: cardview.Icon{URL: kfui.MarkIcon("legacy"), Mask: true},
+			Term: "is:legacy",
 		})
 	}
 
@@ -345,15 +365,22 @@ func stats(c *card.Card) []cardview.Value {
 	var out []cardview.Value
 
 	if c.Power != nil {
+		power := c.Power.String()
 		out = append(out,
-			cardview.Value{Label: "Power", Value: c.Power.String(), Badge: "power"},
-			cardview.Value{Label: "Armor", Value: strconv.Itoa(c.Armor), Badge: "armor"},
+			cardview.Value{
+				Label: "Power", Value: power, Badge: "power", Term: numberTerm("power", power),
+			},
+			cardview.Value{
+				Label: "Armor", Value: strconv.Itoa(c.Armor), Badge: "armor",
+				Term: numberTerm("armor", strconv.Itoa(c.Armor)),
+			},
 		)
 	}
 
 	if c.Aember > 0 {
 		out = append(out, cardview.Value{
 			Label: "Æmber", Value: strconv.Itoa(c.Aember), Icon: cardview.StatIcon("Æmber"),
+			Term: numberTerm("aember", strconv.Itoa(c.Aember)),
 		})
 	}
 
@@ -380,6 +407,7 @@ func keywordValues(c *card.Card, ds *cards.Data) (keywords, abilities, enhance [
 		keywords = append(keywords, cardview.Value{
 			Value: v,
 			Icon:  cardview.Icon{URL: kfui.KeywordIcon(k), Mask: true},
+			Term:  cardTerm("keyword", k),
 		})
 	}
 
@@ -387,6 +415,7 @@ func keywordValues(c *card.Card, ds *cards.Data) (keywords, abilities, enhance [
 		abilities = append(abilities, cardview.Value{
 			Value: label("abilities", a),
 			Icon:  cardview.Icon{URL: kfui.AbilityIcon(a), Mask: true},
+			Term:  cardTerm("ability", a),
 		})
 	}
 
@@ -468,4 +497,30 @@ func imageHouse(cp deckindex.Copy) string {
 	}
 
 	return cp.Card.House
+}
+
+// cardTerm returns the deck search for a card with a value, such as
+// card(trait:giant). The search lifts a lone condition out of card(). It
+// returns "" for an empty value.
+func cardTerm(field, value string) string {
+	v := strings.ToLower(strings.TrimSpace(value))
+	if v == "" {
+		return ""
+	}
+
+	if strings.ContainsAny(v, ` "():,`) {
+		v = `"` + strings.ReplaceAll(v, `"`, "") + `"`
+	}
+
+	return "card(" + field + ":" + v + ")"
+}
+
+// numberTerm returns the deck search for a card with a number, such as
+// card(power=5), or "" for a value that is not a number, such as X.
+func numberTerm(field, value string) string {
+	if _, err := strconv.Atoi(value); err != nil {
+		return ""
+	}
+
+	return "card(" + field + "=" + value + ")"
 }

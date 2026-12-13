@@ -1837,3 +1837,16 @@ button.site-link {
   display: inline-block;
   line-height: 24px;
 }
+
+/* A value of a card view links to the decks with it. It looks like the
+   value, with an underline on a hover. */
+.cv-term {
+  color: inherit;
+  text-decoration: none;
+}
+
+@media (hover: hover) {
+  .cv-term:hover {
+    text-decoration: underline;
+  }
+}

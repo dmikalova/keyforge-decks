@@ -220,9 +220,6 @@ func spansOf(q *query.Query, field, key string) []query.Span {
 			out = append(out, n.Span())
 		}
 
-		if _, ok := flagSub(t, field, key); ok {
-			out = append(out, n.Span())
-		}
 	}
 
 	return out
@@ -278,31 +275,9 @@ func setRange(x *deckindex.Index, src, field, key, lo, hi string) string {
 }
 
 // rangeTerm reports whether a term bounds the number field (and key) of a
-// range. A plain counted flag, is:maverick, is the bound "1 or more".
+// range.
 func rangeTerm(t *query.Term, field, key string) bool {
-	return t.Field == field && t.Key == key || plainFlag(t, field, key)
-}
-
-// plainFlag reports whether t is the flag key of the flag field without a
-// count: is:maverick.
-func plainFlag(t *query.Term, field, key string) bool {
-	return field == query.FlagField && key != "" && t.Field == field && t.Key == "" &&
-		t.Op == query.OpHas && query.Normalize(t.Value.Text) == key
-}
-
-// flagSub returns n as the count of a counted flag: card(is:maverick)>=2.
-func flagSub(n query.Node, field, key string) (*query.Sub, bool) {
-	sub, ok := n.(*query.Sub)
-	if !ok || sub.Op == "" || sub.Field != deckindex.FieldCard {
-		return nil, false
-	}
-
-	t, ok := sub.Child.(*query.Term)
-	if !ok || !plainFlag(t, field, key) {
-		return nil, false
-	}
-
-	return sub, true
+	return t.Field == field && t.Key == key
 }
 
 // bound returns a number bound, or "" for an empty or bad one.
@@ -320,28 +295,8 @@ func rangeOf(q *query.Query, field, key string) (string, string) {
 	lo, hi := "", ""
 
 	for _, n := range topNodes(q) {
-		if sub, ok := flagSub(n, field, key); ok {
-			lo, hi = bounds(sub.Op, sub.Count, lo, hi)
-
-			continue
-		}
-
-		if not, ok := n.(*query.Not); ok {
-			if t, ok := not.Child.(*query.Term); ok && plainFlag(t, field, key) {
-				hi = "0"
-			}
-
-			continue
-		}
-
 		t, ok := n.(*query.Term)
 		if !ok || !rangeTerm(t, field, key) || t.Value.X {
-			continue
-		}
-
-		if plainFlag(t, field, key) {
-			lo = "1"
-
 			continue
 		}
 
