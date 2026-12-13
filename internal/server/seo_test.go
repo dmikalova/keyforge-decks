@@ -184,6 +184,7 @@ func TestRobots(t *testing.T) {
 		"Content-Signal: search=yes, ai-train=no, ai-input=no",
 		"Disallow: /*?",
 		"Disallow: /lab/",
+		"Disallow: /enhanced/",
 	)
 }
 

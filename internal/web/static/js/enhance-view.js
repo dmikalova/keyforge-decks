@@ -3,15 +3,24 @@
 // gives the image of such a view an ID of kfenh- and the spec of the copy
 // as base64 JSON. The card views are templates or fragments that the peek
 // clones, so the script watches for such an image to come into the page,
-// then draws it once and keeps the PNG.
+// then draws it once and keeps the image.
 //
-// A page with an enhanced copy also loads all the layers while the browser
-// is idle, so a card view opens with its enhanced image at once.
+// The script installs the service worker (sw.js). When the worker controls
+// the page, the image is its /enhanced/<spec>.png URL, so it opens in a new
+// tab and works as a link. Before that, the image is a PNG blob.
+//
+// On a deck page the script draws the image of each card view template
+// while the browser is idle, and puts it in the template, so a hover shows
+// the enhanced image at once. A page with only previews loads the layers.
 (() => {
   const E = window.KFEnhance;
   if (!E) return;
   const PREFIX = "kfenh-";
+  const SEL = `img[id^="${PREFIX}"]`;
   const urls = new Map();
+  const sw = navigator.serviceWorker;
+
+  sw?.register("/sw.js", { scope: "/", updateViaCache: "none" }).catch(() => {});
 
   const specOf = (id) => {
     const b64 = id.slice(PREFIX.length).replace(/-/g, "+").replace(/_/g, "/");
@@ -19,21 +28,36 @@
     return JSON.parse(new TextDecoder().decode(bytes));
   };
 
-  // pngURL draws the enhanced image of an image ID, once.
-  const pngURL = (id) => {
-    if (!urls.has(id)) {
-      urls.set(
-        id,
-        E.compose({ ...specOf(id), scale: 2 }).then(
-          (canvas) =>
-            new Promise((resolve, reject) =>
-              canvas.toBlob(
-                (b) => (b ? resolve(URL.createObjectURL(b)) : reject(new Error("no blob"))),
-                "image/png",
-              ),
-            ),
+  const blobURL = (id) =>
+    E.compose({ ...specOf(id), scale: 2 }).then(
+      (canvas) =>
+        new Promise((resolve, reject) =>
+          canvas.toBlob(
+            (b) => (b ? resolve(URL.createObjectURL(b)) : reject(new Error("no blob"))),
+            "image/png",
+          ),
         ),
-      );
+    );
+
+  // decoded loads url into the image cache of the page, so an <img> with it
+  // shows at once.
+  const decoded = (url) => {
+    const img = new Image();
+    img.src = url;
+    return img.decode().then(() => url);
+  };
+
+  // imageURL draws the enhanced image of an image ID, once: the worker URL
+  // when the worker controls the page, else a PNG blob.
+  const imageURL = (id) => {
+    if (!urls.has(id)) {
+      const url = sw?.controller
+        ? decoded("/enhanced/" + id.slice(PREFIX.length) + ".png").catch(() =>
+            blobURL(id).then(decoded),
+          )
+        : blobURL(id).then(decoded);
+      urls.set(id, url);
+      url.catch(() => urls.delete(id));
     }
     return urls.get(id);
   };
@@ -41,7 +65,7 @@
   const upgrade = (img) => {
     if (img.dataset.enhanced) return;
     img.dataset.enhanced = "1";
-    pngURL(img.id)
+    imageURL(img.id)
       .then((url) => {
         img.src = url;
       })
@@ -53,24 +77,39 @@
 
   const scan = (root) => {
     if (root.nodeType !== 1) return;
-    const sel = `img[id^="${PREFIX}"]`;
-    if (root.matches(sel)) upgrade(root);
-    for (const img of root.querySelectorAll(sel)) upgrade(img);
+    if (root.matches(SEL)) upgrade(root);
+    for (const img of root.querySelectorAll(SEL)) upgrade(img);
   };
 
-  // enhanced reports whether the page shows an enhanced copy: a card view
-  // template of a deck page, or a bonus icon in a deck preview.
-  const enhanced = () =>
-    [...document.querySelectorAll("template")].some((t) =>
-      t.content.querySelector(`img[id^="${PREFIX}"]`),
-    ) || document.querySelector(".card-row .pip") !== null;
+  const templateImages = () =>
+    [...document.querySelectorAll("template")].flatMap((t) => [...t.content.querySelectorAll(SEL)]);
+
+  // ahead draws the images of the templates one at a time while the
+  // browser is idle. A clone of a template then has the enhanced image.
+  const ahead = (imgs) => {
+    const idle = window.requestIdleCallback || ((f) => setTimeout(f, 50));
+    const next = () => {
+      const img = imgs.shift();
+      if (!img) return;
+      imageURL(img.id)
+        .then((url) => {
+          img.src = url;
+          img.dataset.enhanced = "1";
+        })
+        .catch(() => {})
+        .finally(() => idle(next));
+    };
+    idle(next);
+  };
 
   const start = () => {
     new MutationObserver((muts) => {
       for (const m of muts) for (const n of m.addedNodes) scan(n);
     }).observe(document.body, { childList: true, subtree: true });
     scan(document.body);
-    if (enhanced()) E.preload();
+    const imgs = templateImages();
+    if (imgs.length > 0) ahead(imgs);
+    else if (document.querySelector(".card-row .pip")) E.preload();
   };
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start);

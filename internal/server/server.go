@@ -237,6 +237,8 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("GET "+sitemap.Path, sm)
 	mux.Handle("GET "+sitemap.PartPattern, sm)
 	mux.Handle("GET /static/", web.StaticHandler())
+	mux.Handle("GET /sw.js", web.ServiceWorker())
+	mux.Handle("GET "+web.EnhancedPath, web.EnhancedHandler())
 
 	if s.feedback.Enabled() {
 		mux.Handle("POST /api/feedback", s.feedback)

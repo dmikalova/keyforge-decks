@@ -14,11 +14,15 @@
 //
 // The script tag can set the layer folder (data-sprites) and the card image
 // folder (data-cards). The review page of keyforge-data uses a local run.
+//
+// The service worker (sw.js) loads this file too: it draws the image of an
+// /enhanced/ URL with no page. So the code uses no DOM outside toImage.
 (function () {
   "use strict";
 
   const BUCKET = "https://storage.googleapis.com/mklv-keyforge-cards-public/images/";
-  const script = document.currentScript;
+  const inPage = typeof document !== "undefined";
+  const script = inPage ? document.currentScript : null;
   const config = {
     sprites: script?.dataset.sprites || BUCKET + "enhance/v3/",
     cards: script?.dataset.cards || BUCKET + "cards/",
@@ -34,11 +38,32 @@
 
   const images = new Map();
 
+  // newCanvas is a canvas of w x h: a page canvas, or an OffscreenCanvas in
+  // the service worker.
+  function newCanvas(w, h) {
+    if (!inPage) return new OffscreenCanvas(w, h);
+    const c = document.createElement("canvas");
+    c.width = w;
+    c.height = h;
+    return c;
+  }
+
   // loadImage loads an image for a canvas. The canvas param keeps it apart
   // from a cached copy that loaded without CORS (the hover image), which
   // would taint the canvas.
   function loadImage(url) {
     if (!images.has(url)) {
+      const src = url + (url.includes("?") ? "&" : "?") + "canvas=1";
+      if (!inPage) {
+        images.set(
+          url,
+          fetch(src, { mode: "cors" }).then((r) => {
+            if (!r.ok) throw new Error("cannot load " + url);
+            return r.blob().then((b) => createImageBitmap(b));
+          }),
+        );
+        return images.get(url);
+      }
       images.set(
         url,
         new Promise((resolve, reject) => {
@@ -46,7 +71,7 @@
           img.crossOrigin = "anonymous";
           img.onload = () => resolve(img);
           img.onerror = () => reject(new Error("cannot load " + url));
-          img.src = url + (url.includes("?") ? "&" : "?") + "canvas=1";
+          img.src = src;
         }),
       );
     }
@@ -170,9 +195,7 @@
   // in, ring by ring.
   async function coverMoved(ctx, layout, col, amber, house, f) {
     const [bx, by, bw, bh] = stripBox(layout, f);
-    const mask = document.createElement("canvas");
-    mask.width = bw;
-    mask.height = bh;
+    const mask = newCanvas(bw, bh);
     const m = mask.getContext("2d", { willReadFrequently: true });
     m.translate(-bx, -by);
     for (let k = 1; k <= amber; k++) {
@@ -304,14 +327,21 @@
   // the path under the card folder (set/number.webp). house is the house of
   // the card (its printed ribbon), amber the printed Æmber, and icons the
   // bonus icons of the copy in the Master Vault order. gigantic marks a
-  // gigantic card. scale is the canvas size over 300 x 420.
-  async function compose({ card, house = "", amber = 0, icons = [], gigantic = false, scale = 2 }) {
+  // gigantic card. scale is the canvas size over 300 x 420. redraw draws
+  // our printed Æmber even where the base image has it.
+  async function compose({
+    card,
+    house = "",
+    amber = 0,
+    icons = [],
+    gigantic = false,
+    scale = 2,
+    redraw = false,
+  }) {
     const layout = await loadLayout();
     const url = /^(https?:|\/|\.)/.test(card) ? card : config.cards + card;
     const base = await loadImage(url);
-    const canvas = document.createElement("canvas");
-    canvas.width = layout.mv.w * scale;
-    canvas.height = layout.mv.h * scale;
+    const canvas = newCanvas(layout.mv.w * scale, layout.mv.h * scale);
     const ctx = canvas.getContext("2d", { willReadFrequently: true });
     ctx.imageSmoothingQuality = "high";
     ctx.drawImage(base, 0, 0, canvas.width, canvas.height);
@@ -329,14 +359,33 @@
     if (amber > 0 && col[0]?.kind === "bonus") {
       await coverMoved(ctx, layout, col, Math.min(amber, PLACES), slug(house), f);
     }
+    // Printed Æmber that no house icon moved is right on the base image:
+    // keep it, unless redraw asks for our layers (the review page).
+    const first = col.findIndex((p) => p.kind !== "printed");
+    const keep = redraw ? 0 : first === -1 ? col.length : first;
     // Lower places go first, so each place covers the top of the place
     // below, as on a printed card.
-    for (let k = col.length; k >= 1; k--) {
+    for (let k = col.length; k > keep; k--) {
       for (const part of parts(layout, col[k - 1], k)) {
         await drawPart(ctx, layout, part, k, f);
       }
     }
+    if (keep > 0) await keepPrinted(ctx, layout, col, keep, base, f);
     return canvas;
+  }
+
+  // keepPrinted draws the base image again inside the printed parts of
+  // places 1 to n, so the printed Æmber of the card covers the top of the
+  // first bonus plate, as on a printed card.
+  async function keepPrinted(ctx, layout, col, n, base, f) {
+    const mask = newCanvas(f.w, f.h);
+    const m = mask.getContext("2d");
+    for (let k = 1; k <= n; k++) {
+      for (const part of parts(layout, col[k - 1], k)) await drawPart(m, layout, part, k, f);
+    }
+    m.globalCompositeOperation = "source-in";
+    m.drawImage(base, 0, 0, f.w, f.h);
+    ctx.drawImage(mask, 0, 0);
   }
 
   let preloading = false;
@@ -411,7 +460,7 @@
     return { fig, img, blob };
   }
 
-  window.KFEnhance = {
+  (inPage ? window : self).KFEnhance = {
     compose,
     column,
     configure,

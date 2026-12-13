@@ -16,7 +16,10 @@ const sitemapURL = web.Origin + sitemap.Path
 // robotsHandler serves the shared public crawler policy of mklv-ui, with the
 // sitemap line of this host. The lab pages are not for search engines.
 func robotsHandler() http.Handler {
-	return robots.Handler(robots.Extra("Disallow: /lab/"), robots.Sitemap(sitemapURL))
+	return robots.Handler(
+		robots.Extra("Disallow: /lab/", "Disallow: /enhanced/"),
+		robots.Sitemap(sitemapURL),
+	)
 }
 
 // sitemapHandler serves the sitemap: the home page, the search examples,
