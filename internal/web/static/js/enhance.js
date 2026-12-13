@@ -22,6 +22,7 @@
   const config = {
     sprites: script?.dataset.sprites || BUCKET + "enhance/v3/",
     cards: script?.dataset.cards || BUCKET + "cards/",
+    gigantic: { scale: 0.69, x: -0.9, y: 3.5 },
   };
   // Elders has no Master Vault house badge: its circle comes from the
   // scanned card backs.
@@ -124,25 +125,26 @@
     return [pick(`lightning-${p.kind}-${k}`, `lightning-${k}`), `icon-${p.kind}`];
   }
 
-  // cellBox is the box of place k on the canvas: x, y, w, h.
-  function cellBox(layout, k, s) {
+  // cellBox is the box of place k on the canvas: x, y, w, h. The frame f
+  // is the scale (s) and the origin (x, y, in canvas px) of the column.
+  function cellBox(layout, k, f) {
     const c = layout.cell;
-    return [c.x * s, c.y[k - 1] * s, c.w * s, c.h * s];
+    return [f.x + c.x * f.s, f.y + c.y[k - 1] * f.s, c.w * f.s, c.h * f.s];
   }
 
-  async function drawPart(ctx, layout, part, k, s) {
-    const [x, y, w, h] = cellBox(layout, k, s);
+  async function drawPart(ctx, layout, part, k, f) {
+    const [x, y, w, h] = cellBox(layout, k, f);
     if (typeof part === "string") {
       ctx.drawImage(await loadImage(layerURL(layout, part)), x, y, w, h);
       return;
     }
     // The circle files have a 4 % margin around the circle.
     const b = layout.badge;
-    const size = (2 * b.r * s) / 0.92;
+    const size = (2 * b.r * f.s) / 0.92;
     ctx.drawImage(
       await loadImage(part.circle),
-      x + b.x * s - size / 2,
-      y + b.y * s - size / 2,
+      x + b.x * f.s - size / 2,
+      y + b.y * f.s - size / 2,
       size,
       size,
     );
@@ -150,14 +152,14 @@
 
   // stripBox is the part of the canvas that the column covers, with a
   // margin of art at the sides and the bottom, in whole canvas px: x, y, w, h.
-  function stripBox(layout, s) {
+  function stripBox(layout, f) {
     const c = layout.cell;
     const m = 8;
-    const x0 = Math.max(0, Math.floor((c.x - m) * s));
+    const x0 = Math.max(0, Math.floor(f.x + (c.x - m) * f.s));
     // The top of the first cell is under the house logo: leave it.
-    const y0 = Math.floor(c.y[0] * s);
-    const x1 = Math.min(layout.mv.w * s, Math.ceil((c.x + c.w + m) * s));
-    const y1 = Math.min(layout.mv.h * s, Math.ceil((c.y[PLACES - 1] + c.h + m) * s));
+    const y0 = Math.floor(f.y + c.y[0] * f.s);
+    const x1 = Math.min(layout.mv.w * s, Math.ceil(f.x + (c.x + c.w + m) * f.s));
+    const y1 = Math.min(layout.mv.h * s, Math.ceil(f.y + (c.y[PLACES - 1] + c.h + m) * f.s));
     return [x0, y0, x1 - x0, y1 - y0];
   }
 
@@ -165,8 +167,8 @@
   // pushed down. The mask is the printed parts at their old places. Where
   // the new layers do not cover the mask, the art around the mask bleeds
   // in, ring by ring.
-  async function coverMoved(ctx, layout, col, amber, house, s) {
-    const [bx, by, bw, bh] = stripBox(layout, s);
+  async function coverMoved(ctx, layout, col, amber, house, f) {
+    const [bx, by, bw, bh] = stripBox(layout, f);
     const mask = document.createElement("canvas");
     mask.width = bw;
     mask.height = bh;
@@ -174,13 +176,13 @@
     m.translate(-bx, -by);
     for (let k = 1; k <= amber; k++) {
       for (const part of parts(layout, { kind: "printed", house }, k)) {
-        await drawPart(m, layout, part, k, s);
+        await drawPart(m, layout, part, k, f);
       }
     }
     const old = m.getImageData(0, 0, bw, bh).data;
     m.globalCompositeOperation = "destination-out";
     for (const [i, p] of col.entries()) {
-      for (const part of parts(layout, p, i + 1)) await drawPart(m, layout, part, i + 1, s);
+      for (const part of parts(layout, p, i + 1)) await drawPart(m, layout, part, i + 1, f);
     }
     const left = m.getImageData(0, 0, bw, bh).data;
     let open = false;
@@ -193,7 +195,7 @@
     const n = bw * bh;
     let known = new Uint8Array(n);
     for (let i = 0; i < n; i++) known[i] = old[4 * i + 3] > 128 ? 0 : 1;
-    for (let pass = 0; pass < Math.ceil(2 * s); pass++) known = grow(known, bw, bh);
+    for (let pass = 0; pass < Math.ceil(2 * f.s); pass++) known = grow(known, bw, bh);
     const img = ctx.getImageData(bx, by, bw, bh);
     bleed(img.data, known, bw, bh);
     ctx.putImageData(img, bx, by);
@@ -300,9 +302,9 @@
   // compose draws a card and returns the canvas. card is the image URL, or
   // the path under the card folder (set/number.webp). house is the house of
   // the card (its printed ribbon), amber the printed Æmber, and icons the
-  // bonus icons of the copy in the Master Vault order. scale is the canvas
-  // size over 300 x 420.
-  async function compose({ card, house = "", amber = 0, icons = [], scale = 2 }) {
+  // bonus icons of the copy in the Master Vault order. gigantic marks a
+  // gigantic card. scale is the canvas size over 300 x 420.
+  async function compose({ card, house = "", amber = 0, icons = [], gigantic = false, scale = 2 }) {
     const layout = await loadLayout();
     const url = /^(https?:|\/|\.)/.test(card) ? card : config.cards + card;
     const base = await loadImage(url);
@@ -313,15 +315,22 @@
     ctx.imageSmoothingQuality = "high";
     ctx.drawImage(base, 0, 0, canvas.width, canvas.height);
 
+    // The image of a gigantic card shows its first half turned to read, in
+    // the top part, as a smaller card frame. The column of that half is the
+    // column of a card at config.gigantic.scale, moved by x, y (in 300 x 420 px).
+    const g = config.gigantic;
+    const f = gigantic
+      ? { s: scale * g.scale, x: g.x * scale, y: g.y * scale }
+      : { s: scale, x: 0, y: 0 };
     const col = column(amber, icons, house);
     if (amber > 0 && col[0]?.kind === "bonus") {
-      await coverMoved(ctx, layout, col, Math.min(amber, PLACES), slug(house), scale);
+      await coverMoved(ctx, layout, col, Math.min(amber, PLACES), slug(house), f);
     }
     // Lower places go first, so each place covers the top of the place
     // below, as on a printed card.
     for (let k = col.length; k >= 1; k--) {
       for (const part of parts(layout, col[k - 1], k)) {
-        await drawPart(ctx, layout, part, k, scale);
+        await drawPart(ctx, layout, part, k, f);
       }
     }
     return canvas;

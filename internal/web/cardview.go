@@ -33,11 +33,13 @@ type CardTemplate struct {
 // EnhanceSpec is what enhance.js draws the enhanced image of a copy from:
 // the card image URL, the house of the copy, the printed Æmber, and the
 // bonus icons in the Master Vault order (house slugs and icon kinds).
+// Gigantic marks a gigantic card, whose image shows a smaller frame.
 type EnhanceSpec struct {
-	Card  string   `json:"card"`
-	House string   `json:"house"`
-	Amber int      `json:"amber"`
-	Icons []string `json:"icons"`
+	Card     string   `json:"card"`
+	House    string   `json:"house"`
+	Amber    int      `json:"amber"`
+	Icons    []string `json:"icons"`
+	Gigantic bool     `json:"gigantic,omitempty"`
 }
 
 // enhanceIDPrefix starts the element ID of the image of an enhanced card
@@ -72,7 +74,10 @@ func enhanceSpec(row CardRow) *EnhanceSpec {
 		return nil
 	}
 
-	s := &EnhanceSpec{Card: row.Image, House: row.house, Amber: row.copy.Card.Aember}
+	s := &EnhanceSpec{
+		Card: row.Image, House: row.house, Amber: row.copy.Card.Aember,
+		Gigantic: row.copy.Card.HasFlag("gigantic"),
+	}
 	for _, b := range row.bonus {
 		// The index names the Æmber icon aember; enhance.js names it amber.
 		if b == "aember" {

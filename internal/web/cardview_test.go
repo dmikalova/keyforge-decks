@@ -240,4 +240,14 @@ func TestEnhancedCards(t *testing.T) {
 	if c := v.CardViews[1].Card.Copy; len(c) != 3 || c[1].Value != "Æmber" {
 		t.Errorf("copy = %+v", c)
 	}
+
+	// A gigantic card says so, and a normal card leaves the field out of the ID.
+	if s.Gigantic || bytes.Contains(b, []byte("gigantic")) {
+		t.Errorf("normal card: %+v %s", s, b)
+	}
+
+	troll.Flags = []string{"gigantic"}
+	if g := enhanceSpec(NewCardRow(enhanced, titleWords)); !g.Gigantic {
+		t.Errorf("gigantic card: %+v", g)
+	}
 }
