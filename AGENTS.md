@@ -51,12 +51,16 @@ stub in `accountStubs` for a new live URL of a page.
 - **No JSON API.** Pages and Datastar event streams only (project-standards
   ADR 0009). `/health` and `/admin/apply-delta` answer in plain text. The note box of a deck
   page posts its text as text/plain to `/d/{id}/note`, and gets a 204 or a
-  short text to show, never the note. There are three exceptions. The account page of keyforge.cards reads and sets the
+  short text to show, never the note. There are four exceptions. The account page of keyforge.cards reads and sets the
   sharing setting at `/api/sharing`, with CORS for that origin only. The
   login service calls `/internal/users/{id}` to export and delete the deck
   data of a person (login ADR 0004). The Amasser extension syncs the deck
   data of the person at `/api/amasser/*` (`amasser.go`), with a login
   access token in the `Authorization` header and no CORS.
+  The KF Cards Discord bot reads `GET /api/search?q=&limit=` (at most 25
+  decks, through `Server.searchWith` with no user) and `GET /api/complete`
+  (the fields of the query language) in `api.go`. These are anonymous and
+  read-only.
 - **Only the login service calls `/internal/`.** Each call has a Google ID
   token of a service account in `ACCOUNT_DATA_CALLERS`, for the audience
   `https://decks.keyforge.cards` (`login/idtoken`). No token or a bad token

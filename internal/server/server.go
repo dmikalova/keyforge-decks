@@ -240,6 +240,9 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("GET /sw.js", web.ServiceWorker())
 	mux.Handle("GET "+web.EnhancedPath, web.EnhancedHandler())
 
+	mux.HandleFunc("GET /api/search", s.apiSearch)
+	mux.HandleFunc("GET /api/complete", s.apiComplete)
+
 	if s.feedback.Enabled() {
 		mux.Handle("POST /api/feedback", s.feedback)
 	} else {
