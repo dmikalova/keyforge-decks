@@ -214,7 +214,7 @@ templ pstat(label string, n int, split string) {
 // page. A narrow column leaves out the number, then the rarity, then
 // the type (app.css).
 templ compactRow(c CardRow) {
-	<li class="card-row" data-mk-peek={ c.Peek } data-mk-peek-open data-mk-peek-img={ c.Image } data-mk-peek-title={ c.Title } data-mk-peek-touch="tap">
+	<li class={ "card-row", templ.KV("match", c.Match) } data-mk-peek={ c.Peek } data-mk-peek-open data-mk-peek-img={ c.Image } data-mk-peek-title={ c.Title } data-mk-peek-touch="tap">
 		<span class="rarity">
 			@icon(c.RarityIcon)
 		</span>

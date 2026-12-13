@@ -225,7 +225,7 @@ func (s *Server) results(
 
 	return web.Results{
 		Total:    res.Total,
-		Decks:    s.previews(ctx, res.Decks, lg),
+		Decks:    s.previews(ctx, q, res.Decks, lg),
 		Next:     web.BatchURL(q, len(res.Decks), res.Total),
 		Controls: c,
 		SignIn:   s.signInHint(ctx, q),
@@ -233,10 +233,12 @@ func (s *Server) results(
 }
 
 // previews makes the deck previews of a page of decks, with the Menagerie
-// packets, and the tags and the note of the signed-in reader. A deck that a
-// delta removed between the search and the read is left out.
+// packets, the cards that the query q matches, and the tags and the note of
+// the signed-in reader. A deck that a delta removed between the search and
+// the read is left out.
 func (s *Server) previews(
 	ctx context.Context,
+	q string,
 	decks []deckindex.Summary,
 	lg web.Lang,
 ) []web.DeckView {
@@ -244,12 +246,14 @@ func (s *Server) previews(
 	c := web.Chrome{Feedback: s.feedback.Enabled(), Complete: s.completions(), Lang: lg}
 	ds := s.cards.Data()
 	out := make([]web.DeckView, 0, len(decks))
+	matches := s.cardMatches(ctx, q, decks)
 
 	for _, d := range decks {
 		if v, ok := x.Deck(d.ID); ok {
 			dv := web.NewDeckView(c, v, x.HouseName)
 			dv.Packets = deckPackets(v, ds)
 			dv.AddCardViewURLs()
+			dv.MarkMatches(q, matches[d.ID])
 			out = append(out, dv)
 		}
 	}
@@ -257,6 +261,26 @@ func (s *Server) previews(
 	s.addMarks(ctx, out)
 
 	return out
+}
+
+// cardMatches gives the slots of the cards of each deck that the card
+// conditions of q match. A failed match only leaves the cards unmarked.
+func (s *Server) cardMatches(
+	ctx context.Context,
+	q string,
+	decks []deckindex.Summary,
+) map[string][]int {
+	ids := make([]string, len(decks))
+	for i, d := range decks {
+		ids[i] = d.ID
+	}
+
+	m, err := s.index().CardMatches(ctx, q, ids)
+	if err != nil {
+		return nil
+	}
+
+	return m
 }
 
 // setSlug returns the slug of a set code.
@@ -459,7 +483,7 @@ func (s *Server) batch(w http.ResponseWriter, r *http.Request) {
 	sse := datastar.NewSSE(w, r)
 
 	if !s.send(sse.PatchElementTempl(
-		web.Previews(s.previews(r.Context(), res.Decks, s.lang(r))),
+		web.Previews(s.previews(r.Context(), q, res.Decks, s.lang(r))),
 		datastar.WithSelectorID("decks"),
 		datastar.WithModeAppend(),
 	), "a batch") {

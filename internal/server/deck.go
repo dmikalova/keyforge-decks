@@ -142,6 +142,14 @@ func (s *Server) deckPageOf(w http.ResponseWriter, r *http.Request, slug string)
 
 	v := web.NewDeckView(s.chrome(w, r), d, x.HouseName)
 	v.Packets = deckPackets(d, ds)
+
+	if q := r.URL.Query().Get("q"); q != "" {
+		m, err := x.CardMatches(r.Context(), q, []string{id})
+		if err == nil {
+			v.MarkMatches(q, m[id])
+		}
+	}
+
 	v.DecklistVersion = s.images.version(v.Decklist())
 	v.SetShares(func(field string, n int) (int, bool) { return s.share(r.Context(), field, n) })
 	v.AddCardViews(web.CardData{

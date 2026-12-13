@@ -32,6 +32,11 @@ templ DeckPage(v DeckView) {
 					</span>
 				</p>
 			</section>
+			if v.Query != "" {
+				<p class="match-note">
+					Marked: the cards that match <a href={ templ.SafeURL(SearchURL(v.Query)) }>{ v.Query }</a>.
+				</p>
+			}
 			<section class="decklist" aria-label="Cards" data-mk-peek-group="document">
 				for _, h := range v.Houses {
 					if !h.Extra {
@@ -184,7 +189,7 @@ templ houseCards(h HouseGroup) {
 // the dialog. The title links to the gallery without JavaScript.
 templ cardRow(c CardRow) {
 	<li
-		class="card-row"
+		class={ "card-row", templ.KV("match", c.Match) }
 		if c.PeekID != "" {
 			data-mk-peek={ "#" + c.PeekID }
 			data-mk-peek-open

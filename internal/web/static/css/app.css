@@ -1134,6 +1134,17 @@ button.site-link {
   cursor: pointer;
 }
 
+/* A card that a card condition of the search matches. */
+.card-row.match {
+  background: color-mix(in srgb, var(--primary) 22%, transparent);
+  box-shadow: inset 3px 0 0 var(--primary);
+}
+
+.match-note {
+  margin: 0 0 0.5rem;
+  color: var(--muted);
+}
+
 /* The Menagerie packets of a deck. A hover or a focus shows the
    description of a packet under its name. */
 .packet {

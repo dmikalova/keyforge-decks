@@ -115,6 +115,7 @@ func run(base, out string, w width) bool {
 	c.search()
 	c.complete()
 	c.deck()
+	c.matchMarks()
 	c.missing()
 
 	// The mklv-ui frame and the SEO parts.

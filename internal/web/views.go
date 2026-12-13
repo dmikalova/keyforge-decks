@@ -334,6 +334,9 @@ type DeckView struct {
 	// which a deck preview shows.
 	MyTags []string
 	MyNote string
+	// Query is the search that marked the matching cards (MarkMatches).
+	// The deck link carries it, so the deck page marks the same cards.
+	Query string
 }
 
 // HouseGroup is the cards of one house of a deck.
@@ -373,7 +376,10 @@ type CardRow struct {
 	// Reference is true for a reference card, such as a prophecy, an archon
 	// power, or the tide.
 	Reference bool
-	Bonus     []Bonus
+	// Match is true for a copy that a card condition of the search matches
+	// (MarkMatches).
+	Match bool
+	Bonus []Bonus
 	// bonus are the bonus icons as the index gives them, for the deck
 	// list image.
 	bonus []string
@@ -822,7 +828,30 @@ func addBonus(totals []BonusCount, bonus []Bonus) []BonusCount {
 }
 
 // URL returns the path of the deck page.
-func (v DeckView) URL() string { return DeckURL(v.ID, v.Name) }
+func (v DeckView) URL() string {
+	if v.Query == "" {
+		return DeckURL(v.ID, v.Name)
+	}
+
+	return DeckURL(v.ID, v.Name) + "?q=" + url.QueryEscape(v.Query)
+}
+
+// MarkMatches marks the card rows of the slots (deckindex.CardMatches)
+// that the query q matches.
+func (v *DeckView) MarkMatches(q string, slots []int) {
+	if len(slots) == 0 {
+		return
+	}
+
+	v.Query = q
+
+	for i := range v.Houses {
+		for j := range v.Houses[i].Cards {
+			r := &v.Houses[i].Cards[j]
+			r.Match = slices.Contains(slots, r.copy.Slot)
+		}
+	}
+}
 
 // sortLabel names a sort key: a fixed label, or a label made from a keyed
 // sort such as "bonus:damage" (Damage icons) or "podbonus:geistoid"
