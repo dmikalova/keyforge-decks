@@ -43,14 +43,14 @@ func LabEnhancePage(c Chrome) templ.Component {
 				}()
 			}
 			ctx = templ.InitializeContext(ctx)
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<main class=\"enh-lab\"><h1>Enhanced card lab</h1><p>The browser draws each image: the Master Vault card image, a generated enhancement plate, our bonus icons and the Master Vault house badges. The sizes and the plate colors are measured on the card scans. Each image is a PNG with a Download link.</p><p id=\"enh-status\" role=\"status\">Loading the layout…</p><h2>Generated parts</h2><p>Each part at card size, zoomed 6 times with no smoothing, then at 4 times the card size.</p><section id=\"enh-sprites\"></section><h2>Combinations</h2><section id=\"enh-cases\"></section><h2>House circles of the card backs</h2><p>The house circles cut from the scanned card backs.</p><section id=\"enh-backs\"></section><h2>Generated and scanned</h2><p>Each scanned enhanced card, generated. The scans are not on this site. To compare, choose the folder of the scan strips (keyforge-data tmp/scans/sprites/strips). The page then shows the scan, the generated column and their difference.</p><label class=\"enh-load\">Scan strips <input id=\"enh-strips\" type=\"file\" accept=\"image/webp\" multiple></label><section id=\"enh-compare\"></section></main><script src=\"")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<main class=\"enh-lab\"><h1>Enhanced card lab</h1><p>The browser draws each image: the Master Vault card image, then the generated layers of each place: the enhancement plates, the bonus icons, the house badges and the printed Æmber ribbons. A house icon pushes the printed Æmber down, and the browser fills the old place from the art around it. Each image is a PNG with a Download link.</p><p id=\"enh-status\" role=\"status\">Loading the layout…</p><h2>Combinations</h2><section id=\"enh-cases\"></section><h2>Generated and scanned</h2><p>Each scanned enhanced card, generated. The scans are not on this site. To compare, choose the folder of the scan strips (keyforge-data tmp/scans/sprites/strips). The page then shows the scan, the generated column and their difference.</p><label class=\"enh-load\">Scan strips <input id=\"enh-strips\" type=\"file\" accept=\"image/webp\" multiple></label><section id=\"enh-compare\"></section></main><script src=\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 			var templ_7745c5c3_Var3 string
 			templ_7745c5c3_Var3, templ_7745c5c3_Err = templruntime.NewAttributeExpression(Asset("js/enhance.js")).ResolveURL(ctx)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `lab.templ`, Line: 37, Col: 38}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `lab.templ`, Line: 32, Col: 38}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var3)
 			if templ_7745c5c3_Err != nil {
@@ -63,7 +63,7 @@ func LabEnhancePage(c Chrome) templ.Component {
 			var templ_7745c5c3_Var4 string
 			templ_7745c5c3_Var4, templ_7745c5c3_Err = templruntime.NewAttributeExpression(Asset("js/enhance-lab.js")).ResolveURL(ctx)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `lab.templ`, Line: 38, Col: 42}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `lab.templ`, Line: 33, Col: 42}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var4)
 			if templ_7745c5c3_Err != nil {

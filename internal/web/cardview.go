@@ -24,6 +24,66 @@ import (
 type CardTemplate struct {
 	ID   string
 	Card cardview.Card
+	// Enhance is the enhanced image of an enhanced copy, or nil.
+	Enhance *EnhanceSpec
+}
+
+// EnhanceSpec is what enhance.js draws the enhanced image of a copy from:
+// the card image URL, the house of the copy, the printed Æmber, and the
+// bonus icons in the Master Vault order (house slugs and icon kinds).
+type EnhanceSpec struct {
+	Card  string   `json:"card"`
+	House string   `json:"house"`
+	Amber int      `json:"amber"`
+	Icons []string `json:"icons"`
+}
+
+// ImageID is the element ID of the image of the view: enhance-deck.js
+// draws the enhanced image there.
+func (t CardTemplate) ImageID() string {
+	return t.ID + "-img"
+}
+
+// Options are the card view options of the template.
+func (t CardTemplate) Options() cardview.Options {
+	o := cardview.Standard()
+	if t.Enhance != nil {
+		o.ImageID = t.ImageID()
+	}
+
+	return o
+}
+
+// EnhancedCards maps the image ID of each enhanced card view to its spec.
+func (v DeckView) EnhancedCards() map[string]EnhanceSpec {
+	out := map[string]EnhanceSpec{}
+	for i := range v.CardViews {
+		if t := &v.CardViews[i]; t.Enhance != nil {
+			out[t.ImageID()] = *t.Enhance
+		}
+	}
+
+	return out
+}
+
+// enhanceSpec is the enhanced image of a card row, or nil for a copy with
+// no bonus icons or no image.
+func enhanceSpec(row CardRow) *EnhanceSpec {
+	if len(row.bonus) == 0 || row.Image == "" {
+		return nil
+	}
+
+	s := &EnhanceSpec{Card: row.Image, House: row.house, Amber: row.copy.Card.Aember}
+	for _, b := range row.bonus {
+		// The index names the Æmber icon aember; enhance.js names it amber.
+		if b == "aember" {
+			b = "amber"
+		}
+
+		s.Icons = append(s.Icons, b)
+	}
+
+	return s
 }
 
 // CardData is what the card views of a deck page read besides the deck.
@@ -81,8 +141,9 @@ func (v *DeckView) AddCardViews(cd CardData) {
 		row.PeekID = id
 		if first {
 			v.CardViews = append(v.CardViews, CardTemplate{
-				ID:   id,
-				Card: deckCard(row.copy, *row, cd, setByID),
+				ID:      id,
+				Card:    deckCard(row.copy, *row, cd, setByID),
+				Enhance: enhanceSpec(*row),
 			})
 		}
 	})
@@ -146,6 +207,8 @@ func viewKey(cp deckindex.Copy) string {
 	return strings.Join([]string{
 		cp.Card.ID, img, cp.Print.DeckHouse,
 		strconv.FormatBool(cp.Print.Maverick), strconv.FormatBool(cp.Legacy),
+		// An enhanced copy shows its own image.
+		strings.Join(cp.Bonus, ","),
 	}, "|")
 }
 

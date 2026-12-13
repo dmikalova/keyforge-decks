@@ -1,13 +1,11 @@
 // enhance-lab.js fills the lab page of the enhanced card composer: the
-// generated parts zoomed in, the combinations that matter, the house
-// circles of the card backs, and each scanned enhanced card, generated.
+// combinations that matter, and each scanned enhanced card, generated. The
+// list of the scanned cards is in the v2 layout of scan-sprites.
 // The scan strips stay local: the user can choose them to compare.
 (function () {
   "use strict";
 
   const E = window.KFEnhance;
-  const ZOOM = 6;
-  const BIG = 4;
   const HOUSES = [
     "brobnar",
     "dis",
@@ -29,6 +27,8 @@
     "untamed",
   ];
   const KINDS = ["amber", "capture", "damage", "draw", "discard", "power"];
+  const CATALOG =
+    "https://storage.googleapis.com/mklv-keyforge-cards-public/images/enhance/v2/layout.json";
 
   function el(tag, attrs, ...kids) {
     const n = document.createElement(tag);
@@ -46,86 +46,6 @@
 
   function fail(where, err) {
     where.append(el("p", { class: "enh-error" }, String(err && err.message ? err.message : err)));
-  }
-
-  // tile shows a part drawn by draw(ctx, scale) on a box of the card, in
-  // reference pixels: at card size zoomed ZOOM times with no smoothing,
-  // then drawn at BIG times the card size.
-  async function tile(title, box, draw) {
-    const [x0, y0, x1, y1] = box;
-    const out = [];
-    for (const s of [1, BIG]) {
-      const c = el("canvas", { width: (x1 - x0) * s, height: (y1 - y0) * s });
-      const ctx = c.getContext("2d");
-      ctx.translate(-x0 * s, -y0 * s);
-      await draw(ctx, s);
-      if (s === 1) {
-        c.className = "enh-pixel";
-        c.style.width = (x1 - x0) * ZOOM + "px";
-      } else {
-        c.style.width = ((x1 - x0) * ZOOM) / 2 + "px";
-      }
-      out.push(c);
-    }
-    return el("figure", { class: "enh-tile" }, ...out, el("figcaption", {}, title));
-  }
-
-  // place is the column of the places on a Master Vault card image.
-  function place(layout) {
-    return layout.place || layout.column;
-  }
-
-  function slotY(layout, k) {
-    return place(layout).y0 + place(layout).step * k;
-  }
-
-  async function showParts(layout) {
-    const root = section("enh-sprites");
-    const p = layout.plate;
-    root.append(
-      el(
-        "p",
-        {},
-        `Plate from x ${p.x0} to ${p.x1}; fill ${p.fill}, outline ${p.dark}, lightning ${p.light} ` +
-          `(print-and-play cards; on the scans ${p.scan_fill}, ${p.scan_dark}, ${p.scan_light}); ` +
-          `icon ${p.icon} px, house circle radius ${p.house_r} px; ` +
-          `places from y ${place(layout).y0}, step ${place(layout).step} (card pixels of 300 × 420).`,
-      ),
-    );
-    const plates = el("div", { class: "enh-grid" });
-    root.append(el("h3", {}, "plates"), plates);
-    for (let n = 1; n <= 5; n++) {
-      const box = [0, slotY(layout, 0) - 26, 64, slotY(layout, n - 1) + 26];
-      plates.append(
-        await tile(`plate of ${n}`, box, (ctx, s) => E.drawPlate(ctx, layout, 0, n - 1, s)),
-      );
-    }
-    const icons = el("div", { class: "enh-grid" });
-    root.append(el("h3", {}, "bonus icons on the plate"), icons);
-    for (const k of KINDS) {
-      const box = [0, slotY(layout, 0) - 26, 64, slotY(layout, 0) + 26];
-      icons.append(
-        await tile(k, box, async (ctx, s) => {
-          E.drawPlate(ctx, layout, 0, 0, s);
-          await E.drawIcon(ctx, layout, { kind: "bonus", key: k }, 0, s);
-        }),
-      );
-    }
-    const houses = el("div", { class: "enh-grid" });
-    root.append(el("h3", {}, "house icons on the plate"), houses);
-    for (const h of HOUSES) {
-      const box = [0, slotY(layout, 0) - 26, 64, slotY(layout, 0) + 26];
-      try {
-        houses.append(
-          await tile(h, box, async (ctx, s) => {
-            E.drawPlate(ctx, layout, 0, 0, s);
-            await E.drawIcon(ctx, layout, { kind: "house", key: h }, 0, s);
-          }),
-        );
-      } catch (err) {
-        fail(houses, err);
-      }
-    }
   }
 
   // composed draws one case and adds it with its caption and Download link.
@@ -223,41 +143,12 @@
       }
       await composed(groups.get(c.group), c.title, {
         card: c.card.image,
+        house: c.card.house,
         amber: c.card.amber,
         icons: c.icons,
       });
     }
   }
-
-  async function showCircles(layout) {
-    const root = section("enh-backs");
-    const grid = el("div", { class: "enh-grid" });
-    root.append(grid);
-    const keys = Object.keys(layout.sprites)
-      .filter((k) => k.startsWith("circle/"))
-      .sort();
-    for (const key of keys) {
-      try {
-        const s = layout.sprites[key];
-        const img = await E.loadImage(E.spriteURL(layout, s.file));
-        const c = el("canvas", { width: 64, height: 64, class: "enh-pixel" });
-        c.style.width = 64 * 3 + "px";
-        c.getContext("2d").drawImage(img, 0, 0, 64, 64);
-        grid.append(
-          el(
-            "figure",
-            { class: "enh-tile" },
-            c,
-            el("figcaption", {}, `${key} · ${s.samples} scan${s.samples === 1 ? "" : "s"}`),
-          ),
-        );
-      } catch (err) {
-        fail(grid, err);
-      }
-    }
-  }
-
-  // diffCanvas shows the difference of two images of one size, 3 times
   // brighter.
   function diffCanvas(a, b) {
     const w = a.width;
@@ -338,6 +229,7 @@
       try {
         const full = await E.compose({
           card: c.image,
+          house: c.house,
           amber: c.amber,
           icons: c.icons,
           scale: layout.strip.scale,
@@ -366,11 +258,12 @@
   async function main() {
     const status = section("enh-status");
     try {
-      const layout = await E.loadLayout();
-      status.textContent = `Layout v${layout.version}: ${layout.cards.length} scanned cards.`;
-      await showParts(layout);
+      const r = await fetch(CATALOG, { mode: "cors" });
+      if (!r.ok) throw new Error("catalog: " + r.status);
+      const layout = await r.json();
+      const v3 = await E.loadLayout();
+      status.textContent = `Layers build ${v3.build}: ${layout.cards.length} scanned cards.`;
       await showCases(layout);
-      await showCircles(layout);
       await showCompare(layout);
       status.textContent += " Done.";
       document.body.dataset.enhDone = "1";

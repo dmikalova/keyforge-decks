@@ -1,26 +1,35 @@
 // enhance.js draws an enhanced card in the browser. It draws the Master
-// Vault card image, then generated parts: the enhancement plate and the
-// printed Æmber ribbon. Then it draws the bonus icons (our SVG icons) and
-// the house icons (the Master Vault house badges) on the plate.
+// Vault card image, then the generated layers of each place of the column:
+// the enhancement plates, the bonus icons, the house badges and the printed
+// Æmber ribbons.
 //
-// The sizes and the plate colors come from a layout that keyforge-data
-// scan-sprites measures on the card scans. The page uses no scan pixels.
-// The bucket sends CORS headers, and the images load with crossOrigin, so
-// the canvas can export a PNG.
+// keyforge-data (kfdata enhance publish) makes the layers and a layout with
+// the box of each place. The layers have their fit and the Master Vault
+// tone already. The bucket sends CORS headers, and the images load with
+// crossOrigin, so the canvas can export a PNG.
 //
 // The column order is the order of the print: the house bonus icons, then
 // the printed Æmber (moved down under the house icons), then the other
 // bonus icons in the Master Vault order. A card has at most 5 places.
+//
+// The script tag can set the layer folder (data-sprites) and the card image
+// folder (data-cards). The review page of keyforge-data uses a local run.
 (function () {
   "use strict";
 
   const BUCKET = "https://storage.googleapis.com/mklv-keyforge-cards-public/images/";
-  const SPRITES = BUCKET + "enhance/v2/";
-  const CARDS = BUCKET + "cards/";
-  const ICONS = BUCKET + "icons/";
+  const script = document.currentScript;
+  const config = {
+    sprites: script?.dataset.sprites || BUCKET + "enhance/v3/",
+    cards: script?.dataset.cards || BUCKET + "cards/",
+  };
+  // Elders has no Master Vault house badge: its circle comes from the
+  // scanned card backs.
+  const CIRCLE = BUCKET + "enhance/v2/circle/";
   const KINDS = new Set(["amber", "capture", "damage", "draw", "discard", "power"]);
-  // NO_BADGE is the houses without a Master Vault house badge.
-  const NO_BADGE = new Set(["elders"]);
+  // RIBBON_OF is the house whose ribbon a house prints with.
+  const RIBBON_OF = { elders: "mars" };
+  const PLACES = 5;
 
   const images = new Map();
 
@@ -50,18 +59,26 @@
     if (!layoutPromise) {
       // The minute in the query keeps an old layout out of the bucket cache.
       const minute = Math.floor(Date.now() / 60000);
-      layoutPromise = fetch(SPRITES + "layout.json?m=" + minute, { mode: "cors" }).then((r) => {
-        if (!r.ok) throw new Error("layout: " + r.status);
-        return r.json();
-      });
+      layoutPromise = fetch(config.sprites + "layout.json?m=" + minute, { mode: "cors" })
+        .then((r) => {
+          if (!r.ok) throw new Error("layout: " + r.status);
+          return r.json();
+        })
+        .then((l) => ({ ...l, has: new Set(l.layers) }));
     }
     return layoutPromise;
   }
 
-  // spriteURL is the URL of a file of the layout. The build in the query
-  // makes each new build skip the old files in the bucket cache.
-  function spriteURL(layout, file) {
-    return SPRITES + file + "?v=" + (layout.build || 0);
+  // configure changes the folders. Call it before the first compose.
+  function configure(c) {
+    Object.assign(config, c);
+    layoutPromise = undefined;
+  }
+
+  // layerURL is the URL of a layer. The build in the query makes each new
+  // build skip the old files in the bucket cache.
+  function layerURL(layout, name) {
+    return config.sprites + "layers/" + name + ".webp?v=" + layout.build;
   }
 
   function slug(s) {
@@ -74,211 +91,238 @@
     return !KINDS.has(String(icon).toLowerCase());
   }
 
-  // column returns the places of the column, top to bottom: {kind, key}.
-  function column(layout, amber, icons) {
-    const houses = icons.filter(isHouse).map((h) => ({ kind: "house", key: slug(h) }));
-    const printed = Array.from({ length: amber }, () => ({ kind: "printed" }));
-    const others = icons
-      .filter((i) => !isHouse(i))
-      .map((i) => ({ kind: "bonus", key: i.toLowerCase() }));
-    return houses.concat(printed, others).slice(0, place(layout).max);
+  // column returns the places of the column, top to bottom: {kind, house}.
+  // kind is "printed", "bonus" (a house icon) or a bonus icon kind.
+  function column(amber, icons, house) {
+    const houses = icons.filter(isHouse).map((h) => ({ kind: "bonus", house: slug(h) }));
+    const printed = Array.from({ length: amber }, () => ({
+      kind: "printed",
+      house: slug(house || ""),
+    }));
+    const others = icons.filter((i) => !isHouse(i)).map((i) => ({ kind: i.toLowerCase() }));
+    return houses.concat(printed, others).slice(0, PLACES);
   }
 
-  // place is the column of the places on a Master Vault card image.
-  function place(layout) {
-    return layout.place || layout.column;
-  }
-
-  function slotY(layout, k) {
-    return place(layout).y0 + place(layout).step * k;
-  }
-
-  // iconURL is the URL of the icon of a bonus kind or of a house.
-  function iconURL(p) {
-    if (p.kind === "house") return ICONS + "house-circle/" + p.key + ".webp";
-    return ICONS + "bonus/" + (p.key === "amber" ? "aember" : p.key) + ".svg";
-  }
-
-  // hash is a small seeded number in 0..1, so the lightning of a place
-  // is the same on each draw.
-  function hash(n) {
-    const x = Math.sin(n * 12.9898 + 78.233) * 43758.5453;
-    return x - Math.floor(x);
-  }
-
-  // platePath adds the outline of a plate from place a to place b, as on
-  // the print-and-play cards: a cut corner at the top left, a notch in the
-  // left edge between two places, and a point at the bottom left.
-  function platePath(ctx, layout, a, b, x0, x1, s) {
-    const h = layout.cell.half;
-    const top = slotY(layout, a) - h;
-    const bottom = slotY(layout, b) + h;
-    ctx.beginPath();
-    ctx.moveTo(x0 * s, (top + 4) * s);
-    ctx.lineTo((x0 + 4) * s, top * s);
-    ctx.lineTo(x1 * s, top * s);
-    ctx.lineTo(x1 * s, (bottom - 8) * s);
-    ctx.lineTo((x0 + 3) * s, (bottom + 4) * s);
-    ctx.lineTo(x0 * s, (bottom + 1) * s);
-    for (let k = b; k > a; k--) {
-      const y = slotY(layout, k) - place(layout).step / 2;
-      ctx.lineTo(x0 * s, (y + 3) * s);
-      ctx.lineTo((x0 + 3) * s, y * s);
-      ctx.lineTo(x0 * s, (y - 3) * s);
+  // parts are the layers of the place k (from 1) of p, bottom first: a
+  // layer name, or {circle: url} for a house without a badge layer.
+  function parts(layout, p, k) {
+    const pick = (...names) => names.find((n) => layout.has.has(n));
+    switch (p.kind) {
+      case "printed":
+        return [
+          pick(`ribbon-${RIBBON_OF[p.house] || p.house}-${k}`, `lightning-amber-${k}`),
+          `gem-${k}`,
+        ];
+      case "amber":
+        return [`lightning-amber-${k}`, `gem-${k}`];
+      case "bonus":
+        return [
+          `lightning-${k}`,
+          pick(`badge-${p.house}`) || { circle: CIRCLE + p.house + ".png" },
+        ];
     }
-    ctx.closePath();
+    return [pick(`lightning-${p.kind}-${k}`, `lightning-${k}`), `icon-${p.kind}`];
   }
 
-  // drawPlate draws the enhancement plate from place a to place b: a dark
-  // blue band with lightning, in the colors measured on the scans.
-  function drawPlate(ctx, layout, a, b, s) {
-    const p = layout.plate;
-    ctx.save();
-    platePath(ctx, layout, a, b, p.x0, p.x1, s);
-    const g = ctx.createLinearGradient(p.x0 * s, 0, p.x1 * s, 0);
-    g.addColorStop(0, p.dark);
-    g.addColorStop(0.35, p.fill);
-    g.addColorStop(1, p.dark);
-    ctx.fillStyle = g;
-    ctx.fill();
-    ctx.clip();
-    ctx.strokeStyle = p.light;
-    ctx.shadowColor = p.light;
-    ctx.shadowBlur = 2 * s;
-    ctx.lineWidth = 0.6 * s;
-    for (let k = a; k <= b; k++) {
-      const y0 = slotY(layout, k) - layout.cell.half;
-      for (let n = 0; n < 2; n++) {
-        ctx.beginPath();
-        let x = p.x0 + 2 + 5 * hash(k * 7 + n);
-        let y = y0 + 2 + 6 * hash(k * 11 + n);
-        ctx.moveTo(x * s, y * s);
-        for (let i = 0; i < 4; i++) {
-          x = p.x0 + 2 + 9 * hash(k * 13 + n * 5 + i);
-          y += 4 + 3 * hash(k * 17 + n * 3 + i);
-          ctx.lineTo(x * s, y * s);
-        }
-        ctx.stroke();
+  // cellBox is the box of place k on the canvas: x, y, w, h.
+  function cellBox(layout, k, s) {
+    const c = layout.cell;
+    return [c.x * s, c.y[k - 1] * s, c.w * s, c.h * s];
+  }
+
+  async function drawPart(ctx, layout, part, k, s) {
+    const [x, y, w, h] = cellBox(layout, k, s);
+    if (typeof part === "string") {
+      ctx.drawImage(await loadImage(layerURL(layout, part)), x, y, w, h);
+      return;
+    }
+    // The circle files have a 4 % margin around the circle.
+    const b = layout.badge;
+    const size = (2 * b.r * s) / 0.92;
+    ctx.drawImage(
+      await loadImage(part.circle),
+      x + b.x * s - size / 2,
+      y + b.y * s - size / 2,
+      size,
+      size,
+    );
+  }
+
+  // stripBox is the part of the canvas that the column covers, with a
+  // margin of art at the sides and the bottom, in whole canvas px: x, y, w, h.
+  function stripBox(layout, s) {
+    const c = layout.cell;
+    const m = 8;
+    const x0 = Math.max(0, Math.floor((c.x - m) * s));
+    // The top of the first cell is under the house logo: leave it.
+    const y0 = Math.floor(c.y[0] * s);
+    const x1 = Math.min(layout.mv.w * s, Math.ceil((c.x + c.w + m) * s));
+    const y1 = Math.min(layout.mv.h * s, Math.ceil((c.y[PLACES - 1] + c.h + m) * s));
+    return [x0, y0, x1 - x0, y1 - y0];
+  }
+
+  // coverMoved hides the printed Æmber of the base card that a house icon
+  // pushed down. The mask is the printed parts at their old places. Where
+  // the new layers do not cover the mask, the art around the mask bleeds
+  // in, ring by ring.
+  async function coverMoved(ctx, layout, col, amber, house, s) {
+    const [bx, by, bw, bh] = stripBox(layout, s);
+    const mask = document.createElement("canvas");
+    mask.width = bw;
+    mask.height = bh;
+    const m = mask.getContext("2d", { willReadFrequently: true });
+    m.translate(-bx, -by);
+    for (let k = 1; k <= amber; k++) {
+      for (const part of parts(layout, { kind: "printed", house }, k)) {
+        await drawPart(m, layout, part, k, s);
       }
     }
-    ctx.restore();
-    ctx.save();
-    platePath(ctx, layout, a, b, p.x0, p.x1, s);
-    ctx.strokeStyle = p.dark;
-    ctx.lineWidth = 1 * s;
-    ctx.stroke();
-    ctx.restore();
+    const old = m.getImageData(0, 0, bw, bh).data;
+    m.globalCompositeOperation = "destination-out";
+    for (const [i, p] of col.entries()) {
+      for (const part of parts(layout, p, i + 1)) await drawPart(m, layout, part, i + 1, s);
+    }
+    const left = m.getImageData(0, 0, bw, bh).data;
+    let open = false;
+    for (let i = 3; i < left.length; i += 4) open ||= left[i] > 64;
+    if (!open) return;
+
+    // Fill the whole old mask from the art outside it. Grow the mask by 2
+    // card px first: the printed parts of a card sit up to 2 px off the
+    // layers. The new layers cover the part of the fill under them.
+    const n = bw * bh;
+    let known = new Uint8Array(n);
+    for (let i = 0; i < n; i++) known[i] = old[4 * i + 3] > 128 ? 0 : 1;
+    for (let pass = 0; pass < Math.ceil(2 * s); pass++) known = grow(known, bw, bh);
+    const img = ctx.getImageData(bx, by, bw, bh);
+    bleed(img.data, known, bw, bh);
+    ctx.putImageData(img, bx, by);
   }
 
-  // ribbonColor reads the color of the printed Æmber ribbon of the base
-  // card, left of the first Æmber at place 0. It returns the mean color of
-  // the lighter half of the pixels, and a dark copy for the outline.
-  function ribbonColor(ctx, layout, s) {
-    const p = layout.plate;
-    const y = slotY(layout, 0);
-    const x0 = Math.round((p.x0 + 2) * s);
-    const w = Math.max(1, Math.round(5 * s));
-    const y0 = Math.round((y - 8) * s);
-    const h = Math.max(1, Math.round(16 * s));
-    const d = ctx.getImageData(x0, y0, w, h).data;
-    const px = [];
-    for (let i = 0; i < d.length; i += 4) px.push([d[i], d[i + 1], d[i + 2]]);
-    px.sort((a, b) => a[0] + a[1] + a[2] - (b[0] + b[1] + b[2]));
-    const mid = px.slice(Math.floor(px.length * 0.4), Math.ceil(px.length * 0.9));
-    const m = [0, 1, 2].map((c) => Math.round(mid.reduce((t, q) => t + q[c], 0) / mid.length));
-    return {
-      fill: `rgb(${m[0]},${m[1]},${m[2]})`,
-      dark: `rgb(${m[0] >> 1},${m[1] >> 1},${m[2] >> 1})`,
-      light: `rgb(${Math.min(255, m[0] + 60)},${Math.min(255, m[1] + 60)},${Math.min(255, m[2] + 60)})`,
-    };
+  // grow returns known with each pixel next to an unknown one unknown.
+  function grow(known, w, h) {
+    const out = known.slice();
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        if (known[y * w + x]) continue;
+        if (x > 0) out[y * w + x - 1] = 0;
+        if (x < w - 1) out[y * w + x + 1] = 0;
+        if (y > 0) out[(y - 1) * w + x] = 0;
+        if (y < h - 1) out[(y + 1) * w + x] = 0;
+      }
+    }
+    return out;
   }
 
-  // drawRibbon draws one printed Æmber ribbon part at place k: a band in
-  // the ribbon color of the base card, with a point at the bottom.
-  function drawRibbon(ctx, layout, k, color, s) {
-    const p = layout.plate;
-    const y = slotY(layout, k);
-    const h = layout.cell.half;
-    const x0 = p.x0 + 1;
-    const x1 = place(layout).x;
-    ctx.save();
-    ctx.beginPath();
-    ctx.moveTo(x0 * s, (y - h) * s);
-    ctx.lineTo((x0 + 6) * s, (y - h + 5) * s);
-    ctx.lineTo(x1 * s, (y - h + 5) * s);
-    ctx.lineTo(x1 * s, (y + h) * s);
-    ctx.lineTo((x0 + 6) * s, (y + h) * s);
-    ctx.lineTo(x0 * s, (y + h + 5) * s);
-    ctx.closePath();
-    ctx.fillStyle = color.fill;
-    ctx.fill();
-    ctx.strokeStyle = color.dark;
-    ctx.lineWidth = 0.8 * s;
-    ctx.stroke();
-    // The lighter chevron inside the ribbon.
-    ctx.beginPath();
-    ctx.moveTo((x0 + 3) * s, (y - h + 6) * s);
-    ctx.lineTo((x0 + 9) * s, y * s);
-    ctx.lineTo((x0 + 3) * s, (y + h - 2) * s);
-    ctx.strokeStyle = color.light;
-    ctx.lineWidth = 0.7 * s;
-    ctx.stroke();
-    ctx.restore();
+  // bleed fills each pixel that is not known from the known pixels around
+  // it (push-pull): it halves the image down to 1 px, averaging only the
+  // known pixels, then fills each unknown pixel from the level above. The
+  // fill is smooth, with no streaks.
+  function bleed(px, known, w, h) {
+    const levels = [];
+    let c = new Float32Array(w * h * 3);
+    let k = new Float32Array(w * h);
+    for (let i = 0; i < w * h; i++) {
+      k[i] = known[i];
+      for (let j = 0; j < 3; j++) c[3 * i + j] = known[i] ? px[4 * i + j] : 0;
+    }
+    let lw = w;
+    let lh = h;
+    levels.push({ c, k, w: lw, h: lh });
+    while (lw > 1 || lh > 1) {
+      const nw = Math.ceil(lw / 2);
+      const nh = Math.ceil(lh / 2);
+      const nc = new Float32Array(nw * nh * 3);
+      const nk = new Float32Array(nw * nh);
+      for (let y = 0; y < lh; y++) {
+        for (let x = 0; x < lw; x++) {
+          const i = y * lw + x;
+          const o = (y >> 1) * nw + (x >> 1);
+          nk[o] += k[i];
+          for (let j = 0; j < 3; j++) nc[3 * o + j] += c[3 * i + j];
+        }
+      }
+      // Keep the sums of known pixels; a weight over 1 counts as 1 below.
+      c = nc;
+      k = nk;
+      lw = nw;
+      lh = nh;
+      levels.push({ c, k, w: lw, h: lh });
+    }
+    for (let l = levels.length - 2; l >= 0; l--) {
+      const L = levels[l];
+      const U = levels[l + 1];
+      for (let y = 0; y < L.h; y++) {
+        for (let x = 0; x < L.w; x++) {
+          const i = y * L.w + x;
+          const a = Math.min(1, L.k[i]);
+          const up = sample(U, (x + 0.5) / 2 - 0.5, (y + 0.5) / 2 - 0.5);
+          for (let j = 0; j < 3; j++) {
+            const own = L.k[i] > 0 ? L.c[3 * i + j] / L.k[i] : 0;
+            L.c[3 * i + j] = a * own + (1 - a) * up[j];
+          }
+          L.k[i] = 1;
+        }
+      }
+    }
+    const f = levels[0].c;
+    for (let i = 0; i < w * h; i++) {
+      if (known[i]) continue;
+      for (let j = 0; j < 3; j++) px[4 * i + j] = f[3 * i + j];
+    }
   }
 
-  // drawIcon draws a bonus icon or a house badge, centered on place k.
-  // A house without a Master Vault badge (Elders) gets its circle from
-  // the scanned card backs.
-  async function drawIcon(ctx, layout, p, k, s) {
-    const c = p.kind === "house" && NO_BADGE.has(p.key) && layout.sprites["circle/" + p.key];
-    const img = await loadImage(c ? spriteURL(layout, c.file) : iconURL(p));
-    const pl = layout.plate;
-    // The icon files have a 4 % margin around the icon.
-    const size = (p.kind === "house" ? 2 * pl.house_r : pl.icon) / 0.92;
-    const x = place(layout).x - size / 2;
-    const y = slotY(layout, k) - size / 2;
-    ctx.drawImage(img, x * s, y * s, size * s, size * s);
+  // sample is the bilinear color of a level at (x, y), from the pixels of
+  // the level that have a weight.
+  function sample(U, x, y) {
+    const x0 = Math.max(0, Math.min(U.w - 1, Math.floor(x)));
+    const y0 = Math.max(0, Math.min(U.h - 1, Math.floor(y)));
+    const x1 = Math.min(U.w - 1, x0 + 1);
+    const y1 = Math.min(U.h - 1, y0 + 1);
+    const fx = Math.max(0, Math.min(1, x - x0));
+    const fy = Math.max(0, Math.min(1, y - y0));
+    const out = [0, 0, 0];
+    let wsum = 0;
+    for (const [u, v, f] of [
+      [x0, y0, (1 - fx) * (1 - fy)],
+      [x1, y0, fx * (1 - fy)],
+      [x0, y1, (1 - fx) * fy],
+      [x1, y1, fx * fy],
+    ]) {
+      const o = v * U.w + u;
+      if (U.k[o] <= 0 || f === 0) continue;
+      for (let j = 0; j < 3; j++) out[j] += (f * U.c[3 * o + j]) / U.k[o];
+      wsum += f;
+    }
+    return wsum > 0 ? out.map((c) => c / wsum) : out;
   }
 
-  // compose draws a card and returns the canvas. card is the image path
-  // under images/cards/ (set/number.webp), amber the printed Æmber, and
-  // icons the bonus icons of the copy in the Master Vault order. scale is
-  // the canvas size over 300 x 420.
-  async function compose({ card, amber = 0, icons = [], scale = 2 }) {
+  // compose draws a card and returns the canvas. card is the image URL, or
+  // the path under the card folder (set/number.webp). house is the house of
+  // the card (its printed ribbon), amber the printed Æmber, and icons the
+  // bonus icons of the copy in the Master Vault order. scale is the canvas
+  // size over 300 x 420.
+  async function compose({ card, house = "", amber = 0, icons = [], scale = 2 }) {
     const layout = await loadLayout();
-    const base = await loadImage(card.startsWith("http") ? card : CARDS + card);
-    const [w, h] = layout.card;
+    const url = /^(https?:|\/|\.)/.test(card) ? card : config.cards + card;
+    const base = await loadImage(url);
     const canvas = document.createElement("canvas");
-    canvas.width = w * scale;
-    canvas.height = h * scale;
+    canvas.width = layout.mv.w * scale;
+    canvas.height = layout.mv.h * scale;
     const ctx = canvas.getContext("2d", { willReadFrequently: true });
     ctx.imageSmoothingQuality = "high";
     ctx.drawImage(base, 0, 0, canvas.width, canvas.height);
-    const col = column(layout, amber, icons);
-    const nHouse = col.filter((p) => p.kind === "house").length;
-    const moved = nHouse > 0 && amber > 0;
-    const ribbon = moved ? ribbonColor(ctx, layout, scale) : null;
 
-    // The plate: one for each run of enhancement places.
-    let start = -1;
-    col.forEach((p, k) => {
-      const on = p.kind !== "printed";
-      if (on && start < 0) start = k;
-      const next = col[k + 1];
-      if (on && (!next || next.kind === "printed")) {
-        drawPlate(ctx, layout, start, k, scale);
-        start = -1;
+    const col = column(amber, icons, house);
+    if (amber > 0 && col[0]?.kind === "bonus") {
+      await coverMoved(ctx, layout, col, Math.min(amber, PLACES), slug(house), scale);
+    }
+    // Lower places go first, so each place covers the top of the place
+    // below, as on a printed card.
+    for (let k = col.length; k >= 1; k--) {
+      for (const part of parts(layout, col[k - 1], k)) {
+        await drawPart(ctx, layout, part, k, scale);
       }
-    });
-
-    // The printed Æmber moves down under the house icons. Without a house
-    // icon, it stays as printed on the base card.
-    for (const [k, p] of col.entries()) {
-      if (p.kind === "printed" && moved) {
-        drawRibbon(ctx, layout, k, ribbon, scale);
-        await drawIcon(ctx, layout, { kind: "bonus", key: "amber" }, k, scale);
-      }
-      if (p.kind === "house" || p.kind === "bonus") await drawIcon(ctx, layout, p, k, scale);
     }
     return canvas;
   }
@@ -320,15 +364,11 @@
 
   window.KFEnhance = {
     compose,
-    drawPlate,
-    drawIcon,
+    column,
+    configure,
+    config,
     toImage,
     loadLayout,
     loadImage,
-    spriteURL,
-    column,
-    SPRITES,
-    CARDS,
-    ICONS,
   };
 })();

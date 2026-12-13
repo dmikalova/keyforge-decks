@@ -192,3 +192,39 @@ func TestKeywordValuesAbilityIcon(t *testing.T) {
 		t.Errorf("abilities: %+v", abilities)
 	}
 }
+
+func TestEnhancedCards(t *testing.T) {
+	troll := &card.Card{
+		ID: "troll-brobnar", Title: "Troll", House: "brobnar", Type: "creature", Aember: 1,
+		Printings: []card.Printing{{Set: "cota", Number: "100", Image: "cota/100.webp"}},
+	}
+	plain := deckindex.Copy{
+		Card: troll, Printing: &troll.Printings[0],
+		Print: deckindex.Print{DeckHouse: "brobnar"},
+	}
+	enhanced := plain
+	enhanced.Bonus = []string{"untamed", "aember", "capture"}
+
+	v := DeckView{Houses: []HouseGroup{{Cards: []CardRow{
+		NewCardRow(plain, titleWords), NewCardRow(enhanced, titleWords),
+	}}}}
+	v.AddCardViews(CardData{HouseName: titleWords})
+
+	// An enhanced copy has its own view, with its own image.
+	if len(v.CardViews) != 2 || v.CardViews[0].Enhance != nil {
+		t.Fatalf("views %+v", v.CardViews)
+	}
+
+	got := v.EnhancedCards()
+	s, ok := got["card-1-img"]
+	if len(got) != 1 || !ok || s.House != "brobnar" || s.Amber != 1 ||
+		strings.Join(s.Icons, ",") != "untamed,amber,capture" ||
+		!strings.HasSuffix(s.Card, "cota/100.webp") {
+		t.Fatalf("enhanced cards = %+v", got)
+	}
+
+	view := render(t, v.CardViews[1].Card.Template("card-1", v.CardViews[1].Options()))
+	if !strings.Contains(view, `id="card-1-img"`) {
+		t.Errorf("no image ID in the card view:\n%s", view)
+	}
+}
