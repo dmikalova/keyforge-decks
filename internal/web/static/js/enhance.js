@@ -126,7 +126,8 @@
   }
 
   // cellBox is the box of place k on the canvas: x, y, w, h. The frame f
-  // is the scale (s) and the origin (x, y, in canvas px) of the column.
+  // is the scale (s) and the origin (x, y) of the column and the canvas
+  // size (w, h), in canvas px.
   function cellBox(layout, k, f) {
     const c = layout.cell;
     return [f.x + c.x * f.s, f.y + c.y[k - 1] * f.s, c.w * f.s, c.h * f.s];
@@ -158,8 +159,8 @@
     const x0 = Math.max(0, Math.floor(f.x + (c.x - m) * f.s));
     // The top of the first cell is under the house logo: leave it.
     const y0 = Math.floor(f.y + c.y[0] * f.s);
-    const x1 = Math.min(layout.mv.w * s, Math.ceil(f.x + (c.x + c.w + m) * f.s));
-    const y1 = Math.min(layout.mv.h * s, Math.ceil(f.y + (c.y[PLACES - 1] + c.h + m) * f.s));
+    const x1 = Math.min(f.w, Math.ceil(f.x + (c.x + c.w + m) * f.s));
+    const y1 = Math.min(f.h, Math.ceil(f.y + (c.y[PLACES - 1] + c.h + m) * f.s));
     return [x0, y0, x1 - x0, y1 - y0];
   }
 
@@ -322,6 +323,8 @@
     const f = gigantic
       ? { s: scale * g.scale, x: g.x * scale, y: g.y * scale }
       : { s: scale, x: 0, y: 0 };
+    f.w = canvas.width;
+    f.h = canvas.height;
     const col = column(amber, icons, house);
     if (amber > 0 && col[0]?.kind === "bonus") {
       await coverMoved(ctx, layout, col, Math.min(amber, PLACES), slug(house), f);
