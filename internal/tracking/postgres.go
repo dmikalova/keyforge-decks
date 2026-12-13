@@ -712,26 +712,22 @@ func (s *Postgres) AddMarks(ctx context.Context, p Person, deckIDs []string, sou
 	})
 }
 
-// RemoveMarks removes the marks of a person with the source on the decks.
-func (s *Postgres) RemoveMarks(
-	ctx context.Context,
-	userID string,
-	deckIDs []string,
-	source string,
-) error {
+// RemoveMarks removes the marks of a person on the decks, whatever their
+// source.
+func (s *Postgres) RemoveMarks(ctx context.Context, userID string, deckIDs []string) error {
 	if err := checkIDs(userID); err != nil {
 		return err
 	}
 
-	ids, err := checkMarks(deckIDs, source)
+	ids, err := checkDeckIDs(deckIDs)
 	if err != nil || len(ids) == 0 {
 		return err
 	}
 
 	const q = `
 		DELETE FROM keyforge_decks.marks
-		WHERE user_id = $1 AND deck_id = ANY($2::uuid[]) AND source = $3`
-	_, err = s.pool.Exec(ctx, q, userID, ids, source)
+		WHERE user_id = $1 AND deck_id = ANY($2::uuid[])`
+	_, err = s.pool.Exec(ctx, q, userID, ids)
 
 	return wrap("remove the marks", err)
 }

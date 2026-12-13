@@ -36,7 +36,7 @@ is a fan project and is not affiliated with Ghost Galaxy.
 | `GET /u/{name}`                   | The public page of the claimed decks of a person who shares |
 | `GET, PUT /api/sharing`           | The sharing setting as JSON, for keyforge.cards/account     |
 | `GET, PUT /api/amasser/settings`  | The Amasser extension settings: `{"settings": {...}}`       |
-| `POST /api/amasser/mine, unmine`  | Add or remove the Amasser marks: `{"ids": [...]}`, 500 max  |
+| `POST /api/amasser/mine, unmine`  | Add or remove the marks: `{"ids": [...]}`, 500 max          |
 | `GET, POST /api/amasser/notes`    | The notes and tags: `{"decks": [{id, note, tags}]}`         |
 | `GET /internal/users/{id}/export` | The deck data of a person as JSON, for the login service    |
 | `DELETE /internal/users/{id}`     | Delete the deck data of a person, for the login service     |

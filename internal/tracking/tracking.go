@@ -6,7 +6,8 @@
 //
 // Anyone can mark any deck as theirs. The site does not check it. A mark
 // keeps its source: the site, or a sync from Master Vault (the Amasser
-// extension). A sync removes only the marks of its own source.
+// extension). When the person turns on deletes in the extension, a sync
+// removes the mark of a deck that left Master Vault, whatever its source.
 package tracking
 
 import (
@@ -130,9 +131,9 @@ type Store interface {
 	// site. A deck that the person marked keeps its mark and its source. It
 	// returns ErrTooMany, and adds no mark, if the marks pass MaxMine.
 	AddMarks(ctx context.Context, p Person, deckIDs []string, source string) error
-	// RemoveMarks removes the marks of a person with the source on the
-	// decks. A mark with another source stays.
-	RemoveMarks(ctx context.Context, userID string, deckIDs []string, source string) error
+	// RemoveMarks removes the marks of a person on the decks, whatever
+	// their source.
+	RemoveMarks(ctx context.Context, userID string, deckIDs []string) error
 	// SetDecks sets the note and all the tags of a person on each deck. It
 	// returns ErrTooManyTag, and changes nothing, if the tags pass MaxTags.
 	SetDecks(ctx context.Context, p Person, edits []Edit) error

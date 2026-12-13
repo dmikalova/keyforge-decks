@@ -46,13 +46,10 @@ func TestAmasserMarks(t *testing.T) {
 				t.Errorf("sources = %v", sources)
 			}
 
-			// A sync removes its own marks only.
-			must(
-				t,
-				s.RemoveMarks(ctx, ada.ID, []string{site, synced, both}, tracking.SourceAmasser),
-			)
+			// A sync removes the marks it names, whatever their source.
+			must(t, s.RemoveMarks(ctx, ada.ID, []string{synced, both}))
 
-			for id, want := range map[string]bool{site: true, both: true, synced: false} {
+			for id, want := range map[string]bool{site: true, both: false, synced: false} {
 				d, err := s.Deck(ctx, ada.ID, id)
 				must(t, err)
 
@@ -85,7 +82,18 @@ func TestAmasserMarks(t *testing.T) {
 				t.Errorf("bad ID = %v", err)
 			}
 
-			must(t, s.RemoveMarks(ctx, person("Nobody").ID, []string{site}, tracking.SourceAmasser))
+			must(t, s.RemoveMarks(ctx, person("Nobody").ID, []string{site}))
+
+			if err := s.RemoveMarks(
+				ctx,
+				ada.ID,
+				[]string{"x"},
+			); !errors.Is(
+				err,
+				tracking.ErrBadID,
+			) {
+				t.Errorf("bad ID = %v", err)
+			}
 		})
 	}
 }

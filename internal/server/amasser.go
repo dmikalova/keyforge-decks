@@ -131,7 +131,7 @@ func (s *Server) amasserMarks(add bool) http.HandlerFunc {
 		if add {
 			err = s.track.store.AddMarks(ctx, personOf(u), body.IDs, tracking.SourceAmasser)
 		} else {
-			err = s.track.store.RemoveMarks(ctx, u.ID, body.IDs, tracking.SourceAmasser)
+			err = s.track.store.RemoveMarks(ctx, u.ID, body.IDs)
 		}
 
 		if err != nil {

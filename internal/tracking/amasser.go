@@ -82,6 +82,11 @@ func checkMarks(deckIDs []string, source string) ([]string, error) {
 		return nil, ErrBadSource
 	}
 
+	return checkDeckIDs(deckIDs)
+}
+
+// checkDeckIDs returns the deck IDs sorted without repeats, or ErrBadID.
+func checkDeckIDs(deckIDs []string) ([]string, error) {
 	if err := checkIDs(deckIDs...); err != nil {
 		return nil, err
 	}

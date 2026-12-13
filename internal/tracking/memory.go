@@ -583,18 +583,14 @@ func (m *Memory) AddMarks(_ context.Context, p Person, deckIDs []string, source 
 	return nil
 }
 
-// RemoveMarks removes the marks of a person with the source on the decks.
-func (m *Memory) RemoveMarks(
-	_ context.Context,
-	userID string,
-	deckIDs []string,
-	source string,
-) error {
+// RemoveMarks removes the marks of a person on the decks, whatever their
+// source.
+func (m *Memory) RemoveMarks(_ context.Context, userID string, deckIDs []string) error {
 	if err := checkIDs(userID); err != nil {
 		return err
 	}
 
-	ids, err := checkMarks(deckIDs, source)
+	ids, err := checkDeckIDs(deckIDs)
 	if err != nil {
 		return err
 	}
@@ -608,10 +604,8 @@ func (m *Memory) RemoveMarks(
 	}
 
 	for _, d := range ids {
-		if mp.sources[d] == source {
-			delete(mp.mine, d)
-			delete(mp.sources, d)
-		}
+		delete(mp.mine, d)
+		delete(mp.sources, d)
 	}
 
 	return nil

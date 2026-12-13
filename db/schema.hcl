@@ -62,7 +62,8 @@ table "accounts" {
 
 // One row per deck that a person marked as theirs. The site does not check
 // the mark. A sync from Master Vault (the Amasser extension) adds rows with
-// its own source, and removes only rows with its own source.
+// its own source. With deletes on, it removes the row of a deck that left
+// Master Vault, whatever its source.
 table "marks" {
   schema = schema.keyforge_decks
 

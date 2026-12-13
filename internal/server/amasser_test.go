@@ -148,9 +148,9 @@ func TestAmasserMarksAPI(t *testing.T) {
 		t.Fatalf("unmine: %d %s", code, body)
 	}
 
-	// The mark of the Mine button stays.
-	if d, _ := e.store.Deck(t.Context(), ada.ID, deckA); !d.Mine {
-		t.Error("unmine removed a site mark")
+	// A delete from Master Vault removes the mark of the Mine button too.
+	if d, _ := e.store.Deck(t.Context(), ada.ID, deckA); d.Mine {
+		t.Error("unmine kept a site mark")
 	}
 
 	if d, _ := e.store.Deck(t.Context(), ada.ID, deckB); d.Mine {
