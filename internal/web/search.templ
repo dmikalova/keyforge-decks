@@ -32,7 +32,7 @@ templ SyntaxContent(fields []SyntaxField) {
 				@syntaxRow("power>=60, power:50..70", "Compare a number with = != < <= > >=, or give a range.")
 				@syntaxRow("house:brobnar,mars", "A comma list: one of the values matches.")
 				@syntaxRow("name:the big ooze", "The bare words right after name: are part of the name: name:\"the big ooze\".")
-				@syntaxRow("is:maverick>=2", "Add a count to a flag: 2 or more mavericks.")
+				@syntaxRow("card(is:maverick)>=2", "Count the cards with a flag: 2 or more mavericks.")
 				@syntaxRow("accolade:", "An empty value finds a deck with any accolade.")
 			</tbody>
 		</table>

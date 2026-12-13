@@ -90,17 +90,18 @@ var syntaxNotes = map[string]struct {
 	},
 	"trait": {"The number of cards with a trait.", []string{"trait:knight>=4"}},
 	"is": {
-		"The deck has 1 or more such cards. Add a count to compare the number of maverick, " +
-			"legacy, anomaly, or enhanced cards. is:mverror finds a deck with a Master Vault data " +
+		"The deck has 1 or more such cards. To compare the number of maverick, legacy, anomaly, " +
+			"or enhanced cards, count them with card(): card(is:maverick)>=2. Add more conditions " +
+			"to the same card(): card(is:maverick house:mars)>=2. is:mverror finds a deck with a Master Vault data " +
 			"error: wrong or blank art, a maverick without a house or in its own house, or a card " +
 			"outside the deck's houses. card(is:mverror) tests one copy. For the other card flags, " +
 			"use card(is:gigantic).",
 		[]string{
 			"is:maverick",
-			"is:maverick>=2",
+			"card(is:maverick)>=2",
 			"is:anomaly",
 			"-is:enhanced",
-			"is:enhanced>=6",
+			"card(is:enhanced)>=6",
 			"is:mverror",
 		},
 	},

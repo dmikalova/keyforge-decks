@@ -608,10 +608,10 @@ func numberKey(n string) string {
 // form names in another way (keyforge-data ADR 0015).
 var statQueries = map[string]string{
 	statAember:    "amber",
-	statMavericks: "is:maverick",
-	statLegacies:  "is:legacy",
-	statAnomalies: "is:anomaly",
-	statEnhanced:  "is:enhanced",
+	statMavericks: "card(is:maverick)",
+	statLegacies:  "card(is:legacy)",
+	statAnomalies: "card(is:anomaly)",
+	statEnhanced:  "card(is:enhanced)",
 }
 
 // StatQuery returns the query field of a stat or a keyed field, such as

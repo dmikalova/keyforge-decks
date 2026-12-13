@@ -82,9 +82,19 @@ func TestEdits(t *testing.T) {
 	check("range lo", setRange(x, "", "type", "creature", "12", ""), "type:creature>=12")
 	check("range hi", setRange(x, "type:creature>=12", "type", "creature", "", "x"), "")
 	check("range hi only", setRange(x, "", "amber", "", "", "9"), "amber<=9")
-	check("flag range", setRange(x, "is:maverick", "is", "maverick", "", "3"), "is:maverick<=3")
-	check("flag range lo", setRange(x, "", "is", "maverick", "2", ""), "is:maverick>=2")
-	check("flag range one", setRange(x, "", "is", "maverick", "1", "4"), "is:maverick:1..4")
+	check(
+		"flag range",
+		setRange(x, "is:maverick", "is", "maverick", "", "3"),
+		"card(is:maverick)<=3",
+	)
+	check("flag range lo", setRange(x, "", "is", "maverick", "2", ""), "card(is:maverick)>=2")
+	check("flag range one", setRange(x, "", "is", "maverick", "1", "4"),
+		"is:maverick and card(is:maverick)<=4")
+	check(
+		"flag range again",
+		setRange(x, "card(is:maverick)>=2 house:mars", "is", "maverick", "3", ""),
+		"house:mars and card(is:maverick)>=3",
+	)
 
 	q, err := x.Parse("is:maverick house:mars")
 	if err != nil {
@@ -93,6 +103,22 @@ func TestEdits(t *testing.T) {
 
 	if lo, hi := rangeOf(q, "is", "maverick"); lo != "1" || hi != "" {
 		t.Errorf("rangeOf(is:maverick) = %q, %q, want 1 and none", lo, hi)
+	}
+
+	for src, want := range map[string][2]string{
+		"is:maverick and card(is:maverick)<=4": {"1", "4"},
+		"card(is:maverick)>2":                  {"3", ""},
+		"-is:maverick":                         {"", "0"},
+		"card(is:maverick house:mars)>=2":      {"", ""},
+	} {
+		q, err := x.Parse(src)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		if lo, hi := rangeOf(q, "is", "maverick"); lo != want[0] || hi != want[1] {
+			t.Errorf("rangeOf(%s) = %q, %q, want %q", src, lo, hi, want)
+		}
 	}
 	check("range of another field", setRange(x, "", "name", "", "1", "2"), "")
 	check("range of an error", setRange(x, "hous:x", "power", "", "1", "2"), "hous:x")

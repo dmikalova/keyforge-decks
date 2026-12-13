@@ -145,7 +145,7 @@ func SyntaxContent(fields []SyntaxField) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = syntaxRow("is:maverick>=2", "Add a count to a flag: 2 or more mavericks.").Render(ctx, templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = syntaxRow("card(is:maverick)>=2", "Count the cards with a flag: 2 or more mavericks.").Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
