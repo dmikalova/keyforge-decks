@@ -444,7 +444,6 @@ main {
   font-variant-numeric: tabular-nums;
 }
 
-.stat-list .pstat.pstat-enhanced dt,
 .pstat-enhanced dt {
   color: var(--muted);
 }
@@ -930,66 +929,6 @@ button.site-link {
   margin-top: 1rem;
 }
 
-/* The bonus icon group of a deck page has the rows of the preview group
-   (results.templ), at the size of the stat rows: the count is in the
-   column of the stat counts. */
-.stat-list .pstat {
-  grid-template-columns: minmax(0, 1fr) 3rem 3rem;
-  gap: 0.5rem;
-  min-height: 28px;
-  padding: 0.1rem 0.5rem;
-  border: 1px solid transparent;
-}
-
-.stat-list .pstat dt {
-  gap: 0.45rem;
-  color: var(--on-surface);
-}
-
-.stat-list .pstat-ico {
-  width: 1.2rem;
-}
-
-.stat-list .pstat-ico .ico,
-.stat-list .pstat-ico .pip {
-  width: 1.2rem;
-  height: 1.2rem;
-}
-
-.stat-list .pstat dd {
-  font-weight: 700;
-}
-
-/* A bonus icon row of a deck page links to its search. The link of the
-   name covers the row, as the stat rows do. */
-.pstat:has(.pstat-link) {
-  position: relative;
-  border-radius: 0.35rem;
-}
-
-.pstat-link {
-  color: inherit;
-  text-decoration: none;
-}
-
-.pstat-link::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-}
-
-@media (hover: hover) {
-  .pstat:has(.pstat-link:hover) {
-    border-color: var(--muted);
-  }
-}
-
-.stat-list .pstat-group {
-  padding-top: 0;
-  border-top: none;
-  gap: 2px;
-}
-
 /* A count of the deck on its own line. The bar behind it is the share of
    the decks with a lower count, as in the sidebar (mklv-ui facets). */
 .stat-rows {
@@ -1045,6 +984,18 @@ button.site-link {
 }
 
 .stat-label .ico.mask {
+  color: var(--muted);
+}
+
+.stat-label .pip {
+  width: 1.2rem;
+  height: 1.2rem;
+}
+
+.stat-sigma {
+  display: inline-grid;
+  place-items: center;
+  width: 1.2rem;
   color: var(--muted);
 }
 
@@ -1147,8 +1098,11 @@ button.site-link {
   background: none;
 }
 
+/* Each card list uses the card font, as the printed deck list card and the
+   deck list image do. */
 .cards {
   list-style: none;
+  font-family: var(--kf-font-card);
 }
 
 /* A card row looks like its text. A hover shows a border around the whole
@@ -1605,27 +1559,30 @@ button.site-link {
 
 /* The prophecies of a deck page and a preview keep the Master Vault order.
    The first two are the two sides of one card and the next two of the
-   other card, so a light line parts the two cards. The list is as wide as
-   its longest row, so the line is too. The line is a pseudo element, not
-   a border, so the round corners of the row do not bend it. An absolute
-   child of a grid row takes no grid cell. */
+   other card. Each card is a column of its two sides, and a light line
+   parts the two columns. The line is a pseudo element, not a border, so
+   the round corners of the row do not bend it. An absolute child of a grid
+   item takes no grid cell. */
 .cards.prophecies {
-  width: fit-content;
+  display: grid;
+  grid-template-rows: auto auto;
+  grid-template-columns: repeat(2, minmax(0, max-content));
+  grid-auto-flow: column;
+  column-gap: 0.75rem;
   max-width: 100%;
 }
 
-.cards.prophecies > li:nth-child(3) {
+.cards.prophecies > li:nth-child(n + 3) {
   position: relative;
-  margin-top: 0.5rem;
 }
 
-.cards.prophecies > li:nth-child(3)::before {
+.cards.prophecies > li:nth-child(n + 3)::before {
   content: "";
   position: absolute;
-  top: calc(-0.25rem - 1px);
-  right: 0;
-  left: 0;
-  border-top: 1px solid var(--line);
+  top: 0;
+  bottom: 0;
+  left: calc(-0.375rem - 0.5px);
+  border-left: 1px solid var(--line);
 }
 
 /* Deck tracking: the deck data of the reader in the third column under the

@@ -314,9 +314,12 @@ type DeckView struct {
 	// Keywords count the cards of the deck with each keyword, the most
 	// first. The token creature and the reference cards do not count.
 	Keywords []Stat
-	Fetched  time.Time
-	Seen     time.Time
-	Refresh  RefreshView
+	// Bonuses are the bonus icon rows of the deck page with their shares.
+	// SetShares sets them.
+	Bonuses []Stat
+	Fetched time.Time
+	Seen    time.Time
+	Refresh RefreshView
 	// DecklistVersion is the version of the deck list image, which the
 	// server sets on a deck page.
 	DecklistVersion string
@@ -404,6 +407,10 @@ type Stat struct {
 	// HasShare is false when the page does not know it.
 	Share    int
 	HasShare bool
+	// Pip is the bonus icon of a bonus row, in place of Icon. Sigma shows
+	// the sum sign of the enhancement total.
+	Pip   *Bonus
+	Sigma bool
 }
 
 // MasterVaultURL is the deck's page on Master Vault.
@@ -1001,6 +1008,9 @@ type BonusRow struct {
 	Split string
 	// Query is the search for the decks with at least this many icons.
 	Query string
+	// Field is the search field of the count, for its share, or "" when
+	// no one field counts it: the æmber row of an enhanced deck.
+	Field string
 }
 
 // previewBonusOrder is the order of the bonus icon rows before the house
@@ -1032,24 +1042,25 @@ func (v DeckView) BonusRows() []BonusRow {
 		delete(enhanced, k+"/"+bonusLabels[k])
 
 		if k == "aember" {
-			q := atLeast(StatQuery(statAember), printed)
+			q, field := atLeast(StatQuery(statAember), printed), statAember
 			if b.N > 0 {
 				q += " and " + atLeast("bonus:"+bonusKey(k), b.N)
+				field = ""
 			}
 
 			out = append(out, BonusRow{
 				Bonus: NewBonus(k, nil), N: printed + b.N,
 				Split: itoa(printed) + " printed, " + itoa(b.N) + " enhanced",
-				Query: q,
+				Query: q, Field: field,
 			})
 		} else if ok {
-			out = append(out, BonusRow{Bonus: b.Bonus, N: b.N, Query: atLeast("bonus:"+b.Key, b.N)})
+			out = append(out, enhancedRow(b))
 		}
 	}
 
 	rest := make([]BonusRow, 0, len(enhanced))
 	for _, b := range enhanced {
-		rest = append(rest, BonusRow{Bonus: b.Bonus, N: b.N, Query: atLeast("bonus:"+b.Key, b.N)})
+		rest = append(rest, enhancedRow(b))
 	}
 
 	// The house icons come first, then any kind without an icon.
@@ -1062,6 +1073,46 @@ func (v DeckView) BonusRows() []BonusRow {
 	})
 
 	return append(out, rest...)
+}
+
+// enhancedRow is the row of a bonus icon kind that only enhancements add.
+func enhancedRow(b BonusCount) BonusRow {
+	f := "bonus:" + b.Key
+
+	return BonusRow{Bonus: b.Bonus, N: b.N, Query: atLeast(f, b.N), Field: f}
+}
+
+// BonusStats returns the bonus icon rows of a deck page as stat rows, the
+// number of enhancement icons last, so they look and link as the stats.
+func (v DeckView) BonusStats() []Stat {
+	rows := v.BonusRows()
+	out := make([]Stat, 0, len(rows)+1)
+
+	for _, b := range rows {
+		pip := b.Bonus
+		out = append(
+			out,
+			Stat{Label: b.Label, Value: b.N, Query: b.Query, Field: b.Field, Pip: &pip},
+		)
+	}
+
+	if n := v.EnhancementIcons(); n > 0 {
+		out = append(out, Stat{
+			Label: "Enhanced", Value: n, Query: atLeast("bonus", n), Field: "bonus", Sigma: true,
+		})
+	}
+
+	return out
+}
+
+// BonusList returns the bonus rows with their shares when SetShares set
+// them, else without.
+func (v DeckView) BonusList() []Stat {
+	if v.Bonuses != nil {
+		return v.Bonuses
+	}
+
+	return v.BonusStats()
 }
 
 // EnhancementIcons returns the number of enhancement bonus icons of the

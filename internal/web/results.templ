@@ -86,7 +86,7 @@ templ Previews(decks []DeckView) {
 // the cards of each house, the Menagerie packets, and the stats, as Decks
 // of KeyForge shows a deck.
 templ preview(d DeckView) {
-	<article class="preview" data-mk-peek-group>
+	<article class="preview" data-mk-peek-group="document">
 		<header class="preview-head">
 			<h2 class="preview-name"><a href={ templ.SafeURL(d.URL()) }>{ d.Name }</a></h2>
 			<span class="preview-set" title={ d.Set.Name }>
@@ -165,16 +165,16 @@ templ previewStats(d DeckView) {
 	<div class="preview-stats">
 		<dl class="pstat-group">
 			for _, s := range d.MainStats() {
-				@pstat(s.Label, s.Value, "", "") {
+				@pstat(s.Label, s.Value, "") {
 					@icon(s.Icon)
 				}
 			}
 		</dl>
-		@bonusIcons(d, false)
+		@bonusIcons(d)
 		if len(d.Keywords) > 0 {
 			<dl class="pstat-group pstat-keywords">
 				for _, k := range d.Keywords {
-					@pstat(k.Label, k.Value, "", "") {
+					@pstat(k.Label, k.Value, "") {
 						if k.Icon.URL != "" {
 							@icon(k.Icon)
 						}
@@ -187,17 +187,14 @@ templ previewStats(d DeckView) {
 
 // pstat is one row of the preview stats. The children are the icon. The
 // name is visible, so the icon is hidden from screen readers. A split
-// names the parts of the count, on hover and for screen readers. With a
-// query, the name links to the search, and the link covers the row.
-templ pstat(label string, n int, split, query string) {
+// names the parts of the count, on hover and for screen readers.
+templ pstat(label string, n int, split string) {
 	<div class="pstat">
 		<dt>
 			<span class="pstat-ico" aria-hidden="true">
 				{ children... }
 			</span>
-			if query != "" {
-				<a class="pstat-name pstat-link" href={ templ.SafeURL(SearchURL(query)) } title={ "Decks with " + query }>{ label }</a>
-			} else if split != "" {
+			if split != "" {
 				<span class="pstat-name" title={ label + ": " + split }>{ label }</span>
 			} else {
 				<span class="pstat-name" title={ label }>{ label }</span>
@@ -299,20 +296,13 @@ templ previewRows(d DeckView) {
 	</div>
 }
 
-// bonusIcons is the bonus icon group of a deck preview and of a deck
-// page: a row for each bonus icon kind, then the number of enhancement
+// bonusIcons is the bonus icon group of a deck preview: a row for each bonus icon kind, then the number of enhancement
 // icons after a small gap.
-templ bonusIcons(d DeckView, linked bool) {
+templ bonusIcons(d DeckView) {
 	<dl class="pstat-group pstat-bonus">
 		for _, b := range d.BonusRows() {
-			if linked {
-				@pstat(b.Label, b.N, b.Split, b.Query) {
-					@bonusPip(b.Bonus)
-				}
-			} else {
-				@pstat(b.Label, b.N, b.Split, "") {
-					@bonusPip(b.Bonus)
-				}
+			@pstat(b.Label, b.N, b.Split) {
+				@bonusPip(b.Bonus)
 			}
 		}
 		if n := d.EnhancementIcons(); n > 0 {
@@ -321,11 +311,7 @@ templ bonusIcons(d DeckView, linked bool) {
 					<span class="pstat-ico" aria-hidden="true">
 						@sigmaIcon()
 					</span>
-					if linked {
-						<a class="pstat-name pstat-link" href={ templ.SafeURL(SearchURL(atLeast("bonus", n))) } title={ "Decks with " + atLeast("bonus", n) }>Enhanced</a>
-					} else {
-						<span class="pstat-name" title="Enhancement icons">Enhanced</span>
-					}
+					<span class="pstat-name" title="Enhancement icons">Enhanced</span>
 				</dt>
 				<dd>{ itoa(n) }</dd>
 			</div>

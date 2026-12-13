@@ -50,7 +50,7 @@ templ DeckPage(v DeckView) {
 					<h2 id="stats-head">Stats</h2>
 					@statRows(v.MainStats())
 					<h2 id="bonus-head">Bonus icons</h2>
-					@bonusIcons(v, true)
+					@statRows(v.BonusList())
 					if len(v.Keywords) > 0 {
 						<h2 id="keywords-head">Keywords</h2>
 						@statRows(v.Keywords)
@@ -101,7 +101,15 @@ templ statRows(ss []Stat) {
 						<span class="stat-bar" style={ s.ShareStyle() }></span>
 					}
 					<span class="stat-label">
-						@icon(s.Icon)
+						if s.Pip != nil {
+							@bonusPip(*s.Pip)
+						} else if s.Sigma {
+							<span class="stat-sigma" aria-hidden="true">
+								@sigmaIcon()
+							</span>
+						} else {
+							@icon(s.Icon)
+						}
 						{ s.Label }
 					</span>
 					<b class="stat-value">{ itoa(s.Value) }</b>

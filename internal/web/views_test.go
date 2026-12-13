@@ -3,6 +3,7 @@ package web
 import (
 	"context"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -492,6 +493,51 @@ func TestPreviewBonusRows(t *testing.T) {
 
 	if rows := (DeckView{}).BonusRows(); len(rows) != 1 || rows[0].N != 0 {
 		t.Errorf("a deck without bonus icons has the rows %+v", rows)
+	}
+}
+
+// TestBonusStats checks the bonus rows of a deck page: stat rows with a
+// pip, a field for the share of each row that one field counts, and the
+// enhancement total last.
+func TestBonusStats(t *testing.T) {
+	house := func(string) string { return "Mars" }
+	v := DeckView{Stats: deckStats(map[string]int{statAember: 9})}
+	v.BonusTotals = addBonus(nil, BonusIcons([]string{"amber", "capture", "capture"}, house))
+
+	var got []string
+	for _, s := range v.BonusStats() {
+		got = append(
+			got,
+			s.Label+"="+itoa(s.Value)+" field="+s.Field+" pip="+strconv.FormatBool(s.Pip != nil),
+		)
+	}
+
+	want := []string{
+		"Æmber=10 field= pip=true",
+		"Capture=2 field=bonus:capture pip=true",
+		"Enhanced=3 field=bonus pip=false",
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("BonusStats = %v, want %v", got, want)
+	}
+
+	plain := DeckView{Stats: deckStats(map[string]int{statAember: 9})}
+
+	var asked []string
+
+	plain.SetShares(func(field string, n int) (int, bool) {
+		asked = append(asked, field+"="+itoa(n))
+
+		return 40, true
+	})
+
+	if b := plain.BonusList(); len(b) != 1 || b[0].Field != statAember || !b[0].HasShare ||
+		b[0].Share != 40 {
+		t.Errorf("the æmber row of a deck without enhancements = %+v", b)
+	}
+
+	if !slices.Contains(asked, statAember+"=9") {
+		t.Errorf("SetShares asked %v, want the printed æmber", asked)
 	}
 }
 

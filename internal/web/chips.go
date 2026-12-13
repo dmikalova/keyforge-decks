@@ -70,12 +70,16 @@ var houseColors = sync.OnceValue(func() map[string]string {
 // HouseColor returns the seed color of the theme of a house, or "".
 func HouseColor(slug string) string { return houseColors()[slug] }
 
-// SetShares sets the share of each stat and keyword count: the percent of
+// SetShares sets the share of each stat, keyword and bonus icon count: the percent of
 // the decks with a lower count. share returns false when it does not know.
 func (v *DeckView) SetShares(share func(field string, n int) (int, bool)) {
-	for _, ss := range [][]Stat{v.Stats, v.Keywords} {
+	v.Bonuses = v.BonusStats()
+
+	for _, ss := range [][]Stat{v.Stats, v.Keywords, v.Bonuses} {
 		for i := range ss {
-			ss[i].Share, ss[i].HasShare = share(ss[i].Field, ss[i].Value)
+			if ss[i].Field != "" {
+				ss[i].Share, ss[i].HasShare = share(ss[i].Field, ss[i].Value)
+			}
 		}
 	}
 }
