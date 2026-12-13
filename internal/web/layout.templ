@@ -8,9 +8,13 @@ import (
 // page is the HTML shell that every page shares: the mklv-ui page shell
 // with the keyforge.cards header and dialogs. q is the query of the
 // header's search bar, and live makes the bar update the results as the
-// user types (the search page).
+// user types (the search page). Every page loads enhance.js and
+// enhance-view.js: a card view of an enhanced copy, on a deck page or in
+// the peek of a deck preview, shows the enhanced image.
 templ page(m Meta, c Chrome, q string, live bool) {
 	@layout.Shell(c.site(), frame(m, c, q, live)) {
+		<script src={ Asset("js/enhance.js") } defer></script>
+		<script src={ Asset("js/enhance-view.js") } defer></script>
 		{ children... }
 		<div id="decks-js" hidden></div>
 	}

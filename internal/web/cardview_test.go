@@ -1,7 +1,9 @@
 package web
 
 import (
+	"bytes"
 	"context"
+	"encoding/base64"
 	"strings"
 	"testing"
 
@@ -215,16 +217,27 @@ func TestEnhancedCards(t *testing.T) {
 		t.Fatalf("views %+v", v.CardViews)
 	}
 
-	got := v.EnhancedCards()
-	s, ok := got["card-1-img"]
-	if len(got) != 1 || !ok || s.House != "brobnar" || s.Amber != 1 ||
+	s := v.CardViews[1].Enhance
+	if s.House != "brobnar" || s.Amber != 1 ||
 		strings.Join(s.Icons, ",") != "untamed,amber,capture" ||
 		!strings.HasSuffix(s.Card, "cota/100.webp") {
-		t.Fatalf("enhanced cards = %+v", got)
+		t.Fatalf("enhance = %+v", s)
+	}
+
+	// The image ID carries the spec, so a peek of a deck preview has it.
+	id := s.ImageID()
+	b, err := base64.RawURLEncoding.DecodeString(strings.TrimPrefix(id, enhanceIDPrefix))
+	if err != nil || !bytes.Contains(b, []byte(`"icons":["untamed","amber","capture"]`)) {
+		t.Fatalf("image ID %s: %s %v", id, b, err)
 	}
 
 	view := render(t, v.CardViews[1].Card.Template("card-1", v.CardViews[1].Options()))
-	if !strings.Contains(view, `id="card-1-img"`) {
+	if !strings.Contains(view, `id="`+id+`"`) {
 		t.Errorf("no image ID in the card view:\n%s", view)
+	}
+
+	// This copy lists the bonus icons.
+	if c := v.CardViews[1].Card.Copy; len(c) != 3 || c[1].Value != "Æmber" {
+		t.Errorf("copy = %+v", c)
 	}
 }

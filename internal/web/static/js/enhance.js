@@ -327,6 +327,43 @@
     return canvas;
   }
 
+  let preloading = false;
+
+  // preload loads every layer while the browser is idle, one at a time and
+  // at low priority, so that a compose later finds them in the cache.
+  function preload() {
+    if (preloading) return;
+    preloading = true;
+    const idle = window.requestIdleCallback || ((f) => setTimeout(f, 200));
+    loadLayout()
+      .then((layout) => {
+        const queue = layout.layers.map((n) => layerURL(layout, n));
+        const next = () => {
+          const url = queue.shift();
+          if (!url) return;
+          if (images.has(url)) return idle(next);
+          const img = new Image();
+          img.crossOrigin = "anonymous";
+          img.fetchPriority = "low";
+          const done = new Promise((resolve, reject) => {
+            img.onload = () => resolve(img);
+            img.onerror = () => reject(new Error("cannot load " + url));
+          });
+          images.set(url, done);
+          img.src = url + "&canvas=1";
+          done.then(
+            () => idle(next),
+            () => {
+              images.delete(url);
+              idle(next);
+            },
+          );
+        };
+        idle(next);
+      })
+      .catch(() => {});
+  }
+
   // toImage turns a canvas into a PNG blob in an <img>, with a Download
   // link and, on phones, a Share button.
   async function toImage(canvas, name) {
@@ -367,6 +404,7 @@
     column,
     configure,
     config,
+    preload,
     toImage,
     loadLayout,
     loadImage,

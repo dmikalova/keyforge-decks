@@ -1,6 +1,8 @@
 package web
 
 import (
+	"encoding/base64"
+	"encoding/json"
 	"maps"
 	"net/url"
 	"os"
@@ -38,32 +40,29 @@ type EnhanceSpec struct {
 	Icons []string `json:"icons"`
 }
 
-// ImageID is the element ID of the image of the view: enhance-deck.js
-// draws the enhanced image there.
-func (t CardTemplate) ImageID() string {
-	return t.ID + "-img"
+// enhanceIDPrefix starts the element ID of the image of an enhanced card
+// view. The rest of the ID is the spec, as base64 JSON, so enhance-view.js
+// can draw the image in a deck page and in the peek of a deck preview.
+const enhanceIDPrefix = "kfenh-"
+
+// ImageID is the element ID of the image of an enhanced card view.
+func (s EnhanceSpec) ImageID() string {
+	b, err := json.Marshal(s)
+	if err != nil {
+		return ""
+	}
+
+	return enhanceIDPrefix + base64.RawURLEncoding.EncodeToString(b)
 }
 
 // Options are the card view options of the template.
 func (t CardTemplate) Options() cardview.Options {
 	o := cardview.Standard()
 	if t.Enhance != nil {
-		o.ImageID = t.ImageID()
+		o.ImageID = t.Enhance.ImageID()
 	}
 
 	return o
-}
-
-// EnhancedCards maps the image ID of each enhanced card view to its spec.
-func (v DeckView) EnhancedCards() map[string]EnhanceSpec {
-	out := map[string]EnhanceSpec{}
-	for i := range v.CardViews {
-		if t := &v.CardViews[i]; t.Enhance != nil {
-			out[t.ImageID()] = *t.Enhance
-		}
-	}
-
-	return out
 }
 
 // enhanceSpec is the enhanced image of a card row, or nil for a copy with
@@ -179,7 +178,7 @@ func CardViewURL(deckID, id string) string {
 func (v DeckView) CardView(id string) (templ.Component, bool) {
 	for i := range v.CardViews {
 		if v.CardViews[i].ID == id {
-			return peek.Card(v.CardViews[i].Card.View(cardview.Standard())), true
+			return peek.Card(v.CardViews[i].Card.View(v.CardViews[i].Options())), true
 		}
 	}
 
@@ -250,6 +249,11 @@ func deckCard(
 	}
 
 	k.Copy = copyMarks(cp)
+	for _, b := range row.Bonus {
+		k.Copy = append(k.Copy, cardview.Value{
+			Value: b.Label, Icon: cardview.Icon{URL: b.Icon.URL, Mask: b.Icon.Mask},
+		})
+	}
 	k.Stats = stats(c)
 	k.Keywords, k.Abilities, k.Enhance = keywordValues(full, cd.Dataset)
 
@@ -301,6 +305,7 @@ func deckCard(
 }
 
 // copyMarks are the marks of the copy in the deck: Maverick and Legacy.
+// deckCard adds the bonus icons of the copy after them.
 func copyMarks(cp deckindex.Copy) []cardview.Value {
 	var out []cardview.Value
 

@@ -45,11 +45,6 @@ templ DeckPage(v DeckView) {
 			for _, t := range v.CardViews {
 				@t.Card.Template(t.ID, t.Options())
 			}
-			if e := v.EnhancedCards(); len(e) > 0 {
-				@templ.JSONScript("enhanced-cards", e)
-				<script src={ Asset("js/enhance.js") } defer></script>
-				<script src={ Asset("js/enhance-deck.js") } defer></script>
-			}
 			<div class="deck-info">
 				<section class="stat-list" aria-labelledby="stats-head">
 					<h2 id="stats-head">Stats</h2>
