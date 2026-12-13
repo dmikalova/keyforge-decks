@@ -229,10 +229,12 @@
     ctx.drawImage(img, f.x + L.x * f.s, f.y + L.y * f.s, L.w * f.s, L.h * f.s);
   }
 
-  // coverLogo hides the house logo of the card (was) where the logo of the
-  // deck house does not cover it. A card with no house has no logo to hide.
-  // Each region of the corner (the card border, the plate outline, the
-  // plate, the art) fills only from itself, so the edges stay sharp.
+  // coverLogo hides the house logo of the card (was) for the logo of the
+  // deck house. The art around the old logo bleeds into it first. Then the
+  // corner plate of the card house covers the old logo, so the new logo
+  // sits on the plate; where the plate does not reach, the art shows. On an
+  // artifact or an upgrade the plate stops at the right of the new logo, so
+  // the printed title banner shows there. A card with no house has no logo.
   async function coverLogo(ctx, layout, was, logo, type, f) {
     if (!layout.has.has("logo-" + was)) return;
     const box = logoBox(layout, f);
@@ -242,37 +244,75 @@
       f,
       (m) => drawLogo(m, layout, was, f),
       (m) => drawLogo(m, layout, logo, f),
-      logoRegions(layout, type, box, f),
     );
-  }
-
-  // logoRegions is the region of each pixel of the box: 1 + the index of
-  // the first region of the card type that has the pixel, or 0 for art. It
-  // is null for a type with no regions.
-  function logoRegions(layout, type, [bx, by, bw, bh], f) {
-    const R = layout.logo.regions?.[type];
-    if (!R) return null;
+    const variant = type === "artifact" || type === "upgrade" ? "artifact" : "creature";
+    const plate = "plate-" + variant + "-" + was;
+    if (!layout.has.has(plate)) return;
+    const [bx, by, bw, bh] = box;
     const c = newCanvas(bw, bh);
     const m = c.getContext("2d", { willReadFrequently: true });
-    const out = new Uint8Array(bw * bh);
-    for (let r = R.length - 1; r >= 0; r--) {
-      m.clearRect(0, 0, bw, bh);
-      m.beginPath();
-      for (const [x, y] of R[r].poly) {
-        m.lineTo(f.x + (layout.logo.x + x) * f.s - bx, f.y + (layout.logo.y + y) * f.s - by);
-      }
-      m.closePath();
-      m.fill();
-      const a = m.getImageData(0, 0, bw, bh).data;
-      for (let i = 0; i < out.length; i++) if (a[4 * i + 3] >= 128) out[i] = r + 1;
+    m.translate(-bx, -by);
+    // Grow the old logo by 1 card px: its print can sit that far off.
+    const g = f.s;
+    for (const [dx, dy] of [
+      [0, 0],
+      [g, 0],
+      [-g, 0],
+      [0, g],
+      [0, -g],
+      [g, g],
+      [-g, g],
+      [g, -g],
+      [-g, -g],
+    ]) {
+      m.save();
+      m.translate(dx, dy);
+      await drawLogo(m, layout, was, f);
+      m.restore();
     }
-    return { of: out, count: R.length + 1 };
+    m.globalCompositeOperation = "source-in";
+    const L = layout.logo;
+    m.drawImage(
+      await loadImage(layerURL(layout, plate)),
+      f.x + L.x * f.s,
+      f.y + L.y * f.s,
+      L.w * f.s,
+      L.h * f.s,
+    );
+    if (variant === "artifact") await cutRightOf(m, layout, logo, box, f);
+    ctx.drawImage(c, bx, by);
+  }
+
+  // cutRightOf clears the canvas m right of the logo, row by row. A row
+  // that the logo does not reach keeps what is left of the whole logo.
+  async function cutRightOf(m, layout, logo, [bx, by, bw, bh], f) {
+    const c = newCanvas(bw, bh);
+    const n = c.getContext("2d", { willReadFrequently: true });
+    n.translate(-bx, -by);
+    await drawLogo(n, layout, logo, f);
+    const a = n.getImageData(0, 0, bw, bh).data;
+    const right = new Int32Array(bh).fill(-1);
+    let all = -1;
+    for (let y = 0; y < bh; y++) {
+      for (let x = bw - 1; x >= 0; x--) {
+        if (a[4 * (y * bw + x) + 3] > 64) {
+          right[y] = x;
+          all = Math.max(all, x);
+          break;
+        }
+      }
+    }
+    const img = m.getImageData(0, 0, bw, bh);
+    for (let y = 0; y < bh; y++) {
+      const r = right[y] >= 0 ? right[y] : all;
+      for (let x = r + 1; x < bw; x++) img.data[4 * (y * bw + x) + 3] = 0;
+    }
+    m.putImageData(img, 0, 0);
   }
 
   // refill fills the old mask (drawOld) in the box from the art around it,
-  // where the new parts (drawNew) do not cover it. With regions, a pixel
-  // fills only from the known pixels of its own region.
-  async function refill(ctx, [bx, by, bw, bh], f, drawOld, drawNew, regions = null) {
+  // where the new parts (drawNew) do not cover it.
+  async function refill(ctx, [bx, by, bw, bh], f, drawOld, drawNew) {
     const mask = newCanvas(bw, bh);
     const m = mask.getContext("2d", { willReadFrequently: true });
     m.translate(-bx, -by);
@@ -293,25 +333,7 @@
     for (let i = 0; i < n; i++) known[i] = old[4 * i + 3] > 128 ? 0 : 1;
     for (let pass = 0; pass < Math.ceil(2 * f.s); pass++) known = grow(known, bw, bh);
     const img = ctx.getImageData(bx, by, bw, bh);
-    if (!regions) {
-      bleed(img.data, known, bw, bh);
-    } else {
-      for (let r = 0; r < regions.count; r++) {
-        const own = new Uint8Array(n);
-        let any = false;
-        for (let i = 0; i < n; i++) {
-          own[i] = known[i] && regions.of[i] === r ? 1 : 0;
-          any ||= own[i] === 1;
-        }
-        // A region with no known pixel fills from all known pixels.
-        const px = img.data.slice();
-        bleed(px, any ? own : known, bw, bh);
-        for (let i = 0; i < n; i++) {
-          if (known[i] || regions.of[i] !== r) continue;
-          for (let j = 0; j < 3; j++) img.data[4 * i + j] = px[4 * i + j];
-        }
-      }
-    }
+    bleed(img.data, known, bw, bh);
     ctx.putImageData(img, bx, by);
   }
 
@@ -421,7 +443,7 @@
   // our printed Æmber even where the base image has it. logo is the deck
   // house to show at the top left of a maverick card or a card with no
   // house, and was the house logo that the card image shows, or "". type is
-  // the card type, which sets the regions of the logo corner.
+  // the card type, which picks the corner plate under the logo.
   async function compose({
     card,
     house = "",

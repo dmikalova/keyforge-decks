@@ -36,7 +36,7 @@ type CardTemplate struct {
 // Gigantic marks a gigantic card, whose image shows a smaller frame. Logo
 // is the deck house when the image shows another house logo (Was) or none:
 // a maverick, or a card that prints in the house of the deck. Type is the
-// card type of a logo swap: it sets the regions of the logo corner.
+// card type of a logo swap: it picks the corner plate under the logo.
 type EnhanceSpec struct {
 	Card     string   `json:"card"`
 	House    string   `json:"house"`
