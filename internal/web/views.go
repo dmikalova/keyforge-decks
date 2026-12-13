@@ -525,16 +525,12 @@ func NewCardRow(cp deckindex.Copy, houseName func(string) string) CardRow {
 			row.Rarity = titleWords(g)
 		}
 
-		row.RarityIcon = RarityIcon(row.Rarity)
-
 		if p.Image != "" {
 			row.Image = card.ImageBase + p.Image
 		}
 	}
 
-	if row.Anomaly {
-		row.RarityIcon = RarityIcon("anomaly")
-	}
+	row.RarityIcon = fromCardview(row.iconRow().LeadIcon())
 
 	row.bonus = cp.Bonus
 
@@ -931,19 +927,25 @@ func sortAccolades(as []AccoladeView) {
 }
 
 // TypeIcon returns the type icon of a row on a deck page or in a deck
-// preview. A reference card shows the icon of its kind, such as the
-// prophecy icon (cardview.ReferenceType).
+// preview, by the shared deck row rule (cardview.Row).
 func (r CardRow) TypeIcon() Icon {
+	return fromCardview(r.iconRow().TypeIcon())
+}
+
+// iconRow returns the input of the shared deck row icon rule. The group of
+// a reference card is its deck house when the card has no group.
+func (r CardRow) iconRow() cardview.Row {
 	g := r.house
 	if c := r.copy.Card; c != nil && c.Group != "" {
 		g = c.Group
 	}
 
-	if t := cardview.ReferenceType(g); t != "" {
-		return TypeIcon(t)
-	}
+	return cardview.Row{Rarity: r.Rarity, Type: r.Type, Group: g, Anomaly: r.Anomaly}
+}
 
-	return TypeIcon(r.Type)
+// fromCardview returns a cardview icon as an Icon of the page.
+func fromCardview(i cardview.Icon) Icon {
+	return Icon{URL: i.URL, Mask: i.Mask, Label: i.Label}
 }
 
 // previewNote is the most of a note that a deck preview shows.

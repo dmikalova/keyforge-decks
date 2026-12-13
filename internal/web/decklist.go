@@ -16,13 +16,9 @@ const (
 	DecklistType = "image/webp"
 )
 
-// extraTypes are the type icons of the groups of cards outside the houses
-// that the deck list image shows in its extras row.
-var extraTypes = map[string]string{
-	"prophecy":    "prophecy",
-	"archonpower": "archonpower",
-	"thetide":     "tide",
-}
+// imageExtras are the groups of cards outside the houses that the deck
+// list image shows in its extras row.
+var imageExtras = map[string]bool{"prophecy": true, "archonpower": true, "thetide": true}
 
 // Decklist returns what the deck list image of the deck shows: the three
 // houses with their cards in page order, the token creature, the
@@ -55,9 +51,9 @@ func (v DeckView) Decklist() decklist.Deck {
 		case h.Slug == "token" && len(h.Cards) > 0 && d.Token == nil:
 			t := decklistCard(h.Cards[0])
 			d.Token = &t
-		case extraTypes[h.Slug] != "":
+		case imageExtras[h.Slug]:
 			for _, c := range decklistCards(h.Cards) {
-				c.Type = extraTypes[h.Slug]
+				c.Group = h.Slug
 				d.Extras = append(d.Extras, c)
 			}
 		}
@@ -76,11 +72,14 @@ func decklistCards(rows []CardRow) []decklist.Card {
 }
 
 func decklistCard(r CardRow) decklist.Card {
+	ir := r.iconRow()
+
 	return decklist.Card{
 		Number:   r.Number,
 		Title:    r.Title,
 		Rarity:   r.Rarity,
 		Type:     r.Type,
+		Group:    ir.Group,
 		Maverick: r.Maverick,
 		Legacy:   r.Legacy,
 		Anomaly:  r.Anomaly,

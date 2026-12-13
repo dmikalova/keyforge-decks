@@ -7,7 +7,7 @@ import (
 )
 
 // TestDecklistParts checks what the deck list image gets from the page: the
-// houses, the token, the extras with their type icons, and the named
+// houses, the token, the extras with their groups, and the named
 // accolades only.
 func TestDecklistParts(t *testing.T) {
 	img := "https://mastervault-storage-prod.s3.amazonaws.com/media/accolades/TDVN2026.png"
@@ -31,7 +31,7 @@ func TestDecklistParts(t *testing.T) {
 		t.Errorf("houses %v, token %v", d.Houses, d.Token)
 	}
 
-	if len(d.Extras) != 1 || d.Extras[0].Type != "prophecy" {
+	if len(d.Extras) != 1 || d.Extras[0].Group != "prophecy" {
 		t.Errorf("extras = %v", d.Extras)
 	}
 

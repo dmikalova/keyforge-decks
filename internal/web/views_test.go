@@ -142,9 +142,10 @@ func TestBonusIconsOrder(t *testing.T) {
 }
 
 func TestIcons(t *testing.T) {
-	if RarityIcon("Token Creature").URL != iconBase+"type/tokencreature.svg" ||
-		RarityIcon("x").URL != "" {
-		t.Error("rarity icons")
+	token := CardRow{Rarity: "Token Creature", Type: "Creature"}
+	if fromCardview(token.iconRow().LeadIcon()).URL != iconBase+"type/tokencreature.svg" ||
+		token.TypeIcon().URL != iconBase+"type/creature.svg" {
+		t.Error("token row icons")
 	}
 
 	if SetIcon("windsofexchange", "WoE").URL == "" || SetIcon("x", "x").URL != "" {

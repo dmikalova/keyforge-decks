@@ -29,22 +29,6 @@ func maskIcon(path, label string) Icon {
 	return Icon{URL: iconBase + path, Mask: true, Label: label}
 }
 
-// TypeIcon returns the type icon of a card row. A token creature shows the
-// creature icon: its rarity place has the token creature icon.
-func TypeIcon(t string) Icon {
-	key := strings.ReplaceAll(strings.ToLower(t), " ", "")
-	if key == "tokencreature" {
-		key = "creature"
-	}
-
-	switch key {
-	case "action", "artifact", "creature", "upgrade", "prophecy", "archonpower", "tide":
-		return maskIcon("type/"+key+".svg", t)
-	}
-
-	return Icon{}
-}
-
 // SiteIconURL returns the URL of the icon of another site: "keyforging"
 // or "decksofkeyforge".
 func SiteIconURL(site string) string { return iconBase + "site/" + site + ".webp" }

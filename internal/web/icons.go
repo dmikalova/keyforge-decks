@@ -37,9 +37,6 @@ var (
 		"ouboros", "redemption", "sanctum", "saurian", "shadows", "skyborn", "staralliance",
 		"unfathomable", "untamed",
 	)
-	rarityIcons = setOf(
-		"common", "uncommon", "rare", "special", "anomaly", "skybeast", "revenant",
-	)
 	setIcons = setOf(
 		"aemberskies", "ageofascension", "anomalyexpansion", "callofthearchons", "crucibleclash",
 		"darktidings", "discovery", "draconianmeasures", "grimreminders", "martiancivilwar",
@@ -71,21 +68,6 @@ func HouseIcon(slug, label string) Icon {
 	}
 
 	return Icon{URL: iconBase + "house-circle/" + slug + ".webp", Label: label}
-}
-
-// RarityIcon returns the icon of a rarity, or the zero Icon. The rarity Token
-// Creature uses the token creature type icon.
-func RarityIcon(rarity string) Icon {
-	r := strings.ToLower(rarity)
-	if r == "token creature" {
-		return Icon{URL: iconBase + "type/tokencreature.svg", Mask: true, Label: rarity}
-	}
-
-	if !rarityIcons[r] {
-		return Icon{}
-	}
-
-	return Icon{URL: iconBase + "rarity/" + r + ".svg", Mask: true, Label: rarity}
 }
 
 // SetIcon returns the icon of a set slug, or the zero Icon.
