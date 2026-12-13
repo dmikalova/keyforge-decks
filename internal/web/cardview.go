@@ -33,13 +33,17 @@ type CardTemplate struct {
 // EnhanceSpec is what enhance.js draws the enhanced image of a copy from:
 // the card image URL, the house of the copy, the printed Æmber, and the
 // bonus icons in the Master Vault order (house slugs and icon kinds).
-// Gigantic marks a gigantic card, whose image shows a smaller frame.
+// Gigantic marks a gigantic card, whose image shows a smaller frame. Logo
+// is the deck house when the image shows another house logo (Was) or none:
+// a maverick, or a card that prints in the house of the deck.
 type EnhanceSpec struct {
 	Card     string   `json:"card"`
 	House    string   `json:"house"`
 	Amber    int      `json:"amber"`
 	Icons    []string `json:"icons"`
 	Gigantic bool     `json:"gigantic,omitempty"`
+	Logo     string   `json:"logo,omitempty"`
+	Was      string   `json:"was,omitempty"`
 }
 
 // enhanceIDPrefix starts the element ID of the image of an enhanced card
@@ -68,15 +72,20 @@ func (t CardTemplate) Options() cardview.Options {
 }
 
 // enhanceSpec is the enhanced image of a card row, or nil for a copy with
-// no bonus icons or no image.
+// no image, or with no bonus icons and the house logo of its deck house.
 func enhanceSpec(row CardRow) *EnhanceSpec {
-	if len(row.bonus) == 0 || row.Image == "" {
+	was := imageHouse(row.copy)
+	swap := row.house != "" && was != row.house
+	if row.Image == "" || (len(row.bonus) == 0 && !swap) {
 		return nil
 	}
 
 	s := &EnhanceSpec{
 		Card: row.Image, House: row.house, Amber: row.copy.Card.Aember,
 		Gigantic: row.copy.Card.HasFlag("gigantic"),
+	}
+	if swap {
+		s.Logo, s.Was = row.house, was
 	}
 	for _, b := range row.bonus {
 		// The index names the Æmber icon aember; enhance.js names it amber.
@@ -443,4 +452,18 @@ func group(c *card.Card, cp deckindex.Copy) string {
 	}
 
 	return cp.Print.DeckHouse
+}
+
+// imageHouse is the house whose logo the card image of a copy shows, or ""
+// for an image with no house logo.
+func imageHouse(cp deckindex.Copy) string {
+	if p := cp.Printing; p != nil && p.House != "" {
+		if p.House == card.HouseNone {
+			return ""
+		}
+
+		return p.House
+	}
+
+	return cp.Card.House
 }

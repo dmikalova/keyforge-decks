@@ -194,20 +194,64 @@
   // the new layers do not cover the mask, the art around the mask bleeds
   // in, ring by ring.
   async function coverMoved(ctx, layout, col, amber, house, f) {
-    const [bx, by, bw, bh] = stripBox(layout, f);
+    await refill(
+      ctx,
+      stripBox(layout, f),
+      f,
+      async (m) => {
+        for (let k = 1; k <= amber; k++) {
+          for (const part of parts(layout, { kind: "printed", house }, k)) {
+            await drawPart(m, layout, part, k, f);
+          }
+        }
+      },
+      async (m) => {
+        for (const [i, p] of col.entries()) {
+          for (const part of parts(layout, p, i + 1)) await drawPart(m, layout, part, i + 1, f);
+        }
+      },
+    );
+  }
+
+  // logoBox is the box of the logo layers on the canvas, in whole px.
+  function logoBox(layout, f) {
+    const L = layout.logo;
+    const x0 = Math.max(0, Math.floor(f.x + L.x * f.s));
+    const y0 = Math.max(0, Math.floor(f.y + L.y * f.s));
+    const x1 = Math.min(f.w, Math.ceil(f.x + (L.x + L.w) * f.s));
+    const y1 = Math.min(f.h, Math.ceil(f.y + (L.y + L.h) * f.s));
+    return [x0, y0, x1 - x0, y1 - y0];
+  }
+
+  async function drawLogo(ctx, layout, house, f) {
+    const L = layout.logo;
+    const img = await loadImage(layerURL(layout, "logo-" + house));
+    ctx.drawImage(img, f.x + L.x * f.s, f.y + L.y * f.s, L.w * f.s, L.h * f.s);
+  }
+
+  // coverLogo hides the house logo of the card (was) where the logo of the
+  // deck house does not cover it. A card with no house has no logo to hide.
+  async function coverLogo(ctx, layout, was, logo, f) {
+    if (!layout.has.has("logo-" + was)) return;
+    await refill(
+      ctx,
+      logoBox(layout, f),
+      f,
+      (m) => drawLogo(m, layout, was, f),
+      (m) => drawLogo(m, layout, logo, f),
+    );
+  }
+
+  // refill fills the old mask (drawOld) in the box from the art around it,
+  // where the new parts (drawNew) do not cover it.
+  async function refill(ctx, [bx, by, bw, bh], f, drawOld, drawNew) {
     const mask = newCanvas(bw, bh);
     const m = mask.getContext("2d", { willReadFrequently: true });
     m.translate(-bx, -by);
-    for (let k = 1; k <= amber; k++) {
-      for (const part of parts(layout, { kind: "printed", house }, k)) {
-        await drawPart(m, layout, part, k, f);
-      }
-    }
+    await drawOld(m);
     const old = m.getImageData(0, 0, bw, bh).data;
     m.globalCompositeOperation = "destination-out";
-    for (const [i, p] of col.entries()) {
-      for (const part of parts(layout, p, i + 1)) await drawPart(m, layout, part, i + 1, f);
-    }
+    await drawNew(m);
     const left = m.getImageData(0, 0, bw, bh).data;
     let open = false;
     for (let i = 3; i < left.length; i += 4) open ||= left[i] > 64;
@@ -328,7 +372,9 @@
   // the card (its printed ribbon), amber the printed Æmber, and icons the
   // bonus icons of the copy in the Master Vault order. gigantic marks a
   // gigantic card. scale is the canvas size over 300 x 420. redraw draws
-  // our printed Æmber even where the base image has it.
+  // our printed Æmber even where the base image has it. logo is the deck
+  // house to show at the top left of a maverick card or a card with no
+  // house, and was the house logo that the card image shows, or "".
   async function compose({
     card,
     house = "",
@@ -337,6 +383,8 @@
     gigantic = false,
     scale = 2,
     redraw = false,
+    logo = "",
+    was = "",
   }) {
     const layout = await loadLayout();
     const url = /^(https?:|\/|\.)/.test(card) ? card : config.cards + card;
@@ -355,14 +403,25 @@
       : { s: scale, x: 0, y: 0 };
     f.w = canvas.width;
     f.h = canvas.height;
+    // A maverick card prints in the colors of the deck house.
+    const maverick = Boolean(logo) && slug(logo) !== slug(was);
+    const swap = maverick && layout.logo && layout.has.has("logo-" + slug(logo));
+    // keepPrinted takes the printed Æmber from the image without the old logo.
+    let printedBase = base;
+    if (swap) {
+      await coverLogo(ctx, layout, slug(was), slug(logo), f);
+      printedBase = newCanvas(canvas.width, canvas.height);
+      printedBase.getContext("2d").drawImage(canvas, 0, 0);
+    }
     const col = column(amber, icons, house);
     if (amber > 0 && col[0]?.kind === "bonus") {
       await coverMoved(ctx, layout, col, Math.min(amber, PLACES), slug(house), f);
     }
     // Printed Æmber that no house icon moved is right on the base image:
-    // keep it, unless redraw asks for our layers (the review page).
+    // keep it, unless redraw asks for our layers (the review page) or the
+    // card is a maverick.
     const first = col.findIndex((p) => p.kind !== "printed");
-    const keep = redraw ? 0 : first === -1 ? col.length : first;
+    const keep = redraw || maverick ? 0 : first === -1 ? col.length : first;
     // Lower places go first, so each place covers the top of the place
     // below, as on a printed card.
     for (let k = col.length; k > keep; k--) {
@@ -370,7 +429,8 @@
         await drawPart(ctx, layout, part, k, f);
       }
     }
-    if (keep > 0) await keepPrinted(ctx, layout, col, keep, base, f);
+    if (keep > 0) await keepPrinted(ctx, layout, col, keep, printedBase, f);
+    if (swap) await drawLogo(ctx, layout, slug(logo), f);
     return canvas;
   }
 

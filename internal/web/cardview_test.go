@@ -251,3 +251,35 @@ func TestEnhancedCards(t *testing.T) {
 		t.Errorf("gigantic card: %+v", g)
 	}
 }
+
+func TestEnhanceLogo(t *testing.T) {
+	troll := &card.Card{
+		ID: "troll-brobnar", Title: "Troll", House: "brobnar", Type: "creature",
+		Printings: []card.Printing{
+			{Set: "cota", Number: "100", Image: "cota/100.webp"},
+			{Set: "wc", Number: "5", Image: "wc/5.webp", House: card.HouseNone},
+		},
+	}
+	same := deckindex.Copy{
+		Card: troll, Printing: &troll.Printings[0],
+		Print: deckindex.Print{DeckHouse: "brobnar"},
+	}
+	if s := enhanceSpec(NewCardRow(same, titleWords)); s != nil {
+		t.Errorf("same house: %+v", s)
+	}
+
+	maverick := same
+	maverick.Print = deckindex.Print{DeckHouse: "dis", Maverick: true}
+	if s := enhanceSpec(NewCardRow(maverick, titleWords)); s == nil ||
+		s.Logo != "dis" || s.Was != "brobnar" || len(s.Icons) != 0 {
+		t.Errorf("maverick: %+v", s)
+	}
+
+	// A houseless printing shows no logo to cover.
+	houseless := same
+	houseless.Printing = &troll.Printings[1]
+	if s := enhanceSpec(NewCardRow(houseless, titleWords)); s == nil ||
+		s.Logo != "brobnar" || s.Was != "" {
+		t.Errorf("houseless: %+v", s)
+	}
+}
