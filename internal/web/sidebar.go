@@ -3,6 +3,7 @@ package web
 import (
 	"strings"
 
+	"github.com/a-h/templ"
 	"github.com/dmikalova/mklv-ui/facets"
 )
 
@@ -13,9 +14,10 @@ const facetStore = "kfdecks.facetsort"
 // sidebar is the sidebar of the search page, drawn by the mklv-ui facets
 // package as the sidebar of the card gallery. The text boxes, the sort and
 // the number ranges are site parts in wide sections. The sets, the houses
-// and the flags are values.
-func sidebar(c Controls) facets.Sidebar {
+// and the flags are values. The head is the deck count.
+func sidebar(c Controls, head templ.Component) facets.Sidebar {
 	s := facets.Sidebar{
+		Head:     head,
 		ID:       "controls",
 		Class:    "controls",
 		Label:    "Filters",

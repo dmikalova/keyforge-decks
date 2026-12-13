@@ -131,10 +131,12 @@ templ accoladeList(v DeckView) {
 		<ul>
 			for _, a := range v.Accolades {
 				<li>
-					if a.Image != "" {
-						<img src={ a.Image } alt="" height="64" loading="lazy"/>
-					}
-					<span>{ a.Name }</span>
+					<a href={ templ.SafeURL(AccoladeURL(a.Name)) } title={ "Decks with " + a.Name }>
+						if a.Image != "" {
+							<img src={ a.Image } alt="" height="64" loading="lazy"/>
+						}
+						<span>{ a.Name }</span>
+					</a>
 				</li>
 			}
 		</ul>

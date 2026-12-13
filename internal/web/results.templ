@@ -37,17 +37,8 @@ templ BrowsePage(v BrowseView) {
 // sidebar, which reads the query, and the results.
 templ ResultsView(r Results) {
 	<div id="results" class="layout">
-		@facets.View(sidebar(r.Controls))
+		@facets.View(sidebar(r.Controls, deckCount(r)))
 		<section id={ ResultsID } class="results">
-			// The count is a polite live region, so a screen reader reads the
-			// new count after a search. It is in the page on each patch, also
-			// with an error, so the patch changes its text only. The same count
-			// changes nothing, so it is not read again.
-			<p id="count" class="count" role="status" aria-atomic="true">
-				if r.Err == nil {
-					<strong>{ commas(r.Total) }</strong> { plural(r.Total, "deck", "decks") }
-				}
-			</p>
 			if r.Err != nil {
 				<div class="error" role="alert">
 					<p>{ r.Err.Msg }</p>
@@ -72,6 +63,19 @@ templ ResultsView(r Results) {
 			}
 		</section>
 	</div>
+}
+
+// deckCount is the head of the sidebar, as in the card gallery. The count
+// is a polite live region, so a screen reader reads the new count after a
+// search. It is in the page on each patch, also with an error, so the patch
+// changes its text only. The same count changes nothing, so it is not read
+// again.
+templ deckCount(r Results) {
+	<p id="count" class="count" role="status" aria-atomic="true">
+		if r.Err == nil {
+			<strong>{ commas(r.Total) }</strong> { plural(r.Total, "deck", "decks") }
+		}
+	</p>
 }
 
 // Previews is a run of deck previews. A batch appends it to the list.
@@ -128,7 +132,7 @@ templ preview(d DeckView) {
 									}
 									<span>{ h.Name }</span>
 								</h3>
-								<ul class="cards compact">
+								<ul class={ "cards", "compact", templ.KV("prophecies", h.Slug == "prophecy") }>
 									for _, c := range h.Cards {
 										@compactRow(c)
 									}
@@ -265,13 +269,15 @@ templ previewRows(d DeckView) {
 				</span>
 				<span class="mk-sr">Accolades:</span>
 				for _, a := range d.Accolades {
-					if a.Image != "" {
-						<img class="accolade-ico" src={ a.Image } alt={ a.Name } title={ a.Name } height="32" loading="lazy"/>
-					} else {
-						<span class="accolade-ico" role="img" aria-label={ a.Name } title={ a.Name }>
-							@trophyIcon()
-						</span>
-					}
+					<a class="accolade-link" href={ templ.SafeURL(AccoladeURL(a.Name)) } title={ "Decks with " + a.Name }>
+						if a.Image != "" {
+							<img class="accolade-ico" src={ a.Image } alt={ a.Name } height="32" loading="lazy"/>
+						} else {
+							<span class="accolade-ico" role="img" aria-label={ a.Name }>
+								@trophyIcon()
+							</span>
+						}
+					</a>
 				}
 			</p>
 		}

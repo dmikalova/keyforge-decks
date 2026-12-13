@@ -46,6 +46,12 @@ func TestURLs(t *testing.T) {
 		t.Error(SearchURL("house:mars sort:name"))
 	}
 
+	if got := AccoladeURL(
+		"Treasure Deck US 2026",
+	); got != "/?q=accolade%3A%22Treasure+Deck+US+2026%22" {
+		t.Error(got)
+	}
+
 	if BatchURL("a b", 50, 50) != "" || BatchURL("a b", 50, 51) != "/batch?q=a+b&offset=50" {
 		t.Error(BatchURL("a b", 50, 51))
 	}

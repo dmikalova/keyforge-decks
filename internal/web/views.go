@@ -272,6 +272,11 @@ func SearchURL(q string) string {
 	return "/?q=" + url.QueryEscape(q)
 }
 
+// AccoladeURL returns the search for the decks with the accolade.
+func AccoladeURL(name string) string {
+	return SearchURL(`accolade:"` + name + `"`)
+}
+
 // BatchURL returns the URL of the batch at offset, or "" at the end.
 func BatchURL(q string, offset, total int) string {
 	if offset >= total {

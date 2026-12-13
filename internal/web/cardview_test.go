@@ -85,7 +85,7 @@ func TestAddCardViews(t *testing.T) {
 
 	view := render(t, k.Template("card-0", cardview.Standard()))
 	for _, want := range []string{
-		`<a href="https://gallery.keyforge.cards/card/troll-brobnar" target="_blank" rel="noopener">Troll</a>`,
+		`<a href="https://gallery.keyforge.cards/card/troll-brobnar" target="_blank" rel="noopener">Troll<svg class="mk-card-ext"`,
 		`<dt>This copy</dt>`,
 		`<p class="kf-cv-flavor"> Big.</p>`,
 	} {

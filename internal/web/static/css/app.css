@@ -496,6 +496,18 @@ main {
   padding: 0.2rem;
 }
 
+.accolade-link {
+  display: inline-flex;
+  flex: none;
+  border-radius: 0.25rem;
+}
+
+@media (hover: hover) {
+  .accolade-link:hover {
+    outline: 1px solid currentcolor;
+  }
+}
+
 .preview-row-ico {
   display: inline-flex;
   flex: none;
@@ -555,8 +567,10 @@ main {
     grid-column: 1 / -1;
   }
 
+  /* The rows under the cards follow the stats on a phone. */
   .preview-rows {
     grid-column: 1 / -1;
+    order: 1;
   }
 
   .preview-stats {
@@ -575,8 +589,17 @@ main {
     gap: 0.1rem 1rem;
   }
 
-  .pstat-enhanced {
-    grid-column: 1 / -1;
+  /* A long deck name wraps to a second line before it is cut. */
+  .preview-name,
+  .preview-name a {
+    white-space: normal;
+  }
+
+  .preview-name a {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
   }
 }
 
@@ -1317,14 +1340,23 @@ button.site-link {
   gap: 0.75rem;
 }
 
-.accolades li {
+.accolades li a {
   display: flex;
   align-items: center;
   gap: 0.5rem;
   padding: 0.4rem 0.7rem;
+  border: 1px solid transparent;
   border-radius: var(--radius);
   background: var(--card);
+  color: inherit;
+  text-decoration: none;
   word-break: break-all;
+}
+
+@media (hover: hover) {
+  .accolades li a:hover {
+    border-color: currentcolor;
+  }
 }
 
 /* The accolade images have no fixed shape (153 by 185, for example). The
@@ -1590,6 +1622,10 @@ button.site-link {
    gap shows the two cards. */
 .cards.prophecies > li:nth-child(2) {
   margin-bottom: 0.6rem;
+}
+
+.cards.compact.prophecies > li:nth-child(2) {
+  margin-bottom: 0.35rem;
 }
 
 /* Deck tracking: the deck data of the reader in the third column under the
