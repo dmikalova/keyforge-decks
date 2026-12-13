@@ -1605,10 +1605,26 @@ button.site-link {
 
 /* The prophecies of a deck page and a preview keep the Master Vault order.
    The first two are the two sides of one card and the next two of the
-   other card, so a light line parts the two cards. */
+   other card, so a light line parts the two cards. The list is as wide as
+   its longest row, so the line is too. The line is a pseudo element, not
+   a border, so the round corners of the row do not bend it. An absolute
+   child of a grid row takes no grid cell. */
+.cards.prophecies {
+  width: fit-content;
+  max-width: 100%;
+}
+
 .cards.prophecies > li:nth-child(3) {
-  margin-top: 0.3rem;
-  padding-top: 0.3rem;
+  position: relative;
+  margin-top: 0.5rem;
+}
+
+.cards.prophecies > li:nth-child(3)::before {
+  content: "";
+  position: absolute;
+  top: calc(-0.25rem - 1px);
+  right: 0;
+  left: 0;
   border-top: 1px solid var(--line);
 }
 
