@@ -642,7 +642,7 @@ func keywordStats(counts map[string]int) []Stat {
 	for k, n := range counts {
 		out = append(out, Stat{
 			Key: k, Label: titleWords(k), Value: n, Query: atLeast("keyword:"+k, n),
-			Field: "keyword:" + k,
+			Field: "keyword:" + k, Icon: Icon{URL: kfui.KeywordIcon(k), Mask: true},
 		})
 	}
 

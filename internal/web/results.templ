@@ -177,7 +177,11 @@ templ previewStats(d DeckView) {
 		if len(d.Keywords) > 0 {
 			<dl class="pstat-group pstat-keywords">
 				for _, k := range d.Keywords {
-					@pstat(k.Label, k.Value, "", "")
+					@pstat(k.Label, k.Value, "", "") {
+						if k.Icon.URL != "" {
+							@icon(k.Icon)
+						}
+					}
 				}
 			</dl>
 		}

@@ -285,6 +285,7 @@ func TestKeywordStats(t *testing.T) {
 			Value: 4,
 			Query: "keyword:elusive>=4",
 			Field: "keyword:elusive",
+			Icon:  Icon{URL: kfui.IconBase + "keyword/elusive.svg", Mask: true},
 		},
 		{
 			Key:   "assault",
@@ -292,8 +293,16 @@ func TestKeywordStats(t *testing.T) {
 			Value: 2,
 			Query: "keyword:assault>=2",
 			Field: "keyword:assault",
+			Icon:  Icon{URL: kfui.IconBase + "keyword/assault.svg", Mask: true},
 		},
-		{Key: "taunt", Label: "Taunt", Value: 2, Query: "keyword:taunt>=2", Field: "keyword:taunt"},
+		{
+			Key:   "taunt",
+			Label: "Taunt",
+			Value: 2,
+			Query: "keyword:taunt>=2",
+			Field: "keyword:taunt",
+			Icon:  Icon{URL: kfui.IconBase + "keyword/taunt.svg", Mask: true},
+		},
 	}
 
 	if !slices.Equal(got, want) {

@@ -2,6 +2,8 @@ package web
 
 import (
 	"maps"
+	"net/url"
+	"os"
 	"slices"
 	"strconv"
 	"strings"
@@ -95,10 +97,20 @@ func (v *DeckView) AddCardViewURLs() {
 	})
 }
 
+// revision names the running Cloud Run revision. A browser keeps a card
+// view for a day, so the view URL carries it: a deploy changes the URL and
+// the browser gets the new markup.
+var revision = os.Getenv("K_REVISION")
+
 // CardViewURL is the path of the card view id of a deck: the HTML of the
-// view, for a peek.
+// view, for a peek. It names the revision when one runs.
 func CardViewURL(deckID, id string) string {
-	return "/d/" + deckID + "/card/" + id
+	u := "/d/" + deckID + "/card/" + id
+	if revision != "" {
+		u += "?r=" + url.QueryEscape(revision)
+	}
+
+	return u
 }
 
 // CardView returns the card view id of the deck page (AddCardViews), as an
@@ -281,7 +293,10 @@ func keywordValues(c *card.Card, ds *cards.Data) (keywords, abilities, enhance [
 			v += " " + strconv.Itoa(n)
 		}
 
-		keywords = append(keywords, cardview.Value{Value: v})
+		keywords = append(keywords, cardview.Value{
+			Value: v,
+			Icon:  cardview.Icon{URL: kfui.KeywordIcon(k), Mask: true},
+		})
 	}
 
 	for _, a := range c.Abilities {

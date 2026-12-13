@@ -581,12 +581,18 @@ main {
     border-top: 1px solid var(--line);
   }
 
-  /* On a phone each group is a grid of cells of one width, so the counts
-     still line up in columns. */
+  /* On a phone each group is up to three columns of one width, so the
+     counts still line up. The rows fill each column top to bottom, as
+     they read on a desk. */
   .pstat-group {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(7rem, 1fr));
-    gap: 0.1rem 1rem;
+    display: block;
+    columns: 7rem 3;
+    column-gap: 1rem;
+  }
+
+  .pstat-group .pstat {
+    padding-bottom: 0.1rem;
+    break-inside: avoid;
   }
 
   /* A long deck name wraps to a second line before it is cut. */
@@ -1617,15 +1623,13 @@ button.site-link {
   }
 }
 
-/* The prophecies of a deck page keep the Master Vault order. The first two
-   are the two sides of one card and the next two of the other card, so a
-   gap shows the two cards. */
-.cards.prophecies > li:nth-child(2) {
-  margin-bottom: 0.6rem;
-}
-
-.cards.compact.prophecies > li:nth-child(2) {
-  margin-bottom: 0.35rem;
+/* The prophecies of a deck page and a preview keep the Master Vault order.
+   The first two are the two sides of one card and the next two of the
+   other card, so a light line parts the two cards. */
+.cards.prophecies > li:nth-child(3) {
+  margin-top: 0.3rem;
+  padding-top: 0.3rem;
+  border-top: 1px solid var(--line);
 }
 
 /* Deck tracking: the deck data of the reader in the third column under the
