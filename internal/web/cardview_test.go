@@ -9,6 +9,7 @@ import (
 	"github.com/dmikalova/keyforge-data/card"
 	"github.com/dmikalova/keyforge-data/deckindex"
 	"github.com/dmikalova/keyforge-data/sets"
+	kfui "github.com/dmikalova/keyforge-ui"
 	"github.com/dmikalova/keyforge-ui/cardview"
 
 	"github.com/dmikalova/keyforge-decks/internal/cards"
@@ -181,5 +182,13 @@ func TestExtraColumn(t *testing.T) {
 
 	if strings.Contains(html, "mark-icon token") || strings.Contains(html, "<h2><img") {
 		t.Errorf("extra token icon: %s", html)
+	}
+}
+
+func TestKeywordValuesAbilityIcon(t *testing.T) {
+	_, abilities, _ := keywordValues(&card.Card{Abilities: []string{"beforefight"}}, nil)
+
+	if len(abilities) != 1 || abilities[0].Icon.URL != kfui.AbilityIcon("beforefight") {
+		t.Errorf("abilities: %+v", abilities)
 	}
 }

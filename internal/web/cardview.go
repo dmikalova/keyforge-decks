@@ -300,7 +300,10 @@ func keywordValues(c *card.Card, ds *cards.Data) (keywords, abilities, enhance [
 	}
 
 	for _, a := range c.Abilities {
-		abilities = append(abilities, cardview.Value{Value: label("abilities", a)})
+		abilities = append(abilities, cardview.Value{
+			Value: label("abilities", a),
+			Icon:  cardview.Icon{URL: kfui.AbilityIcon(a), Mask: true},
+		})
 	}
 
 	enhance = cardview.EnhanceValues(

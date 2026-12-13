@@ -4,6 +4,7 @@ import (
 	"strings"
 
 	"github.com/a-h/templ"
+	kfui "github.com/dmikalova/keyforge-ui"
 	"github.com/dmikalova/mklv-ui/facets"
 )
 
@@ -110,6 +111,9 @@ func sortSection(chips []SortChip) facets.Section {
 			Action: action("sort", "key", c.Key),
 			Mode:   c.Mode,
 			Title:  sortTitle(c),
+		}
+		if k, ok := strings.CutPrefix(c.Key, "keyword:"); ok {
+			v.Icon = facets.Icon{URL: kfui.KeywordIcon(k), Mask: true}
 		}
 
 		if c.Active || !strings.Contains(c.Key, ":") {
