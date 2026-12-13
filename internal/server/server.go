@@ -105,6 +105,8 @@ type Server struct {
 	qerrs    *feedback.QueryErrors
 	// track is the deck tracking (tracking.go).
 	track *tracker
+	// aliases counts the old query spellings of the searches (aliases.go).
+	aliases aliasCounter
 	// accountData checks the calls of the login service (accountdata.go).
 	accountData *idtoken.Verifier
 	devSignIn   http.Handler

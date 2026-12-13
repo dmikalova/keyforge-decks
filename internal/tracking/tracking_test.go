@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/dmikalova/keyforge-data/deckindex"
 	"github.com/dmikalova/keyforge-data/query"
@@ -471,6 +472,29 @@ func TestRenameTag(t *testing.T) {
 
 			if len(d.Tags) != 0 {
 				t.Errorf("the deck keeps the tags %v", d.Tags)
+			}
+		})
+	}
+}
+
+// TestAliasUses checks that the alias uses of a day add up, also on a
+// second write of the same alias.
+func TestAliasUses(t *testing.T) {
+	day := time.Date(2026, 12, 13, 15, 4, 0, 0, time.UTC)
+
+	for kind, s := range stores(t) {
+		t.Run(kind, func(t *testing.T) {
+			ctx := context.Background()
+			alias := "test-" + uuid.NewString()[:8]
+
+			must(t, s.AddAliasUses(ctx, day, map[string]int{alias: 2, "has": 1}))
+			must(t, s.AddAliasUses(ctx, day, map[string]int{alias: 3}))
+			must(t, s.AddAliasUses(ctx, day, nil))
+
+			if m, ok := s.(*tracking.Memory); ok {
+				if got := m.AliasUses(day)[alias]; got != 5 {
+					t.Errorf("uses = %d, want 5", got)
+				}
 			}
 		})
 	}

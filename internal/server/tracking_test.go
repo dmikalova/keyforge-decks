@@ -446,7 +446,7 @@ func TestMineSidebar(t *testing.T) {
 		"sidebar",
 		e.search(&ada, ""),
 		"My decks",
-		"is:mine",
+		"user:me",
 		"<span class=\"mk-facet-label\"> combo</span>",
 	)
 
@@ -607,7 +607,7 @@ func TestPreviewRows(t *testing.T) {
 	e.change(&ada, id, "op=tag", `{"ownTag":"sealed"}`)
 
 	body := e.search(&ada, "tag:sealed")
-	expectContains(t, "tags", body, `<a class="tag-chip" href="/?q=tag%3Asealed">sealed</a>`)
+	expectContains(t, "tags", body, `<a class="tag-chip" href="/?q=my.tag%3Asealed">sealed</a>`)
 	expectContains(t, "note", body, `Your note:</span> Trade at the Store Champs`)
 
 	for who, p := range map[string]*tracking.Person{"bob": &bob, "signed out": nil} {

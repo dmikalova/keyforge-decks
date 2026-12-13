@@ -7,6 +7,8 @@ import (
 	"sync"
 
 	"github.com/dmikalova/keyforge-data/deckindex"
+
+	"github.com/dmikalova/keyforge-decks/internal/web"
 )
 
 // shareCache keeps the share of a count of the decks by query, for one
@@ -32,7 +34,7 @@ func (s *Server) share(ctx context.Context, field string, n int) (int, bool) {
 	}
 
 	x := s.index()
-	q := field + "<" + strconv.Itoa(n)
+	q := web.StatQuery(field) + "<" + strconv.Itoa(n)
 	c := &s.shares
 
 	c.mu.Lock()

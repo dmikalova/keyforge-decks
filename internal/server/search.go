@@ -40,8 +40,8 @@ func (s *Server) search(
 	return s.searchWith(ctx, src, offset, limit, s.userDecks(ctx))
 }
 
-// searchWith is search with the lookup of the user terms (is:mine, tag:,
-// note:).
+// searchWith is search with the lookup of the user terms (user:me, my.tag:,
+// my.note:).
 func (s *Server) searchWith(
 	ctx context.Context,
 	src string,
@@ -125,6 +125,13 @@ func (s *Server) logSearch(
 
 	if err != nil {
 		attrs = append(attrs, "error", err.Error())
+	}
+
+	// The next pages of a search repeat its query, so only the first page
+	// counts the aliases.
+	if res != nil && offset == 0 && len(res.Query.Aliases) > 0 {
+		attrs = append(attrs, "aliases", strings.Join(res.Query.Aliases, ","))
+		s.noteAliases(res.Query.Aliases)
 	}
 
 	s.log.Info("search", attrs...)

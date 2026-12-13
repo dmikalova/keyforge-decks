@@ -233,3 +233,33 @@ table "amasser_settings" {
     expr = "octet_length(data::text) <= 65536"
   }
 }
+
+// The daily use of each old query spelling that the canonical form
+// rewrites (keyforge-data ADR 0015). The counts tell when an alias can go.
+table "alias_uses" {
+  schema = schema.keyforge_decks
+
+  column "day" {
+    type = date
+    null = false
+  }
+
+  column "alias" {
+    type = text
+    null = false
+  }
+
+  column "uses" {
+    type    = bigint
+    null    = false
+    default = 0
+  }
+
+  primary_key {
+    columns = [column.day, column.alias]
+  }
+
+  check "alias_uses_alias_length" {
+    expr = "char_length(alias) BETWEEN 1 AND 64"
+  }
+}

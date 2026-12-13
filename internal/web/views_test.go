@@ -473,7 +473,7 @@ func TestPreviewBonusRows(t *testing.T) {
 	}
 
 	wantQ := []string{
-		"aember>=9 and bonus:amber>=3", "bonus:capture>=1", "bonus:draw>=2",
+		"amber>=9 and bonus:amber>=3", "bonus:capture>=1", "bonus:draw>=2",
 		"bonus:brobnar>=1", "bonus:mars>=1",
 	}
 	if !slices.Equal(queries, wantQ) {

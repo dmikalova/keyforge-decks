@@ -134,8 +134,8 @@ func TestCanonicalRewrite(t *testing.T) {
 		{"card(n:troll", "card(name:troll)"},
 		{"card(n:troll))", "card(name:troll)"},
 		{"card(bonus=5 is:anomaly,maverick,)", "card(bonus=5 and is:anomaly,maverick)"},
-		{"has:anom", "has:anomaly"},
-		{"has:maverick,", "has:maverick"},
+		{"has:anom", "is:anomaly"},
+		{"has:maverick,", "is:maverick"},
 	} {
 		if got := canonical(x, c.in); got != c.want {
 			t.Errorf("canonical(%q) = %q, want %q", c.in, got, c.want)

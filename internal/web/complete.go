@@ -21,32 +21,28 @@ const NamesPath = "/complete/cards.txt"
 // completeDocs are the short descriptions of the deck fields in the
 // completion list.
 var completeDocs = map[string]string{
-	"name":      "Deck name",
-	"set":       "Set",
-	"house":     "House",
-	"accolade":  "Accolade name",
-	"card":      `Card query: card("library access")`,
-	"pod":       "Card query in one house: pod(type:creature)>=8",
-	"podbonus":  "Most bonus icons in one house",
-	"type":      "Cards of a type: type:creature>=20",
-	"rarity":    "Cards of a rarity: rarity:rare>=3",
-	"bonus":     "Bonus icons: bonus:draw>=3",
-	"keyword":   "Cards with a keyword: keyword:elusive>=3",
-	"trait":     "Cards with a trait: trait:knight>=4",
-	"is":        "Flag: maverick, legacy, anomaly",
-	"has":       "Card flag of a copy: has:anomaly",
-	"sort":      "Sort key",
-	"order":     "asc or desc",
-	"seed":      "Seed of sort:random",
-	"mavericks": "Number of mavericks",
-	"legacies":  "Number of legacy cards",
-	"anomalies": "Number of anomalies",
-	"enhanced":  "Number of enhanced cards",
-	"accolades": "Number of accolades",
-	"aember":    "Printed æmber of all cards",
-	"power":     "Power of all creatures",
-	"armor":     "Armor of all creatures",
-	"icons":     "Number of bonus icons",
+	"name":     "Deck name",
+	"set":      "Set",
+	"house":    "House",
+	"accolade": "Accolade name, or a count: accolade>=2",
+	"card":     `Card query: card("library access")`,
+	"pod":      "Card query in one house: pod(type:creature)>=8",
+	"podbonus": "Most bonus icons in one house",
+	"type":     "Cards of a type: type:creature>=20",
+	"rarity":   "Cards of a rarity: rarity:rare>=3",
+	"bonus":    "Bonus icons: bonus:draw>=3",
+	"keyword":  "Cards with a keyword: keyword:elusive>=3",
+	"trait":    "Cards with a trait: trait:knight>=4",
+	"is":       "Flag: maverick, legacy, anomaly; is:maverick>=2",
+	"my.tag":   "Your private tag",
+	"my.note":  "Text in your private note",
+	"user":     "Decks of a player; user:me for yours",
+	"sort":     "Sort key",
+	"order":    "asc or desc",
+	"seed":     "Seed of sort:random",
+	"amber":    "Printed æmber of all cards",
+	"power":    "Power of all creatures",
+	"armor":    "Armor of all creatures",
 }
 
 // Completions are the completion data of the search bar and of the card
@@ -69,6 +65,10 @@ func NewCompletions(
 	d := complete.Data{Ops: true, Names: names}
 
 	for _, f := range schema.Fields() {
+		if f.Hidden {
+			continue
+		}
+
 		cf := complete.Field{Name: f.Name, Alias: f.Alias, Desc: completeDocs[f.Name]}
 
 		switch {

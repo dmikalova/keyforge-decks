@@ -101,7 +101,7 @@ func (v OwnView) noteURL() string { return NoteURL(v.DeckID) }
 func NoteURL(deckID string) string { return "/d/" + deckID + "/note" }
 
 // tagSearch returns the search of the decks with a tag.
-func tagSearch(tag string) string { return SearchURL("tag:" + tag) }
+func tagSearch(tag string) string { return SearchURL("my.tag:" + tag) }
 
 // AccountView is the settings page of the deck data of a person.
 type AccountView struct {

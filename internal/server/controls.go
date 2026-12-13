@@ -154,7 +154,7 @@ func toggleFacet(x *deckindex.Index, src, term string) string {
 	neg := strings.HasPrefix(term, "-")
 	field, value, ok := strings.Cut(strings.TrimPrefix(term, "-"), ":")
 
-	if !ok || value == "" {
+	if !ok {
 		return src
 	}
 
@@ -216,7 +216,7 @@ func spansOf(q *query.Query, field, key string) []query.Span {
 			t = not.Child
 		}
 
-		if term, ok := t.(*query.Term); ok && term.Field == field && term.Key == key {
+		if term, ok := t.(*query.Term); ok && rangeTerm(term, field, key) {
 			out = append(out, n.Span())
 		}
 	}
@@ -273,6 +273,19 @@ func setRange(x *deckindex.Index, src, field, key, lo, hi string) string {
 	return canonical(x, out)
 }
 
+// rangeTerm reports whether a term bounds the number field (and key) of a
+// range. A plain counted flag, is:maverick, is the bound "1 or more".
+func rangeTerm(t *query.Term, field, key string) bool {
+	return t.Field == field && t.Key == key || plainFlag(t, field, key)
+}
+
+// plainFlag reports whether t is the flag key of the flag field without a
+// count: is:maverick.
+func plainFlag(t *query.Term, field, key string) bool {
+	return field == query.FlagField && key != "" && t.Field == field && t.Key == "" &&
+		t.Op == query.OpHas && query.Normalize(t.Value.Text) == key
+}
+
 // bound returns a number bound, or "" for an empty or bad one.
 func bound(s string) string {
 	n, err := strconv.Atoi(strings.TrimSpace(s))
@@ -289,7 +302,13 @@ func rangeOf(q *query.Query, field, key string) (string, string) {
 
 	for _, n := range topNodes(q) {
 		t, ok := n.(*query.Term)
-		if !ok || t.Field != field || t.Key != key || t.Value.X {
+		if !ok || !rangeTerm(t, field, key) || t.Value.X {
+			continue
+		}
+
+		if plainFlag(t, field, key) {
+			lo = "1"
+
 			continue
 		}
 
@@ -437,11 +456,11 @@ func (s *Server) controls(src string, res *deckindex.Result) web.Controls {
 	}
 
 	for _, f := range web.FlagFields {
-		state, _, _ := facetState(x, q, query.FlagField, f.Value)
+		state, _, _ := facetState(x, q, f.Field, f.Value)
 		c.Flags = append(c.Flags, web.Facet{
-			Term: query.FlagField + ":" + f.Value, Label: f.Label, N: -1,
+			Term: f.Term(), Label: f.Label, N: -1,
 			Active: state == stateActive, Excluded: state == stateExcluded,
-			URL: web.SearchURL(toggleFacet(x, src, query.FlagField+":"+f.Value)),
+			URL: web.SearchURL(toggleFacet(x, src, f.Term())),
 		})
 	}
 

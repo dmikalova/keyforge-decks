@@ -78,7 +78,7 @@ type Results struct {
 	Next     string
 	Controls Controls
 	// SignIn is the sign-in link of a reader who searches their own decks
-	// (is:mine, tag:, note:) and is not signed in.
+	// (user:me, my.tag:, my.note:) and is not signed in.
 	SignIn string
 }
 
@@ -597,6 +597,26 @@ func numberKey(n string) string {
 	return "1" + n
 }
 
+// statQueries are the query fields of the stats that the canonical query
+// form names in another way (keyforge-data ADR 0015).
+var statQueries = map[string]string{
+	statAember:    "amber",
+	statMavericks: "is:maverick",
+	statLegacies:  "is:legacy",
+	statAnomalies: "is:anomaly",
+	statEnhanced:  "is:enhanced",
+}
+
+// StatQuery returns the query field of a stat or a keyed field, such as
+// "is:maverick" for the stat "mavericks". Other fields stay as they are.
+func StatQuery(field string) string {
+	if q, ok := statQueries[field]; ok {
+		return q
+	}
+
+	return field
+}
+
 // deckStats lists the counts and totals of a deck that a deck page shows.
 func deckStats(stats map[string]int) []Stat {
 	keys := []struct{ key, label, icon string }{
@@ -624,7 +644,10 @@ func deckStats(stats map[string]int) []Stat {
 		}
 
 		out = append(out, Stat{
-			Label: k.label, Value: v, Query: atLeast(k.key, v), Icon: statIcon(k.icon, k.label),
+			Label: k.label,
+			Value: v,
+			Query: atLeast(StatQuery(k.key), v),
+			Icon:  statIcon(k.icon, k.label),
 			Field: k.key,
 		})
 	}
@@ -1009,7 +1032,7 @@ func (v DeckView) BonusRows() []BonusRow {
 		delete(enhanced, k+"/"+bonusLabels[k])
 
 		if k == "aember" {
-			q := atLeast(statAember, printed)
+			q := atLeast(StatQuery(statAember), printed)
 			if b.N > 0 {
 				q += " and " + atLeast("bonus:"+bonusKey(k), b.N)
 			}

@@ -55,20 +55,25 @@ func (f Facet) Title() string {
 	return "Add " + f.Term + " (Alt-click or long press to exclude)"
 }
 
-// FlagField is one deck flag of the sidebar.
+// FlagField is one deck flag of the sidebar: a field and a value, such as
+// is:maverick, or accolade: with no value for any accolade.
 type FlagField struct {
+	Field string
 	Value string
 	Label string
 }
 
-// FlagFields are the deck flags (is:) that the sidebar shows.
+// Term is the term of the flag.
+func (f FlagField) Term() string { return f.Field + ":" + f.Value }
+
+// FlagFields are the deck flags that the sidebar shows.
 var FlagFields = []FlagField{
-	{"maverick", "Maverick"},
-	{"legacy", "Legacy"},
-	{"anomaly", "Anomaly"},
-	{"enhanced", "Enhanced"},
-	{"accoladed", "Accolades"},
-	{"token", "Token creature"},
+	{"is", "maverick", "Maverick"},
+	{"is", "legacy", "Legacy"},
+	{"is", "anomaly", "Anomaly"},
+	{"is", "enhanced", "Enhanced"},
+	{"accolade", "", "Accolades"},
+	{"is", "token", "Token creature"},
 }
 
 // RangeField is one number field of the sidebar. Key is the key of a keyed
@@ -91,11 +96,11 @@ func (f RangeField) Name() string {
 // RangeFields are the number fields that the sidebar shows.
 var RangeFields = []RangeField{
 	{"type", "creature", "Creatures"},
-	{"aember", "", "Æmber"},
+	{"amber", "", "Æmber"},
 	{"power", "", "Power"},
 	{"armor", "", "Armor"},
-	{"mavericks", "", "Mavericks"},
-	{"icons", "", "Bonus icons"},
+	{"is", "maverick", "Mavericks"},
+	{"bonus", "", "Bonus icons"},
 }
 
 // Range is a number field with the bounds that the query sets.

@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/dmikalova/keyforge-data/deckindex"
 	"github.com/dmikalova/keyforge-data/query"
@@ -16,6 +17,8 @@ import (
 type Memory struct {
 	mu     sync.Mutex
 	people map[string]*memPerson
+	// aliases are the alias uses by day ("2006-01-02") and alias.
+	aliases map[string]map[string]int
 	// seq orders the marks, as the creation time does in Postgres.
 	seq int
 }
@@ -701,4 +704,33 @@ func (m *Memory) SetAmasserSettings(_ context.Context, p Person, data []byte) er
 	m.person(p).settings = slices.Clone(data)
 
 	return nil
+}
+
+// AddAliasUses adds the alias uses of a day.
+func (m *Memory) AddAliasUses(_ context.Context, day time.Time, uses map[string]int) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	if m.aliases == nil {
+		m.aliases = map[string]map[string]int{}
+	}
+
+	d := day.UTC().Format(time.DateOnly)
+	if m.aliases[d] == nil {
+		m.aliases[d] = map[string]int{}
+	}
+
+	for a, n := range uses {
+		m.aliases[d][a] += n
+	}
+
+	return nil
+}
+
+// AliasUses returns the alias uses of a day, for the tests.
+func (m *Memory) AliasUses(day time.Time) map[string]int {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	return maps.Clone(m.aliases[day.UTC().Format(time.DateOnly)])
 }

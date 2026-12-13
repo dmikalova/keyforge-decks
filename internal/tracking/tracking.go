@@ -14,6 +14,7 @@ import (
 	"context"
 	"errors"
 	"strings"
+	"time"
 	"unicode"
 	"unicode/utf8"
 
@@ -143,6 +144,9 @@ type Store interface {
 	// SetAmasserSettings keeps the settings of the Amasser extension of a
 	// person: a JSON object of at most MaxSettings bytes.
 	SetAmasserSettings(ctx context.Context, p Person, data []byte) error
+	// AddAliasUses adds the uses of the old query spellings (keyforge-data
+	// ADR 0015) on a day to the daily counts.
+	AddAliasUses(ctx context.Context, day time.Time, uses map[string]int) error
 	// Export returns all the data of a person.
 	Export(ctx context.Context, userID string) (Export, error)
 	// Delete removes all the data of a person.

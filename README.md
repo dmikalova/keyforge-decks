@@ -95,11 +95,12 @@ Credentials that can read the bucket.
 ## Deck tracking
 
 A signed-in person can mark a deck as theirs, and keep a private note and
-private tags on a deck. The search finds them with `is:mine`, `tag:<tag>` and
-`note:<text>`. `user:<user name>` finds the claimed decks of a person who
+private tags on a deck. The search finds them with `user:me`, `my.tag:<tag>` and
+`my.note:<text>`. `user:<user name>` finds the claimed decks of a person who
 shares. Sharing needs a user name on the login service. The rows are in the `keyforge_decks` schema, and the
 `keyforge_decks` role owns it. CI applies `db/schema.hcl` with Atlas before
-the deploy.
+the deploy. The `alias_uses` table counts the daily uses of the old query
+spellings (keyforge-data ADR 0015).
 
 The store tests run on a Postgres with the schema when
 `DECKS_TEST_DATABASE_URL` names it:

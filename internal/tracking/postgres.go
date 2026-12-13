@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
+	"slices"
 	"time"
 
 	"github.com/dmikalova/keyforge-data/deckindex"
@@ -869,4 +871,27 @@ func amasserSettings(ctx context.Context, tx pgx.Tx, userID string) ([]byte, err
 	}
 
 	return []byte(data), nil
+}
+
+// AddAliasUses adds the alias uses of a day in one statement.
+func (s *Postgres) AddAliasUses(ctx context.Context, day time.Time, uses map[string]int) error {
+	if len(uses) == 0 {
+		return nil
+	}
+
+	aliases := make([]string, 0, len(uses))
+	counts := make([]int64, 0, len(uses))
+
+	for _, a := range slices.Sorted(maps.Keys(uses)) {
+		aliases = append(aliases, a)
+		counts = append(counts, int64(uses[a]))
+	}
+
+	const q = `
+		INSERT INTO keyforge_decks.alias_uses (day, alias, uses)
+		SELECT $1::date, a, n FROM unnest($2::text[], $3::bigint[]) AS u(a, n)
+		ON CONFLICT (day, alias) DO UPDATE SET uses = alias_uses.uses + EXCLUDED.uses`
+	_, err := s.pool.Exec(ctx, q, day.UTC().Format(time.DateOnly), aliases, counts)
+
+	return wrap("add the alias uses", err)
 }

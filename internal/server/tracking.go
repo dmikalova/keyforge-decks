@@ -197,7 +197,7 @@ func (s *Server) signInHint(ctx context.Context, q string) string {
 	return s.track.auth.SignInURL(web.Origin + web.SearchURL(q))
 }
 
-// mineFacets returns the "My decks" list of the sidebar: is:mine and the
+// mineFacets returns the "My decks" list of the sidebar: user:me and the
 // tags of the reader.
 func (s *Server) mineFacets(ctx context.Context, src string) []web.Facet {
 	u := person(ctx)
@@ -223,10 +223,10 @@ func (s *Server) mineFacets(ctx context.Context, src string) []web.Facet {
 		}
 	}
 
-	out := []web.Facet{facet("is:"+deckindex.FlagMine, "Mine")}
+	out := []web.Facet{facet(deckindex.FieldUser+":me", "Mine")}
 
 	for _, t := range s.cachedTags(ctx, u.ID) {
-		out = append(out, facet(deckindex.FieldTag+":"+t.Name, t.Name))
+		out = append(out, facet(deckindex.FieldMyTag+":"+t.Name, t.Name))
 	}
 
 	return out
@@ -689,7 +689,7 @@ func (s *Server) profilePage(w http.ResponseWriter, r *http.Request) {
 
 	v := web.ProfileView{UserID: id, Key: key, Name: p.Name, Self: self, Share: public}
 
-	res, err := s.searchWith(pctx, "is:mine sort:name", 0, maxProfileDecks, mine)
+	res, err := s.searchWith(pctx, "user:me sort:name", 0, maxProfileDecks, mine)
 	if err != nil {
 		s.log.Warn("list the decks of a profile", "error", err)
 	} else {

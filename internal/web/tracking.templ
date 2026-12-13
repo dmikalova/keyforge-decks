@@ -142,8 +142,8 @@ templ AccountPanel(v AccountView) {
 			<section aria-labelledby="mine-head">
 				<h2 id="mine-head">Your decks</h2>
 				<p>
-					<a href={ templ.SafeURL(SearchURL("is:mine")) }>{ commas(v.Decks) } { plural(v.Decks, "deck", "decks") }</a> marked as yours.
-					Search them with <code>is:mine</code>, your tags with <code>tag:name</code>, and your notes with <code>note:text</code>.
+					<a href={ templ.SafeURL(SearchURL("user:me")) }>{ commas(v.Decks) } { plural(v.Decks, "deck", "decks") }</a> marked as yours.
+					Search them with <code>user:me</code>, your tags with <code>my.tag:name</code>, and your notes with <code>my.note:text</code>.
 				</p>
 			</section>
 			<section aria-labelledby="tags-head">

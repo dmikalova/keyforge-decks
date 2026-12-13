@@ -81,7 +81,19 @@ func TestEdits(t *testing.T) {
 	)
 	check("range lo", setRange(x, "", "type", "creature", "12", ""), "type:creature>=12")
 	check("range hi", setRange(x, "type:creature>=12", "type", "creature", "", "x"), "")
-	check("range hi only", setRange(x, "", "aember", "", "", "9"), "aember<=9")
+	check("range hi only", setRange(x, "", "amber", "", "", "9"), "amber<=9")
+	check("flag range", setRange(x, "is:maverick", "is", "maverick", "", "3"), "is:maverick<=3")
+	check("flag range lo", setRange(x, "", "is", "maverick", "2", ""), "is:maverick>=2")
+	check("flag range one", setRange(x, "", "is", "maverick", "1", "4"), "is:maverick:1..4")
+
+	q, err := x.Parse("is:maverick house:mars")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if lo, hi := rangeOf(q, "is", "maverick"); lo != "1" || hi != "" {
+		t.Errorf("rangeOf(is:maverick) = %q, %q, want 1 and none", lo, hi)
+	}
 	check("range of another field", setRange(x, "", "name", "", "1", "2"), "")
 	check("range of an error", setRange(x, "hous:x", "power", "", "1", "2"), "hous:x")
 

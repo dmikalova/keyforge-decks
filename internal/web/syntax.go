@@ -30,9 +30,13 @@ var syntaxNotes = map[string]struct {
 		"The deck name. A bare word searches it too.",
 		[]string{`name:ooze`, `"the packleader"`},
 	},
-	"set":      {"The set, by its code, slug, or name.", []string{"set:WoE", `set:"Dark Tidings"`}},
-	"house":    {"One of the three houses.", []string{"house:brobnar house:mars"}},
-	"accolade": {"The name of an accolade.", []string{"accolade:champion"}},
+	"set":   {"The set, by its code, slug, or name.", []string{"set:WoE", `set:"Dark Tidings"`}},
+	"house": {"One of the three houses.", []string{"house:brobnar house:mars"}},
+	"accolade": {
+		"The name of an accolade. accolade: with no name finds a deck with any accolade, and a " +
+			"count compares the number of accolades.",
+		[]string{"accolade:champion", "accolade:", "accolade>=2", "sort:accolades"},
+	},
 	"card": {
 		"A card query in parentheses, with the fields of the card gallery. All of its terms " +
 			"apply to the same copy. Inside, is:maverick, is:legacy, is:anomaly, is:enhanced, " +
@@ -51,7 +55,7 @@ var syntaxNotes = map[string]struct {
 			`card("library access")`, "card(type:creature power>=5)>=3",
 			`card("arise" is:maverick deckhouse:logos)`, "card(bonus:capture>=2)",
 			"-card(name:ghosthawk)", `card("whirlpool" bonus:house)`, "card(icons:amber>=2)",
-			`card(type:"token creature")`,
+			`card(type:"token creature")`, "card(is:gigantic)",
 		},
 	},
 	"type": {
@@ -61,8 +65,15 @@ var syntaxNotes = map[string]struct {
 	"rarity": {"The number of cards of a rarity.", []string{"rarity:rare>=3"}},
 	"bonus": {
 		"The number of bonus icons of a kind. A copy can have more than one icon of a kind, " +
-			"but at most one house icon. bonus:house counts the house icons of every house.",
-		[]string{"bonus:draw>=3", "bonus:damage", "bonus:house>=4", "sort:bonus:damage"},
+			"but at most one house icon. bonus:house counts the house icons of every house. " +
+			"Without a kind, bonus>=10 counts all the bonus icons.",
+		[]string{
+			"bonus:draw>=3",
+			"bonus:damage",
+			"bonus:house>=4",
+			"bonus>=10",
+			"sort:bonus:damage",
+		},
 	},
 	"pod": {
 		"A card query for one pod: the copies in one of the deck's houses. pod(...)>=n " +
@@ -79,45 +90,43 @@ var syntaxNotes = map[string]struct {
 	},
 	"trait": {"The number of cards with a trait.", []string{"trait:knight>=4"}},
 	"is": {
-		"The deck has 1 or more such cards. is:mverror finds a deck with a Master Vault data " +
+		"The deck has 1 or more such cards. Add a count to compare the number of maverick, " +
+			"legacy, anomaly, or enhanced cards. is:mverror finds a deck with a Master Vault data " +
 			"error: wrong or blank art, a maverick without a house or in its own house, or a card " +
-			"outside the deck's houses. card(is:mverror) tests one copy. is:mine finds the decks that you " +
-			"marked as yours: sign in first.",
-		[]string{"is:maverick", "is:anomaly", "-is:enhanced", "is:mverror", "is:mine"},
+			"outside the deck's houses. card(is:mverror) tests one copy. For the other card flags, " +
+			"use card(is:gigantic).",
+		[]string{
+			"is:maverick",
+			"is:maverick>=2",
+			"is:anomaly",
+			"-is:enhanced",
+			"is:enhanced>=6",
+			"is:mverror",
+		},
 	},
-	"tag": {
+	"my.tag": {
 		"Your decks with one of your private tags. Sign in, and add the tags on a deck page.",
-		[]string{"tag:sealed", "is:mine -tag:traded"},
+		[]string{"my.tag:sealed", "user:me -my.tag:traded"},
 	},
-	"note": {
+	"my.note": {
 		"Your decks with the text in your private note. Sign in, and write the note on a deck page.",
-		[]string{"note:trade", `note:"store champs"`},
+		[]string{"my.note:trade", `my.note:"store champs"`},
 	},
 	"user": {
 		"The decks that a player marked as theirs. It finds them only if the player shares " +
-			"their decks. The value is the user name of the player.",
-		[]string{"user:ada", "user:ada house:mars"},
-	},
-	"has": {
-		"The deck has 1 or more cards with the card flag. has:anomaly is card(is:anomaly). " +
-			"Every flag of is: in a card query works.",
-		[]string{"has:anomaly", "has:gigantic", "-has:maverick", "has:eviltwin,gigantic"},
+			"their decks. The value is the user name of the player. user:me finds the decks that " +
+			"you marked as yours: sign in first.",
+		[]string{"user:ada", "user:ada house:mars", "user:me"},
 	},
 	"sort": {
 		"The order of the results. The default is the newest deck first.",
 		[]string{"sort:name", "sort:power", "sort:random seed:42"},
 	},
-	"order":     {"The direction of the sort.", []string{"sort:name order:desc"}},
-	"seed":      {"Fixes the order of sort:random.", []string{"sort:random seed:7"}},
-	"mavericks": {"The number of mavericks.", []string{"mavericks>=1"}},
-	"legacies":  {"The number of legacy cards.", []string{"legacies>=2"}},
-	"anomalies": {"The number of anomalies.", []string{"anomalies>=1"}},
-	"enhanced":  {"The number of enhanced cards.", []string{"enhanced>=6"}},
-	"accolades": {"The number of accolades.", []string{"accolades>=1", "sort:accolades"}},
-	"aember":    {"The printed æmber of all cards.", []string{"aember>=12"}},
-	"power":     {"The power of all creatures.", []string{"power>=80"}},
-	"armor":     {"The armor of all creatures.", []string{"armor>=6"}},
-	"icons":     {"The number of bonus icons.", []string{"icons>=10"}},
+	"order": {"The direction of the sort.", []string{"sort:name order:desc"}},
+	"seed":  {"Fixes the order of sort:random.", []string{"sort:random seed:7"}},
+	"amber": {"The printed æmber of all cards.", []string{"amber>=12"}},
+	"power": {"The power of all creatures.", []string{"power>=80"}},
+	"armor": {"The armor of all creatures.", []string{"armor>=6"}},
 }
 
 // kindNames name the value types of the fields.
@@ -138,6 +147,10 @@ func NewSyntax(schema query.Schema) []SyntaxField {
 	out := make([]SyntaxField, 0, len(fields))
 
 	for _, f := range fields {
+		if f.Hidden {
+			continue
+		}
+
 		row := SyntaxField{Name: f.Name, Alias: f.Alias, Kind: kindNames[f.Kind]}
 
 		if f.Kind != query.KindSub && f.Kind != query.KindName {

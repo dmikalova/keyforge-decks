@@ -286,7 +286,7 @@ templ previewRows(d DeckView) {
 			<p class="preview-row preview-tags">
 				<span class="mk-sr">Your tags:</span>
 				for _, t := range d.MyTags {
-					<a class="tag-chip" href={ templ.SafeURL(SearchURL("tag:" + t)) }>{ t }</a>
+					<a class="tag-chip" href={ templ.SafeURL(SearchURL("my.tag:" + t)) }>{ t }</a>
 				}
 			</p>
 		}
