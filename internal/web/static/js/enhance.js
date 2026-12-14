@@ -238,7 +238,9 @@
   //   4. smudge the deleted art that is still open from the art to its
   //      south-east, toward the north-west.
   // compose draws the new logo last. A card with no house has no logo.
-  async function coverLogo(ctx, layout, was, logo, type, f) {
+  // under draws the printed parts of place 1 that cover the plate tip, or
+  // is null.
+  async function coverLogo(ctx, layout, was, logo, type, f, under) {
     if (!layout.has.has("logo-" + was)) return;
     const art = type === "artifact" || type === "upgrade";
     const variant = art ? "artifact" : "creature";
@@ -248,8 +250,13 @@
     const border = await layerData(layout, "border-" + variant, box, f);
     const img = ctx.getImageData(bx, by, bw, bh);
     const px = img.data;
-    const empty = await emptyPlate(layout, was, logo, art, box, f, gone, px);
+    const empty = await emptyPlate(layout, was, logo, type, box, f, gone, px);
     const plate = empty?.plate;
+    if (plate && under) {
+      const u = (await boxData(box, under)).data;
+      const d = plate.data;
+      for (let i = 3; i < d.length; i += 4) d[i] = (d[i] * (255 - u[i])) / 255;
+    }
     const cut = empty?.cut;
     const banner = empty?.banner;
     const n = bw * bh;
@@ -319,13 +326,17 @@
   // does not reach, the printed banner goes: cut marks those pixels. The
   // banner of the plate takes the tone and the grain of the printed banner
   // (px, the card in the box).
-  async function emptyPlate(layout, was, logo, art, box, f, gone, px) {
-    const name = "plate-" + (art ? "artifact" : "creature") + "-" + was;
+  async function emptyPlate(layout, was, logo, type, box, f, gone, px) {
+    const up = type === "upgrade" && layout.has.has("plate-upgrade-" + was);
+    const art = type === "artifact" || type === "upgrade";
+    const name = "plate-" + (up ? "upgrade" : art ? "artifact" : "creature") + "-" + was;
     if (!layout.has.has(name)) return null;
     const a = await boxData(box, (m) => drawLayer(m, layout, name, f));
     if (!art) return { plate: a, cut: null, banner: null };
     const [, , bw, bh] = box;
-    const c = (await layerData(layout, "plate-creature-" + was, box, f)) ?? a.data;
+    const plain = (up ? "plate-upgradeplain-" : "plate-creature-") + was;
+    const c = (await layerData(layout, plain, box, f)) ?? a.data;
+    raiseBanner(a.data, c, bw, bh, Math.round(f.s));
     const n = (await boxData(box, (m) => drawLogo(m, layout, logo, f))).data;
     const clip = await boxData(box, (m) => {
       m.fillStyle = "#000";
@@ -371,14 +382,63 @@
     }
     if (diffs[0].length >= 20 * f.s * f.s) {
       const tone = diffs.map(median);
-      const amp = bannerGrain(px, banner, d, bw, bh, f.s);
+      // Full grain reads as fuzz next to the soft print: keep a hint of it.
+      const amp = Math.min(6, 0.4 * bannerGrain(px, banner, d, bw, bh, f.s));
       for (let j = 0; j < bw * bh; j++) {
         if (!banner[j] || d[4 * j + 3] === 0) continue;
         const g = amp * smoothGrain((j % bw) / f.s, Math.floor(j / bw) / f.s);
         for (let k = 0; k < 3; k++) d[4 * j + k] += tone[k] + g;
       }
+      blurShown(d, banner, bw, bh, Math.max(1, Math.round(f.s)));
     }
     return { plate: a, cut, banner };
+  }
+
+  // raiseBanner moves the title banner of the plate d (its pixels outside
+  // the plain plate c) up by s px: the plate draws it a card px lower than
+  // the print.
+  function raiseBanner(d, c, w, h, s) {
+    const src = d.slice();
+    const isBanner = (x, y) => {
+      const i = 4 * (y * w + x);
+      return src[i + 3] > 127 && c[i + 3] < 128;
+    };
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const i = 4 * (y * w + x);
+        if (c[i + 3] >= 128) continue;
+        if (y + s < h && isBanner(x, y + s)) {
+          const j = 4 * ((y + s) * w + x);
+          for (let k = 0; k < 4; k++) d[i + k] = src[j + k];
+        } else if (isBanner(x, y)) {
+          d[i + 3] = 0;
+        }
+      }
+    }
+  }
+
+  // blurShown blurs the banner pixels that the plate shows (alpha over 0 in
+  // d) by the mean of the shown banner pixels within r px (a card px): the
+  // plate is sharper and grainier than the print.
+  function blurShown(d, banner, w, h, r) {
+    const src = d.slice();
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const j = y * w + x;
+        if (!banner[j] || src[4 * j + 3] === 0) continue;
+        const sum = [0, 0, 0];
+        let n = 0;
+        for (let v = Math.max(0, y - r); v <= Math.min(h - 1, y + r); v++) {
+          for (let u = Math.max(0, x - r); u <= Math.min(w - 1, x + r); u++) {
+            const q = v * w + u;
+            if (!banner[q] || src[4 * q + 3] === 0) continue;
+            for (let k = 0; k < 3; k++) sum[k] += src[4 * q + k];
+            n++;
+          }
+        }
+        for (let k = 0; k < 3; k++) d[4 * j + k] = sum[k] / n;
+      }
+    }
   }
 
   // bannerGrain is the spread of the printed banner around its local mean,
@@ -709,25 +769,31 @@
       : { s: scale, x: 0, y: 0 };
     f.w = canvas.width;
     f.h = canvas.height;
-    // A maverick card prints in the colors of the deck house.
+    // A maverick card shows the logo of the deck house on the plate of its own.
     const maverick = Boolean(logo) && slug(logo) !== slug(was);
     const swap = maverick && layout.logo && layout.has.has("logo-" + slug(logo));
     // keepPrinted takes the printed Æmber from the image without the old logo.
     let printedBase = base;
+    const col = column(amber, icons, house);
     if (swap) {
-      await coverLogo(ctx, layout, slug(was), slug(logo), type, f);
+      // Printed Æmber at place 1 covers the plate tip, as on a print.
+      const under =
+        col[0]?.kind === "printed"
+          ? async (m) => {
+              for (const part of parts(layout, col[0], 1)) await drawPart(m, layout, part, 1, f);
+            }
+          : null;
+      await coverLogo(ctx, layout, slug(was), slug(logo), type, f, under);
       printedBase = newCanvas(canvas.width, canvas.height);
       printedBase.getContext("2d").drawImage(canvas, 0, 0);
     }
-    const col = column(amber, icons, house);
     if (amber > 0 && col[0]?.kind === "bonus") {
       await coverMoved(ctx, layout, col, Math.min(amber, PLACES), slug(house), f);
     }
     // Printed Æmber that no house icon moved is right on the base image:
-    // keep it, unless redraw asks for our layers (the review page) or the
-    // card is a maverick.
+    // keep it, unless redraw asks for our layers (the review page).
     const first = col.findIndex((p) => p.kind !== "printed");
-    const keep = redraw || maverick ? 0 : first === -1 ? col.length : first;
+    const keep = redraw ? 0 : first === -1 ? col.length : first;
     // Lower places go first, so each place covers the top of the place
     // below, as on a printed card.
     for (let k = col.length; k > keep; k--) {
