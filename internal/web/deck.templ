@@ -1,6 +1,8 @@
 package web
 
 import (
+	"strconv"
+
 	"github.com/dmikalova/keyforge-ui/cardview"
 
 	"github.com/dmikalova/keyforge-decks/internal/cards"
@@ -73,23 +75,28 @@ templ DeckPage(v DeckView) {
 // the official FFG rulings and the community commentary of each card.
 templ deckRulings(cs []CardRulings) {
 	<section class="deck-rulings" aria-labelledby="rulings-head" data-mk-peek-group="document">
-		<h2 id="rulings-head">Rulings</h2>
-		for _, c := range cs {
-			<h3><button type="button" class="deck-rulings-card" data-mk-peek={ "#" + c.PeekID } data-mk-peek-open data-mk-peek-title={ c.Title } data-mk-peek-touch="tap">{ c.Title }</button></h3>
-			<ol class="deck-rulings-list">
-				for _, r := range c.Rulings {
-					<li>
-						<span class="deck-rulings-kind">{ r.KindLabel() }</span>
-						if r.Question != "" {
-							<p><strong>Q:</strong> { r.Question }</p>
-							<p><strong>A:</strong> { r.Answer }</p>
-						} else {
-							<p>{ r.Answer }</p>
-						}
-					</li>
-				}
-			</ol>
-		}
+		<details>
+			<summary>
+				<h2 id="rulings-head">Rulings in this deck</h2>
+				<span class="deck-rulings-count">{ strconv.Itoa(rulingCount(cs)) }</span>
+			</summary>
+			for _, c := range cs {
+				<h3><button type="button" class="deck-rulings-card" data-mk-peek={ "#" + c.PeekID } data-mk-peek-open data-mk-peek-title={ c.Title } data-mk-peek-touch="tap">{ c.Title }</button></h3>
+				<ol class="deck-rulings-list">
+					for _, r := range c.Rulings {
+						<li>
+							<span class="deck-rulings-kind">{ r.KindLabel() }</span>
+							if r.Question != "" {
+								<p><strong>Q:</strong>{ " " }@cardview.TextView(r.QuestionParts(c.ID), rulingOptions)</p>
+								<p><strong>A:</strong>{ " " }@cardview.TextView(r.AnswerParts(c.ID), rulingOptions)</p>
+							} else {
+								<p>@cardview.TextView(r.AnswerParts(c.ID), rulingOptions)</p>
+							}
+						</li>
+					}
+				</ol>
+			}
+		</details>
 	</section>
 }
 

@@ -37,9 +37,11 @@ func TestDeckRulings(t *testing.T) {
 			ID:       "f1",
 			Kind:     "faq",
 			Question: "Does Troll heal?",
-			Answer:   "Yes.",
+			Answer:   "Yes, after Anger.",
 			Cards:    []string{"troll-brobnar"},
+			Mentions: []rulingsfeed.Mention{{ID: "anger", Title: "Anger"}},
 		},
+		{ID: "c1", Kind: "commentary", Answer: "Anger is fine.", Cards: []string{"anger"}},
 	}})
 
 	v := DeckView{Houses: []HouseGroup{{Cards: []CardRow{
@@ -47,8 +49,10 @@ func TestDeckRulings(t *testing.T) {
 	}}}}
 	v.AddCardViews(CardData{HouseName: titleWords, Rulings: ix})
 
-	// Two views of Troll list its rulings once, and Anger has none.
-	if len(v.Rulings) != 1 || v.Rulings[0].Title != "Troll" || v.Rulings[0].PeekID != "card-0" {
+	// Two views of Troll list its rulings once.
+	// The cards are in title order.
+	if len(v.Rulings) != 2 || v.Rulings[0].Title != "Anger" ||
+		v.Rulings[1].Title != "Troll" || v.Rulings[1].PeekID != "card-0" {
 		t.Fatalf("rulings = %+v", v.Rulings)
 	}
 
@@ -59,8 +63,10 @@ func TestDeckRulings(t *testing.T) {
 
 	html := render(t, deckRulings(v.Rulings))
 	for _, want := range []string{
-		`<h2 id="rulings-head">Rulings</h2>`, `data-mk-peek="#card-0"`, `>Troll</button>`,
+		`<h2 id="rulings-head">Rulings in this deck</h2>`,
+		`<span class="deck-rulings-count">2</span>`, `data-mk-peek="#card-0"`, `>Troll</button>`,
 		"<strong>Q:</strong> Does Troll heal?", ">FAQ<",
+		`<a class="kf-cv-mention" data-mk-peek="https://gallery.keyforge.cards/peek/anger"`,
 	} {
 		if !strings.Contains(html, want) {
 			t.Errorf("no %s in:\n%s", want, html)

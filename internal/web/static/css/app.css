@@ -957,12 +957,42 @@ button.site-link {
   color: var(--primary);
 }
 
+/* One column keeps the lines short. The peek of a card opens beside it. */
 .deck-rulings {
+  max-width: 42rem;
   margin-top: 1.5rem;
 }
 
+.deck-rulings summary {
+  display: flex;
+  gap: 0.5rem;
+  align-items: baseline;
+  cursor: pointer;
+  list-style: none;
+}
+
+.deck-rulings summary::-webkit-details-marker {
+  display: none;
+}
+
+.deck-rulings summary::before {
+  content: "▸";
+  color: var(--on-surface-variant);
+  transition: transform 0.15s;
+}
+
+.deck-rulings details[open] summary::before {
+  transform: rotate(90deg);
+}
+
+.deck-rulings-count {
+  color: var(--on-surface-variant);
+  font-size: 0.9rem;
+}
+
 .deck-rulings h2 {
-  margin-bottom: 0.5rem;
+  display: inline;
+  margin: 0;
   font-family: var(--mk-font-heading);
   font-weight: var(--mk-font-heading-weight, 400);
   font-size: 1.25rem;
@@ -975,6 +1005,9 @@ button.site-link {
 }
 
 .deck-rulings-card {
+  display: block;
+  width: 100%;
+  text-align: start;
   padding: 0;
   border: 0;
   background: none;

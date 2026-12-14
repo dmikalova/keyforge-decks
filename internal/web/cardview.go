@@ -123,6 +123,7 @@ type CardData struct {
 
 // CardRulings are the published rulings of one card of a deck.
 type CardRulings struct {
+	ID    string
 	Title string
 	// PeekID is the element ID of the card view of the card.
 	PeekID  string
@@ -136,10 +137,37 @@ func RulingViews(rs []rulingsfeed.Ruling) []cardview.Ruling {
 	for _, r := range rs {
 		out = append(out, cardview.Ruling{
 			Kind: r.Kind, Question: r.Question, Answer: r.Answer, Date: r.Date, Source: r.Source,
+			Mentions: mentionViews(r.Mentions),
 		})
 	}
 
 	return out
+}
+
+func mentionViews(ms []rulingsfeed.Mention) []cardview.Mention {
+	if len(ms) == 0 {
+		return nil
+	}
+
+	out := make([]cardview.Mention, 0, len(ms))
+	for _, m := range ms {
+		out = append(out, cardview.Mention{ID: m.ID, Title: m.Title})
+	}
+
+	return out
+}
+
+// rulingOptions link the card names in the rulings of a deck page to the
+// gallery, with a hover peek.
+var rulingOptions = cardview.Standard()
+
+func rulingCount(cs []CardRulings) int {
+	n := 0
+	for _, c := range cs {
+		n += len(c.Rulings)
+	}
+
+	return n
 }
 
 // eachView calls f with each card row that has a card, the element ID of
@@ -198,10 +226,14 @@ func (v *DeckView) AddCardViews(cd CardData) {
 				seen[k.ID] = true
 				v.Rulings = append(
 					v.Rulings,
-					CardRulings{Title: k.Title, PeekID: id, Rulings: k.Rulings},
+					CardRulings{ID: k.ID, Title: k.Title, PeekID: id, Rulings: k.Rulings},
 				)
 			}
 		}
+	})
+
+	slices.SortStableFunc(v.Rulings, func(a, b CardRulings) int {
+		return strings.Compare(a.Title, b.Title)
 	})
 }
 
