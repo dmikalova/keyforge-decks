@@ -230,84 +230,111 @@
   }
 
   // coverLogo hides the house logo of the card (was) for the logo of the
-  // deck house. The art around the old logo bleeds into it first. Then the
-  // corner plate of the card house covers the old logo, so the new logo
-  // sits on the plate; where the plate does not reach, the art shows. On an
-  // artifact or an upgrade the plate stops at the right of the new logo, so
-  // the printed title banner shows there. A card with no house has no logo.
+  // deck house. The corner plate of the card house covers the old logo, so
+  // the new logo sits on the plate. Where the old logo reaches past the
+  // plate, the art around it bleeds in. A card with no house has no logo.
   async function coverLogo(ctx, layout, was, logo, type, f) {
     if (!layout.has.has("logo-" + was)) return;
     const box = logoBox(layout, f);
+    const [bx, by] = box;
+    const plate = await plateCanvas(layout, was, logo, type, box, f);
     await refill(
       ctx,
       box,
       f,
       (m) => drawLogo(m, layout, was, f),
-      (m) => drawLogo(m, layout, logo, f),
+      async (m) => {
+        await drawLogo(m, layout, logo, f);
+        if (plate) m.drawImage(plate, bx, by);
+      },
     );
-    const variant = type === "artifact" || type === "upgrade" ? "artifact" : "creature";
-    const plate = "plate-" + variant + "-" + was;
-    if (!layout.has.has(plate)) return;
-    const [bx, by, bw, bh] = box;
+    if (plate) ctx.drawImage(plate, bx, by);
+  }
+
+  // drawLayer draws a layer of the logo box.
+  async function drawLayer(ctx, layout, name, f) {
+    const L = layout.logo;
+    const img = await loadImage(layerURL(layout, name));
+    ctx.drawImage(img, f.x + L.x * f.s, f.y + L.y * f.s, L.w * f.s, L.h * f.s);
+  }
+
+  // boxData draws on a canvas of the box and returns its pixels.
+  async function boxData([bx, by, bw, bh], draw) {
     const c = newCanvas(bw, bh);
     const m = c.getContext("2d", { willReadFrequently: true });
     m.translate(-bx, -by);
-    // Grow the old logo by 1 card px: its print can sit that far off.
-    const g = f.s;
-    for (const [dx, dy] of [
-      [0, 0],
-      [g, 0],
-      [-g, 0],
-      [0, g],
-      [0, -g],
-      [g, g],
-      [-g, g],
-      [g, -g],
-      [-g, -g],
-    ]) {
-      m.save();
-      m.translate(dx, dy);
-      await drawLogo(m, layout, was, f);
-      m.restore();
-    }
-    m.globalCompositeOperation = "source-in";
-    const L = layout.logo;
-    m.drawImage(
-      await loadImage(layerURL(layout, plate)),
-      f.x + L.x * f.s,
-      f.y + L.y * f.s,
-      L.w * f.s,
-      L.h * f.s,
-    );
-    if (variant === "artifact") await cutRightOf(m, layout, logo, box, f);
-    ctx.drawImage(c, bx, by);
+    await draw(m);
+    return m.getImageData(0, 0, bw, bh);
   }
 
-  // cutRightOf clears the canvas m right of the logo, row by row. A row
-  // that the logo does not reach keeps what is left of the whole logo.
-  async function cutRightOf(m, layout, logo, [bx, by, bw, bh], f) {
-    const c = newCanvas(bw, bh);
-    const n = c.getContext("2d", { willReadFrequently: true });
-    n.translate(-bx, -by);
-    await drawLogo(n, layout, logo, f);
-    const a = n.getImageData(0, 0, bw, bh).data;
-    const right = new Int32Array(bh).fill(-1);
+  // plateCanvas is the corner plate of house was in the box, or null. A
+  // creature or action plate covers the whole corner. An artifact or
+  // upgrade plate has the title banner, which starts at the logo, so in
+  // each row of the new logo the plate is:
+  //   - left of the logo: the plain plate (the creature plate), with no banner;
+  //   - between the left and the right edge of the logo: the artifact plate;
+  //   - right of the logo: the printed card, except where the old logo was.
+  async function plateCanvas(layout, was, logo, type, box, f) {
+    const art = type === "artifact" || type === "upgrade";
+    const name = "plate-" + (art ? "artifact" : "creature") + "-" + was;
+    if (!layout.has.has(name)) return null;
+    const [, , bw, bh] = box;
+    const a = await boxData(box, (m) => drawLayer(m, layout, name, f));
+    if (art) {
+      const plain = "plate-creature-" + was;
+      const c = layout.has.has(plain)
+        ? await boxData(box, (m) => drawLayer(m, layout, plain, f))
+        : a;
+      const n = await boxData(box, (m) => drawLogo(m, layout, logo, f));
+      const o = await boxData(box, (m) => grownLogo(m, layout, was, f));
+      clipBanner(a.data, c.data, n.data, o.data, bw, bh);
+    }
+    const out = newCanvas(bw, bh);
+    out.getContext("2d").putImageData(a, 0, 0);
+    return out;
+  }
+
+  // grownLogo draws the logo of house h grown by 1 card px: its print can
+  // sit that far off.
+  async function grownLogo(m, layout, h, f) {
+    const g = f.s;
+    for (const dy of [-g, 0, g]) {
+      for (const dx of [-g, 0, g]) {
+        m.save();
+        m.translate(dx, dy);
+        await drawLogo(m, layout, h, f);
+        m.restore();
+      }
+    }
+  }
+
+  // clipBanner sets the artifact plate a in place, row by row, from the
+  // plain plate c, the new logo n and the grown old logo o. A row that the
+  // new logo does not reach is plain plate up to the right edge of the logo.
+  function clipBanner(a, c, n, o, w, h) {
     let all = -1;
-    for (let y = 0; y < bh; y++) {
-      for (let x = bw - 1; x >= 0; x--) {
-        if (a[4 * (y * bw + x) + 3] > 64) {
-          right[y] = x;
-          all = Math.max(all, x);
-          break;
+    const left = new Int32Array(h).fill(-1);
+    const right = new Int32Array(h).fill(-1);
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        if (n[4 * (y * w + x) + 3] <= 64) continue;
+        if (left[y] < 0) left[y] = x;
+        right[y] = x;
+      }
+      all = Math.max(all, right[y]);
+    }
+    for (let y = 0; y < h; y++) {
+      const l = left[y] >= 0 ? left[y] : all + 1;
+      const r = right[y] >= 0 ? right[y] : all;
+      for (let x = 0; x < w; x++) {
+        const i = 4 * (y * w + x);
+        if (x < l) {
+          for (let k = 0; k < 4; k++) a[i + k] = c[i + k];
+        } else if (x > r && o[i + 3] <= 64) {
+          a[i + 3] = 0;
         }
       }
     }
-    const img = m.getImageData(0, 0, bw, bh);
-    for (let y = 0; y < bh; y++) {
-      const r = right[y] >= 0 ? right[y] : all;
-      for (let x = r + 1; x < bw; x++) img.data[4 * (y * bw + x) + 3] = 0;
-    }
-    m.putImageData(img, 0, 0);
   }
 
   // refill fills the old mask (drawOld) in the box from the art around it,
