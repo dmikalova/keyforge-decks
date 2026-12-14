@@ -246,20 +246,24 @@
     const [bx, by, bw, bh] = box;
     const gone = (await boxData(box, (m) => grownLogo(m, layout, was, f))).data;
     const border = await layerData(layout, "border-" + variant, box, f);
-    const plate = await emptyPlate(layout, was, logo, art, box, f, gone);
     const img = ctx.getImageData(bx, by, bw, bh);
     const px = img.data;
+    const empty = await emptyPlate(layout, was, logo, art, box, f, gone, px);
+    const plate = empty?.plate;
+    const cut = empty?.cut;
+    const banner = empty?.banner;
     const n = bw * bh;
     const tone = border ? borderTone(px, border, gone, n) : [0, 0, 0];
     const open = new Uint8Array(n);
     const source = new Uint8Array(n);
     for (let i = 0; i < n; i++) {
-      const del = gone[4 * i + 3] > 64;
+      const del = gone[4 * i + 3] > 64 || (cut && cut[i] === 1);
       const inBorder = border && border[4 * i + 3] > 0;
       const inPlate = plate && plate.data[4 * i + 3] > 0;
       if (del && inBorder) for (let k = 0; k < 3; k++) px[4 * i + k] = border[4 * i + k] + tone[k];
       open[i] = del && !inBorder && !inPlate ? 1 : 0;
-      source[i] = !del && !inBorder && !inPlate ? 1 : 0;
+      // The printed banner is no art: the smudge reaches past it.
+      source[i] = !del && !inBorder && !inPlate && !(banner && banner[i]) ? 1 : 0;
     }
     smudge(px, open, shrink(source, bw, bh), bw, bh);
     ctx.putImageData(img, bx, by);
@@ -309,13 +313,17 @@
   // emptyPlate is the empty plate of house was in the box, or null. On an
   // artifact or an upgrade it is the artifact plate with its title banner,
   // with the plain (creature) plate inside the banner clip of the new logo.
-  // Right of the new logo the printed banner shows, except where the old
-  // logo was.
-  async function emptyPlate(layout, was, logo, art, box, f, gone) {
+  // banner marks the pixels of its title banner.
+  // Outside the clip, right of the new logo, the printed banner shows,
+  // except where the old logo was. Inside the clip, where the plain plate
+  // does not reach, the printed banner goes: cut marks those pixels. The
+  // banner of the plate takes the tone and the grain of the printed banner
+  // (px, the card in the box).
+  async function emptyPlate(layout, was, logo, art, box, f, gone, px) {
     const name = "plate-" + (art ? "artifact" : "creature") + "-" + was;
     if (!layout.has.has(name)) return null;
     const a = await boxData(box, (m) => drawLayer(m, layout, name, f));
-    if (!art) return a;
+    if (!art) return { plate: a, cut: null, banner: null };
     const [, , bw, bh] = box;
     const c = (await layerData(layout, "plate-creature-" + was, box, f)) ?? a.data;
     const n = (await boxData(box, (m) => drawLogo(m, layout, logo, f))).data;
@@ -333,15 +341,92 @@
       all = Math.max(all, right[y]);
     }
     const d = a.data;
+    const cut = new Uint8Array(bw * bh);
+    const banner = new Uint8Array(bw * bh);
+    const diffs = [[], [], []];
+    const slack = 2 * f.s;
     for (let y = 0; y < bh; y++) {
       const r = right[y] >= 0 ? right[y] : all;
       for (let x = 0; x < bw; x++) {
-        const i = 4 * (y * bw + x);
-        if (clip.data[i + 3] > 127) for (let k = 0; k < 4; k++) d[i + k] = c[i + k];
-        if (x > r && gone[i + 3] <= 64) d[i + 3] = 0;
+        const j = y * bw + x;
+        const i = 4 * j;
+        const isBanner = d[i + 3] > 127 && c[i + 3] < 128;
+        if (clip.data[i + 3] > 127) {
+          if (isBanner) cut[j] = banner[j] = 1;
+          for (let k = 0; k < 4; k++) d[i + k] = c[i + k];
+          continue;
+        }
+        if (!isBanner) {
+          if (x > r && gone[i + 3] <= 64) d[i + 3] = 0;
+          continue;
+        }
+        banner[j] = 1;
+        if (x > r + slack && gone[i + 3] <= 64) {
+          for (let k = 0; k < 3; k++) diffs[k].push(px[i + k] - d[i + k]);
+          d[i + 3] = 0;
+        } else if (x > r && gone[i + 3] <= 64) {
+          d[i + 3] = 0;
+        }
       }
     }
-    return a;
+    if (diffs[0].length >= 20 * f.s * f.s) {
+      const tone = diffs.map(median);
+      const amp = bannerGrain(px, banner, d, bw, bh, f.s);
+      for (let j = 0; j < bw * bh; j++) {
+        if (!banner[j] || d[4 * j + 3] === 0) continue;
+        const g = amp * smoothGrain((j % bw) / f.s, Math.floor(j / bw) / f.s);
+        for (let k = 0; k < 3; k++) d[4 * j + k] += tone[k] + g;
+      }
+    }
+    return { plate: a, cut, banner };
+  }
+
+  // bannerGrain is the spread of the printed banner around its local mean,
+  // in steps of one card px (s canvas px), over the banner pixels that the
+  // plate leaves clear (alpha 0 in d). The median spread keeps the title
+  // letters out.
+  function bannerGrain(px, banner, d, w, h, s) {
+    const at = (x, y) => {
+      const i = 4 * (Math.min(h - 1, Math.round(y)) * w + Math.min(w - 1, Math.round(x)));
+      return (px[i] + px[i + 1] + px[i + 2]) / 3;
+    };
+    const vs = [];
+    for (let y = s; y < h - s; y += s) {
+      for (let x = s; x < w - s; x += s) {
+        const j = Math.round(y) * w + Math.round(x);
+        if (!banner[j] || d[4 * j + 3] !== 0) continue;
+        const ring = (at(x - s, y) + at(x + s, y) + at(x, y - s) + at(x, y + s)) / 4;
+        vs.push(Math.abs(at(x, y) - ring));
+      }
+    }
+    return vs.length ? 1.4826 * median(vs) : 0;
+  }
+
+  // median is the middle value of v; it sorts v.
+  function median(v) {
+    v.sort((a, b) => a - b);
+    return v[v.length >> 1];
+  }
+
+  // smoothGrain is grain between the card px, as a scaled card image
+  // blends its px. The blend lowers the spread to about 2/3: 1.5 makes up
+  // for it.
+  function smoothGrain(x, y) {
+    const x0 = Math.floor(x);
+    const y0 = Math.floor(y);
+    const u = x - x0;
+    const v = y - y0;
+    const top = grain(x0, y0) * (1 - u) + grain(x0 + 1, y0) * u;
+    const low = grain(x0, y0 + 1) * (1 - u) + grain(x0 + 1, y0 + 1) * u;
+    return 1.5 * (top * (1 - v) + low * v);
+  }
+
+  // grain is a fixed noise of mean 0 and spread 1 for a card px.
+  function grain(x, y) {
+    let h = (Math.imul(x, 374761393) + Math.imul(y, 668265263)) | 0;
+    h = Math.imul(h ^ (h >>> 13), 1274126177);
+    h ^= h >>> 16;
+    return ((h >>> 0) / 4294967296 - 0.5) * Math.sqrt(12);
   }
 
   // bannerClip is the banner clip of the logo of house h, as canvas points:
