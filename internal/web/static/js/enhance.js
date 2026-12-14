@@ -442,9 +442,9 @@
 
   // emptyPlate is the empty plate of house was in the box, or null. On an
   // artifact it is the artifact plate with its title banner, on an upgrade
-  // the upgrade plate with the banner and the left strip. Inside the banner
-  // clip of the new logo the plain (creature) plate shows; an upgrade keeps
-  // its corner and strip there.
+  // the upgrade plate: the left strip that turns into the banner. Inside the
+  // banner clip of the new logo the plain (creature) plate shows; an upgrade
+  // keeps its strip there and has no plain plate.
   // banner marks the pixels of its title banner.
   // Outside the clip, right of the new logo, the printed banner shows,
   // except where the old logo was. Inside the clip, where the plain plate
@@ -493,8 +493,12 @@
         const inBanner = d[i + 3] > 127 && isBanner(i);
         if (clip.data[i + 3] > 127) {
           if (inBanner) cut[j] = banner[j] = 1;
-          const keep = variant === "upgrade" && !inBanner && d[i + 3] > 0;
-          if (!keep) for (let k = 0; k < 4; k++) d[i + k] = c[i + k];
+          // An upgrade has no corner plate: its strip turns into the banner.
+          if (variant === "upgrade") {
+            if (inBanner) d[i + 3] = 0;
+          } else {
+            for (let k = 0; k < 4; k++) d[i + k] = c[i + k];
+          }
           continue;
         }
         if (!inBanner) {
