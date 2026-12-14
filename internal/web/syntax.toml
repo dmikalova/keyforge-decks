@@ -1,8 +1,9 @@
 # The search examples page of decks.keyforge.cards (/syntax and the Help
 # dialog). Each [[section]] is one part of the page, in order. In a text,
 # `x` is code, and [`q`] is the query q as a link to its search. A blank
-# line starts a new paragraph. A test runs every hint, field example and
-# link as a search, so a typo fails the build.
+# line starts a new paragraph. A row term is a query, and the page shows it
+# as a link; ", " splits more than one query. A test runs every hint, row
+# term, field example and link as a search, so a typo fails the build.
 #
 # The field table lists the fields of the deck query schema of
 # keyforge-data, with their values. A [[field]] here gives a field its notes
@@ -10,8 +11,9 @@
 
 title = "Search examples"
 
-# The empty search bar shows one of these as its hint ("Try house:mars"),
-# at random on each page load. Each must fit the bar on a 390px phone.
+# The empty search bar shows one hint ("Try house:mars") at random on each
+# page load: one of these, a field example, or a row term of a section
+# without `nohints`, if it fits the bar on a 390px phone.
 hints = [
   "house:mars",
   'card("troll")',
@@ -21,7 +23,7 @@ hints = [
   "is:anomaly",
   "keyword:elusive>=3",
   "power>=80",
-  "aember>=12",
+  "amber>=12",
   "bonus:draw>=3",
   "trait:knight>=4",
   "type:creature>=20",
@@ -36,6 +38,8 @@ query language is the language of the card gallery, plus the deck fields
 below. A deck ID or a Master Vault or Decks of KeyForge link opens the deck.
 """
 columns = ["Query", "Meaning"]
+# The rows show the grammar with made-up words, so they are no hints.
+nohints = true
 
 [[section.row]]
 term = "ooze"
@@ -54,7 +58,7 @@ term = "-a"
 text = "The term does not match."
 
 [[section.row]]
-term = "(house:dis or house:mars) set:WoE"
+term = "(house:brobnar or house:mars) set:WoE"
 text = "Group terms with parentheses."
 
 [[section.row]]

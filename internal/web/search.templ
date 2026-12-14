@@ -45,7 +45,14 @@ templ SyntaxContent(fields []SyntaxField) {
 					<tbody>
 						for _, r := range sec.Rows {
 							<tr>
-								<td><code>{ r.Term }</code></td>
+								<td>
+									for i, q := range r.Queries() {
+										if i > 0 {
+											{ ", " }
+										}
+										<a rel="nofollow" href={ templ.SafeURL(SearchURL(q)) }><code>{ q }</code></a>
+									}
+								</td>
 								<td>
 									@searchdoc.Inline(r.Text, SearchURL)
 								</td>

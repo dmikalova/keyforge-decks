@@ -11,11 +11,18 @@ import (
 	"github.com/dmikalova/mklv-ui/layout"
 )
 
+// hintLen is the most characters of a hint that fit the search bar on a
+// 390px phone after "Try ".
+const hintLen = 18
+
+// hints are the hints of the empty search bar.
+var hints = syntaxDoc.HintPool(hintLen)
+
 // ExampleCount returns the number of example queries.
-func ExampleCount() int { return len(syntaxDoc.Hints) }
+func ExampleCount() int { return len(hints) }
 
 // Example returns one example query for the seed.
-func Example(seed uint64) string { return syntaxDoc.Hints[seed%uint64(len(syntaxDoc.Hints))] }
+func Example(seed uint64) string { return hints[seed%uint64(len(hints))] }
 
 // searchBar is the search bar of mklv-ui with the deck query completion. On
 // the search page (live), the results change as the user types, and Enter

@@ -1331,6 +1331,13 @@ button.site-link {
   line-height: 24px;
 }
 
+/* The query links of a table row share one line. */
+.syntax td:first-child > a {
+  display: inline-block;
+  min-height: 24px;
+  line-height: 24px;
+}
+
 .cards.compact .card-row {
   padding-block: 0;
 }

@@ -12,6 +12,7 @@ import (
 
 	"github.com/a-h/templ"
 	"github.com/dmikalova/keyforge-data/card"
+	"github.com/dmikalova/keyforge-data/cardquery"
 	"github.com/dmikalova/keyforge-data/deckindex"
 	"github.com/dmikalova/keyforge-data/sets"
 	kfui "github.com/dmikalova/keyforge-ui"
@@ -380,7 +381,7 @@ func stats(c *card.Card) []cardview.Value {
 	if c.Aember > 0 {
 		out = append(out, cardview.Value{
 			Label: "Æmber", Value: strconv.Itoa(c.Aember), Icon: cardview.StatIcon("Æmber"),
-			Term: numberTerm("aember", strconv.Itoa(c.Aember)),
+			Term: numberTerm(cardquery.FieldAmber, strconv.Itoa(c.Aember)),
 		})
 	}
 
