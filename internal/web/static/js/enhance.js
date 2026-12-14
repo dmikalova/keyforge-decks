@@ -232,12 +232,16 @@
   // coverLogo hides the house logo of the card (was) for the logo of the
   // deck house. The corner plate of the card house covers the old logo, so
   // the new logo sits on the plate. Where the old logo reaches past the
-  // plate, the art around it bleeds in. A card with no house has no logo.
+  // plate, the art or the border around it bleeds in; the plate is no
+  // source, so its dark edge does not smear out. A card with no house has
+  // no logo.
   async function coverLogo(ctx, layout, was, logo, type, f) {
     if (!layout.has.has("logo-" + was)) return;
     const box = logoBox(layout, f);
-    const [bx, by] = box;
-    const plate = await plateCanvas(layout, was, logo, type, box, f);
+    const [bx, by, bw, bh] = box;
+    const printed = ctx.getImageData(bx, by, bw, bh);
+    const plate = await plateCanvas(layout, was, logo, type, box, f, printed.data);
+    const skip = plate ? plate.getContext("2d").getImageData(0, 0, bw, bh).data : null;
     await refill(
       ctx,
       box,
@@ -247,6 +251,7 @@
         await drawLogo(m, layout, logo, f);
         if (plate) m.drawImage(plate, bx, by);
       },
+      skip,
     );
     if (plate) ctx.drawImage(plate, bx, by);
   }
@@ -267,27 +272,19 @@
     return m.getImageData(0, 0, bw, bh);
   }
 
-  // plateCanvas is the corner plate of house was in the box, or null. A
-  // creature or action plate covers the whole corner. An artifact or
-  // upgrade plate has the title banner, which starts at the logo, so in
-  // each row of the new logo the plate is:
-  //   - left of the logo: the plain plate (the creature plate), with no banner;
-  //   - between the left and the right edge of the logo: the artifact plate;
-  //   - right of the logo: the printed card, except where the old logo was.
-  async function plateCanvas(layout, was, logo, type, box, f) {
-    const art = type === "artifact" || type === "upgrade";
-    const name = "plate-" + (art ? "artifact" : "creature") + "-" + was;
+  // plateCanvas is the corner plate of house was in the box, or null: the
+  // plain (creature) plate. It covers the whole corner of a creature or an
+  // action. On an artifact or an upgrade the title banner starts at the
+  // logo, so clipBanner keeps the printed card from the logo on.
+  async function plateCanvas(layout, was, logo, type, box, f, printed) {
+    const name = "plate-creature-" + was;
     if (!layout.has.has(name)) return null;
     const [, , bw, bh] = box;
     const a = await boxData(box, (m) => drawLayer(m, layout, name, f));
-    if (art) {
-      const plain = "plate-creature-" + was;
-      const c = layout.has.has(plain)
-        ? await boxData(box, (m) => drawLayer(m, layout, plain, f))
-        : a;
+    if (type === "artifact" || type === "upgrade") {
       const n = await boxData(box, (m) => drawLogo(m, layout, logo, f));
       const o = await boxData(box, (m) => grownLogo(m, layout, was, f));
-      clipBanner(a.data, c.data, n.data, o.data, bw, bh);
+      clipBanner(a.data, n.data, o.data, printed, bw, bh, Math.round(f.s));
     }
     const out = newCanvas(bw, bh);
     out.getContext("2d").putImageData(a, 0, 0);
@@ -308,38 +305,68 @@
     }
   }
 
-  // clipBanner sets the artifact plate a in place, row by row, from the
-  // plain plate c, the new logo n and the grown old logo o. A row that the
-  // new logo does not reach is plain plate up to the right edge of the logo.
-  function clipBanner(a, c, n, o, w, h) {
+  // clipBanner cuts the plain plate a of an artifact or upgrade in place,
+  // row by row, with the new logo n, the grown old logo o and the printed
+  // card p. Only the pixels of the old logo change; the printed card shows
+  // everywhere else. Left of the new logo (g card px of slack) the plain
+  // plate covers the old logo; under the logo the edge runs down and right
+  // like the lower left edge of the banner tip, and rows above it use its
+  // right edge. From there on the
+  // printed card to the right runs on along the slope of the title banner,
+  // so the banner and its edges continue under the new logo.
+  function clipBanner(a, n, o, p, w, h, g) {
     let all = -1;
+    let last = -1;
     const left = new Int32Array(h).fill(-1);
-    const right = new Int32Array(h).fill(-1);
     for (let y = 0; y < h; y++) {
       for (let x = 0; x < w; x++) {
         if (n[4 * (y * w + x) + 3] <= 64) continue;
         if (left[y] < 0) left[y] = x;
-        right[y] = x;
+        all = Math.max(all, x);
+        last = y;
       }
-      all = Math.max(all, right[y]);
     }
     for (let y = 0; y < h; y++) {
-      const l = left[y] >= 0 ? left[y] : all + 1;
-      const r = right[y] >= 0 ? right[y] : all;
+      let l = all + 1;
+      if (left[y] >= 0) l = left[y] - g;
+      else if (last >= 0 && y > last) l = left[last] - g + bannerRun * (y - last);
       for (let x = 0; x < w; x++) {
         const i = 4 * (y * w + x);
-        if (x < l) {
-          for (let k = 0; k < 4; k++) a[i + k] = c[i + k];
-        } else if (x > r && o[i + 3] <= 64) {
+        if (o[i + 3] <= 64) {
           a[i + 3] = 0;
+          continue;
         }
+        if (x < l) continue;
+        const j = cleanRight(o, w, h, x, y);
+        if (j < 0) continue;
+        for (let k = 0; k < 3; k++) a[i + k] = p[j + k];
+        a[i + 3] = 255;
       }
     }
   }
 
+  // bannerSlope is the rise of the title banner edges, in px a px.
+  const bannerSlope = 0.25;
+  // bannerRun is how far right the lower left edge of the banner tip runs
+  // for each px down.
+  const bannerRun = 2;
+
+  // cleanRight is the index of the first pixel right of (x, y) along the
+  // banner slope that the old logo o leaves clear, or -1.
+  function cleanRight(o, w, h, x, y) {
+    for (let u = x + 1; u < w; u++) {
+      const v = Math.round(y - bannerSlope * (u - x));
+      if (v < 0 || v >= h) return -1;
+      const j = 4 * (v * w + u);
+      if (o[j + 3] <= 64) return j;
+    }
+    return -1;
+  }
+
   // refill fills the old mask (drawOld) in the box from the art around it,
-  // where the new parts (drawNew) do not cover it.
-  async function refill(ctx, [bx, by, bw, bh], f, drawOld, drawNew) {
+  // where the new parts (drawNew) do not cover it. Pixels with alpha in skip
+  // are no source.
+  async function refill(ctx, [bx, by, bw, bh], f, drawOld, drawNew, skip) {
     const mask = newCanvas(bw, bh);
     const m = mask.getContext("2d", { willReadFrequently: true });
     m.translate(-bx, -by);
@@ -359,6 +386,7 @@
     let known = new Uint8Array(n);
     for (let i = 0; i < n; i++) known[i] = old[4 * i + 3] > 128 ? 0 : 1;
     for (let pass = 0; pass < Math.ceil(2 * f.s); pass++) known = grow(known, bw, bh);
+    if (skip) for (let i = 0; i < n; i++) if (skip[4 * i + 3] > 0) known[i] = 0;
     const img = ctx.getImageData(bx, by, bw, bh);
     bleed(img.data, known, bw, bh);
     ctx.putImageData(img, bx, by);
