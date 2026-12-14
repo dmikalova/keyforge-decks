@@ -17,6 +17,7 @@ import (
 
 	"github.com/a-h/templ"
 	"github.com/dmikalova/keyforge-data/deckindex"
+	"github.com/dmikalova/keyforge-data/rulingsfeed"
 	kfui "github.com/dmikalova/keyforge-ui"
 	"github.com/dmikalova/keyforge-ui/decklist"
 	"github.com/dmikalova/login/client"
@@ -77,6 +78,9 @@ type Options struct {
 	// Cards is the card dataset: the Menagerie packets and the related
 	// cards. Nil turns them off.
 	Cards *cards.Source
+	// Rulings gives the published rulings of the cards, such as
+	// rulingsfeed.Loader. Nil shows none.
+	Rulings Rulings
 	// QueryErrors counts the search errors of the pages that people load.
 	// Nil counts nothing.
 	QueryErrors *feedback.QueryErrors
@@ -93,6 +97,21 @@ type Options struct {
 	// the browser checks. Nil turns the route off. It also lets the
 	// changes come from a localhost origin.
 	DevSignIn http.Handler
+}
+
+// Rulings gives the newest index of the published rulings. A nil index has
+// no rulings.
+type Rulings interface {
+	Current() *rulingsfeed.Index
+}
+
+// rulingsIndex returns the index of the published rulings, or nil.
+func (s *Server) rulingsIndex() *rulingsfeed.Index {
+	if s.rulings == nil {
+		return nil
+	}
+
+	return s.rulings.Current()
 }
 
 // Server serves the pages.
@@ -119,6 +138,7 @@ type Server struct {
 	replace *replacer
 	timeout time.Duration
 	cards   *cards.Source
+	rulings Rulings
 	// images draws and caches the deck list images (decklist.go).
 	images *images
 
@@ -148,6 +168,7 @@ func New(o Options) *Server {
 		devSignIn:   o.DevSignIn,
 		log:         o.Logger,
 		cards:       o.Cards,
+		rulings:     o.Rulings,
 		now:         o.Now,
 		seed:        o.Seed,
 		timeout:     o.Timeout,

@@ -21,6 +21,7 @@ import (
 
 	"github.com/dmikalova/keyforge-data/deckdb"
 	"github.com/dmikalova/keyforge-data/deckindex"
+	"github.com/dmikalova/keyforge-data/rulingsfeed"
 	"github.com/dmikalova/keyforge-ui/decklist"
 	"github.com/dmikalova/mklv-ui/feedback"
 	"google.golang.org/api/idtoken"
@@ -151,6 +152,22 @@ func run() error {
 
 	go ds.Run(ctx, cards.DefaultInterval)
 
+	// The card views and the deck pages show the published rulings that
+	// learn writes to the public bucket. Without the dataset, as in local
+	// work, they are off too.
+	var rulings server.Rulings
+
+	if cfg.DatasetURL != "" {
+		rl := rulingsfeed.NewLoader(os.Getenv("RULINGS_URL"), log)
+		if err := rl.Refresh(loadCtx); err != nil {
+			log.Warn("read the rulings feed", "error", err)
+		}
+
+		go rl.Run(ctx)
+
+		rulings = rl
+	}
+
 	qe := feedback.NewQueryErrors("decks.keyforge.cards", log)
 	go qe.Run(ctx)
 
@@ -158,7 +175,7 @@ func run() error {
 	defer closeTrack()
 
 	opts := server.Options{
-		Catalog: cat, Queue: queue, Feedback: fb, Logger: log, Cards: ds,
+		Catalog: cat, Queue: queue, Feedback: fb, Logger: log, Cards: ds, Rulings: rulings,
 		Render:      remoteRender(ctx, cfg.RenderURL, log),
 		QueryErrors: qe,
 		Tracking:    track,

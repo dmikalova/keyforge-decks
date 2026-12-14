@@ -328,6 +328,9 @@ type DeckView struct {
 	Own *OwnView
 	// CardViews are the card views of the card rows (AddCardViews).
 	CardViews []CardTemplate
+	// Rulings are the published rulings of the cards of the deck, in the
+	// order of the rows (AddCardViews).
+	Rulings []CardRulings
 	// Packets are the Menagerie packets of the deck.
 	Packets []cards.Packet
 	// MyTags and MyNote are the tags and the note of the signed-in reader,

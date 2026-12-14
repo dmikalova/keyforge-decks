@@ -956,6 +956,58 @@ button.site-link {
   font-size: 1.25rem;
   color: var(--primary);
 }
+
+.deck-rulings {
+  margin-top: 1.5rem;
+}
+
+.deck-rulings h2 {
+  margin-bottom: 0.5rem;
+  font-family: var(--mk-font-heading);
+  font-weight: var(--mk-font-heading-weight, 400);
+  font-size: 1.25rem;
+  color: var(--primary);
+}
+
+.deck-rulings h3 {
+  margin: 1rem 0 0.25rem;
+  font-size: 1rem;
+}
+
+.deck-rulings-card {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--primary);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.deck-rulings-list {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.deck-rulings-list li {
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--outline-variant);
+  border-radius: 0.5rem;
+  font-size: 0.9rem;
+}
+
+.deck-rulings-list p {
+  margin: 0.25rem 0 0;
+}
+
+.deck-rulings-kind {
+  color: var(--on-surface-variant);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
 /* The trophy is as tall as the capitals of the heading. */
 .deck-info h2 .trophy {
   width: 1.2rem;
@@ -1174,11 +1226,6 @@ button.site-link {
 /* A card that a card condition of the search matches. */
 .card-row.match {
   background: color-mix(in srgb, var(--primary) 22%, transparent);
-}
-
-.match-note {
-  margin: 0 0 0.5rem;
-  color: var(--muted);
 }
 
 /* The Menagerie packets of a deck. A hover or a focus shows the

@@ -154,6 +154,7 @@ func (s *Server) deckPageOf(w http.ResponseWriter, r *http.Request, slug string)
 	v.SetShares(func(field string, n int) (int, bool) { return s.share(r.Context(), field, n) })
 	v.AddCardViews(web.CardData{
 		HouseName: x.HouseName, Sets: x.Sets(), Dataset: ds, Cards: v.Lang.Cards,
+		Rulings: s.rulingsIndex(),
 	})
 
 	if s.trackOn() {
@@ -406,6 +407,7 @@ func (s *Server) cardView(w http.ResponseWriter, r *http.Request) {
 	v := web.NewDeckView(web.Chrome{Lang: lg}, d, x.HouseName)
 	v.AddCardViews(web.CardData{
 		HouseName: x.HouseName, Sets: x.Sets(), Dataset: ds, Cards: lg.Cards,
+		Rulings: s.rulingsIndex(),
 	})
 
 	c, ok := v.CardView(r.PathValue("view"))

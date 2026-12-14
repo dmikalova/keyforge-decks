@@ -17,10 +17,16 @@ func (c *checker) matchMarks() {
 	c.expect("a marked card has a background", bg != "" && bg != "rgba(0, 0, 0, 0)", bg)
 	c.viewShot("match-search")
 
+	searched := c.eval(`document.querySelector("#q").value`)
 	href := c.eval(`document.querySelector(".preview-name a").getAttribute("href")`)
 	c.open(href)
 	n = c.count(".decklist .card-row.match")
 	c.expect("deck page marks the matching cards", n > 0, href+" "+strconv.Itoa(n))
-	c.expect("deck page names the query", c.count(".match-note") == 1, c.text(".match-note"))
+	q := c.eval(`document.querySelector("#q").value`)
+	c.expect(
+		"deck page keeps the query in the search bar",
+		q != "" && q == searched,
+		searched+" then "+q,
+	)
 	c.viewShot("match-deck")
 }

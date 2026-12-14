@@ -9,7 +9,7 @@ import (
 // DeckPage is the deck list of one deck, grouped by house as Master Vault
 // shows it. A hover over a card, or a tap on a phone, shows its card view (mklv-ui peek).
 templ DeckPage(v DeckView) {
-	@page(deckMeta(v), v.Chrome, "", false) {
+	@page(deckMeta(v), v.Chrome, v.Query, false) {
 		<main class="deck">
 			<h1>{ v.Name }</h1>
 			<section class="deck-head">
@@ -32,11 +32,6 @@ templ DeckPage(v DeckView) {
 					</span>
 				</p>
 			</section>
-			if v.Query != "" {
-				<p class="match-note">
-					Marked: the cards that match <a href={ templ.SafeURL(SearchURL(v.Query)) }>{ v.Query }</a>.
-				</p>
-			}
 			<section class="decklist" aria-label="Cards" data-mk-peek-group="document">
 				for _, h := range v.Houses {
 					if !h.Extra {
@@ -66,9 +61,36 @@ templ DeckPage(v DeckView) {
 					@OwnColumn(*v.Own)
 				}
 			</div>
+			if len(v.Rulings) > 0 {
+				@deckRulings(v.Rulings)
+			}
 			@decklistPopover(v)
 		</main>
 	}
+}
+
+// deckRulings are the published rulings of the cards of the deck: the FAQ,
+// the official FFG rulings and the community commentary of each card.
+templ deckRulings(cs []CardRulings) {
+	<section class="deck-rulings" aria-labelledby="rulings-head" data-mk-peek-group="document">
+		<h2 id="rulings-head">Rulings</h2>
+		for _, c := range cs {
+			<h3><button type="button" class="deck-rulings-card" data-mk-peek={ "#" + c.PeekID } data-mk-peek-open data-mk-peek-title={ c.Title } data-mk-peek-touch="tap">{ c.Title }</button></h3>
+			<ol class="deck-rulings-list">
+				for _, r := range c.Rulings {
+					<li>
+						<span class="deck-rulings-kind">{ r.KindLabel() }</span>
+						if r.Question != "" {
+							<p><strong>Q:</strong> { r.Question }</p>
+							<p><strong>A:</strong> { r.Answer }</p>
+						} else {
+							<p>{ r.Answer }</p>
+						}
+					</li>
+				}
+			</ol>
+		}
+	</section>
 }
 
 // houseColumn is the cards of one of the three houses of a deck.

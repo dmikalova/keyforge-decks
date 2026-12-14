@@ -14,6 +14,7 @@ import (
 	"github.com/dmikalova/keyforge-data/card"
 	"github.com/dmikalova/keyforge-data/cardquery"
 	"github.com/dmikalova/keyforge-data/deckindex"
+	"github.com/dmikalova/keyforge-data/rulingsfeed"
 	"github.com/dmikalova/keyforge-data/sets"
 	kfui "github.com/dmikalova/keyforge-ui"
 	"github.com/dmikalova/keyforge-ui/cardview"
@@ -116,6 +117,29 @@ type CardData struct {
 	Dataset *cards.Data
 	// Cards are the card translations of the page language, or nil.
 	Cards *card.Localized
+	// Rulings are the published rulings of the cards, or nil for none.
+	Rulings *rulingsfeed.Index
+}
+
+// CardRulings are the published rulings of one card of a deck.
+type CardRulings struct {
+	Title string
+	// PeekID is the element ID of the card view of the card.
+	PeekID  string
+	Rulings []cardview.Ruling
+}
+
+// RulingViews makes the rulings of the card view from the published rulings
+// of a card.
+func RulingViews(rs []rulingsfeed.Ruling) []cardview.Ruling {
+	out := make([]cardview.Ruling, 0, len(rs))
+	for _, r := range rs {
+		out = append(out, cardview.Ruling{
+			Kind: r.Kind, Question: r.Question, Answer: r.Answer, Date: r.Date, Source: r.Source,
+		})
+	}
+
+	return out
 }
 
 // eachView calls f with each card row that has a card, the element ID of
@@ -150,6 +174,8 @@ func (v *DeckView) eachView(f func(row *CardRow, id string, first bool)) {
 // row names the template of its view. Two copies with the same view share
 // one template.
 func (v *DeckView) AddCardViews(cd CardData) {
+	seen := map[string]bool{}
+
 	setByID := make(map[string]sets.Set, len(cd.Sets))
 	for _, s := range cd.Sets {
 		setByID[s.Slug] = s
@@ -158,11 +184,23 @@ func (v *DeckView) AddCardViews(cd CardData) {
 	v.eachView(func(row *CardRow, id string, first bool) {
 		row.PeekID = id
 		if first {
+			k := deckCard(row.copy, *row, cd, setByID)
+			k.Rulings = RulingViews(cd.Rulings.Card(k.ID))
 			v.CardViews = append(v.CardViews, CardTemplate{
 				ID:      id,
-				Card:    deckCard(row.copy, *row, cd, setByID),
+				Card:    k,
 				Enhance: enhanceSpec(*row),
 			})
+
+			// Two views of one card, such as two houses, list its rulings
+			// once.
+			if len(k.Rulings) > 0 && !seen[k.ID] {
+				seen[k.ID] = true
+				v.Rulings = append(
+					v.Rulings,
+					CardRulings{Title: k.Title, PeekID: id, Rulings: k.Rulings},
+				)
+			}
 		}
 	})
 }

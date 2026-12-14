@@ -21,11 +21,18 @@ func TestCardMatchMarks(t *testing.T) {
 	)
 
 	deck := e.get(e.deckPath(id) + "?q=" + url.QueryEscape(q)).Body.String()
-	expectContains(t, "deck page", deck, `class="card-row match"`, `class="match-note"`)
+	// The search bar keeps the query, so the reviewer can go back to it.
+	expectContains(
+		t,
+		"deck page",
+		deck,
+		`class="card-row match"`,
+		`role="combobox">type:creature&gt;=1</textarea>`,
+	)
 
 	plain := e.get(e.deckPath(id)).Body.String()
 	if strings.Contains(plain, `class="card-row match"`) ||
-		strings.Contains(plain, `class="match-note"`) {
+		strings.Contains(plain, `>type:creature`) {
 		t.Error("a deck page without a query marks cards")
 	}
 
