@@ -105,7 +105,8 @@ func NewCompletions(
 		case f.Kind == query.KindNumber:
 			cf.Num = true
 		case f.Kind == query.KindKeyed:
-			cf.Values, cf.NumKeys = f.Values, f.Values
+			keys := canonKeys(f)
+			cf.Values, cf.NumKeys = keys, keys
 		case f.Kind == query.KindEnum || f.Kind == query.KindFlag:
 			cf.Values, cf.List = f.Values, true
 		case f.Kind == query.KindDirective:
@@ -129,4 +130,19 @@ func queryBox(d complete.Data) complete.Box {
 // cardBox is the completion of the card name box of the sidebar.
 func cardBox(d complete.Data) complete.Box {
 	return complete.Box{ID: cardListID, Label: "Card names", Data: d}
+}
+
+// canonKeys drops the old spellings that Canon rewrites, such as aember.
+func canonKeys(f query.FieldInfo) []string {
+	keys := make([]string, 0, len(f.Values))
+
+	for _, v := range f.Values {
+		if c, ok := f.Canon[query.Normalize(v)]; ok && c != v {
+			continue
+		}
+
+		keys = append(keys, v)
+	}
+
+	return keys
 }

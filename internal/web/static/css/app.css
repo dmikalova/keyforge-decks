@@ -707,6 +707,43 @@ main {
   margin-top: 0.2rem;
 }
 
+/* On a phone a row stacks: the query on one line, its text on the next,
+   so the text has the full width. The field table keeps the field, the
+   alias, the kind and the examples on one line, and its notes go below. */
+@media (max-width: 720px) {
+  .syntax table:not(.fields) thead {
+    display: none;
+  }
+
+  .syntax table:not(.fields) tr,
+  .syntax table:not(.fields) td {
+    display: block;
+  }
+
+  .syntax table:not(.fields) td:first-child {
+    border-bottom: none;
+    padding-bottom: 0;
+  }
+
+  .syntax .fields tr {
+    display: grid;
+    grid-template-columns: auto auto auto 1fr;
+  }
+
+  .syntax .fields th:last-child {
+    display: none;
+  }
+
+  .syntax .fields td:not(:last-child) {
+    border-bottom: none;
+  }
+
+  .syntax .fields td:last-child {
+    grid-column: 1 / -1;
+    padding-top: 0;
+  }
+}
+
 /* Deck page */
 
 .deck-head {

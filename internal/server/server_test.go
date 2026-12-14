@@ -366,7 +366,7 @@ func TestLive(t *testing.T) {
 	expectContains(t, "toggle off", body, `"q":"house:mars"`)
 
 	body = e.live("/results?op=sort&key=random", "house:mars sort:name order:asc")
-	expectContains(t, "sort", body, `"q":"house:mars sort:random seed:42"`)
+	expectContains(t, "sort", body, `"q":"house:mars sort:random seed:1042"`)
 
 	body = e.live("/results?op=sort&key=seen", "house:mars sort:name")
 	expectContains(t, "default sort", body, `"q":"house:mars"`)

@@ -109,7 +109,7 @@ func TestCycleSort(t *testing.T) {
 		{"house:mars", "seen", "house:mars order:asc"},
 		{"house:mars order:asc", "seen", "house:mars"},
 		{"sort:power order:asc", "name", "sort:name"},
-		{"sort:random seed:1", "random", "sort:random seed:7"},
+		{"sort:random seed:1", "random", "sort:random seed:1007"},
 		{"hous:x", "power", "hous:x"},
 	} {
 		if got := cycleSort(x, tc.src, tc.key, 7); got != tc.want {

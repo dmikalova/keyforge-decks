@@ -90,7 +90,7 @@ func withSort(x *deckindex.Index, src, key string, seed uint64) string {
 	switch key {
 	case "seen":
 	case "random":
-		out += " sort:random seed:" + strconv.FormatUint(seed%1_000_000, 10)
+		out += " sort:random seed:" + strconv.FormatUint(1000+seed%9000, 10)
 	default:
 		out += " sort:" + key
 	}

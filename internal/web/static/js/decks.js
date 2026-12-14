@@ -330,3 +330,29 @@
     location.assign("/?q=" + encodeURIComponent(q + " " + a.dataset.term));
   });
 })();
+
+// A click on an example query in the Help dialog adds the example to the
+// query in the search bar, and the dialog stays open. An example with "or"
+// goes in parentheses, so it keeps its meaning next to other terms. A click
+// with a modifier key opens the link as usual.
+(() => {
+  document.addEventListener("click", (e) => {
+    if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey)
+      return;
+    const a = e.target.closest?.('#mk-help .syntax a[href^="/?q="]');
+    const q = document.getElementById("q");
+    if (!a || !q) return;
+    e.preventDefault();
+    let add = new URL(a.href).searchParams.get("q") || "";
+    if (/(^|\s)or(\s|$)/i.test(add)) add = `(${add})`;
+    const next = [q.value.trim(), add].filter(Boolean).join(" ");
+    if (!q.hasAttribute("data-bind:q")) {
+      // A page without the live search opens the results with the dialog.
+      location.href = `/?q=${encodeURIComponent(next)}&dialog=mk-help`;
+      return;
+    }
+    q.value = next;
+    q.dispatchEvent(new Event("input", { bubbles: true }));
+    q.form?.requestSubmit();
+  });
+})();

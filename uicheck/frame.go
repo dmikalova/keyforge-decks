@@ -87,19 +87,17 @@ func (c *checker) header() {
 	c.viewShot("scrolled")
 
 	if c.w.mobile {
-		line := c.eval(
-			`(() => { const q = document.getElementById('q').getBoundingClientRect(); const m = document.getElementById('mk-menu-button').getBoundingClientRect(); return Math.abs((q.top + q.bottom) / 2 - (m.top + m.bottom) / 2) < 8 ? 'one line' : 'apart' })()`,
-		)
-		c.expect("the scrolled phone header is one line", line == "one line", line)
-
-		// After a scroll down the ? button goes back into the menu.
-		help := c.eval(`(() => {
-			const b = document.querySelector('.mk-help-btn');
-			const item = document.querySelector('#mk-menu .mk-beside-item');
-			return [b.checkVisibility(), getComputedStyle(item).display !== 'none'].join(' ');
+		// The phone header keeps its two lines and its buttons after a scroll.
+		got := c.eval(`(() => {
+			const q = document.getElementById('q').getBoundingClientRect();
+			const m = document.getElementById('mk-menu-button').getBoundingClientRect();
+			return [
+				q.top >= m.bottom ? 'two lines' : 'one line',
+				document.querySelector('.mk-help-btn').checkVisibility() ? 'help' : 'no help',
+			].join(' ');
 		})()`)
-		c.expect("the scrolled phone header has no ? button, the menu has the help",
-			help == "false true", help)
+		c.expect("the scrolled phone header keeps its two lines and the ? button",
+			got == "two lines help", got)
 	}
 
 	c.eval(`(() => { window.scrollTo(0, 0); return '' })()`)
