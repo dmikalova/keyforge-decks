@@ -11,20 +11,11 @@ import (
 	"github.com/dmikalova/mklv-ui/layout"
 )
 
-// examples are the short queries that the empty search bar shows as a hint
-// ("Try house:mars"), one at random on each page load. Each one fits the bar
-// on a 390px phone.
-var examples = []string{
-	"house:mars", `card("troll")`, "set:WoE", "accolade:champion", "mavericks>=1",
-	"is:anomaly", "keyword:elusive>=3", "power>=80", "aember>=12", "bonus:draw>=3",
-	"trait:knight>=4", "type:creature>=20", "card(power>=5)>=3", "sort:power",
-}
-
 // ExampleCount returns the number of example queries.
-func ExampleCount() int { return len(examples) }
+func ExampleCount() int { return len(syntaxDoc.Hints) }
 
 // Example returns one example query for the seed.
-func Example(seed uint64) string { return examples[seed%uint64(len(examples))] }
+func Example(seed uint64) string { return syntaxDoc.Hints[seed%uint64(len(syntaxDoc.Hints))] }
 
 // searchBar is the search bar of mklv-ui with the deck query completion. On
 // the search page (live), the results change as the user types, and Enter
@@ -41,6 +32,7 @@ func searchBar(q string, live bool, cd complete.Data) templ.Component {
 	}
 
 	if live {
+		b.Focus = true
 		b.Form = templ.Attributes{"data-on:submit__prevent": action("commit")}
 		b.Input["data-bind:q"] = true
 		b.Input["data-signals:"+PageSignal] = pageID

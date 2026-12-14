@@ -25,6 +25,17 @@ func (c *checker) complete() {
 	})()`)
 	c.expect("placeholder fits", fits == "yes", fits)
 
+	// The search page puts the caret in the bar on load, without the
+	// completion list. A touch screen gets no focus: it would open the
+	// keyboard of a phone.
+	got := c.eval(`(document.activeElement?.id || 'none') + ' ' + ` +
+		`(document.getElementById('q-ac')?.hidden === false ? 'open' : 'closed')`)
+	want := "q closed"
+	if c.w.mobile {
+		want = "none closed"
+	}
+	c.expect("the search page focuses the bar on a desk screen, without the list", got == want, got)
+
 	c.must(chromedp.Run(c.ctx, chromedp.Focus("#q"), chromedp.SendKeys("#q", "house:bro")))
 	c.wait(300 * time.Millisecond)
 	c.expect("value list", c.text("#q-ac [role=option] .mk-ac-text") == "brobnar",

@@ -334,6 +334,25 @@ func TestSyntaxExamplesParse(t *testing.T) {
 			}
 		}
 	}
+
+	for _, q := range SyntaxQueries() {
+		if _, err := x.Parse(q); err != nil {
+			t.Errorf("syntax page query %q: %v", q, err)
+		}
+	}
+
+	// A field in syntax.toml that the schema does not have is a typo: its
+	// notes would not show.
+	known := map[string]bool{}
+	for _, f := range fields {
+		known[f.Name] = true
+	}
+
+	for _, name := range SyntaxFieldNames() {
+		if !known[name] {
+			t.Errorf("syntax.toml has notes for %q, which is not a deck field", name)
+		}
+	}
 }
 
 var cardFixture = card.Card{ID: "x-dis", Title: "X", Type: "action"}
