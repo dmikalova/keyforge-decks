@@ -257,7 +257,7 @@
     const empty = await emptyPlate(layout, was, logo, type, box, f, gone, px);
     const plate = empty?.plate;
     const area = await cutMask(layout, "plate-" + type, box, f);
-    const rim = plate && area ? cutPlate(plate.data, area, bw, bh, 1.5 * f.s) : null;
+    if (plate && area) cutPlate(plate.data, area);
     if (plate && under) {
       const u = (await boxData(box, under)).data;
       const d = plate.data;
@@ -279,7 +279,6 @@
       const inBorder = border && border[4 * i + 3] > 0;
       const pa = pd ? pd[4 * i + 3] : 0;
       const inArt = !win || win[i] === 1;
-      const inRim = rim && rim[i] === 1;
       if (del && inBorder) for (let k = 0; k < 3; k++) px[4 * i + k] = border[4 * i + k] + tone[k];
       // A deleted pixel under a soft plate edge still needs a fill, or the
       // old logo shows through the edge.
@@ -289,8 +288,8 @@
       // The printed banner is no art: the smudge reaches past it.
       source[i] = !del && !inBorder && pa === 0 && inArt && !(banner && banner[i]) ? 1 : 0;
       // The outline along a plate cut is no frame to fill from.
-      frameSource[i] = ((!del && !inBorder && !inArt) || pa > 127) && !inRim ? 1 : 0;
-      stop[i] = (win && inArt) || (inBorder && pa === 0) || inRim ? 1 : 0;
+      frameSource[i] = (!del && !inBorder && !inArt) || pa > 127 ? 1 : 0;
+      stop[i] = (win && inArt) || (inBorder && pa === 0) ? 1 : 0;
     }
     const lit = px.slice();
     if (pd) composite(lit, pd);
@@ -332,36 +331,9 @@
     return out;
   }
 
-  // cutPlate clears the plate d outside its area, and gives it an outline
-  // t px wide along the cut, as the print outlines every plate edge. It
-  // returns the outline pixels.
-  function cutPlate(d, area, w, h, t) {
-    const rim = new Uint8Array(w * h);
-    const far = 1e9;
-    const dist = new Float64Array(w * h).fill(far);
-    for (let i = 0; i < w * h; i++) if (!area[i] && d[4 * i + 3] > 127) dist[i] = 0;
-    const pass = (y0, y1, dy, x0, x1, dx) => {
-      for (let y = y0; y !== y1; y += dy) {
-        for (let x = x0; x !== x1; x += dx) {
-          const i = y * w + x;
-          if (x - dx >= 0 && x - dx < w) dist[i] = Math.min(dist[i], dist[i - dx] + 1);
-          if (y - dy >= 0 && y - dy < h) dist[i] = Math.min(dist[i], dist[i - dy * w] + 1);
-        }
-      }
-    };
-    pass(0, h, 1, 0, w, 1);
-    pass(h - 1, -1, -1, w - 1, -1, -1);
-    for (let i = 0; i < w * h; i++) {
-      if (!area[i]) {
-        d[4 * i + 3] = 0;
-      } else if (dist[i] <= t && d[4 * i + 3] > 0) {
-        d[4 * i] = 24;
-        d[4 * i + 1] = 21;
-        d[4 * i + 2] = 19;
-        rim[i] = 1;
-      }
-    }
-    return rim;
+  // cutPlate clears the plate outside its area.
+  function cutPlate(d, area) {
+    for (let i = 0; i < area.length; i++) if (!area[i]) d[4 * i + 3] = 0;
   }
 
   // frameFill fills the open pixels from the frame sources around them
