@@ -85,12 +85,20 @@ Menagerie packets.
 ## Local work
 
 ```sh
-go run ./cmd/keyforge-decks -memory-queue
+mage dev
 ```
 
-Open <http://localhost:8080>. To use a full snapshot, download it and set
-`DECK_INDEX_FILE`, or set `DECK_INDEX_URL` with Application Default
-Credentials that can read the bucket.
+Open <http://localhost:8080>. `mage dev` runs the site with the fixture index
+and `-memory-queue -dev-sign-in`. It builds the site again after each change
+in `internal/` or `cmd/` and reloads the open pages. Set `DEV_PORT` to use
+another port. To use a full snapshot, download it and set `DECK_INDEX_FILE`,
+or set `DECK_INDEX_URL` with Application Default Credentials that can read
+the bucket.
+
+The text of the search examples page (`/syntax`) is in
+`internal/web/syntax.toml`. Run `mage dev`, open
+<http://localhost:8080/syntax>, and edit the file: the page reloads on each
+save.
 
 ## Deck tracking
 
