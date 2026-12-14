@@ -51,7 +51,7 @@ func (c *checker) header() {
 		const parts = [
 			mark?.href === 'https://keyforge.cards/' ? 'mark' : 'no mark link',
 			svg && svg.getAttribute('fill') === 'var(--primary-container)' ? 'themed svg' : 'no themed svg',
-			logo && logo.textContent === 'keyforge.cards' && getComputedStyle(logo).fontFamily.includes('TeutonFett') ? 'logo' : 'no logo',
+			logo && logo.textContent === 'KF Cards' && getComputedStyle(logo).fontFamily.includes('TeutonFett') && logo.nextElementSibling?.classList.contains('mk-brand-sep') ? 'logo' : 'no logo',
 			name === 'Decks' ? 'Decks' : 'name ' + name,
 			h.querySelector('.mk-brand')?.getAttribute('href') === '/' ? 'home' : 'no home',
 			h.querySelector('.mk-middle #q[data-mk-search]') ? 'search' : 'no search',

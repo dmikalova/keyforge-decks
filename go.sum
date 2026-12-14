@@ -60,12 +60,12 @@ github.com/dlclark/regexp2/v2 v2.11.0 h1:z5uRPHav+eTVpoffDSuUP2KPS4f1ONZaPDK73S8
 github.com/dlclark/regexp2/v2 v2.11.0/go.mod h1:avUrQvPaLz2DrFNHJF0taWAFFX2C1GMSSoeiqFjcBmU=
 github.com/dmikalova/keyforge-data v1.195.0 h1:H1cPkVfN1W6UYBWHendaGiQj3d8SoYjfkafI/KwBKz4=
 github.com/dmikalova/keyforge-data v1.195.0/go.mod h1:M6FqqmabHmV+xK3dfTURT49JBxmF6RB0ic/elsgyzEU=
-github.com/dmikalova/keyforge-ui v0.71.5 h1:wk0HydQJwpwD7ACGEJWykjTeLrUo7GcawTw2I5tQ53Y=
-github.com/dmikalova/keyforge-ui v0.71.5/go.mod h1:+ITeOAsUSAQbY0Yh5HhJxEJuz0gmKcCXwX929P4Bdto=
+github.com/dmikalova/keyforge-ui v0.72.0 h1:ffmx56DnyvgP3L8QzTTk88vHK6VQb0Ogh6ib2FQOjZo=
+github.com/dmikalova/keyforge-ui v0.72.0/go.mod h1:Wiw09A4Lxf7aIrcJRani/s9hsrbaiDZc9eE3p7jcyWI=
 github.com/dmikalova/login v1.32.0 h1:5qYUZYDzeQa5Mpf9V+ZWkgAi25mm/qyvMXhdXg+Pj28=
 github.com/dmikalova/login v1.32.0/go.mod h1:uCkKSB9G2boaix0d5NPwdO3s3oXkjK3y/Gy0qLDGSJw=
-github.com/dmikalova/mklv-ui v0.64.0 h1:nLy+dJeKJ4g1lcGZ0a78FSgwWzZtFv5uTRymPDE+gSs=
-github.com/dmikalova/mklv-ui v0.64.0/go.mod h1:ciNg+T6FsMTxRZ3+fpfEOab9x8/bcizSMb5fGtlC5Ic=
+github.com/dmikalova/mklv-ui v0.65.0 h1:t79XKPUQ7BdyEM9mnzoitYir0/3vbA7veuYB6lhJoac=
+github.com/dmikalova/mklv-ui v0.65.0/go.mod h1:ciNg+T6FsMTxRZ3+fpfEOab9x8/bcizSMb5fGtlC5Ic=
 github.com/dmikalova/project-standards v1.48.0 h1:q5LXCp+dcKbJNIbga/wK8LdHMMFqipe/PJvkOtLn3WY=
 github.com/dmikalova/project-standards v1.48.0/go.mod h1:6F+Zdbn5+SMwFeZa4B+vCsrqF3e2eDxnZmOujD54mTc=
 github.com/dop251/goja v0.0.0-20261125210501-5e92a7e24d0c h1:DrPWTQKJbBWxW/xaQcnUMPtoYScy0n7bkJR3ONvcIBA=
