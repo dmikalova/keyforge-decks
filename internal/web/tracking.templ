@@ -1,5 +1,7 @@
 package web
 
+import "github.com/dmikalova/mklv-ui/icons"
+
 // OwnColumn is the deck data of the reader of a deck page, in the third
 // column under the deck list: the owner badge, which every reader sees,
 // and for a signed-in reader the Mine chip, the tag chips and the note.
@@ -76,7 +78,9 @@ templ OwnChips(v OwnView) {
 				</li>
 			}
 			<li class="own-new">
-				<button type="button" class="own-chip own-plus" aria-label="Add a new tag" title="Add a new tag" data-show="!$ownAdding" data-on:click="$ownAdding = true; setTimeout(() => document.getElementById('own-tag')?.focus())">+</button>
+				<button type="button" class="own-chip own-plus" aria-label="Add a new tag" title="Add a new tag" data-show="!$ownAdding" data-on:click="$ownAdding = true; setTimeout(() => document.getElementById('own-tag')?.focus())">
+					@icons.Plus(icons.Size(16))
+				</button>
 				<input id="own-tag" type="text" maxlength={ itoa(MaxTagLen) } placeholder="New tag" aria-label="New tag" autocomplete="off" style="display: none" data-show="$ownAdding" data-bind:own-tag data-on:keydown={ "evt.key === 'Enter' && (evt.preventDefault(), " + v.action("tag") + "); evt.key === 'Escape' && ($ownTag = '', $ownAdding = false)" } data-on:blur="$ownTag.trim() === '' && ($ownAdding = false)"/>
 			</li>
 		</ul>
