@@ -234,8 +234,12 @@
   //   1. delete the old logo, grown by 2 card px;
   //   2. fill the deleted border from the border of a houseless print: every
   //      card prints the same border;
-  //   3. lay the empty plate of the card house over the corner;
-  //   4. smudge the deleted art that is still open from the art to its
+  //   3. lay the empty plate of the card house over the corner, inside the
+  //      plate area of the card type (layout.cuts["plate-" + type]);
+  //   4. fill the deleted pixels that are still open outside the art window
+  //      of the card type (layout.cuts["art-" + type]) from the plate, the
+  //      banner and the printed frame around them;
+  //   5. smudge the deleted art that is still open from the art to its
   //      south-east, toward the north-west.
   // compose draws the new logo last. A card with no house has no logo.
   // under draws the printed parts of place 1 that cover the plate tip, or
@@ -252,6 +256,8 @@
     const px = img.data;
     const empty = await emptyPlate(layout, was, logo, type, box, f, gone, px);
     const plate = empty?.plate;
+    const area = await cutMask(layout, "plate-" + type, box, f);
+    const rim = plate && area ? cutPlate(plate.data, area, bw, bh, 1.5 * f.s) : null;
     if (plate && under) {
       const u = (await boxData(box, under)).data;
       const d = plate.data;
@@ -259,27 +265,172 @@
     }
     const cut = empty?.cut;
     const banner = empty?.banner;
+    const win = await cutMask(layout, "art-" + type, box, f);
     const n = bw * bh;
     const tone = border ? borderTone(px, border, gone, n) : [0, 0, 0];
     const open = new Uint8Array(n);
     const source = new Uint8Array(n);
+    const frameOpen = new Uint8Array(n);
+    const frameSource = new Uint8Array(n);
+    const stop = new Uint8Array(n);
+    const pd = plate?.data;
     for (let i = 0; i < n; i++) {
       const del = gone[4 * i + 3] > 64 || (cut && cut[i] === 1);
       const inBorder = border && border[4 * i + 3] > 0;
-      const inPlate = plate && plate.data[4 * i + 3] > 0;
+      const pa = pd ? pd[4 * i + 3] : 0;
+      const inArt = !win || win[i] === 1;
+      const inRim = rim && rim[i] === 1;
       if (del && inBorder) for (let k = 0; k < 3; k++) px[4 * i + k] = border[4 * i + k] + tone[k];
-      open[i] = del && !inBorder && !inPlate ? 1 : 0;
+      // A deleted pixel under a soft plate edge still needs a fill, or the
+      // old logo shows through the edge.
+      const isOpen = del && !inBorder && pa < 255;
+      open[i] = isOpen && inArt ? 1 : 0;
+      frameOpen[i] = isOpen && !inArt ? 1 : 0;
       // The printed banner is no art: the smudge reaches past it.
-      source[i] = !del && !inBorder && !inPlate && !(banner && banner[i]) ? 1 : 0;
+      source[i] = !del && !inBorder && pa === 0 && inArt && !(banner && banner[i]) ? 1 : 0;
+      // The outline along a plate cut is no frame to fill from.
+      frameSource[i] = ((!del && !inBorder && !inArt) || pa > 127) && !inRim ? 1 : 0;
+      stop[i] = (win && inArt) || (inBorder && pa === 0) || inRim ? 1 : 0;
     }
-    smudge(px, open, shrink(source, bw, bh), bw, bh);
+    const lit = px.slice();
+    if (pd) composite(lit, pd);
+    frameFill(px, frameOpen, frameSource, stop, bw, bh, 12 * f.s, open, lit);
+    // The print edge next to the hole carries the old logo shadow: skip it.
+    let pure = source;
+    for (let k = Math.max(1, Math.round(f.s)); k > 0; k--) pure = shrink(pure, bw, bh);
+    smudge(px, open, pure, bw, bh);
+    if (pd) composite(px, pd);
     ctx.putImageData(img, bx, by);
-    if (plate) {
-      const c = newCanvas(bw, bh);
-      c.getContext("2d").putImageData(plate, 0, 0);
-      ctx.drawImage(c, bx, by);
+  }
+
+  // composite draws the plate pixels d over the pixels px (source-over).
+  function composite(px, d) {
+    for (let i = 0; i < px.length; i += 4) {
+      const a = d[i + 3];
+      if (a === 0) continue;
+      for (let k = 0; k < 3; k++) px[i + k] = (d[i + k] * a + px[i + k] * (255 - a)) / 255;
     }
   }
+
+  // cutMask is the polygon layout.cuts[name] (Master Vault px of the logo
+  // box) in the box: 1 inside, 0 outside; or null if there is none.
+  async function cutMask(layout, name, box, f) {
+    const poly = layout.cuts?.[name];
+    if (!poly) return null;
+    const L = layout.logo;
+    const d = (
+      await boxData(box, (m) => {
+        m.fillStyle = "#000";
+        m.beginPath();
+        for (const p of poly) m.lineTo(f.x + (L.x + p.X) * f.s, f.y + (L.y + p.Y) * f.s);
+        m.closePath();
+        m.fill();
+      })
+    ).data;
+    const out = new Uint8Array(d.length / 4);
+    for (let i = 0; i < out.length; i++) out[i] = d[4 * i + 3] > 127 ? 1 : 0;
+    return out;
+  }
+
+  // cutPlate clears the plate d outside its area, and gives it an outline
+  // t px wide along the cut, as the print outlines every plate edge. It
+  // returns the outline pixels.
+  function cutPlate(d, area, w, h, t) {
+    const rim = new Uint8Array(w * h);
+    const far = 1e9;
+    const dist = new Float64Array(w * h).fill(far);
+    for (let i = 0; i < w * h; i++) if (!area[i] && d[4 * i + 3] > 127) dist[i] = 0;
+    const pass = (y0, y1, dy, x0, x1, dx) => {
+      for (let y = y0; y !== y1; y += dy) {
+        for (let x = x0; x !== x1; x += dx) {
+          const i = y * w + x;
+          if (x - dx >= 0 && x - dx < w) dist[i] = Math.min(dist[i], dist[i - dx] + 1);
+          if (y - dy >= 0 && y - dy < h) dist[i] = Math.min(dist[i], dist[i - dy * w] + 1);
+        }
+      }
+    };
+    pass(0, h, 1, 0, w, 1);
+    pass(h - 1, -1, -1, w - 1, -1, -1);
+    for (let i = 0; i < w * h; i++) {
+      if (!area[i]) {
+        d[4 * i + 3] = 0;
+      } else if (dist[i] <= t && d[4 * i + 3] > 0) {
+        d[4 * i] = 24;
+        d[4 * i + 1] = 21;
+        d[4 * i + 2] = 19;
+        rim[i] = 1;
+      }
+    }
+    return rim;
+  }
+
+  // frameFill fills the open pixels from the frame sources around them
+  // (the plate, the banner, the printed strip), along the frame: for each
+  // axis it finds the first source both ways, up to max px, and takes the
+  // axis whose two ends match best (by less than frameMatch), blended by
+  // distance. So a banner edge
+  // runs on along the banner and a strip runs on down the strip. A ray ends
+  // at a stop pixel (the art window, the border). fill holds the source
+  // colors, with the plate on. With no axis that has two ends, the nearest
+  // end fills the pixel; with none at all, the pixel goes to rest, for the
+  // art smudge.
+  function frameFill(px, open, src, stop, w, h, max, rest, fill) {
+    const end = (x, y, dx, dy) => {
+      for (let t = 1; t <= max; t++) {
+        const u = Math.round(x + dx * t);
+        const v = Math.round(y + dy * t);
+        if (u < 0 || v < 0 || u >= w || v >= h) return null;
+        const j = v * w + u;
+        if (src[j]) return { j, d: t * Math.hypot(dx, dy) };
+        if (stop[j]) return null;
+      }
+      return null;
+    };
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const i = y * w + x;
+        if (!open[i]) continue;
+        let best = null;
+        let near = null;
+        for (const [dx, dy] of frameAxes) {
+          const a = end(x, y, dx, dy);
+          const b = end(x, y, -dx, -dy);
+          for (const e of [a, b]) if (e && (!near || e.d < near.d)) near = e;
+          if (!a || !b) continue;
+          let diff = 0;
+          for (let k = 0; k < 3; k++) diff += Math.abs(fill[4 * a.j + k] - fill[4 * b.j + k]);
+          if (diff < frameMatch && (!best || diff < best.diff)) best = { a, b, diff };
+        }
+        if (best) {
+          const { a, b } = best;
+          for (let k = 0; k < 3; k++) {
+            px[4 * i + k] = (fill[4 * a.j + k] * b.d + fill[4 * b.j + k] * a.d) / (a.d + b.d);
+          }
+        } else if (near) {
+          for (let k = 0; k < 3; k++) px[4 * i + k] = fill[4 * near.j + k];
+        } else {
+          rest[i] = 1;
+        }
+      }
+    }
+  }
+
+  // frameMatch is the most color difference (summed over R, G and B) of
+  // the two ends of an axis that frameFill blends: ends across an edge of
+  // the frame do not match.
+  const frameMatch = 60;
+
+  // frameAxes are the axes of frameFill: across, down, the diagonals, and
+  // the slopes of the title banner.
+  const frameAxes = [
+    [1, 0],
+    [0, 1],
+    [1, 1],
+    [1, -1],
+    [1, -0.18],
+    [1, -0.5],
+    [1, 0.5],
+  ];
 
   // borderTone is the mean color of the card border minus the houseless
   // border, over the border pixels that the old logo leaves clear: prints
@@ -327,15 +478,13 @@
   // banner of the plate takes the tone and the grain of the printed banner
   // (px, the card in the box).
   async function emptyPlate(layout, was, logo, type, box, f, gone, px) {
-    const up = type === "upgrade" && layout.has.has("plate-upgrade-" + was);
     const art = type === "artifact" || type === "upgrade";
-    const name = "plate-" + (up ? "upgrade" : art ? "artifact" : "creature") + "-" + was;
+    const name = "plate-" + (art ? "artifact" : "creature") + "-" + was;
     if (!layout.has.has(name)) return null;
     const a = await boxData(box, (m) => drawLayer(m, layout, name, f));
     if (!art) return { plate: a, cut: null, banner: null };
     const [, , bw, bh] = box;
-    const plain = (up ? "plate-upgradeplain-" : "plate-creature-") + was;
-    const c = (await layerData(layout, plain, box, f)) ?? a.data;
+    const c = (await layerData(layout, "plate-creature-" + was, box, f)) ?? a.data;
     raiseBanner(a.data, c, bw, bh, Math.round(f.s));
     const n = (await boxData(box, (m) => drawLogo(m, layout, logo, f))).data;
     const clip = await boxData(box, (m) => {
