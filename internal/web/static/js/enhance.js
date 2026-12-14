@@ -229,13 +229,18 @@
     ctx.drawImage(img, f.x + L.x * f.s, f.y + L.y * f.s, L.w * f.s, L.h * f.s);
   }
 
+  // plateVariant is the corner plate of a card type.
+  function plateVariant(type) {
+    return type === "artifact" || type === "upgrade" ? type : "creature";
+  }
+
   // coverLogo swaps the house logo of the card (was) for the logo of the
   // deck house, in this order:
   //   1. delete the old logo, grown by 2 card px;
   //   2. fill the deleted border from the border of a houseless print: every
   //      card prints the same border;
   //   3. lay the empty plate of the card house over the corner, inside the
-  //      plate area of the card type (layout.cuts["plate-" + type]);
+  //      plate area of the card type (layout.cuts["plate-" + type]), if any;
   //   4. fill the deleted pixels that are still open outside the art window
   //      of the card type (layout.cuts["art-" + type]) from the plate, the
   //      banner and the printed frame around them;
@@ -245,9 +250,7 @@
   // under draws the printed parts of place 1 that cover the plate tip, or
   // is null.
   async function coverLogo(ctx, layout, was, logo, type, f, under) {
-    if (!layout.has.has("logo-" + was)) return;
-    const art = type === "artifact" || type === "upgrade";
-    const variant = art ? "artifact" : "creature";
+    const variant = plateVariant(type);
     const box = logoBox(layout, f);
     const [bx, by, bw, bh] = box;
     const gone = (await boxData(box, (m) => grownLogo(m, layout, was, f))).data;
@@ -257,7 +260,9 @@
     const empty = await emptyPlate(layout, was, logo, type, box, f, gone, px);
     const plate = empty?.plate;
     const area = await cutMask(layout, "plate-" + type, box, f);
-    if (plate && area) cutPlate(plate.data, area);
+    if (plate && area) {
+      for (let j = 0; j < area.length; j++) if (!area[j]) plate.data[4 * j + 3] = 0;
+    }
     if (plate && under) {
       const u = (await boxData(box, under)).data;
       const d = plate.data;
@@ -329,11 +334,6 @@
     const out = new Uint8Array(d.length / 4);
     for (let i = 0; i < out.length; i++) out[i] = d[4 * i + 3] > 127 ? 1 : 0;
     return out;
-  }
-
-  // cutPlate clears the plate outside its area.
-  function cutPlate(d, area) {
-    for (let i = 0; i < area.length; i++) if (!area[i]) d[4 * i + 3] = 0;
   }
 
   // frameFill fills the open pixels from the frame sources around them
@@ -441,8 +441,10 @@
   }
 
   // emptyPlate is the empty plate of house was in the box, or null. On an
-  // artifact or an upgrade it is the artifact plate with its title banner,
-  // with the plain (creature) plate inside the banner clip of the new logo.
+  // artifact it is the artifact plate with its title banner, on an upgrade
+  // the upgrade plate with the banner and the left strip. Inside the banner
+  // clip of the new logo the plain (creature) plate shows; an upgrade keeps
+  // its corner and strip there.
   // banner marks the pixels of its title banner.
   // Outside the clip, right of the new logo, the printed banner shows,
   // except where the old logo was. Inside the clip, where the plain plate
@@ -450,14 +452,20 @@
   // banner of the plate takes the tone and the grain of the printed banner
   // (px, the card in the box).
   async function emptyPlate(layout, was, logo, type, box, f, gone, px) {
-    const art = type === "artifact" || type === "upgrade";
-    const name = "plate-" + (art ? "artifact" : "creature") + "-" + was;
+    const variant = plateVariant(type);
+    const name = "plate-" + variant + "-" + was;
     if (!layout.has.has(name)) return null;
     const a = await boxData(box, (m) => drawLayer(m, layout, name, f));
-    if (!art) return { plate: a, cut: null, banner: null };
+    if (variant === "creature") return { plate: a, cut: null, banner: null };
     const [, , bw, bh] = box;
     const c = (await layerData(layout, "plate-creature-" + was, box, f)) ?? a.data;
-    raiseBanner(a.data, c, bw, bh, Math.round(f.s));
+    // The upgrade banner is the artifact banner: the strip is no banner.
+    const ref =
+      variant === "upgrade"
+        ? ((await layerData(layout, "plate-artifact-" + was, box, f)) ?? a.data)
+        : a.data;
+    const isBanner = (i) => ref[i + 3] > 127 && c[i + 3] < 128;
+    raiseBanner(a.data, isBanner, c, bw, bh, Math.round(f.s));
     const n = (await boxData(box, (m) => drawLogo(m, layout, logo, f))).data;
     const clip = await boxData(box, (m) => {
       m.fillStyle = "#000";
@@ -482,14 +490,17 @@
       for (let x = 0; x < bw; x++) {
         const j = y * bw + x;
         const i = 4 * j;
-        const isBanner = d[i + 3] > 127 && c[i + 3] < 128;
+        const inBanner = d[i + 3] > 127 && isBanner(i);
         if (clip.data[i + 3] > 127) {
-          if (isBanner) cut[j] = banner[j] = 1;
-          for (let k = 0; k < 4; k++) d[i + k] = c[i + k];
+          if (inBanner) cut[j] = banner[j] = 1;
+          const keep = variant === "upgrade" && !inBanner && d[i + 3] > 0;
+          if (!keep) for (let k = 0; k < 4; k++) d[i + k] = c[i + k];
           continue;
         }
-        if (!isBanner) {
-          if (x > r && gone[i + 3] <= 64) d[i + 3] = 0;
+        if (!inBanner) {
+          // A tall logo (the Unfathomable tentacle) passes the plate top: keep
+          // the plate edge until the logo ends.
+          if (x > all && gone[i + 3] <= 64) d[i + 3] = 0;
           continue;
         }
         banner[j] = 1;
@@ -515,23 +526,23 @@
     return { plate: a, cut, banner };
   }
 
-  // raiseBanner moves the title banner of the plate d (its pixels outside
-  // the plain plate c) up by s px: the plate draws it a card px lower than
-  // the print.
-  function raiseBanner(d, c, w, h, s) {
+  // raiseBanner moves the title banner of the plate d (the pixels that
+  // banner(i) marks) up by s px, outside the plain plate c: the plate draws
+  // it a card px lower than the print.
+  function raiseBanner(d, banner, c, w, h, s) {
     const src = d.slice();
-    const isBanner = (x, y) => {
+    const at = (x, y) => {
       const i = 4 * (y * w + x);
-      return src[i + 3] > 127 && c[i + 3] < 128;
+      return src[i + 3] > 127 && banner(i);
     };
     for (let y = 0; y < h; y++) {
       for (let x = 0; x < w; x++) {
         const i = 4 * (y * w + x);
         if (c[i + 3] >= 128) continue;
-        if (y + s < h && isBanner(x, y + s)) {
+        if (y + s < h && at(x, y + s)) {
           const j = 4 * ((y + s) * w + x);
           for (let k = 0; k < 4; k++) d[i + k] = src[j + k];
-        } else if (isBanner(x, y)) {
+        } else if (at(x, y)) {
           d[i + 3] = 0;
         }
       }
@@ -892,7 +903,12 @@
     f.h = canvas.height;
     // A maverick card shows the logo of the deck house on the plate of its own.
     const maverick = Boolean(logo) && slug(logo) !== slug(was);
-    const swap = maverick && layout.logo && layout.has.has("logo-" + slug(logo));
+    // A printed logo with no fitted layer cannot be deleted: keep it.
+    const swap =
+      maverick &&
+      layout.logo &&
+      layout.has.has("logo-" + slug(logo)) &&
+      layout.has.has("logo-" + slug(was));
     // keepPrinted takes the printed Æmber from the image without the old logo.
     let printedBase = base;
     const col = column(amber, icons, house);
