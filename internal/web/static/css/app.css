@@ -250,12 +250,11 @@ main {
   font-weight: var(--mk-font-heading-weight, 700);
   font-size: 1.6rem;
   line-height: 1.2;
-  overflow: hidden;
-  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-/* The deck name is the h2 of a preview. Its link takes the color of the
+/* The deck name is the h2 of a preview. The link cuts a long name, not
+   the heading, so the hover border shows on all four sides. Its link takes the color of the
    head: on-secondary-container passes the text contrast on
    secondary-container in every theme. */
 .preview-name a {
@@ -276,13 +275,23 @@ main {
   }
 }
 
+/* The set of a deck is a row above its houses, as on the deck page, at
+   the size of the house names. */
 .preview-set {
-  display: inline-flex;
+  grid-column: 1 / 4;
+  display: flex;
   align-items: center;
-  gap: 0.25rem;
-  color: var(--on-secondary-container);
-  font-size: 0.82rem;
-  flex: none;
+  gap: 0.3rem;
+  margin: 0;
+  font-family: var(--mk-font-heading);
+  font-weight: var(--mk-font-heading-weight, 400);
+  font-size: 0.95rem;
+  color: var(--primary);
+}
+
+.preview-set .ico {
+  width: 1.4rem;
+  height: 1.4rem;
 }
 
 .preview-body {
@@ -381,7 +390,7 @@ main {
   /* A definite column: with a definite row only, the grid puts the stats
      in the first column of a deck without extra cards. */
   grid-column: 4;
-  grid-row: 1 / span 2;
+  grid-row: 1 / span 3;
   gap: 0.25rem;
   padding-left: 0.5rem;
   border-left: 1px solid var(--line);
@@ -562,7 +571,8 @@ main {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
-  .preview-extras {
+  .preview-extras,
+  .preview-set {
     grid-column: 1 / -1;
   }
 
@@ -937,26 +947,16 @@ button.site-link {
 /* Under the deck list: the stats and the keywords, the accolades, and the
    notes and tags of the reader, each in a column. A narrow screen stacks
    them. */
-/* The counts of a deck are columns side by side, so the page stays short.
-   The accolades and the notes are the next row. */
-.deck-stats {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  gap: 1rem 1.5rem;
-  margin-top: 1.25rem;
-}
-
+/* The deck page is three columns of one third, as the houses: Stats,
+   Bonus icons and Keywords, then Abilities, Accolades and the notes. */
 .deck-info {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(max(260px, calc((100% - 2rem) / 3)), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(max(280px, calc((100% - 2rem) / 3)), 1fr));
   gap: 1rem;
   margin-top: 1.25rem;
 }
 
-/* The section headings of a deck page look like the house headings: the
-   heading font, the primary color, one size. */
-.deck-info h2,
-.deck-stats h2 {
+.deck-info h2 {
   display: flex;
   align-items: center;
   gap: 0.4rem;
@@ -969,7 +969,7 @@ button.site-link {
 
 /* One column keeps the lines short. The peek of a card opens beside it. */
 .deck-rulings {
-  max-width: 42rem;
+  max-width: max(280px, calc((100% - 2rem) / 3));
   margin-top: 1.5rem;
 }
 

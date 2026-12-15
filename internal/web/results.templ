@@ -89,10 +89,6 @@ templ preview(d DeckView) {
 	<article class="preview" data-mk-peek-group="document">
 		<header class="preview-head">
 			<h2 class="preview-name"><a href={ templ.SafeURL(d.URL()) }>{ d.Name }</a></h2>
-			<span class="preview-set" title={ d.Set.Name }>
-				@icon(d.Set.Icon)
-				<span>{ d.Set.Code }</span>
-			</span>
 			if d.AccoladeCount > 0 {
 				<span class="badge" title={ itoa(d.AccoladeCount) + " " + plural(d.AccoladeCount, "accolade", "accolades") }>
 					@trophyIcon()
@@ -101,6 +97,10 @@ templ preview(d DeckView) {
 			}
 		</header>
 		<div class="preview-body">
+			<p class="preview-set">
+				@icon(d.Set.Icon)
+				<span>{ d.Set.Name }</span>
+			</p>
 			for _, h := range d.Houses {
 				if !h.Extra {
 					<div class="preview-house">
@@ -157,9 +157,9 @@ templ preview(d DeckView) {
 	</article>
 }
 
-// previewStats are the counts of a deck preview in three groups: the
-// stats, the bonus icons with the number of enhancement icons last, and
-// the keywords. Each row is the icon, the name and the count, as on the
+// previewStats are the counts of a deck preview in four groups: the
+// stats, the bonus icons with the number of enhancement icons last, the
+// keywords, and the abilities. Each row is the icon, the name and the count, as on the
 // deck page and in the sidebar.
 templ previewStats(d DeckView) {
 	<div class="preview-stats">
@@ -178,6 +178,15 @@ templ previewStats(d DeckView) {
 						if k.Icon.URL != "" {
 							@icon(k.Icon)
 						}
+					}
+				}
+			</dl>
+		}
+		if len(d.Abilities) > 0 {
+			<dl class="pstat-group pstat-abilities">
+				for _, a := range d.Abilities {
+					@pstat(a.Label, a.Value, "") {
+						@icon(a.Icon)
 					}
 				}
 			</dl>

@@ -47,7 +47,7 @@ templ DeckPage(v DeckView) {
 			for _, t := range v.CardViews {
 				@t.Card.Template(t.ID, t.Options())
 			}
-			<div class="deck-stats">
+			<div class="deck-info">
 				<section class="stat-list" aria-labelledby="stats-head">
 					<h2 id="stats-head">Stats</h2>
 					@statRows(v.MainStats())
@@ -68,8 +68,6 @@ templ DeckPage(v DeckView) {
 						@statRows(v.Abilities)
 					</section>
 				}
-			</div>
-			<div class="deck-info">
 				@accoladeList(v)
 				if v.Own != nil && v.Own.Show() {
 					@OwnColumn(*v.Own)
