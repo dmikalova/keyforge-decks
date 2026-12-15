@@ -454,8 +454,7 @@
   // show, except where the old logo was.
   async function emptyPlate(layout, was, logo, type, box, f, gone) {
     const variant = plateVariant(type);
-    // A corner plate takes the colors of the new logo. The artifact and
-    // upgrade plates keep the card house: their banner runs on in print.
+    // A corner plate takes the colors of the new logo.
     const own = "plate-creature-" + logo;
     const name =
       variant === "creature" && layout.has.has(own) ? own : "plate-" + variant + "-" + was;
@@ -470,6 +469,18 @@
         ? ((await layerData(layout, "plate-artifact-" + was, box, f)) ?? a.data)
         : a.data;
     const isBanner = (i) => ref[i + 3] > 127 && c[i + 3] < 128;
+    // The artifact corner takes the colors of the new logo. The banner keeps
+    // the card house: it runs on in print. So does the upgrade strip.
+    const mine =
+      variant === "artifact" && logo !== was
+        ? await layerData(layout, "plate-artifact-" + logo, box, f)
+        : null;
+    if (mine) {
+      for (let i = 0; i < mine.length; i += 4) {
+        if (!isBanner(i)) for (let k = 0; k < 4; k++) a.data[i + k] = mine[i + k];
+      }
+    }
+    const plain = mine ? ((await layerData(layout, "plate-creature-" + logo, box, f)) ?? c) : c;
     const n = (await boxData(box, (m) => drawLogo(m, layout, logo, f))).data;
     const clip = await boxData(box, (m) => {
       m.fillStyle = "#000";
@@ -503,7 +514,7 @@
       if (variant === "upgrade") {
         if (banner[j]) d[i + 3] = 0;
       } else {
-        for (let k = 0; k < 4; k++) d[i + k] = c[i + k];
+        for (let k = 0; k < 4; k++) d[i + k] = plain[i + k];
       }
     }
     // Below the logo the banner overhang goes right of its lowest pixel.
