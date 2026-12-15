@@ -95,6 +95,29 @@ title = "Fields"
 fields = true
 
 [[section]]
+title = "Your fields"
+text = """
+Add your own fields on the My decks page: a whole number, such as wins, or a
+short text, such as a location. Set them on a deck page. Only you see them.
+Search a field with `my.` and its name.
+"""
+columns = ["Query", "Meaning"]
+# The rows need the fields of the reader, so they are no hints.
+nohints = true
+
+[[section.row]]
+term = "my.wins>=3"
+text = "Compare a number field."
+
+[[section.row]]
+term = 'my.location:"box 3"'
+text = "A text field has the text."
+
+[[section.row]]
+term = "my.location:"
+text = "The field has a value on the deck."
+
+[[section]]
 title = "Sidebar"
 text = """
 A Sort chip sorts the decks by its key. A second click on the active chip turns

@@ -460,6 +460,8 @@ func TestRedact(t *testing.T) {
 		`tag:combo note:"keep this" h:dis`: `tag:… note:… h:dis`,
 		`-note:x (tag!=y)`:                 `-note:… (tag!=…)`,
 		`is:mine name:tagger`:              `is:mine name:tagger`,
+		`my.location:"box 3" my.wins>=3`:   `my.location:… my.wins>=…`,
+		`my.notes:x my.tag:y`:              `my.notes:… my.tag:…`,
 	} {
 		if got := redact(in); got != want {
 			t.Errorf("redact(%q) = %q, want %q", in, got, want)

@@ -63,11 +63,13 @@ var errTracking = errors.New("your decks are not available now: try again later"
 // errWriteLimit is the error of a change over the write limit.
 var errWriteLimit = errors.New("too many changes: wait a minute")
 
-// userTerm finds the value of a tag: or a note: term in a query, for the
-// log lines. The values are private.
-var userTerm = regexp.MustCompile(`(?i)\b(tag|note)\s*(!=|=|:)\s*("[^"]*"?|[^\s()]*)`)
+// userTerm finds the value of a tag:, a note: or a custom field term (my.)
+// in a query, for the log lines. The values are private.
+var userTerm = regexp.MustCompile(
+	`(?i)\b(tags?|notes?|my\.[a-z_]+)\s*(!=|>=|<=|=|:|<|>)\s*("[^"]*"?|[^\s()]*)`,
+)
 
-// redact returns a query without the values of its tag: and note: terms.
+// redact returns a query without the values of its private terms.
 func redact(q string) string { return userTerm.ReplaceAllString(q, "$1$2…") }
 
 // tracker holds the deck tracking parts of the server.
@@ -134,6 +136,7 @@ func (s *Server) trackRoutes(mux *http.ServeMux) {
 
 	mux.Handle("POST /d/{id}/own", writes(s.ownChange))
 	mux.Handle("POST /d/{id}/note", writes(s.noteSave))
+	mux.Handle("POST /d/{id}/field", writes(s.fieldChange))
 	mux.Handle(
 		"GET "+web.AccountPath,
 		s.withUser(s.track.auth.RequireUser(http.HandlerFunc(s.accountPage)).ServeHTTP),
@@ -452,6 +455,9 @@ func (s *Server) changeError(err error) string {
 	for _, known := range []error{
 		tracking.ErrBadTag, tracking.ErrLongNote, tracking.ErrDeckTags,
 		tracking.ErrTooManyTag, tracking.ErrTooMany, errWriteLimit, tracking.ErrNoUsername,
+		tracking.ErrFieldName, tracking.ErrFieldKind, tracking.ErrFieldExists,
+		tracking.ErrNoField, tracking.ErrTooManyFld, tracking.ErrFieldNumber,
+		tracking.ErrFieldText,
 	} {
 		if errors.Is(err, known) {
 			return capitalize(known.Error()) + "."
@@ -501,6 +507,7 @@ func (s *Server) ownView(ctx context.Context, id string, wait time.Duration) web
 	}
 
 	v.Mine, v.Note, v.Tags = d.Mine, d.Note, d.Tags
+	v.Fields = s.deckFields(ctx, u.ID, id)
 
 	for _, t := range s.cachedTags(ctx, u.ID) {
 		v.AllTags = append(v.AllTags, t.Name)
@@ -567,6 +574,17 @@ func (s *Server) accountView(ctx context.Context) web.AccountView {
 		v.Tags = append(v.Tags, web.TagCount{Name: t.Name, Decks: t.Decks})
 	}
 
+	fields, err := s.track.store.Fields(ctx, u.ID)
+	if err != nil {
+		s.log.Warn("read the fields", "error", err)
+	}
+
+	for _, f := range fields {
+		v.Fields = append(v.Fields, web.FieldCount{
+			Name: f.Name, Number: f.Kind == tracking.KindNumber, Decks: f.Decks,
+		})
+	}
+
 	return v
 }
 
@@ -595,13 +613,14 @@ func (s *Server) accountChange(w http.ResponseWriter, r *http.Request) {
 		wctx, cancel := context.WithTimeout(ctx, trackTimeout)
 		p := personOf(u)
 
-		switch r.URL.Query().Get("op") {
+		q := r.URL.Query()
+
+		switch q.Get("op") {
 		case "share":
 			saved, err = "Sharing is on.", s.track.store.SetShare(wctx, p, true)
 		case "unshare":
 			saved, err = "Sharing is off.", s.track.store.SetShare(wctx, p, false)
 		case "rename":
-			q := r.URL.Query()
 			saved, err = "Tag renamed.", s.track.store.RenameTag(
 				wctx,
 				u.ID,
@@ -612,8 +631,24 @@ func (s *Server) accountChange(w http.ResponseWriter, r *http.Request) {
 			saved, err = "Tag removed from all its decks.", s.track.store.DeleteTag(
 				wctx,
 				u.ID,
-				r.URL.Query().Get("tag"),
+				q.Get("tag"),
 			)
+		case "addfield":
+			saved, err = "Field added.", s.track.store.AddField(
+				wctx,
+				p,
+				q.Get("field"),
+				q.Get("kind"),
+			)
+		case "renamefield":
+			saved, err = "Field renamed.", s.track.store.RenameField(
+				wctx,
+				u.ID,
+				q.Get("field"),
+				q.Get("to"),
+			)
+		case "delfield":
+			saved, err = "Field deleted.", s.track.store.DeleteField(wctx, u.ID, q.Get("field"))
 		case "delete":
 			err = s.track.store.Delete(wctx, u.ID)
 			deleted = err == nil

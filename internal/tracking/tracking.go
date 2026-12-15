@@ -147,6 +147,22 @@ type Store interface {
 	// AddAliasUses adds the uses of the old query spellings (keyforge-data
 	// ADR 0015) on a day to the daily counts.
 	AddAliasUses(ctx context.Context, day time.Time, uses map[string]int) error
+	// Fields returns the custom deck fields of a person by name.
+	Fields(ctx context.Context, userID string) ([]Field, error)
+	// AddField adds a custom deck field of a person: KindNumber or
+	// KindText. It returns ErrTooManyFld past MaxFields.
+	AddField(ctx context.Context, p Person, name, kind string) error
+	// RenameField gives a custom field of a person a new name. Its values
+	// keep their decks.
+	RenameField(ctx context.Context, userID, name, to string) error
+	// DeleteField removes a custom field of a person and all its values.
+	DeleteField(ctx context.Context, userID, name string) error
+	// DeckFields returns each custom field of a person with its value on a
+	// deck, by name.
+	DeckFields(ctx context.Context, userID, deckID string) ([]FieldValue, error)
+	// SetFieldValue keeps the value of a custom field of a person on a
+	// deck. An empty value removes it.
+	SetFieldValue(ctx context.Context, p Person, deckID, name, value string) error
 	// Export returns all the data of a person.
 	Export(ctx context.Context, userID string) (Export, error)
 	// Delete removes all the data of a person.

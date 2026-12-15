@@ -345,7 +345,13 @@ func (s *Postgres) Match(
 			WHERE user_id = $1 AND strpos(lower(body), lower($2)) > 0`
 		args = append(args, t.Value)
 	default:
-		return nil, nil
+		if _, ok := customName(t); !ok {
+			return nil, nil
+		}
+
+		if q, args = matchField(userID, t); q == "" {
+			return nil, nil
+		}
 	}
 
 	rows, err := s.pool.Query(ctx, q+` ORDER BY deck_id`, args...)
@@ -577,6 +583,30 @@ func (s *Postgres) Export(ctx context.Context, userID string) (Export, error) {
 					return t, err
 				}); err != nil {
 				return wrap("export the tags", err)
+			}
+
+			if out.Fields, err = exportRows(ctx, tx, `
+			SELECT name, kind, created_at FROM keyforge_decks.fields
+			WHERE user_id = $1 ORDER BY name`, userID,
+				func(r pgx.CollectableRow) (ExportField, error) {
+					var f ExportField
+					err := r.Scan(&f.Name, &f.Kind, &f.CreatedAt)
+
+					return f, err
+				}); err != nil {
+				return wrap("export the fields", err)
+			}
+
+			if out.FieldValues, err = exportRows(ctx, tx, `
+			SELECT deck_id::text, name, num, body, updated_at FROM keyforge_decks.field_values
+			WHERE user_id = $1 ORDER BY deck_id, name`, userID,
+				func(r pgx.CollectableRow) (ExportFieldValue, error) {
+					var v ExportFieldValue
+					err := r.Scan(&v.DeckID, &v.Field, &v.Number, &v.Text, &v.UpdatedAt)
+
+					return v, err
+				}); err != nil {
+				return wrap("export the field values", err)
 			}
 
 			out.AmasserSettings, err = amasserSettings(ctx, tx, userID)

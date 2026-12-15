@@ -16,6 +16,9 @@ type Export struct {
 	Marks   []ExportMark   `json:"marks"`
 	Notes   []ExportNote   `json:"notes"`
 	Tags    []ExportTag    `json:"tags"`
+	// Fields are the custom deck fields, and FieldValues their values.
+	Fields      []ExportField      `json:"fields"`
+	FieldValues []ExportFieldValue `json:"field_values"`
 	// AmasserSettings is the settings of the Amasser extension, or null.
 	AmasserSettings json.RawMessage `json:"amasser_settings"`
 }
@@ -49,8 +52,31 @@ type ExportTag struct {
 	CreatedAt time.Time `json:"created_at,omitzero"`
 }
 
+// ExportField is a custom deck field of the person.
+type ExportField struct {
+	Name      string    `json:"name"`
+	Kind      string    `json:"kind"`
+	CreatedAt time.Time `json:"created_at,omitzero"`
+}
+
+// ExportFieldValue is the value of a custom field of the person on a deck.
+// Number is set for a number field and Text for a text field.
+type ExportFieldValue struct {
+	DeckID    string    `json:"deck_id"`
+	Field     string    `json:"field"`
+	Number    *int      `json:"number,omitempty"`
+	Text      *string   `json:"text,omitempty"`
+	UpdatedAt time.Time `json:"updated_at,omitzero"`
+}
+
 // emptyExport returns an Export with empty lists, so the JSON has [] and
 // not null.
 func emptyExport() Export {
-	return Export{Marks: []ExportMark{}, Notes: []ExportNote{}, Tags: []ExportTag{}}
+	return Export{
+		Marks:       []ExportMark{},
+		Notes:       []ExportNote{},
+		Tags:        []ExportTag{},
+		Fields:      []ExportField{},
+		FieldValues: []ExportFieldValue{},
+	}
 }

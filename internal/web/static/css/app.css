@@ -1855,6 +1855,66 @@ button.site-link {
   background: var(--card);
 }
 
+/* The custom fields: the name, then the value box. A number has - and +
+   buttons around its box. */
+.field-list {
+  list-style: none;
+  display: grid;
+  grid-template-columns: minmax(0, max-content) minmax(0, 1fr);
+  align-items: center;
+  gap: 0.35rem 0.6rem;
+  margin: 0;
+  padding: 0;
+}
+
+.field-list li {
+  display: contents;
+}
+
+.field-list label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+}
+
+.field-list input,
+.field-add input,
+.field-add select {
+  min-width: 0;
+  min-height: 28px;
+  padding: 0.2rem 0.6rem;
+  border: 1px solid var(--outline);
+  border-radius: var(--radius);
+  background: var(--card);
+}
+
+.field-number {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.field-number input {
+  width: 5rem;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.field-step {
+  min-width: 28px;
+  min-height: 28px;
+  padding: 0;
+  font-weight: 600;
+}
+
+.field-add {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.6rem;
+}
+
 .own-note {
   position: relative;
 }

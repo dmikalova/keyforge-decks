@@ -32,6 +32,7 @@ templ OwnColumn(v OwnView) {
 		}
 		if v.SignedIn() {
 			@OwnChips(v)
+			@OwnFields(v)
 			<div class="own-note">
 				// decks.js saves the note as the reader types. No answer of the
 				// server writes into the box. The save state is an icon in the
@@ -86,6 +87,37 @@ templ OwnChips(v OwnView) {
 		</ul>
 		if v.Err != "" {
 			<p class="own-status" role="status"><span class="own-err">{ v.Err }</span></p>
+		}
+	</div>
+}
+
+// OwnFields are the custom fields of the reader on a deck: a number with
+// - and + buttons, or a short text. A change keeps the value and replaces
+// the fields.
+templ OwnFields(v OwnView) {
+	<div id="own-fields" class="own-fields">
+		if len(v.Fields) == 0 {
+			<p class="hint"><a href={ templ.SafeURL(FieldsLink) }>Add a field</a> to keep a number or a short text on each deck, such as wins or a location.</p>
+		} else {
+			<ul class="field-list" aria-label="Your fields">
+				for _, f := range v.Fields {
+					<li>
+						<label for={ fieldInputID(f.Name) }>{ f.Name }</label>
+						if f.Number {
+							<span class="field-number">
+								<button type="button" class="field-step" aria-label={ "One less " + f.Name } data-on:click={ v.addField(f.Name, -1) }>−</button>
+								<input id={ fieldInputID(f.Name) } type="number" inputmode="numeric" step="1" value={ f.Value } data-on:change={ v.setField(f.Name) }/>
+								<button type="button" class="field-step" aria-label={ "One more " + f.Name } data-on:click={ v.addField(f.Name, 1) }>+</button>
+							</span>
+						} else {
+							<input id={ fieldInputID(f.Name) } type="text" maxlength={ itoa(MaxFieldText) } value={ f.Value } autocomplete="off" data-on:change={ v.setField(f.Name) }/>
+						}
+					</li>
+				}
+			</ul>
+		}
+		if v.FieldErr != "" {
+			<p class="own-status" role="status"><span class="own-err">{ v.FieldErr }</span></p>
 		}
 	</div>
 }
@@ -147,7 +179,7 @@ templ AccountPanel(v AccountView) {
 				<h2 id="mine-head">Your decks</h2>
 				<p>
 					<a href={ templ.SafeURL(SearchURL("user:me")) }>{ commas(v.Decks) } { plural(v.Decks, "deck", "decks") }</a> marked as yours.
-					Search them with <code>user:me</code>, your tags with <code>my.tag:name</code>, and your notes with <code>my.note:text</code>.
+					Search them with <code>user:me</code>, your tags with <code>my.tag:name</code>, your notes with <code>my.note:text</code>, and your fields with <code>my.name</code>.
 				</p>
 			</section>
 			<section aria-labelledby="tags-head">
@@ -167,9 +199,34 @@ templ AccountPanel(v AccountView) {
 					</ul>
 				}
 			</section>
+			<section aria-labelledby="fields-head" data-signals="{fieldName: '', fieldKind: 'number'}">
+				<h2 id="fields-head">Your fields</h2>
+				<p>A field keeps a number or a short text on each deck, such as wins or a location. Only you see it. Set it on a deck page, and search it with <code>my.wins>=3</code> or <code>my.location:"box 3"</code>.</p>
+				if len(v.Fields) > 0 {
+					<ul class="tag-list" aria-label="Your fields">
+						for _, f := range v.Fields {
+							<li>
+								<a class="tag-name" href={ templ.SafeURL(fieldSearch(f.Name)) } title={ "Your decks with a value of " + f.Name }>{ f.Name }</a>
+								<span class="tag-count">{ fieldKind(f.Number) }, { commas(f.Decks) } { plural(f.Decks, "deck", "decks") }</span>
+								<button type="button" data-on:click={ renameFieldAction(f.Name) }>Rename</button>
+								<button type="button" data-on:click={ deleteFieldAction(f.Name) }>Delete</button>
+							</li>
+						}
+					</ul>
+				}
+				<div class="field-add">
+					<input type="text" maxlength={ itoa(MaxFieldName) } placeholder="New field" aria-label="New field name" autocomplete="off" data-bind:field-name data-on:keydown={ "evt.key === 'Enter' && (evt.preventDefault(), " + addFieldAction + ")" }/>
+					<select aria-label="New field kind" data-bind:field-kind>
+						<option value="number">Number</option>
+						<option value="text">Text</option>
+					</select>
+					<button type="button" data-on:click={ addFieldAction }>Add field</button>
+				</div>
+				<p class="hint">A name has lowercase letters and _ only. You can have up to 12 fields.</p>
+			</section>
 			<section aria-labelledby="delete-head">
 				<h2 id="delete-head">Delete</h2>
-				<p>Delete your marks, notes, tags and sharing setting on this site. Your account stays.</p>
+				<p>Delete your marks, notes, tags, fields and sharing setting on this site. Your account stays.</p>
 				<button type="button" data-on:click="confirm('Delete all your deck data on this site? You cannot undo this.') && @post('/account?op=delete')">Delete my deck data</button>
 			</section>
 		}

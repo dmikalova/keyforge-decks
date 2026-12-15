@@ -197,6 +197,115 @@ table "tags" {
   }
 }
 
+// The custom deck fields of a person (keyforge-data ADR 0015): a whole
+// number or a short text on each deck. Only the person sees them. The
+// search reads a field as my.<name>.
+table "fields" {
+  schema = schema.keyforge_decks
+
+  column "user_id" {
+    type = uuid
+    null = false
+  }
+
+  column "name" {
+    type = text
+    null = false
+  }
+
+  column "kind" {
+    type = text
+    null = false
+  }
+
+  column "created_at" {
+    type    = timestamptz
+    null    = false
+    default = sql("now()")
+  }
+
+  primary_key {
+    columns = [column.user_id, column.name]
+  }
+
+  foreign_key "fields_user_fk" {
+    columns     = [column.user_id]
+    ref_columns = [table.accounts.column.user_id]
+    on_delete   = CASCADE
+  }
+
+  // The query parser reads only lowercase letters and _ in a field name.
+  check "fields_name" {
+    expr = "name ~ '^[a-z_]{1,24}$' AND name NOT IN ('tag', 'tags', 'note', 'notes')"
+  }
+
+  check "fields_kind" {
+    expr = "kind IN ('number', 'text')"
+  }
+}
+
+// The value of a custom field of a person on a deck. A number field keeps
+// num and a text field keeps body.
+table "field_values" {
+  schema = schema.keyforge_decks
+
+  column "user_id" {
+    type = uuid
+    null = false
+  }
+
+  column "deck_id" {
+    type = uuid
+    null = false
+  }
+
+  column "name" {
+    type = text
+    null = false
+  }
+
+  column "num" {
+    type = integer
+    null = true
+  }
+
+  column "body" {
+    type = text
+    null = true
+  }
+
+  column "updated_at" {
+    type    = timestamptz
+    null    = false
+    default = sql("now()")
+  }
+
+  primary_key {
+    columns = [column.user_id, column.deck_id, column.name]
+  }
+
+  // A rename of a field moves its values, and a delete removes them.
+  foreign_key "field_values_field_fk" {
+    columns     = [column.user_id, column.name]
+    ref_columns = [table.fields.column.user_id, table.fields.column.name]
+    on_update   = CASCADE
+    on_delete   = CASCADE
+  }
+
+  // A my.<name> search reads the values of one field of one person.
+  index "field_values_user_name" {
+    columns = [column.user_id, column.name]
+  }
+
+  check "field_values_one_value" {
+    expr = "(num IS NULL) <> (body IS NULL)"
+  }
+
+  check "field_values_body_length" {
+    expr = "char_length(body) BETWEEN 1 AND 32"
+  }
+}
+
 // The settings of the Amasser extension of a person, as the extension
 // writes them. The extension keeps its own copy, and the newer copy wins.
 table "amasser_settings" {

@@ -3,6 +3,7 @@ package web
 import (
 	"net/url"
 	"slices"
+	"strconv"
 )
 
 // The paths of the deck tracking pages.
@@ -14,11 +15,30 @@ const (
 )
 
 // The limits of the deck data that the pages show. They are the limits of
-// the tracking store (tracking.MaxNote, tracking.MaxTagLen).
+// the tracking store (tracking.MaxNote, tracking.MaxTagLen,
+// tracking.MaxFieldText and the field name rule of deckindex).
 const (
-	MaxNote   = 5000
-	MaxTagLen = 32
+	MaxNote      = 5000
+	MaxTagLen    = 32
+	MaxFieldText = 32
+	MaxFieldName = 24
 )
+
+// FieldView is a custom field of the reader and its value on a deck.
+type FieldView struct {
+	Name string
+	// Number is true for a number field, false for a text field.
+	Number bool
+	// Value is the value, or "" for a deck without one.
+	Value string
+}
+
+// FieldCount is a custom field of a person with its number of decks.
+type FieldCount struct {
+	Name   string
+	Number bool
+	Decks  int
+}
 
 // OwnView is the part of a deck page for the deck data of the person who
 // reads it: the Mine chip, the tag chips and the note. It also has the owner
@@ -33,7 +53,12 @@ type OwnView struct {
 	Tags []string
 	// AllTags are all the tags of the reader, by name.
 	AllTags []string
-	Owners  []OwnerView
+	// Fields are the custom fields of the reader with their values on the
+	// deck, by name.
+	Fields []FieldView
+	// FieldErr is the error of the last field change.
+	FieldErr string
+	Owners   []OwnerView
 	// MoreOwners is the number of the owners that the badge does not name.
 	MoreOwners int
 	// Err is the error of the last change.
@@ -118,6 +143,8 @@ type AccountView struct {
 	// Decks is the number of decks that the person marked as theirs.
 	Decks int
 	Tags  []TagCount
+	// Fields are the custom deck fields of the person, by name.
+	Fields []FieldCount
 	// Err is the error of the last change, and Saved its result.
 	Err   string
 	Saved string
@@ -221,3 +248,54 @@ func (v AccountView) ProfileLink() string {
 // CanShare reports whether the reader can turn the sharing on: the profile
 // URL and the user: term need a user name.
 func (v AccountView) CanShare() bool { return v.Username != "" }
+
+// FieldURL returns the URL that sets a custom field of the reader on a deck.
+func FieldURL(deckID string) string { return "/d/" + deckID + "/field" }
+
+// setField returns the Datastar post that keeps the value of the input of
+// a field on change.
+func (v OwnView) setField(name string) string {
+	return "@post('" + FieldURL(v.DeckID) + "?name=" + url.QueryEscape(name) +
+		"&value=' + encodeURIComponent(el.value))"
+}
+
+// addField returns the Datastar post that adds n to a number field.
+func (v OwnView) addField(name string, n int) string {
+	return "@post('" + FieldURL(v.DeckID) + "?name=" + url.QueryEscape(name) +
+		"&add=" + strconv.Itoa(n) + "')"
+}
+
+// fieldInputID is the ID of the input of a field on a deck page.
+func fieldInputID(name string) string { return "own-field-" + name }
+
+// fieldSearch returns the search of the decks with a value of a field.
+func fieldSearch(name string) string { return SearchURL("my." + name + ":") }
+
+// FieldsLink is the part of the account page with the custom fields.
+const FieldsLink = AccountPath + "#fields-head"
+
+// renameFieldAction asks for a new name of a field.
+func renameFieldAction(name string) string {
+	return "(el.dataset.to = prompt('Rename the field " + name + "', '" + name + "') || '') && " +
+		"@post('" + AccountPath + "?op=renamefield&field=" + url.QueryEscape(name) +
+		"&to=' + encodeURIComponent(el.dataset.to))"
+}
+
+// deleteFieldAction asks before it deletes a field and its values.
+func deleteFieldAction(name string) string {
+	return "confirm('Delete the field " + name + " and its values on all decks?') && " +
+		"@post('" + AccountPath + "?op=delfield&field=" + url.QueryEscape(name) + "')"
+}
+
+// addFieldAction adds the field of the name and kind inputs.
+const addFieldAction = "$fieldName.trim() !== '' && @post('" + AccountPath +
+	"?op=addfield&field=' + encodeURIComponent($fieldName) + '&kind=' + $fieldKind)"
+
+// fieldKind is the label of the kind of a field.
+func fieldKind(number bool) string {
+	if number {
+		return "number"
+	}
+
+	return "text"
+}

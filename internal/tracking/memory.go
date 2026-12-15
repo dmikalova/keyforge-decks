@@ -36,6 +36,10 @@ type memPerson struct {
 	notes    map[string]string
 	tags     map[string][]string
 	settings []byte
+	// fields maps a custom field name to its kind, and values maps a field
+	// name to the values by deck.
+	fields map[string]string
+	values map[string]map[string]FieldValue
 }
 
 // NewMemory returns an empty Memory.
@@ -50,6 +54,8 @@ func (m *Memory) person(p Person) *memPerson {
 			sources: map[string]string{},
 			notes:   map[string]string{},
 			tags:    map[string][]string{},
+			fields:  map[string]string{},
+			values:  map[string]map[string]FieldValue{},
 		}
 		m.people[p.ID] = mp
 	}
@@ -269,6 +275,14 @@ func (m *Memory) Match(_ context.Context, userID string, t deckindex.UserTerm) (
 				out = append(out, d)
 			}
 		}
+	default:
+		if name, ok := customName(t); ok {
+			for d, v := range mp.values[name] {
+				if fieldMatch(v, t) {
+					out = append(out, d)
+				}
+			}
+		}
 	}
 
 	slices.Sort(out)
@@ -395,6 +409,11 @@ func (m *Memory) Export(_ context.Context, userID string) (Export, error) {
 		}
 	}
 
+	for _, name := range slices.Sorted(maps.Keys(mp.fields)) {
+		out.Fields = append(out.Fields, ExportField{Name: name, Kind: mp.fields[name]})
+	}
+
+	out.FieldValues = append(out.FieldValues, memFieldValues(mp)...)
 	out.AmasserSettings = slices.Clone(mp.settings)
 
 	return out, nil

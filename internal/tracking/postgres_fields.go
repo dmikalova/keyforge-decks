@@ -1,0 +1,290 @@
+package tracking
+
+import (
+	"context"
+	"errors"
+	"strconv"
+	"strings"
+
+	"github.com/dmikalova/keyforge-data/deckindex"
+	"github.com/dmikalova/keyforge-data/query"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
+)
+
+// uniqueViolation is the Postgres error code of a duplicate key.
+const uniqueViolation = "23505"
+
+// Fields returns the custom fields of a person by name.
+func (s *Postgres) Fields(ctx context.Context, userID string) ([]Field, error) {
+	if err := checkIDs(userID); err != nil {
+		return nil, err
+	}
+
+	const q = `
+		SELECT f.name, f.kind, count(v.deck_id)
+		FROM keyforge_decks.fields f
+		LEFT JOIN keyforge_decks.field_values v ON v.user_id = f.user_id AND v.name = f.name
+		WHERE f.user_id = $1
+		GROUP BY f.name, f.kind ORDER BY f.name`
+
+	rows, err := s.pool.Query(ctx, q, userID)
+	if err != nil {
+		return nil, wrap("read the fields", err)
+	}
+
+	out, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (Field, error) {
+		var f Field
+		err := r.Scan(&f.Name, &f.Kind, &f.Decks)
+
+		return f, err
+	})
+
+	return out, wrap("read the fields", err)
+}
+
+// AddField adds a custom field of a person.
+func (s *Postgres) AddField(ctx context.Context, p Person, name, kind string) error {
+	if err := checkIDs(p.ID); err != nil {
+		return err
+	}
+
+	n, err := NormalizeFieldName(name)
+	if err != nil {
+		return err
+	}
+
+	if err := checkKind(kind); err != nil {
+		return err
+	}
+
+	return s.write(ctx, p, func(tx pgx.Tx) error {
+		var count int
+
+		const c = `SELECT count(*) FROM keyforge_decks.fields WHERE user_id = $1`
+		if err := tx.QueryRow(ctx, c, p.ID).Scan(&count); err != nil {
+			return wrap("count the fields", err)
+		}
+
+		if count >= MaxFields {
+			return ErrTooManyFld
+		}
+
+		const q = `INSERT INTO keyforge_decks.fields (user_id, name, kind) VALUES ($1, $2, $3)`
+		if _, err := tx.Exec(ctx, q, p.ID, n, kind); err != nil {
+			if isUnique(err) {
+				return ErrFieldExists
+			}
+
+			return wrap("add the field", err)
+		}
+
+		return nil
+	})
+}
+
+// RenameField gives a custom field of a person a new name. Its values
+// keep their decks.
+func (s *Postgres) RenameField(ctx context.Context, userID, name, to string) error {
+	if err := checkIDs(userID); err != nil {
+		return err
+	}
+
+	from, err := NormalizeFieldName(name)
+	if err != nil {
+		return ErrNoField
+	}
+
+	n, err := NormalizeFieldName(to)
+	if err != nil {
+		return err
+	}
+
+	if n == from {
+		return nil
+	}
+
+	const q = `UPDATE keyforge_decks.fields SET name = $3 WHERE user_id = $1 AND name = $2`
+
+	tag, err := s.pool.Exec(ctx, q, userID, from, n)
+	if err != nil {
+		if isUnique(err) {
+			return ErrFieldExists
+		}
+
+		return wrap("rename the field", err)
+	}
+
+	if tag.RowsAffected() == 0 {
+		return ErrNoField
+	}
+
+	return nil
+}
+
+// DeleteField removes a custom field of a person and all its values.
+func (s *Postgres) DeleteField(ctx context.Context, userID, name string) error {
+	if err := checkIDs(userID); err != nil {
+		return err
+	}
+
+	n, err := NormalizeFieldName(name)
+	if err != nil {
+		return nil
+	}
+
+	const q = `DELETE FROM keyforge_decks.fields WHERE user_id = $1 AND name = $2`
+	_, err = s.pool.Exec(ctx, q, userID, n)
+
+	return wrap("delete the field", err)
+}
+
+// DeckFields returns each custom field of a person with its value on a
+// deck, by name.
+func (s *Postgres) DeckFields(ctx context.Context, userID, deckID string) ([]FieldValue, error) {
+	if err := checkIDs(userID, deckID); err != nil {
+		return nil, err
+	}
+
+	const q = `
+		SELECT f.name, f.kind, v.name IS NOT NULL, COALESCE(v.num, 0), COALESCE(v.body, '')
+		FROM keyforge_decks.fields f
+		LEFT JOIN keyforge_decks.field_values v
+			ON v.user_id = f.user_id AND v.name = f.name AND v.deck_id = $2
+		WHERE f.user_id = $1
+		ORDER BY f.name`
+
+	rows, err := s.pool.Query(ctx, q, userID, deckID)
+	if err != nil {
+		return nil, wrap("read the deck fields", err)
+	}
+
+	out, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (FieldValue, error) {
+		var v FieldValue
+		err := r.Scan(&v.Name, &v.Kind, &v.Set, &v.Num, &v.Text)
+
+		return v, err
+	})
+
+	return out, wrap("read the deck fields", err)
+}
+
+// SetFieldValue keeps the value of a custom field of a person on a deck.
+// An empty value removes it.
+func (s *Postgres) SetFieldValue(ctx context.Context, p Person, deckID, name, value string) error {
+	if err := checkIDs(p.ID, deckID); err != nil {
+		return err
+	}
+
+	n, err := NormalizeFieldName(name)
+	if err != nil {
+		return ErrNoField
+	}
+
+	return s.write(ctx, p, func(tx pgx.Tx) error {
+		var kind string
+
+		const k = `SELECT kind FROM keyforge_decks.fields WHERE user_id = $1 AND name = $2`
+
+		err := tx.QueryRow(ctx, k, p.ID, n).Scan(&kind)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return ErrNoField
+		}
+
+		if err != nil {
+			return wrap("read the field", err)
+		}
+
+		num, text, ok, err := parseValue(kind, value)
+		if err != nil {
+			return err
+		}
+
+		if !ok {
+			const q = `DELETE FROM keyforge_decks.field_values
+				WHERE user_id = $1 AND deck_id = $2 AND name = $3`
+			_, err := tx.Exec(ctx, q, p.ID, deckID, n)
+
+			return wrap("remove the field value", err)
+		}
+
+		var numArg, textArg any
+		if kind == KindNumber {
+			numArg = num
+		} else {
+			textArg = text
+		}
+
+		const q = `
+			INSERT INTO keyforge_decks.field_values (user_id, deck_id, name, num, body)
+			VALUES ($1, $2, $3, $4, $5)
+			ON CONFLICT (user_id, deck_id, name) DO UPDATE
+			SET num = EXCLUDED.num, body = EXCLUDED.body, updated_at = now()`
+		_, err = tx.Exec(ctx, q, p.ID, deckID, n, numArg, textArg)
+
+		return wrap("keep the field value", err)
+	})
+}
+
+// matchField returns the query and the arguments of a custom field term,
+// or "" for a term that matches no deck. The match is the one of
+// fieldMatch.
+func matchField(userID string, t deckindex.UserTerm) (string, []any) {
+	name, _ := customName(t)
+	if !deckindex.CustomFieldName(name) {
+		return "", nil
+	}
+
+	const base = `SELECT v.deck_id::text FROM keyforge_decks.field_values v
+		JOIN keyforge_decks.fields f ON f.user_id = v.user_id AND f.name = v.name
+		WHERE v.user_id = $1 AND v.name = $2`
+
+	args := []any{userID, name}
+
+	if t.Count {
+		op := map[query.Op]string{
+			query.OpLt: "<", query.OpLe: "<=", query.OpGt: ">", query.OpGe: ">=",
+		}[t.Op]
+		if op == "" {
+			return "", nil
+		}
+
+		return base + ` AND f.kind = 'number' AND v.num ` + op + ` $3`, append(args, t.Num)
+	}
+
+	want := strings.TrimSpace(t.Value)
+	if want == "" {
+		if t.Op == query.OpNe {
+			return "", nil
+		}
+
+		return base, args
+	}
+
+	// A number field compares the number. A value that is not a number
+	// matches no number field, so the number is NULL then.
+	var num any
+	if n, err := strconv.Atoi(want); err == nil {
+		num = n
+	}
+
+	args = append(args, want, num)
+
+	switch t.Op {
+	case query.OpHas:
+		// strpos has no wildcards, so a % or a _ in the text matches itself.
+		return base + ` AND (strpos(lower(v.body), lower($3)) > 0 OR v.num = $4::integer)`, args
+	case query.OpNe:
+		return base + ` AND (lower(v.body) <> lower($3) OR v.num <> $4::integer
+			OR (v.num IS NOT NULL AND $4::integer IS NULL))`, args
+	default:
+		return base + ` AND (lower(v.body) = lower($3) OR v.num = $4::integer)`, args
+	}
+}
+
+// isUnique reports whether an error is a duplicate key.
+func isUnique(err error) bool {
+	var pe *pgconn.PgError
+
+	return errors.As(err, &pe) && pe.Code == uniqueViolation
+}

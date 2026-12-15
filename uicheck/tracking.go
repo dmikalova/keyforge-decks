@@ -77,6 +77,8 @@ func (c *checker) tracking() {
 	n = c.text("#count")
 	c.expect("tag: and note: find the deck", strings.HasPrefix(n, "1 deck"), n)
 
+	c.customFields(deck)
+
 	c.open("/account")
 	c.expect(
 		"the account page has the sharing line",
@@ -136,6 +138,48 @@ func (c *checker) tracking() {
 	}
 
 	c.clearCookies()
+}
+
+// customFields adds a number field and a text field on the account page,
+// sets them on the deck, and finds the deck by them.
+func (c *checker) customFields(deck string) {
+	c.open("/account")
+
+	for _, f := range [][2]string{{"wins", "number"}, {"location", "text"}} {
+		c.typeInto(".field-add input", f[0])
+		c.eval(
+			`(() => { const s = document.querySelector('.field-add select'); s.value = '` + f[1] +
+				`'; s.dispatchEvent(new Event('change', {bubbles: true})); return '' })()`,
+		)
+		c.jsClick(".field-add button")
+		c.waitFor("the field "+f[0]+" shows",
+			`[...document.querySelectorAll('.account-panel .tag-name')]`+
+				`.some(a => a.textContent === '`+f[0]+`')`)
+	}
+
+	// The wide and the narrow runs share the server, so wins counts on
+	// from the value of the run before.
+	c.open(deck)
+
+	start, _ := strconv.Atoi(c.eval(`document.getElementById('own-field-wins')?.value ?? ''`))
+	for i := 1; i <= 2; i++ {
+		want := strconv.Itoa(start + i)
+		c.jsClick(`#own-fields button[aria-label="One more wins"]`)
+		c.waitFor("the wins field is "+want,
+			`document.getElementById('own-field-wins')?.value === '`+want+`'`)
+	}
+	c.typeInto("#own-field-location", "Shelf 2")
+	c.eval(`document.getElementById('own-field-location').dispatchEvent(` +
+		`new Event('change', {bubbles: true})); ''`)
+	c.waitFor("the location keeps its value",
+		`document.getElementById('own-field-location')?.getAttribute('value') === 'Shelf 2'`)
+	c.noSideScroll("deck page with fields")
+	c.eval(`document.getElementById('deck-own').scrollIntoView({block: 'center'}); ''`)
+	c.viewShot("deck-fields")
+
+	c.open("/?q=" + url.QueryEscape(`my.wins>=2 my.location:shelf`))
+	n := c.text("#count")
+	c.expect("my. fields find the deck", strings.HasPrefix(n, "1 deck"), n)
 }
 
 // typeInto sets the value of a text box and sends its input event, so the
