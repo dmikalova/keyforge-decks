@@ -98,17 +98,21 @@ templ preview(d DeckView) {
 		</header>
 		<div class="preview-body">
 			<p class="preview-set">
-				@icon(d.Set.Icon)
-				<span>{ d.Set.Name }</span>
+				@tileTerm("set:" + d.Set.Code, "Add the set to the search") {
+					@icon(d.Set.Icon)
+					<span>{ d.Set.Name }</span>
+				}
 			</p>
 			for _, h := range d.Houses {
 				if !h.Extra {
 					<div class="preview-house">
 						<h3>
-							if h.Icon.URL != "" {
-								@icon(h.Icon)
+							@tileTerm("house:" + h.Slug, "Add the house to the search") {
+								if h.Icon.URL != "" {
+									@icon(h.Icon)
+								}
+								<span>{ h.Name }</span>
 							}
-							<span>{ h.Name }</span>
 						</h3>
 						<ul class="cards compact">
 							for _, c := range h.Cards {
@@ -157,6 +161,26 @@ templ preview(d DeckView) {
 	</article>
 }
 
+// tileTerm is a value of a deck preview that adds its term to the search
+// on a click (decks.js), as the values of a card view do.
+templ tileTerm(term, hint string) {
+	<a class="tile-term" href={ templ.SafeURL(SearchURL(term)) } data-term={ term } title={ hint + ": " + term }>
+		{ children... }
+	</a>
+}
+
+// pstatLabel is the icon and the name of a preview stat row.
+templ pstatLabel(label, split string) {
+	<span class="pstat-ico" aria-hidden="true">
+		{ children... }
+	</span>
+	if split != "" {
+		<span class="pstat-name" title={ label + ": " + split }>{ label }</span>
+	} else {
+		<span class="pstat-name" title={ label }>{ label }</span>
+	}
+}
+
 // previewStats are the counts of a deck preview in four groups: the
 // stats, the bonus icons with the number of enhancement icons last, the
 // keywords, and the abilities. Each row is the icon, the name and the count, as on the
@@ -165,7 +189,7 @@ templ previewStats(d DeckView) {
 	<div class="preview-stats">
 		<dl class="pstat-group">
 			for _, s := range d.MainStats() {
-				@pstat(s.Label, s.Value, "") {
+				@pstat(s.Label, s.Value, "", s.Query) {
 					@icon(s.Icon)
 				}
 			}
@@ -174,7 +198,7 @@ templ previewStats(d DeckView) {
 		if len(d.Keywords) > 0 {
 			<dl class="pstat-group pstat-keywords">
 				for _, k := range d.Keywords {
-					@pstat(k.Label, k.Value, "") {
+					@pstat(k.Label, k.Value, "", k.Query) {
 						if k.Icon.URL != "" {
 							@icon(k.Icon)
 						}
@@ -185,7 +209,7 @@ templ previewStats(d DeckView) {
 		if len(d.Abilities) > 0 {
 			<dl class="pstat-group pstat-abilities">
 				for _, a := range d.Abilities {
-					@pstat(a.Label, a.Value, "") {
+					@pstat(a.Label, a.Value, "", a.Query) {
 						@icon(a.Icon)
 					}
 				}
@@ -196,17 +220,21 @@ templ previewStats(d DeckView) {
 
 // pstat is one row of the preview stats. The children are the icon. The
 // name is visible, so the icon is hidden from screen readers. A split
-// names the parts of the count, on hover and for screen readers.
-templ pstat(label string, n int, split string) {
+// names the parts of the count, on hover and for screen readers. A term
+// makes the row a link that adds the term to the search.
+templ pstat(label string, n int, split, term string) {
 	<div class="pstat">
 		<dt>
-			<span class="pstat-ico" aria-hidden="true">
-				{ children... }
-			</span>
-			if split != "" {
-				<span class="pstat-name" title={ label + ": " + split }>{ label }</span>
+			if term != "" {
+				<a class="pstat-term" href={ templ.SafeURL(SearchURL(term)) } data-term={ term } title={ "Add " + term + " to the search" }>
+					@pstatLabel(label, split) {
+						{ children... }
+					}
+				</a>
 			} else {
-				<span class="pstat-name" title={ label }>{ label }</span>
+				@pstatLabel(label, split) {
+					{ children... }
+				}
 			}
 		</dt>
 		if split != "" {
@@ -310,7 +338,7 @@ templ previewRows(d DeckView) {
 templ bonusIcons(d DeckView) {
 	<dl class="pstat-group pstat-bonus">
 		for _, b := range d.BonusRows() {
-			@pstat(b.Label, b.N, b.Split) {
+			@pstat(b.Label, b.N, b.Split, b.Query) {
 				@bonusPip(b.Bonus)
 			}
 		}

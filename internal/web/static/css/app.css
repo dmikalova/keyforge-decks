@@ -286,7 +286,39 @@ main {
   font-family: var(--mk-font-heading);
   font-weight: var(--mk-font-heading-weight, 400);
   font-size: 0.95rem;
-  color: var(--primary);
+  color: var(--on-surface);
+}
+
+/* A set, a house or a stat of a preview adds its term to the search. It
+   looks like its text; a hover shows a rounded border, as on a card. */
+.tile-term,
+.pstat-term {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  min-width: 0;
+  margin: 0 -0.25rem;
+  padding: 0 0.2rem;
+  border: 1px solid transparent;
+  border-radius: 0.35rem;
+  color: inherit;
+  text-decoration: none;
+}
+
+/* The tap target is 24px tall; the negative margin keeps the row height. */
+.pstat-term {
+  display: flex;
+  flex: 1 1 0;
+  overflow: hidden;
+  min-height: 24px;
+  margin-block: -2.5px;
+}
+
+@media (hover: hover) {
+  .tile-term:hover,
+  .pstat-term:hover {
+    border-color: var(--muted);
+  }
 }
 
 .preview-set .ico {
@@ -602,6 +634,12 @@ main {
   .pstat-group .pstat {
     padding-bottom: 0.1rem;
     break-inside: avoid;
+  }
+
+  /* The column layout breaks with a negative margin, so a phone row is as
+     tall as its tap target. */
+  .pstat-term {
+    margin-block: 0;
   }
 
   /* A long deck name wraps to a second line before it is cut. */
