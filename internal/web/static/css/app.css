@@ -354,7 +354,10 @@ main {
    the number of each card row, then the rarity, then the type, so the
    name keeps its room. The rows outside the houses are as wide as their
    text. */
+/* The rows of a preview: the set, the houses, the cards outside the
+   houses, then the accolades, tags and note. */
 .preview-house {
+  grid-row: 2;
   container-type: inline-size;
 }
 
@@ -383,7 +386,7 @@ main {
    span the house columns under the houses. */
 .preview-extras {
   grid-column: 1 / 4;
-  grid-row: 2;
+  grid-row: 3;
   display: flex;
   flex-wrap: wrap;
   gap: 0.3rem 1rem;
@@ -422,7 +425,7 @@ main {
   /* A definite column: with a definite row only, the grid puts the stats
      in the first column of a deck without extra cards. */
   grid-column: 4;
-  grid-row: 1 / span 3;
+  grid-row: 1 / span 4;
   gap: 0.25rem;
   padding-left: 0.5rem;
   border-left: 1px solid var(--line);
@@ -1067,6 +1070,8 @@ button.site-link {
 
 .deck-rulings-list {
   display: grid;
+  /* A one-line "Same as" text must not widen the column. */
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.5rem;
   margin: 0;
   padding: 0;
@@ -1091,6 +1096,13 @@ button.site-link {
 
 .deck-rulings-list p {
   margin: 0.25rem 0 0;
+}
+
+/* A "Same as" line is one line: the start of the text ends in an ellipsis. */
+.deck-rulings-same p {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
 .deck-rulings-kind {

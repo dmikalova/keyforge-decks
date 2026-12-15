@@ -482,8 +482,9 @@ func NewDeckView(c Chrome, d *deckindex.View, houseName func(string) string) Dec
 				keywords[k]++
 			}
 
-			if cp.Card.Type != "action" {
-				for _, a := range slices.Compact(slices.Clone(cp.Card.Abilities)) {
+			// Each action card has a Play ability, so Play leaves them out.
+			for _, a := range slices.Compact(slices.Clone(cp.Card.Abilities)) {
+				if a != "play" || cp.Card.Type != "action" {
 					abilities[a]++
 				}
 			}
@@ -713,7 +714,8 @@ var abilityLabels = map[string]string{
 
 // abilityStats lists the ability counts in the order of the ability list of
 // the dataset. Each row searches for decks with at least as many cards
-// with that ability, apart from the action cards.
+// with that ability. Each action card has a Play ability, so the Play row
+// leaves out the action cards.
 func abilityStats(counts map[string]int) []Stat {
 	var out []Stat
 
@@ -725,12 +727,22 @@ func abilityStats(counts map[string]int) []Stat {
 
 		out = append(out, Stat{
 			Key: a, Label: cmp.Or(abilityLabels[a], titleWords(a)), Value: n,
-			Query: "card(ability:" + a + " -type:action)>=" + strconv.Itoa(n),
+			Query: abilityQuery(a, n),
 			Icon:  Icon{URL: kfui.AbilityIcon(a), Mask: true},
 		})
 	}
 
 	return out
+}
+
+// abilityQuery is the search for the decks with at least n cards with the
+// ability a.
+func abilityQuery(a string, n int) string {
+	if a == "play" {
+		return "card(ability:play -type:action)>=" + strconv.Itoa(n)
+	}
+
+	return "card(ability:" + a + ")>=" + strconv.Itoa(n)
 }
 
 // accoladeImage returns the absolute URL of an accolade image: the WebP copy

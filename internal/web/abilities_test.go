@@ -9,8 +9,8 @@ func TestAbilityStats(t *testing.T) {
 
 	want := []struct{ label, query string }{
 		{"Play", "card(ability:play -type:action)>=2"},
-		{"Reap", "card(ability:reap -type:action)>=3"},
-		{"Before Fight", "card(ability:beforefight -type:action)>=1"},
+		{"Reap", "card(ability:reap)>=3"},
+		{"Before Fight", "card(ability:beforefight)>=1"},
 	}
 	if len(got) != len(want) {
 		t.Fatalf("abilityStats = %+v", got)
