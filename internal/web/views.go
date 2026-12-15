@@ -727,22 +727,28 @@ func abilityStats(counts map[string]int) []Stat {
 
 		out = append(out, Stat{
 			Key: a, Label: cmp.Or(abilityLabels[a], titleWords(a)), Value: n,
-			Query: abilityQuery(a, n),
-			Icon:  Icon{URL: kfui.AbilityIcon(a), Mask: true},
+			Query: abilityQuery(a, n), Field: abilityField(a),
+			Icon: Icon{URL: kfui.AbilityIcon(a), Mask: true},
 		})
 	}
 
 	return out
 }
 
+// abilityField is the search field of the ability a, as abilityQuery
+// counts it, without the count.
+func abilityField(a string) string {
+	if a == "play" {
+		return "card(ability:play -type:action)"
+	}
+
+	return "card(ability:" + a + ")"
+}
+
 // abilityQuery is the search for the decks with at least n cards with the
 // ability a.
 func abilityQuery(a string, n int) string {
-	if a == "play" {
-		return "card(ability:play -type:action)>=" + strconv.Itoa(n)
-	}
-
-	return "card(ability:" + a + ")>=" + strconv.Itoa(n)
+	return abilityField(a) + ">=" + strconv.Itoa(n)
 }
 
 // accoladeImage returns the absolute URL of an accolade image: the WebP copy
