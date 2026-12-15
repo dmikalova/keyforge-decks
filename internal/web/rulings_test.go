@@ -42,6 +42,12 @@ func TestDeckRulings(t *testing.T) {
 			Mentions: []rulingsfeed.Mention{{ID: "anger", Title: "Anger"}},
 		},
 		{ID: "c1", Kind: "commentary", Answer: "Anger is fine.", Cards: []string{"anger"}},
+		{
+			ID:     "s1",
+			Kind:   "commentary",
+			Answer: "Both cards ready a creature after the fight ends.",
+			Cards:  []string{"anger", "troll-brobnar"},
+		},
 	}})
 
 	v := DeckView{Houses: []HouseGroup{{Cards: []CardRow{
@@ -56,15 +62,27 @@ func TestDeckRulings(t *testing.T) {
 		t.Fatalf("rulings = %+v", v.Rulings)
 	}
 
-	if k := v.CardViews[0].Card; len(k.Rulings) != 1 ||
+	// The card view of Troll has its own ruling and the shared one.
+	if k := v.CardViews[0].Card; len(k.Rulings) != 2 ||
 		k.Rulings[0].Question != "Does Troll heal?" {
 		t.Errorf("card view rulings = %+v", k.Rulings)
 	}
 
 	html := render(t, deckRulings(v.Rulings))
+
+	// A shared ruling shows in full once.
+	if n := strings.Count(
+		html,
+		"<p>Both cards ready",
+	); n != 1 ||
+		strings.Contains(html, "continue") {
+		t.Errorf("the shared ruling shows %d times in full:\n%s", n, html)
+	}
 	for _, want := range []string{
 		`<h2 id="rulings-head">Rulings in this deck</h2>`,
-		`<span class="deck-rulings-count">2</span>`, `data-mk-peek="#card-0"`, `>Troll</button>`,
+		`<span class="deck-rulings-count">3</span>`,
+		`<li id="ruling-1">`,
+		`Same as <a href="#ruling-1">Anger</a>: Both cards ready a creature after the fight ends.`, `data-mk-peek="#card-0"`, `>Troll</button>`,
 		"<strong>Q:</strong> Does Troll heal?", ">FAQ<",
 		`<a class="kf-cv-mention" data-mk-peek="https://gallery.keyforge.cards/peek/anger"`,
 	} {

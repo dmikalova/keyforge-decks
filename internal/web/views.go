@@ -11,6 +11,7 @@ import (
 	"github.com/a-h/templ"
 	"github.com/dmikalova/keyforge-data/card"
 	"github.com/dmikalova/keyforge-data/deckindex"
+	"github.com/dmikalova/keyforge-data/derive"
 	"github.com/dmikalova/keyforge-data/sets"
 	kfui "github.com/dmikalova/keyforge-ui"
 	"github.com/dmikalova/keyforge-ui/cardview"
@@ -314,6 +315,9 @@ type DeckView struct {
 	// Keywords count the cards of the deck with each keyword, the most
 	// first. The token creature and the reference cards do not count.
 	Keywords []Stat
+	// Abilities count the cards of the deck with each ability trigger. An
+	// action card does not count: its ability is a Play ability.
+	Abilities []Stat
 	// Bonuses are the bonus icon rows of the deck page with their shares.
 	// SetShares sets them.
 	Bonuses []Stat
@@ -464,6 +468,7 @@ func NewDeckView(c Chrome, d *deckindex.View, houseName func(string) string) Dec
 	v.AccoladeCount = d.Summary.Accolades
 
 	keywords := map[string]int{}
+	abilities := map[string]int{}
 
 	for _, cp := range d.Cards {
 		row := NewCardRow(cp, houseName)
@@ -475,6 +480,12 @@ func NewDeckView(c Chrome, d *deckindex.View, houseName func(string) string) Dec
 
 			for k := range cp.Card.Keywords {
 				keywords[k]++
+			}
+
+			if cp.Card.Type != "action" {
+				for _, a := range slices.Compact(slices.Clone(cp.Card.Abilities)) {
+					abilities[a]++
+				}
 			}
 		} else {
 			k := extraKey(row)
@@ -500,6 +511,7 @@ func NewDeckView(c Chrome, d *deckindex.View, houseName func(string) string) Dec
 	}
 
 	v.Keywords = keywordStats(keywords)
+	v.Abilities = abilityStats(abilities)
 
 	for _, a := range d.Accolades {
 		if a.Name == deckindex.UnknownAccolade {
@@ -688,6 +700,35 @@ func keywordStats(counts map[string]int) []Stat {
 
 		return cmp.Compare(a.Label, b.Label)
 	})
+
+	return out
+}
+
+// abilityLabels name the ability triggers that one title-cased word does
+// not.
+var abilityLabels = map[string]string{
+	"beforefight": "Before Fight",
+	"leavesplay":  "Leaves Play",
+}
+
+// abilityStats lists the ability counts in the order of the ability list of
+// the dataset. Each row searches for decks with at least as many cards
+// with that ability, apart from the action cards.
+func abilityStats(counts map[string]int) []Stat {
+	var out []Stat
+
+	for _, a := range derive.Abilities {
+		n := counts[a]
+		if n == 0 {
+			continue
+		}
+
+		out = append(out, Stat{
+			Key: a, Label: cmp.Or(abilityLabels[a], titleWords(a)), Value: n,
+			Query: "card(ability:" + a + " -type:action)>=" + strconv.Itoa(n),
+			Icon:  Icon{URL: kfui.AbilityIcon(a), Mask: true},
+		})
+	}
 
 	return out
 }

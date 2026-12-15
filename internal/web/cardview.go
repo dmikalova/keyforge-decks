@@ -1,6 +1,7 @@
 package web
 
 import (
+	"cmp"
 	"encoding/base64"
 	"encoding/json"
 	"maps"
@@ -127,8 +128,31 @@ type CardRulings struct {
 	Title string
 	// PeekID is the element ID of the card view of the card.
 	PeekID  string
-	Rulings []cardview.Ruling
+	Rulings []DeckRuling
 }
+
+// DeckRuling is one ruling in the rulings of a deck. A ruling of two cards
+// of the deck shows in full under the first card by title. Under the other
+// cards it is a short line that links to it.
+type DeckRuling struct {
+	cardview.Ruling
+	// Anchor is the element ID of the full ruling.
+	Anchor string
+	// SameAs is the title of the card that shows the full ruling, or "".
+	SameAs string
+}
+
+// Start is the first words of the ruling, for a short line.
+func (r DeckRuling) Start() string {
+	words := strings.Fields(cmp.Or(r.Question, r.Answer))
+	if len(words) <= startWords {
+		return strings.Join(words, " ")
+	}
+
+	return strings.Join(words[:startWords], " ") + "…"
+}
+
+const startWords = 10
 
 // RulingViews makes the rulings of the card view from the published rulings
 // of a card.
@@ -161,10 +185,42 @@ func mentionViews(ms []rulingsfeed.Mention) []cardview.Mention {
 // gallery, with a hover peek.
 var rulingOptions = cardview.Standard()
 
+// markShared gives each ruling an element ID, and marks a ruling that an
+// earlier card already shows. cs is in title order.
+func markShared(cs []CardRulings) {
+	first := map[string]string{}
+	anchors := map[string]string{}
+
+	for i := range cs {
+		for j := range cs[i].Rulings {
+			r := &cs[i].Rulings[j]
+			id := r.Anchor
+
+			if t, ok := first[id]; ok {
+				r.SameAs = t
+				r.Anchor = anchors[id]
+
+				continue
+			}
+
+			first[id] = cs[i].Title
+			anchors[id] = "ruling-" + strconv.Itoa(len(anchors))
+			r.Anchor = anchors[id]
+		}
+	}
+}
+
+// rulingCount is the number of rulings of a deck. A shared ruling counts
+// once.
 func rulingCount(cs []CardRulings) int {
 	n := 0
+
 	for _, c := range cs {
-		n += len(c.Rulings)
+		for _, r := range c.Rulings {
+			if r.SameAs == "" {
+				n++
+			}
+		}
 	}
 
 	return n
@@ -224,10 +280,14 @@ func (v *DeckView) AddCardViews(cd CardData) {
 			// once.
 			if len(k.Rulings) > 0 && !seen[k.ID] {
 				seen[k.ID] = true
-				v.Rulings = append(
-					v.Rulings,
-					CardRulings{ID: k.ID, Title: k.Title, PeekID: id, Rulings: k.Rulings},
-				)
+				rs := cd.Rulings.Card(k.ID)
+				c := CardRulings{ID: k.ID, Title: k.Title, PeekID: id}
+
+				for i, r := range k.Rulings {
+					c.Rulings = append(c.Rulings, DeckRuling{Ruling: r, Anchor: rs[i].ID})
+				}
+
+				v.Rulings = append(v.Rulings, c)
 			}
 		}
 	})
@@ -235,6 +295,8 @@ func (v *DeckView) AddCardViews(cd CardData) {
 	slices.SortStableFunc(v.Rulings, func(a, b CardRulings) int {
 		return strings.Compare(a.Title, b.Title)
 	})
+
+	markShared(v.Rulings)
 }
 
 // AddCardViewURLs gives each card row of a deck preview the URL of its

@@ -47,17 +47,29 @@ templ DeckPage(v DeckView) {
 			for _, t := range v.CardViews {
 				@t.Card.Template(t.ID, t.Options())
 			}
-			<div class="deck-info">
+			<div class="deck-stats">
 				<section class="stat-list" aria-labelledby="stats-head">
 					<h2 id="stats-head">Stats</h2>
 					@statRows(v.MainStats())
+				</section>
+				<section class="stat-list" aria-labelledby="bonus-head">
 					<h2 id="bonus-head">Bonus icons</h2>
 					@statRows(v.BonusList())
-					if len(v.Keywords) > 0 {
+				</section>
+				if len(v.Keywords) > 0 {
+					<section class="stat-list" aria-labelledby="keywords-head">
 						<h2 id="keywords-head">Keywords</h2>
 						@statRows(v.Keywords)
-					}
-				</section>
+					</section>
+				}
+				if len(v.Abilities) > 0 {
+					<section class="stat-list" aria-labelledby="abilities-head">
+						<h2 id="abilities-head">Abilities</h2>
+						@statRows(v.Abilities)
+					</section>
+				}
+			</div>
+			<div class="deck-info">
 				@accoladeList(v)
 				if v.Own != nil && v.Own.Show() {
 					@OwnColumn(*v.Own)
@@ -84,15 +96,22 @@ templ deckRulings(cs []CardRulings) {
 				<h3><button type="button" class="deck-rulings-card" data-mk-peek={ "#" + c.PeekID } data-mk-peek-open data-mk-peek-title={ c.Title } data-mk-peek-touch="tap">{ c.Title }</button></h3>
 				<ol class="deck-rulings-list">
 					for _, r := range c.Rulings {
-						<li>
-							<span class="deck-rulings-kind">{ r.KindLabel() }</span>
-							if r.Question != "" {
-								<p><strong>Q:</strong>{ " " }@cardview.TextView(r.QuestionParts(c.ID), rulingOptions)</p>
-								<p><strong>A:</strong>{ " " }@cardview.TextView(r.AnswerParts(c.ID), rulingOptions)</p>
-							} else {
-								<p>@cardview.TextView(r.AnswerParts(c.ID), rulingOptions)</p>
-							}
-						</li>
+						if r.SameAs != "" {
+							<li class="deck-rulings-same">
+								<span class="deck-rulings-kind">{ r.KindLabel() }</span>
+								<p>Same as <a href={ templ.SafeURL("#" + r.Anchor) }>{ r.SameAs }</a>: { r.Start() }</p>
+							</li>
+						} else {
+							<li id={ r.Anchor }>
+								<span class="deck-rulings-kind">{ r.KindLabel() }</span>
+								if r.Question != "" {
+									<p><strong>Q:</strong>{ " " }@cardview.TextView(r.QuestionParts(c.ID), rulingOptions)</p>
+									<p><strong>A:</strong>{ " " }@cardview.TextView(r.AnswerParts(c.ID), rulingOptions)</p>
+								} else {
+									<p>@cardview.TextView(r.AnswerParts(c.ID), rulingOptions)</p>
+								}
+							</li>
+						}
 					}
 				</ol>
 			}

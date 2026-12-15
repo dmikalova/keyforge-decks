@@ -937,6 +937,15 @@ button.site-link {
 /* Under the deck list: the stats and the keywords, the accolades, and the
    notes and tags of the reader, each in a column. A narrow screen stacks
    them. */
+/* The counts of a deck are columns side by side, so the page stays short.
+   The accolades and the notes are the next row. */
+.deck-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 1rem 1.5rem;
+  margin-top: 1.25rem;
+}
+
 .deck-info {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(max(260px, calc((100% - 2rem) / 3)), 1fr));
@@ -946,7 +955,8 @@ button.site-link {
 
 /* The section headings of a deck page look like the house headings: the
    heading font, the primary color, one size. */
-.deck-info h2 {
+.deck-info h2,
+.deck-stats h2 {
   display: flex;
   align-items: center;
   gap: 0.4rem;
@@ -1030,6 +1040,15 @@ button.site-link {
   border: 1px solid var(--outline-variant);
   border-radius: 0.5rem;
   font-size: 0.9rem;
+}
+
+.deck-rulings-list li.deck-rulings-same {
+  border-style: dashed;
+  color: var(--on-surface-variant);
+}
+
+.deck-rulings-list li:target {
+  outline: 2px solid var(--primary);
 }
 
 .deck-rulings-list p {
