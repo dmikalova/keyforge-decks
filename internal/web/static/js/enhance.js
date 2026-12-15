@@ -236,7 +236,8 @@
 
   // coverLogo swaps the house logo of the card (was) for the logo of the
   // deck house, in this order:
-  //   1. delete the old logo, grown by 2 card px;
+  //   1. delete the old logo area: the polygon layout.cuts["logo-" + was],
+  //      else the old logo grown by 2 card px;
   //   2. fill the deleted border from the border of a houseless print: every
   //      card prints the same border;
   //   3. lay the empty plate of the card house over the corner, inside the
@@ -253,7 +254,7 @@
     const variant = plateVariant(type);
     const box = logoBox(layout, f);
     const [bx, by, bw, bh] = box;
-    const gone = (await boxData(box, (m) => grownLogo(m, layout, was, f))).data;
+    const gone = (await boxData(box, (m) => logoArea(m, layout, was, f))).data;
     const border = await layerData(layout, "border-" + variant, box, f);
     const img = ctx.getImageData(bx, by, bw, bh);
     const px = img.data;
@@ -669,6 +670,20 @@
 
   // grownLogo draws the logo of house h grown by 2 card px: its print can
   // sit 1 px off, and it has a soft shadow.
+  // logoArea draws the area of the old logo of house h to delete: the
+  // polygon layout.cuts["logo-" + h] if there is one, else the logo grown by
+  // 2 card px.
+  async function logoArea(m, layout, h, f) {
+    const poly = layout.cuts?.["logo-" + h];
+    if (!poly) return grownLogo(m, layout, h, f);
+    const L = layout.logo;
+    m.fillStyle = "#000";
+    m.beginPath();
+    for (const p of poly) m.lineTo(f.x + (L.x + p.X) * f.s, f.y + (L.y + p.Y) * f.s);
+    m.closePath();
+    m.fill();
+  }
+
   async function grownLogo(m, layout, h, f) {
     const g = f.s;
     const steps = [-2 * g, -g, 0, g, 2 * g];
