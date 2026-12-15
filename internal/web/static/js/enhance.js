@@ -258,7 +258,7 @@
     const border = await layerData(layout, "border-" + variant, box, f);
     const img = ctx.getImageData(bx, by, bw, bh);
     const px = img.data;
-    const empty = await emptyPlate(layout, was, logo, type, box, f, gone, px);
+    const empty = await emptyPlate(layout, was, logo, type, box, f, gone);
     const plate = empty?.plate;
     const area = await cutMask(layout, "plate-" + type, box, f);
     if (plate && area) {
@@ -451,10 +451,8 @@
   // banner marks the pixels of its title banner.
   // Outside the clip, right of the new logo, the printed banner shows,
   // except where the old logo was. Inside the clip, where the plain plate
-  // does not reach, the printed banner goes: cut marks those pixels. The
-  // banner of the plate takes the tone and the grain of the printed banner
-  // (px, the card in the box).
-  async function emptyPlate(layout, was, logo, type, box, f, gone, px) {
+  // does not reach, the printed banner goes: cut marks those pixels.
+  async function emptyPlate(layout, was, logo, type, box, f, gone) {
     const variant = plateVariant(type);
     const name = "plate-" + variant + "-" + was;
     if (!layout.has.has(name)) return null;
@@ -485,8 +483,6 @@
     const d = a.data;
     const cut = new Uint8Array(bw * bh);
     const banner = new Uint8Array(bw * bh);
-    const diffs = [[], [], []];
-    const slack = 2 * f.s;
     for (let y = 0; y < bh; y++) {
       const r = right[y] >= 0 ? right[y] : all;
       for (let x = 0; x < bw; x++) {
@@ -510,98 +506,10 @@
           continue;
         }
         banner[j] = 1;
-        if (x > r + slack && gone[i + 3] <= 64) {
-          for (let k = 0; k < 3; k++) diffs[k].push(px[i + k] - d[i + k]);
-          d[i + 3] = 0;
-        } else if (x > r && gone[i + 3] <= 64) {
-          d[i + 3] = 0;
-        }
+        if (x > r && gone[i + 3] <= 64) d[i + 3] = 0;
       }
-    }
-    if (diffs[0].length >= 20 * f.s * f.s) {
-      const tone = diffs.map(median);
-      // Full grain reads as fuzz next to the soft print: keep a hint of it.
-      const amp = Math.min(6, 0.4 * bannerGrain(px, banner, d, bw, bh, f.s));
-      for (let j = 0; j < bw * bh; j++) {
-        if (!banner[j] || d[4 * j + 3] === 0) continue;
-        const g = amp * smoothGrain((j % bw) / f.s, Math.floor(j / bw) / f.s);
-        for (let k = 0; k < 3; k++) d[4 * j + k] += tone[k] + g;
-      }
-      blurShown(d, banner, bw, bh, Math.max(1, Math.round(f.s)));
     }
     return { plate: a, cut, banner };
-  }
-
-  // blurShown blurs the banner pixels that the plate shows (alpha over 0 in
-  // d) by the mean of the shown banner pixels within r px (a card px): the
-  // plate is sharper and grainier than the print.
-  function blurShown(d, banner, w, h, r) {
-    const src = d.slice();
-    for (let y = 0; y < h; y++) {
-      for (let x = 0; x < w; x++) {
-        const j = y * w + x;
-        if (!banner[j] || src[4 * j + 3] === 0) continue;
-        const sum = [0, 0, 0];
-        let n = 0;
-        for (let v = Math.max(0, y - r); v <= Math.min(h - 1, y + r); v++) {
-          for (let u = Math.max(0, x - r); u <= Math.min(w - 1, x + r); u++) {
-            const q = v * w + u;
-            if (!banner[q] || src[4 * q + 3] === 0) continue;
-            for (let k = 0; k < 3; k++) sum[k] += src[4 * q + k];
-            n++;
-          }
-        }
-        for (let k = 0; k < 3; k++) d[4 * j + k] = sum[k] / n;
-      }
-    }
-  }
-
-  // bannerGrain is the spread of the printed banner around its local mean,
-  // in steps of one card px (s canvas px), over the banner pixels that the
-  // plate leaves clear (alpha 0 in d). The median spread keeps the title
-  // letters out.
-  function bannerGrain(px, banner, d, w, h, s) {
-    const at = (x, y) => {
-      const i = 4 * (Math.min(h - 1, Math.round(y)) * w + Math.min(w - 1, Math.round(x)));
-      return (px[i] + px[i + 1] + px[i + 2]) / 3;
-    };
-    const vs = [];
-    for (let y = s; y < h - s; y += s) {
-      for (let x = s; x < w - s; x += s) {
-        const j = Math.round(y) * w + Math.round(x);
-        if (!banner[j] || d[4 * j + 3] !== 0) continue;
-        const ring = (at(x - s, y) + at(x + s, y) + at(x, y - s) + at(x, y + s)) / 4;
-        vs.push(Math.abs(at(x, y) - ring));
-      }
-    }
-    return vs.length ? 1.4826 * median(vs) : 0;
-  }
-
-  // median is the middle value of v; it sorts v.
-  function median(v) {
-    v.sort((a, b) => a - b);
-    return v[v.length >> 1];
-  }
-
-  // smoothGrain is grain between the card px, as a scaled card image
-  // blends its px. The blend lowers the spread to about 2/3: 1.5 makes up
-  // for it.
-  function smoothGrain(x, y) {
-    const x0 = Math.floor(x);
-    const y0 = Math.floor(y);
-    const u = x - x0;
-    const v = y - y0;
-    const top = grain(x0, y0) * (1 - u) + grain(x0 + 1, y0) * u;
-    const low = grain(x0, y0 + 1) * (1 - u) + grain(x0 + 1, y0 + 1) * u;
-    return 1.5 * (top * (1 - v) + low * v);
-  }
-
-  // grain is a fixed noise of mean 0 and spread 1 for a card px.
-  function grain(x, y) {
-    let h = (Math.imul(x, 374761393) + Math.imul(y, 668265263)) | 0;
-    h = Math.imul(h ^ (h >>> 13), 1274126177);
-    h ^= h >>> 16;
-    return ((h >>> 0) / 4294967296 - 0.5) * Math.sqrt(12);
   }
 
   // bannerClip is the banner clip of the logo of house h, as canvas points:
