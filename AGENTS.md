@@ -153,8 +153,12 @@ stub in `accountStubs` for a new live URL of a page.
   through `deckindex.SearchFor`, which keeps its results out of the shared
   caches. A page of a signed-in person has `Cache-Control: private,
   no-store`. The log lines and the query error reports drop the values of
-  `tag:` and `note:` (`redact`).
-- **Notes and tags are private.** Only their owner sees them. The owner badge
+  `tag:`, `note:` and the custom fields (`my.<key>`, `redact`).
+- **A custom field has a name and a key.** The name is any one line of
+  text. The key is `deckindex.FieldKey` of the name (lower case, `_` for
+  each run of spaces and punctuation), and the search reads it as
+  `my.<key>`. The store keeps the name in `label` and the key in `name`.
+- **Notes, tags and fields are private.** Only their owner sees them. The owner badge
   and the profile page (`/u/<user name>`) show the claimed decks of a person
   who turned the sharing on, never the notes or the tags. Sharing needs the
   user name of the login service. `user:<user name>` finds the claimed decks
@@ -163,7 +167,7 @@ stub in `accountStubs` for a new live URL of a page.
   routes are behind `client.CrossOrigin` and the session middleware of
   login/client, and the write limit of each person (`allow`). The store
   checks the sizes: `tracking.MaxNote`, `MaxTagLen`, `MaxDeckTags`,
-  `MaxTags` and `MaxMine`.
+  `MaxTags`, `MaxMine`, `MaxFields` and `MaxFieldText`.
 - **A mark keeps its source.** The Mine button writes `site`. A sync from
   Master Vault (the Amasser extension) adds marks with the source `amasser`.
   It removes only marks with the source `amasser`, never a mark of the Mine
@@ -175,6 +179,10 @@ stub in `accountStubs` for a new live URL of a page.
 - **The deck page has the deck data in the first paint.** The deck page
   reads the session (`withUser`), so the header shows the reader at once
   (`layout.Page.Reader`), and the third column under the deck list has the
-  chips and the note. A change of a chip sends `#own-chips` only. No answer
+  chips, the custom fields and the note. A change of a chip sends
+  `#own-chips` only, and a change of a field `#own-fields` only. The gear
+  opens the tags and fields dialog (`#own-manage`, an `mk-dialog` of
+  mklv-ui), and a change there sends the chips, the fields and the dialog
+  body. No answer
   of the server writes into the note box: `decks.js` saves the note one
   post at a time, 800 ms after the last key and on blur and page exit.

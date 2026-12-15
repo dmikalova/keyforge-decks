@@ -1839,20 +1839,49 @@ button.site-link {
   color: var(--on-secondary-container);
 }
 
-.own-plus {
-  display: inline-grid;
-  place-items: center;
-  min-width: 28px;
-  padding: 0.15rem 0.6rem;
+/* The Mine chip and the gear share the first line: the gear sits at the
+   right end. */
+.own-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
 }
 
-.own-new input {
-  width: 9rem;
-  min-height: 28px;
-  padding: 0.2rem 0.6rem;
-  border: 1px solid var(--outline);
-  border-radius: 999px;
-  background: var(--card);
+.own-chips {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.own-gear {
+  color: var(--muted);
+}
+
+.own-manage-body {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  padding: 0 1rem 1rem;
+}
+
+.own-manage-body .own-status:empty {
+  display: none;
+}
+
+.own-manage-body section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.own-manage-body h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.own-manage-body .tag-list {
+  margin: 0;
 }
 
 /* The custom fields: the name, then the value box. A number has - and +

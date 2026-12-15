@@ -61,7 +61,7 @@ func TestFields(t *testing.T) {
 				t.Errorf("AddField(wins) again = %v, want ErrFieldExists", err)
 			}
 
-			for _, bad := range []string{"tag", "notes", "wins2", "", "my."} {
+			for _, bad := range []string{"tag", "Notes", "!!!", "", "my.", "a\x00b", "123456789 123456789 123456789 123"} {
 				if err := s.AddField(
 					ctx,
 					ada,
@@ -128,8 +128,14 @@ func TestFields(t *testing.T) {
 			must(t, err)
 
 			want := []tracking.FieldValue{
-				{Name: "location", Kind: tracking.KindText, Set: true, Text: "Box 3"},
-				{Name: "wins", Kind: tracking.KindNumber, Set: true, Num: 3},
+				{
+					Name:  "location",
+					Label: "location",
+					Kind:  tracking.KindText,
+					Set:   true,
+					Text:  "Box 3",
+				},
+				{Name: "wins", Label: "Wins", Kind: tracking.KindNumber, Set: true, Num: 3},
 			}
 			if !slices.Equal(got, want) {
 				t.Errorf("DeckFields(d1) = %v, want %v", got, want)
@@ -139,8 +145,14 @@ func TestFields(t *testing.T) {
 			must(t, err)
 
 			want = []tracking.FieldValue{
-				{Name: "location", Kind: tracking.KindText, Set: true, Text: "shelf"},
-				{Name: "wins", Kind: tracking.KindNumber},
+				{
+					Name:  "location",
+					Label: "location",
+					Kind:  tracking.KindText,
+					Set:   true,
+					Text:  "shelf",
+				},
+				{Name: "wins", Label: "Wins", Kind: tracking.KindNumber},
 			}
 			if !slices.Equal(got, want) {
 				t.Errorf("DeckFields(d3) = %v, want %v", got, want)
@@ -171,7 +183,7 @@ func TestFields(t *testing.T) {
 				}
 			}
 
-			must(t, s.RenameField(ctx, ada.ID, "location", "box"))
+			must(t, s.RenameField(ctx, ada.ID, "location", "Box"))
 
 			got2, err := s.Match(ctx, ada.ID, parseTerm(t, "my.box:shelf"))
 			must(t, err)
@@ -192,14 +204,27 @@ func TestFields(t *testing.T) {
 				t.Errorf("RenameField onto wins = %v, want ErrFieldExists", err)
 			}
 
+			if err := s.SetFieldValue(
+				ctx,
+				ada,
+				d1,
+				"box",
+				"two\nlines",
+			); !errors.Is(
+				err,
+				tracking.ErrFieldText,
+			) {
+				t.Errorf("SetFieldValue with a newline = %v, want ErrFieldText", err)
+			}
+
 			must(t, s.SetFieldValue(ctx, ada, d1, "box", ""))
 
 			fields, err := s.Fields(ctx, ada.ID)
 			must(t, err)
 
 			wantFields := []tracking.Field{
-				{Name: "box", Kind: tracking.KindText, Decks: 1},
-				{Name: "wins", Kind: tracking.KindNumber, Decks: 2},
+				{Name: "box", Label: "Box", Kind: tracking.KindText, Decks: 1},
+				{Name: "wins", Label: "Wins", Kind: tracking.KindNumber, Decks: 2},
 			}
 			if !slices.Equal(fields, wantFields) {
 				t.Errorf("Fields = %v, want %v", fields, wantFields)
@@ -219,6 +244,62 @@ func TestFields(t *testing.T) {
 
 			if len(got3) != 0 {
 				t.Errorf("Match(my.wins:) after the delete = %v", got3)
+			}
+		})
+	}
+}
+
+// TestFieldNames checks the names in other languages, with spaces, upper
+// case and emoji: the search reads each by its key.
+func TestFieldNames(t *testing.T) {
+	for kind, s := range stores(t) {
+		t.Run(kind, func(t *testing.T) {
+			ctx := context.Background()
+			ada := person("Ada")
+			d1 := uuid.NewString()
+
+			for _, name := range []string{"Box Spot", "Ящик", "🏠 Home", "Wins 2024"} {
+				must(t, s.AddField(ctx, ada, name, tracking.KindText))
+				must(t, s.SetFieldValue(ctx, ada, d1, name, "x"))
+			}
+
+			if err := s.AddField(
+				ctx,
+				ada,
+				"box  spot",
+				tracking.KindText,
+			); !errors.Is(
+				err,
+				tracking.ErrFieldExists,
+			) {
+				t.Errorf("AddField(box spot) = %v, want ErrFieldExists", err)
+			}
+
+			fields, err := s.Fields(ctx, ada.ID)
+			must(t, err)
+
+			var got []string
+			for _, f := range fields {
+				got = append(got, f.Name+"="+f.Label)
+			}
+
+			want := []string{
+				"box_spot=Box Spot",
+				"wins_2024=Wins 2024",
+				"ящик=Ящик",
+				"🏠_home=🏠 Home",
+			}
+			if !slices.Equal(got, want) {
+				t.Errorf("Fields = %v, want %v", got, want)
+			}
+
+			for _, src := range []string{"my.box_spot:x", "my.ящик:x", "my.🏠_home:x", "my.wins_2024:x"} {
+				m, err := s.Match(ctx, ada.ID, parseTerm(t, src))
+				must(t, err)
+
+				if !slices.Equal(m, []string{d1}) {
+					t.Errorf("Match(%s) = %v", src, m)
+				}
 			}
 		})
 	}

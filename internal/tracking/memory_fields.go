@@ -22,8 +22,11 @@ func (m *Memory) Fields(_ context.Context, userID string) ([]Field, error) {
 	}
 
 	var out []Field
-	for _, name := range slices.Sorted(maps.Keys(mp.fields)) {
-		out = append(out, Field{Name: name, Kind: mp.fields[name], Decks: len(mp.values[name])})
+
+	for _, key := range slices.Sorted(maps.Keys(mp.fields)) {
+		f := mp.fields[key]
+		f.Decks = len(mp.values[key])
+		out = append(out, f)
 	}
 
 	return out, nil
@@ -35,7 +38,7 @@ func (m *Memory) AddField(_ context.Context, p Person, name, kind string) error 
 		return err
 	}
 
-	n, err := NormalizeFieldName(name)
+	label, key, err := FieldLabel(name)
 	if err != nil {
 		return err
 	}
@@ -48,7 +51,7 @@ func (m *Memory) AddField(_ context.Context, p Person, name, kind string) error 
 	defer m.mu.Unlock()
 
 	mp := m.person(p)
-	if _, ok := mp.fields[n]; ok {
+	if _, ok := mp.fields[key]; ok {
 		return ErrFieldExists
 	}
 
@@ -56,7 +59,7 @@ func (m *Memory) AddField(_ context.Context, p Person, name, kind string) error 
 		return ErrTooManyFld
 	}
 
-	mp.fields[n] = kind
+	mp.fields[key] = Field{Name: key, Label: label, Kind: kind}
 
 	return nil
 }
@@ -67,15 +70,12 @@ func (m *Memory) RenameField(_ context.Context, userID, name, to string) error {
 		return err
 	}
 
-	from, err := NormalizeFieldName(name)
-	if err != nil {
-		return ErrNoField
-	}
-
-	n, err := NormalizeFieldName(to)
+	label, key, err := FieldLabel(to)
 	if err != nil {
 		return err
 	}
+
+	from := fieldKey(name)
 
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -85,28 +85,26 @@ func (m *Memory) RenameField(_ context.Context, userID, name, to string) error {
 		return ErrNoField
 	}
 
-	kind, ok := mp.fields[from]
-	switch {
-	case !ok:
+	f, ok := mp.fields[from]
+	if !ok {
 		return ErrNoField
-	case n == from:
-		return nil
 	}
 
-	if _, taken := mp.fields[n]; taken {
+	if _, taken := mp.fields[key]; taken && key != from {
 		return ErrFieldExists
 	}
 
 	delete(mp.fields, from)
-	mp.fields[n] = kind
+	f.Name, f.Label = key, label
+	mp.fields[key] = f
 
-	if vs := mp.values[from]; vs != nil {
+	if vs := mp.values[from]; vs != nil && key != from {
 		for d, v := range vs {
-			v.Name = n
+			v.Name, v.Label = key, label
 			vs[d] = v
 		}
 
-		mp.values[n] = vs
+		mp.values[key] = vs
 		delete(mp.values, from)
 	}
 
@@ -119,17 +117,14 @@ func (m *Memory) DeleteField(_ context.Context, userID, name string) error {
 		return err
 	}
 
-	n, err := NormalizeFieldName(name)
-	if err != nil {
-		return nil
-	}
+	key := fieldKey(name)
 
 	m.mu.Lock()
 	defer m.mu.Unlock()
 
 	if mp := m.people[userID]; mp != nil {
-		delete(mp.fields, n)
-		delete(mp.values, n)
+		delete(mp.fields, key)
+		delete(mp.values, key)
 	}
 
 	return nil
@@ -152,12 +147,15 @@ func (m *Memory) DeckFields(_ context.Context, userID, deckID string) ([]FieldVa
 
 	var out []FieldValue
 
-	for _, name := range slices.Sorted(maps.Keys(mp.fields)) {
-		v, ok := mp.values[name][deckID]
+	for _, key := range slices.Sorted(maps.Keys(mp.fields)) {
+		f := mp.fields[key]
+
+		v, ok := mp.values[key][deckID]
 		if !ok {
-			v = FieldValue{Name: name, Kind: mp.fields[name]}
+			v = FieldValue{Name: key, Kind: f.Kind}
 		}
 
+		v.Label = f.Label
 		out = append(out, v)
 	}
 
@@ -170,10 +168,7 @@ func (m *Memory) SetFieldValue(_ context.Context, p Person, deckID, name, value 
 		return err
 	}
 
-	n, err := NormalizeFieldName(name)
-	if err != nil {
-		return ErrNoField
-	}
+	key := fieldKey(name)
 
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -183,28 +178,28 @@ func (m *Memory) SetFieldValue(_ context.Context, p Person, deckID, name, value 
 		return ErrNoField
 	}
 
-	kind, ok := mp.fields[n]
+	f, ok := mp.fields[key]
 	if !ok {
 		return ErrNoField
 	}
 
-	num, text, set, err := parseValue(kind, value)
+	num, text, set, err := parseValue(f.Kind, value)
 	if err != nil {
 		return err
 	}
 
 	mp = m.person(p)
 	if !set {
-		delete(mp.values[n], deckID)
+		delete(mp.values[key], deckID)
 
 		return nil
 	}
 
-	if mp.values[n] == nil {
-		mp.values[n] = map[string]FieldValue{}
+	if mp.values[key] == nil {
+		mp.values[key] = map[string]FieldValue{}
 	}
 
-	mp.values[n][deckID] = FieldValue{Name: n, Kind: kind, Set: true, Num: num, Text: text}
+	mp.values[key][deckID] = FieldValue{Name: key, Kind: f.Kind, Set: true, Num: num, Text: text}
 
 	return nil
 }
@@ -213,9 +208,9 @@ func (m *Memory) SetFieldValue(_ context.Context, p Person, deckID, name, value 
 func memFieldValues(mp *memPerson) []ExportFieldValue {
 	var out []ExportFieldValue
 
-	for name, vs := range mp.values {
+	for key, vs := range mp.values {
 		for d, v := range vs {
-			e := ExportFieldValue{DeckID: d, Field: name}
+			e := ExportFieldValue{DeckID: d, Field: key}
 
 			if v.Kind == KindNumber {
 				num := v.Num

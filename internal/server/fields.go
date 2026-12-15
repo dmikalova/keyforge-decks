@@ -1,8 +1,10 @@
 package server
 
 import (
+	"cmp"
 	"context"
 	"net/http"
+	"net/url"
 	"slices"
 	"strconv"
 
@@ -25,7 +27,7 @@ func (s *Server) deckFields(ctx context.Context, userID, deckID string) []web.Fi
 	out := make([]web.FieldView, 0, len(fields))
 	for _, f := range fields {
 		out = append(out, web.FieldView{
-			Name: f.Name, Number: f.Kind == tracking.KindNumber, Value: f.String(),
+			Name: f.Name, Label: f.Label, Number: f.Kind == tracking.KindNumber, Value: f.String(),
 		})
 	}
 
@@ -111,4 +113,97 @@ func (s *Server) setField(
 	}
 
 	return st.SetFieldValue(ctx, p, deckID, name, value)
+}
+
+// manageSignals are the Datastar signals of the tags and fields dialog.
+type manageSignals struct {
+	Tag       string `json:"ownTag"`
+	FieldName string `json:"fieldName"`
+	FieldKind string `json:"fieldKind"`
+}
+
+// manageChange makes one change in the tags and fields dialog of a deck
+// page: add a tag to the deck, rename or delete a tag, or add, rename or
+// delete a field. It sends the dialog, the chips and the fields again.
+func (s *Server) manageChange(w http.ResponseWriter, r *http.Request) {
+	id, ok := deckID(r)
+	if !ok || !s.trackOn() || !s.index().Has(id) {
+		http.NotFound(w, r)
+
+		return
+	}
+
+	ctx := r.Context()
+	u := person(ctx)
+
+	if u == nil {
+		http.Error(w, "sign in first", http.StatusUnauthorized)
+
+		return
+	}
+
+	var sig manageSignals
+	if err := datastar.ReadSignals(r, &sig); err != nil {
+		http.Error(w, "bad signals", http.StatusBadRequest)
+
+		return
+	}
+
+	saved, err := s.applyManage(ctx, u.ID, personOf(u), id, r.URL.Query(), sig)
+
+	v := s.ownView(ctx, id, trackTimeout)
+	if err != nil {
+		v.ManageErr = s.changeError(err)
+	} else {
+		v.ManageSaved = saved
+	}
+
+	sse := datastar.NewSSE(w, r)
+	s.send(sse.PatchElementTempl(web.OwnChips(v)), "the chips")
+	s.send(sse.PatchElementTempl(web.OwnFields(v)), "the fields")
+	s.send(sse.PatchElementTempl(web.OwnManage(v)), "the dialog")
+
+	if err == nil {
+		s.send(sse.MarshalAndPatchSignals(map[string]any{"ownTag": "", "fieldName": ""}),
+			"the dialog signals")
+	}
+}
+
+// applyManage makes one change of the dialog and returns its result.
+func (s *Server) applyManage(
+	ctx context.Context,
+	userID string,
+	p tracking.Person,
+	deckID string,
+	q url.Values,
+	sig manageSignals,
+) (string, error) {
+	if !s.allow(userID) {
+		return "", errWriteLimit
+	}
+
+	ctx, cancel := context.WithTimeout(ctx, trackTimeout)
+	defer cancel()
+
+	defer s.changed(userID)
+
+	st := s.track.store
+
+	switch q.Get("op") {
+	case "tag":
+		return "Tag added.", st.AddTag(ctx, p, deckID, sig.Tag)
+	case "rename":
+		return "Tag renamed.", st.RenameTag(ctx, userID, q.Get("tag"), q.Get("to"))
+	case "deltag":
+		return "Tag removed from all its decks.", st.DeleteTag(ctx, userID, q.Get("tag"))
+	case "addfield":
+		return "Field added.", st.AddField(ctx, p, cmp.Or(q.Get("field"), sig.FieldName),
+			cmp.Or(q.Get("kind"), sig.FieldKind))
+	case "renamefield":
+		return "Field renamed.", st.RenameField(ctx, userID, q.Get("field"), q.Get("to"))
+	case "delfield":
+		return "Field deleted.", st.DeleteField(ctx, userID, q.Get("field"))
+	}
+
+	return "", nil
 }

@@ -5,6 +5,7 @@ import (
 	"math"
 	"strconv"
 	"strings"
+	"unicode"
 	"unicode/utf8"
 
 	"github.com/dmikalova/keyforge-data/deckindex"
@@ -30,28 +31,31 @@ const (
 // The errors of a custom field write that the limits refuse.
 var (
 	ErrFieldName = errors.New(
-		"a field name has 1 to 24 lowercase letters and _ only, and is not tag, tags, note or notes",
+		"a field name has 1 to 32 characters with a letter, digit or emoji, and is not tag or note",
 	)
 	ErrFieldKind   = errors.New("a field is a number or a text")
 	ErrFieldExists = errors.New("you have a field with that name")
 	ErrNoField     = errors.New("you have no field with that name")
 	ErrTooManyFld  = errors.New("you have the most fields: delete a field first")
 	ErrFieldNumber = errors.New("the value of a number field is a whole number")
-	ErrFieldText   = errors.New("the value of a text field has at most 32 characters")
+	ErrFieldText   = errors.New("the value of a text field is one line of at most 32 characters")
 )
 
 // Field is a custom deck field of a person, with the number of decks that
-// have a value of it.
+// have a value of it. Name is the search key (my.<name>), and Label the
+// name as the person wrote it.
 type Field struct {
 	Name  string
+	Label string
 	Kind  string
 	Decks int
 }
 
 // FieldValue is a custom field of a person and its value on one deck.
 type FieldValue struct {
-	Name string
-	Kind string
+	Name  string
+	Label string
+	Kind  string
 	// Set is false for a deck without a value of the field.
 	Set  bool
 	Num  int
@@ -70,18 +74,42 @@ func (v FieldValue) String() string {
 	}
 }
 
-// NormalizeFieldName returns the stored form of a field name: lower case,
-// with _ for each run of spaces. It returns ErrFieldName for a name that the
-// search cannot read.
-func NormalizeFieldName(name string) (string, error) {
-	n := strings.Join(strings.Fields(strings.ToLower(name)), "_")
-	n = strings.TrimPrefix(n, deckindex.MyPrefix)
+// MaxFieldLabel is the most characters of the name of a custom field.
+const MaxFieldLabel = 32
 
-	if !deckindex.CustomFieldName(n) {
-		return "", ErrFieldName
+// FieldLabel returns the name of a field as the store keeps it, one line
+// with single spaces, and its search key (deckindex.FieldKey). It returns
+// ErrFieldName for a long name or a name that the search cannot read.
+func FieldLabel(name string) (label, key string, err error) {
+	label = strings.Join(strings.Fields(name), " ")
+	if len(label) >= len(deckindex.MyPrefix) &&
+		strings.EqualFold(label[:len(deckindex.MyPrefix)], deckindex.MyPrefix) {
+		label = strings.TrimSpace(label[len(deckindex.MyPrefix):])
 	}
 
-	return n, nil
+	if label == "" || utf8.RuneCountInString(label) > MaxFieldLabel ||
+		strings.IndexFunc(label, unicode.IsControl) >= 0 {
+		return "", "", ErrFieldName
+	}
+
+	key = deckindex.FieldKey(label)
+	if !deckindex.CustomFieldName(key) {
+		return "", "", ErrFieldName
+	}
+
+	return label, key, nil
+}
+
+// fieldKey returns the search key of a field that a request names, by its
+// name or its key, with or without my.
+func fieldKey(name string) string {
+	n := strings.TrimSpace(name)
+	if len(n) >= len(deckindex.MyPrefix) &&
+		strings.EqualFold(n[:len(deckindex.MyPrefix)], deckindex.MyPrefix) {
+		n = n[len(deckindex.MyPrefix):]
+	}
+
+	return deckindex.FieldKey(n)
 }
 
 // checkKind returns ErrFieldKind for a kind that is not a field kind.
@@ -111,7 +139,7 @@ func parseValue(kind, value string) (num int, text string, ok bool, err error) {
 		return n, "", true, nil
 	}
 
-	if utf8.RuneCountInString(v) > MaxFieldText {
+	if utf8.RuneCountInString(v) > MaxFieldText || strings.IndexFunc(v, unicode.IsControl) >= 0 {
 		return 0, "", false, ErrFieldText
 	}
 

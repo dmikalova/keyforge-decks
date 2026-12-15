@@ -52,9 +52,11 @@ type ExportTag struct {
 	CreatedAt time.Time `json:"created_at,omitzero"`
 }
 
-// ExportField is a custom deck field of the person.
+// ExportField is a custom deck field of the person: its name, and the key
+// that the search reads (my.<key>).
 type ExportField struct {
 	Name      string    `json:"name"`
+	Key       string    `json:"key"`
 	Kind      string    `json:"kind"`
 	CreatedAt time.Time `json:"created_at,omitzero"`
 }
@@ -62,7 +64,8 @@ type ExportField struct {
 // ExportFieldValue is the value of a custom field of the person on a deck.
 // Number is set for a number field and Text for a text field.
 type ExportFieldValue struct {
-	DeckID    string    `json:"deck_id"`
+	DeckID string `json:"deck_id"`
+	// Field is the key of the field.
 	Field     string    `json:"field"`
 	Number    *int      `json:"number,omitempty"`
 	Text      *string   `json:"text,omitempty"`

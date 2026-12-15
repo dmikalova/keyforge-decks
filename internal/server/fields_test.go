@@ -2,6 +2,7 @@ package server
 
 import (
 	"net/http"
+	"strings"
 	"testing"
 
 	"github.com/dmikalova/keyforge-decks/internal/web"
@@ -12,9 +13,9 @@ func TestCustomFields(t *testing.T) {
 	id := e.firstDeck("")
 	other := e.firstDeck("sort:name")
 
-	// A reader without fields sees the link to the account page.
-	expectContains(t, "no fields", e.as(&ada, http.MethodGet, e.deckPath(id), "").Body.String(),
-		"Add a field")
+	// The gear opens the dialog of the tags and the fields.
+	expectContains(t, "gear", e.as(&ada, http.MethodGet, e.deckPath(id), "").Body.String(),
+		`data-mk-open="own-manage"`, `id="own-manage-body"`)
 
 	body := e.as(
 		&ada,
@@ -94,4 +95,41 @@ func TestCustomFields(t *testing.T) {
 		`{}`,
 	).Body.String()
 	expectContains(t, "deleted", body, "Field deleted.")
+}
+
+func TestManageDialog(t *testing.T) {
+	e := newTrackEnv(t)
+	id := e.firstDeck("")
+
+	manage := func(params, signals string) string {
+		t.Helper()
+
+		w := e.as(&ada, http.MethodPost, "/d/"+id+"/manage?"+params, signals)
+		if w.Code != http.StatusOK {
+			t.Fatalf("manage %s: %d %s", params, w.Code, w.Body)
+		}
+
+		return w.Body.String()
+	}
+
+	body := manage("op=tag", `{"ownTag":"Sealed Box"}`)
+	expectContains(t, "tag", body, "Tag added.", `id="own-chips"`,
+		`aria-pressed="true" title="Remove the tag sealed-box from this deck"`)
+
+	body = manage("op=addfield", `{"fieldName":"Box Spot 🏠","fieldKind":"text"}`)
+	expectContains(t, "field", body, "Field added.", `id="own-field-box_spot_🏠"`, "my.box_spot_🏠")
+
+	body = manage("op=renamefield&field=box_spot_🏠&to=Ящик", `{}`)
+	expectContains(t, "rename", body, "Field renamed.", `id="own-field-ящик"`)
+
+	body = manage("op=addfield", `{"fieldName":"!!!","fieldKind":"text"}`)
+	expectContains(t, "bad name", body, "A field name has")
+
+	body = manage("op=rename&tag=sealed-box&to=boxed", `{}`)
+	expectContains(t, "rename tag", body, "Tag renamed.", "Remove the tag boxed from this deck")
+
+	body = manage("op=delfield&field=ящик", `{}`)
+	if strings.Contains(body, `id="own-field-ящик"`) {
+		t.Error("the deleted field is still on the deck")
+	}
 }

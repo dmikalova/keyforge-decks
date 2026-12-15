@@ -137,6 +137,7 @@ func (s *Server) trackRoutes(mux *http.ServeMux) {
 	mux.Handle("POST /d/{id}/own", writes(s.ownChange))
 	mux.Handle("POST /d/{id}/note", writes(s.noteSave))
 	mux.Handle("POST /d/{id}/field", writes(s.fieldChange))
+	mux.Handle("POST /d/{id}/manage", writes(s.manageChange))
 	mux.Handle(
 		"GET "+web.AccountPath,
 		s.withUser(s.track.auth.RequireUser(http.HandlerFunc(s.accountPage)).ServeHTTP),
@@ -581,7 +582,7 @@ func (s *Server) accountView(ctx context.Context) web.AccountView {
 
 	for _, f := range fields {
 		v.Fields = append(v.Fields, web.FieldCount{
-			Name: f.Name, Number: f.Kind == tracking.KindNumber, Decks: f.Decks,
+			Name: f.Name, Label: f.Label, Number: f.Kind == tracking.KindNumber, Decks: f.Decks,
 		})
 	}
 

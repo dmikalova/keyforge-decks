@@ -586,11 +586,11 @@ func (s *Postgres) Export(ctx context.Context, userID string) (Export, error) {
 			}
 
 			if out.Fields, err = exportRows(ctx, tx, `
-			SELECT name, kind, created_at FROM keyforge_decks.fields
+			SELECT COALESCE(NULLIF(label, ''), name), name, kind, created_at FROM keyforge_decks.fields
 			WHERE user_id = $1 ORDER BY name`, userID,
 				func(r pgx.CollectableRow) (ExportField, error) {
 					var f ExportField
-					err := r.Scan(&f.Name, &f.Kind, &f.CreatedAt)
+					err := r.Scan(&f.Name, &f.Key, &f.Kind, &f.CreatedAt)
 
 					return f, err
 				}); err != nil {

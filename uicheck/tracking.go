@@ -41,13 +41,17 @@ func (c *checker) tracking() {
 	c.waitFor("the Mine chip turns on",
 		`document.querySelector('#deck-own .own-mine')?.getAttribute('aria-pressed') === 'true'`)
 
-	c.jsClick("#deck-own .own-plus")
-	c.waitFor("the new tag box shows", `document.activeElement?.id === 'own-tag'`)
+	c.jsClick("#deck-own .own-gear")
+	c.waitFor("the gear opens the dialog", `document.getElementById('own-manage')?.open === true`)
 	c.typeInto("#own-tag", "uicheck tag")
 	c.eval(`document.getElementById('own-tag').dispatchEvent(` +
 		`new KeyboardEvent('keydown', {key: 'Enter', bubbles: true})); ''`)
 	c.waitFor("the tag chip shows on", `[...document.querySelectorAll('#deck-own .own-tag')]`+
 		`.some(b => b.textContent === 'uicheck-tag' && b.getAttribute('aria-pressed') === 'true')`)
+	c.noSideScroll("tags and fields dialog")
+	c.viewShot("deck-manage")
+	c.jsClick("#own-manage .mk-close")
+	c.waitFor("the dialog closes", `document.getElementById('own-manage')?.open === false`)
 
 	c.noteNoClobber()
 	c.noSideScroll("signed-in deck page")
@@ -145,7 +149,7 @@ func (c *checker) tracking() {
 func (c *checker) customFields(deck string) {
 	c.open("/account")
 
-	for _, f := range [][2]string{{"wins", "number"}, {"location", "text"}} {
+	for _, f := range [][2]string{{"wins", "number"}, {"Location", "text"}} {
 		c.typeInto(".field-add input", f[0])
 		c.eval(
 			`(() => { const s = document.querySelector('.field-add select'); s.value = '` + f[1] +
@@ -155,6 +159,7 @@ func (c *checker) customFields(deck string) {
 		c.waitFor("the field "+f[0]+" shows",
 			`[...document.querySelectorAll('.account-panel .tag-name')]`+
 				`.some(a => a.textContent === '`+f[0]+`')`)
+		c.typeInto(".field-add input", "")
 	}
 
 	// The wide and the narrow runs share the server, so wins counts on

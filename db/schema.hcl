@@ -213,6 +213,14 @@ table "fields" {
     null = false
   }
 
+  // The name as the person wrote it. The name column is its search key
+  // (keyforge-data deckindex.FieldKey). An older row has no label.
+  column "label" {
+    type    = text
+    null    = false
+    default = ""
+  }
+
   column "kind" {
     type = text
     null = false
@@ -234,9 +242,14 @@ table "fields" {
     on_delete   = CASCADE
   }
 
-  // The query parser reads only lowercase letters and _ in a field name.
+  // The app makes the key: lower case, without spaces. The query parser
+  // reads it after my.
   check "fields_name" {
-    expr = "name ~ '^[a-z_]{1,24}$' AND name NOT IN ('tag', 'tags', 'note', 'notes')"
+    expr = "char_length(name) BETWEEN 1 AND 32 AND name !~ '[[:space:]]' AND name NOT IN ('tag', 'tags', 'note', 'notes')"
+  }
+
+  check "fields_label_length" {
+    expr = "char_length(label) <= 32"
   }
 
   check "fields_kind" {

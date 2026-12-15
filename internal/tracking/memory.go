@@ -36,9 +36,9 @@ type memPerson struct {
 	notes    map[string]string
 	tags     map[string][]string
 	settings []byte
-	// fields maps a custom field name to its kind, and values maps a field
-	// name to the values by deck.
-	fields map[string]string
+	// fields maps the key of a custom field to the field, and values maps
+	// a field key to the values by deck.
+	fields map[string]Field
 	values map[string]map[string]FieldValue
 }
 
@@ -54,7 +54,7 @@ func (m *Memory) person(p Person) *memPerson {
 			sources: map[string]string{},
 			notes:   map[string]string{},
 			tags:    map[string][]string{},
-			fields:  map[string]string{},
+			fields:  map[string]Field{},
 			values:  map[string]map[string]FieldValue{},
 		}
 		m.people[p.ID] = mp
@@ -409,8 +409,9 @@ func (m *Memory) Export(_ context.Context, userID string) (Export, error) {
 		}
 	}
 
-	for _, name := range slices.Sorted(maps.Keys(mp.fields)) {
-		out.Fields = append(out.Fields, ExportField{Name: name, Kind: mp.fields[name]})
+	for _, key := range slices.Sorted(maps.Keys(mp.fields)) {
+		f := mp.fields[key]
+		out.Fields = append(out.Fields, ExportField{Name: f.Label, Key: key, Kind: f.Kind})
 	}
 
 	out.FieldValues = append(out.FieldValues, memFieldValues(mp)...)

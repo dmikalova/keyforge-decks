@@ -4,11 +4,12 @@ import "github.com/dmikalova/mklv-ui/icons"
 
 // OwnColumn is the deck data of the reader of a deck page, in the third
 // column under the deck list: the owner badge, which every reader sees,
-// and for a signed-in reader the Mine chip, the tag chips and the note.
-// The server renders it with the page, so the page does not move when it
-// loads.
+// and for a signed-in reader the Mine chip, the tag chips, the custom
+// fields and the note. A gear opens the dialog that manages the tags and
+// the fields. The server renders it with the page, so the page does not
+// move when it loads.
 templ OwnColumn(v OwnView) {
-	<section id="deck-own" class="deck-own" aria-labelledby="own-head" data-signals="{ownTag: '', ownAdding: false}">
+	<section id="deck-own" class="deck-own" aria-labelledby="own-head" data-signals="{ownTag: '', fieldName: '', fieldKind: 'number'}">
 		<h2 id="own-head">
 			if v.SignedIn() {
 				Notes and tags
@@ -46,68 +47,74 @@ templ OwnColumn(v OwnView) {
 				</span>
 				<span id="own-note-status" class="mk-sr" role="status" aria-live="polite"></span>
 			</div>
+			<dialog id="own-manage" class="mk-dialog own-manage" aria-labelledby="own-manage-title">
+				<div class="mk-dialog-head">
+					<h2 id="own-manage-title">Tags and fields</h2>
+					<button type="button" class="mk-icon-btn mk-close" data-mk-close aria-label="Close" title="Close (Esc)">
+						@icons.Close(icons.Size(16))
+					</button>
+				</div>
+				@OwnManage(v)
+			</dialog>
 		}
 	</section>
 }
 
-// OwnChips are the chips of the reader on a deck: Mine, then each tag of
-// the reader, on for a tag of the deck, and the + chip that adds a new
-// tag. A change replaces them.
+// OwnChips are the chips of the reader on a deck: the Mine chip and the
+// gear on the first line, then each tag of the reader, on for a tag of the
+// deck. A change replaces them.
 templ OwnChips(v OwnView) {
 	<div id="own-chips" class="own-chips">
-		<ul class="chip-row" aria-label="Your chips">
-			<li>
-				if v.Mine {
-					<button type="button" class="own-chip own-mine" aria-pressed="true" title="Remove this deck from your decks" data-on:click={ v.action("unmark") }>
-						@starIcon(true)
-						Mine
-					</button>
-				} else {
-					<button type="button" class="own-chip own-mine" aria-pressed="false" title="Mark this deck as yours" data-on:click={ v.action("mark") }>
-						@starIcon(false)
-						Mine
-					</button>
-				}
-			</li>
-			for _, t := range v.TagChips() {
-				<li>
-					if t.On {
-						<button type="button" class="own-chip own-tag" aria-pressed="true" title={ "Remove the tag " + t.Name + " from this deck" } data-on:click={ v.action("untag", "tag", t.Name) }>{ t.Name }</button>
-					} else {
-						<button type="button" class="own-chip own-tag" aria-pressed="false" title={ "Add the tag " + t.Name + " to this deck" } data-on:click={ v.action("tag", "tag", t.Name) }>{ t.Name }</button>
-					}
-				</li>
-			}
-			<li class="own-new">
-				<button type="button" class="own-chip own-plus" aria-label="Add a new tag" title="Add a new tag" data-show="!$ownAdding" data-on:click="$ownAdding = true; setTimeout(() => document.getElementById('own-tag')?.focus())">
-					@icons.Plus(icons.Size(16))
+		<div class="own-top">
+			if v.Mine {
+				<button type="button" class="own-chip own-mine" aria-pressed="true" title="Remove this deck from your decks" data-on:click={ v.action("unmark") }>
+					@starIcon(true)
+					Mine
 				</button>
-				<input id="own-tag" type="text" maxlength={ itoa(MaxTagLen) } placeholder="New tag" aria-label="New tag" autocomplete="off" style="display: none" data-show="$ownAdding" data-bind:own-tag data-on:keydown={ "evt.key === 'Enter' && (evt.preventDefault(), " + v.action("tag") + "); evt.key === 'Escape' && ($ownTag = '', $ownAdding = false)" } data-on:blur="$ownTag.trim() === '' && ($ownAdding = false)"/>
-			</li>
-		</ul>
+			} else {
+				<button type="button" class="own-chip own-mine" aria-pressed="false" title="Mark this deck as yours" data-on:click={ v.action("mark") }>
+					@starIcon(false)
+					Mine
+				</button>
+			}
+			<button type="button" class="mk-icon-btn own-gear" data-mk-open="own-manage" aria-label="Manage your tags and fields" title="Manage your tags and fields">
+				@gearIcon()
+			</button>
+		</div>
+		if chips := v.TagChips(); len(chips) > 0 {
+			<ul class="chip-row" aria-label="Your tags">
+				for _, t := range chips {
+					<li>
+						if t.On {
+							<button type="button" class="own-chip own-tag" aria-pressed="true" title={ "Remove the tag " + t.Name + " from this deck" } data-on:click={ v.action("untag", "tag", t.Name) }>{ t.Name }</button>
+						} else {
+							<button type="button" class="own-chip own-tag" aria-pressed="false" title={ "Add the tag " + t.Name + " to this deck" } data-on:click={ v.action("tag", "tag", t.Name) }>{ t.Name }</button>
+						}
+					</li>
+				}
+			</ul>
+		}
 		if v.Err != "" {
 			<p class="own-status" role="status"><span class="own-err">{ v.Err }</span></p>
 		}
 	</div>
 }
 
-// OwnFields are the custom fields of the reader on a deck: a number with
-// - and + buttons, or a short text. A change keeps the value and replaces
-// the fields.
+// OwnFields are the custom fields of the reader on a deck, one on each
+// line: a number with - and + buttons, or a short text. A change keeps the
+// value and replaces the fields.
 templ OwnFields(v OwnView) {
 	<div id="own-fields" class="own-fields">
-		if len(v.Fields) == 0 {
-			<p class="hint"><a href={ templ.SafeURL(FieldsLink) }>Add a field</a> to keep a number or a short text on each deck, such as wins or a location.</p>
-		} else {
+		if len(v.Fields) > 0 {
 			<ul class="field-list" aria-label="Your fields">
 				for _, f := range v.Fields {
 					<li>
-						<label for={ fieldInputID(f.Name) }>{ f.Name }</label>
+						<label for={ fieldInputID(f.Name) }>{ f.Label }</label>
 						if f.Number {
 							<span class="field-number">
-								<button type="button" class="field-step" aria-label={ "One less " + f.Name } data-on:click={ v.addField(f.Name, -1) }>−</button>
+								<button type="button" class="field-step" aria-label={ "One less " + f.Label } data-on:click={ v.addField(f.Name, -1) }>−</button>
 								<input id={ fieldInputID(f.Name) } type="number" inputmode="numeric" step="1" value={ f.Value } data-on:change={ v.setField(f.Name) }/>
-								<button type="button" class="field-step" aria-label={ "One more " + f.Name } data-on:click={ v.addField(f.Name, 1) }>+</button>
+								<button type="button" class="field-step" aria-label={ "One more " + f.Label } data-on:click={ v.addField(f.Name, 1) }>+</button>
 							</span>
 						} else {
 							<input id={ fieldInputID(f.Name) } type="text" maxlength={ itoa(MaxFieldText) } value={ f.Value } autocomplete="off" data-on:change={ v.setField(f.Name) }/>
@@ -120,6 +127,72 @@ templ OwnFields(v OwnView) {
 			<p class="own-status" role="status"><span class="own-err">{ v.FieldErr }</span></p>
 		}
 	</div>
+}
+
+// OwnManage is the body of the dialog that manages the tags and the custom
+// fields of the reader from a deck page. A change replaces it, the chips
+// and the fields.
+templ OwnManage(v OwnView) {
+	<div id="own-manage-body" class="own-manage-body">
+		<p class="own-status" role="status">
+			if v.ManageErr != "" {
+				<span class="own-err">{ v.ManageErr }</span>
+			} else if v.ManageSaved != "" {
+				{ v.ManageSaved }
+			}
+		</p>
+		<section aria-labelledby="own-manage-tags">
+			<h3 id="own-manage-tags">Tags</h3>
+			if len(v.AllTags) > 0 {
+				<ul class="tag-list" aria-label="Your tags">
+					for _, t := range v.AllTags {
+						<li>
+							<a class="tag-name" href={ templ.SafeURL(tagSearch(t)) } title={ "Your decks with the tag " + t }>{ t }</a>
+							<span class="tag-count"></span>
+							<button type="button" data-on:click={ v.renameTagAction(t) }>Rename</button>
+							<button type="button" data-on:click={ v.deleteTagAction(t) }>Delete</button>
+						</li>
+					}
+				</ul>
+			}
+			<div class="field-add">
+				<input id="own-tag" type="text" maxlength={ itoa(MaxTagLen) } placeholder="New tag" aria-label="New tag" autocomplete="off" data-bind:own-tag data-on:keydown={ "evt.key === 'Enter' && (evt.preventDefault(), " + v.manageAction("tag") + ")" }/>
+				<button type="button" data-on:click={ v.manageAction("tag") }>Add to this deck</button>
+			</div>
+		</section>
+		<section aria-labelledby="own-manage-fields">
+			<h3 id="own-manage-fields">Fields</h3>
+			<p class="hint">A field keeps a number or a short text on each deck, such as wins or a location. Search it with <code>my.</code> and its name, such as <code>my.wins>=3</code>.</p>
+			if len(v.Fields) > 0 {
+				<ul class="tag-list" aria-label="Your fields">
+					for _, f := range v.Fields {
+						<li>
+							<a class="tag-name" href={ templ.SafeURL(fieldSearch(f.Name)) } title={ "Your decks with a value of " + f.Label }>{ f.Label }</a>
+							<span class="tag-count">{ fieldKind(f.Number) }, <code>{ MyField(f.Name) }</code></span>
+							<button type="button" data-on:click={ v.renameFieldAction(f.Name, f.Label) }>Rename</button>
+							<button type="button" data-on:click={ v.deleteFieldAction(f.Name, f.Label) }>Delete</button>
+						</li>
+					}
+				</ul>
+			}
+			<div class="field-add">
+				<input type="text" maxlength={ itoa(MaxFieldName) } placeholder="New field" aria-label="New field name" autocomplete="off" data-bind:field-name data-on:keydown={ "evt.key === 'Enter' && (evt.preventDefault(), " + v.addFieldAction() + ")" }/>
+				<select aria-label="New field kind" data-bind:field-kind>
+					<option value="number">Number</option>
+					<option value="text">Text</option>
+				</select>
+				<button type="button" data-on:click={ v.addFieldAction() }>Add field</button>
+			</div>
+		</section>
+	</div>
+}
+
+// gearIcon marks the button that opens the tags and fields dialog.
+templ gearIcon() {
+	<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+		<circle cx="12" cy="12" r="3"></circle>
+		<path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"></path>
+	</svg>
 }
 
 // starIcon marks the Mine button: full for a deck of the reader.
@@ -179,7 +252,7 @@ templ AccountPanel(v AccountView) {
 				<h2 id="mine-head">Your decks</h2>
 				<p>
 					<a href={ templ.SafeURL(SearchURL("user:me")) }>{ commas(v.Decks) } { plural(v.Decks, "deck", "decks") }</a> marked as yours.
-					Search them with <code>user:me</code>, your tags with <code>my.tag:name</code>, your notes with <code>my.note:text</code>, and your fields with <code>my.name</code>.
+					Search them with <code>user:me</code>, your tags with <code>my.tag:name</code>, your notes with <code>my.note:text</code>, and your fields with <code>my.</code> and the field name.
 				</p>
 			</section>
 			<section aria-labelledby="tags-head">
@@ -206,10 +279,10 @@ templ AccountPanel(v AccountView) {
 					<ul class="tag-list" aria-label="Your fields">
 						for _, f := range v.Fields {
 							<li>
-								<a class="tag-name" href={ templ.SafeURL(fieldSearch(f.Name)) } title={ "Your decks with a value of " + f.Name }>{ f.Name }</a>
-								<span class="tag-count">{ fieldKind(f.Number) }, { commas(f.Decks) } { plural(f.Decks, "deck", "decks") }</span>
-								<button type="button" data-on:click={ renameFieldAction(f.Name) }>Rename</button>
-								<button type="button" data-on:click={ deleteFieldAction(f.Name) }>Delete</button>
+								<a class="tag-name" href={ templ.SafeURL(fieldSearch(f.Name)) } title={ "Your decks with a value of " + f.Label }>{ f.Label }</a>
+								<span class="tag-count">{ fieldKind(f.Number) }, <code>{ MyField(f.Name) }</code>, { commas(f.Decks) } { plural(f.Decks, "deck", "decks") }</span>
+								<button type="button" data-on:click={ renameFieldAction(AccountPath, f.Name, f.Label) }>Rename</button>
+								<button type="button" data-on:click={ deleteFieldAction(AccountPath, f.Name, f.Label) }>Delete</button>
 							</li>
 						}
 					</ul>
@@ -222,7 +295,7 @@ templ AccountPanel(v AccountView) {
 					</select>
 					<button type="button" data-on:click={ addFieldAction }>Add field</button>
 				</div>
-				<p class="hint">A name has lowercase letters and _ only. You can have up to 12 fields.</p>
+				<p class="hint">You can have up to 12 fields. The search reads a name in lower case, with _ for a space.</p>
 			</section>
 			<section aria-labelledby="delete-head">
 				<h2 id="delete-head">Delete</h2>

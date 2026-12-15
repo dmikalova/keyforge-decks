@@ -1,6 +1,7 @@
 package web
 
 import (
+	"encoding/json"
 	"net/url"
 	"slices"
 	"strconv"
@@ -21,12 +22,14 @@ const (
 	MaxNote      = 5000
 	MaxTagLen    = 32
 	MaxFieldText = 32
-	MaxFieldName = 24
+	MaxFieldName = 32
 )
 
-// FieldView is a custom field of the reader and its value on a deck.
+// FieldView is a custom field of the reader and its value on a deck. Name
+// is the search key, and Label the name as the reader wrote it.
 type FieldView struct {
-	Name string
+	Name  string
+	Label string
 	// Number is true for a number field, false for a text field.
 	Number bool
 	// Value is the value, or "" for a deck without one.
@@ -36,6 +39,7 @@ type FieldView struct {
 // FieldCount is a custom field of a person with its number of decks.
 type FieldCount struct {
 	Name   string
+	Label  string
 	Number bool
 	Decks  int
 }
@@ -58,7 +62,11 @@ type OwnView struct {
 	Fields []FieldView
 	// FieldErr is the error of the last field change.
 	FieldErr string
-	Owners   []OwnerView
+	// ManageErr is the error of the last change in the tags and fields
+	// dialog, and ManageSaved its result.
+	ManageErr   string
+	ManageSaved string
+	Owners      []OwnerView
 	// MoreOwners is the number of the owners that the badge does not name.
 	MoreOwners int
 	// Err is the error of the last change.
@@ -269,27 +277,86 @@ func (v OwnView) addField(name string, n int) string {
 func fieldInputID(name string) string { return "own-field-" + name }
 
 // fieldSearch returns the search of the decks with a value of a field.
-func fieldSearch(name string) string { return SearchURL("my." + name + ":") }
+func fieldSearch(key string) string { return SearchURL(MyField(key) + ":") }
 
-// FieldsLink is the part of the account page with the custom fields.
-const FieldsLink = AccountPath + "#fields-head"
+// MyField returns the search field of a custom field key: my.<key>.
+func MyField(key string) string { return "my." + key }
 
-// renameFieldAction asks for a new name of a field.
-func renameFieldAction(name string) string {
-	return "(el.dataset.to = prompt('Rename the field " + name + "', '" + name + "') || '') && " +
-		"@post('" + AccountPath + "?op=renamefield&field=" + url.QueryEscape(name) +
+// jsString returns s as a JavaScript string literal.
+func jsString(s string) string {
+	b, _ := json.Marshal(s)
+
+	return string(b)
+}
+
+// renameFieldAction asks for a new name of a field and posts it to base,
+// the URL of a change with its "?".
+func renameFieldAction(base, key, label string) string {
+	return "(el.dataset.to = prompt(" + jsString(
+		"Rename the field "+label,
+	) + ", " + jsString(
+		label,
+	) +
+		") || '') && @post('" + base + "op=renamefield&field=" + url.QueryEscape(
+		key,
+	) +
 		"&to=' + encodeURIComponent(el.dataset.to))"
 }
 
 // deleteFieldAction asks before it deletes a field and its values.
-func deleteFieldAction(name string) string {
-	return "confirm('Delete the field " + name + " and its values on all decks?') && " +
-		"@post('" + AccountPath + "?op=delfield&field=" + url.QueryEscape(name) + "')"
+func deleteFieldAction(base, key, label string) string {
+	return "confirm(" + jsString(
+		"Delete the field "+label+" and its values on all decks?",
+	) + ") && " +
+		"@post('" + base + "op=delfield&field=" + url.QueryEscape(
+		key,
+	) + "')"
 }
 
 // addFieldAction adds the field of the name and kind inputs.
 const addFieldAction = "$fieldName.trim() !== '' && @post('" + AccountPath +
 	"?op=addfield&field=' + encodeURIComponent($fieldName) + '&kind=' + $fieldKind)"
+
+// manageBase is the URL of a change in the tags and fields dialog of a
+// deck page, with its "?".
+func (v OwnView) manageBase() string { return "/d/" + v.DeckID + "/manage?" }
+
+// manageAction posts a change of the dialog: "tag" adds the tag of the new
+// tag box to the deck.
+func (v OwnView) manageAction(op string) string {
+	return "@post('" + v.manageBase() + "op=" + op + "')"
+}
+
+// renameTagAction asks for a new name of a tag on all its decks.
+func (v OwnView) renameTagAction(tag string) string {
+	return "(el.dataset.to = prompt('Rename the tag " + tag + " on all its decks', '" + tag + "') || '') && " +
+		"@post('" + v.manageBase() + "op=rename&tag=" + url.QueryEscape(
+		tag,
+	) +
+		"&to=' + encodeURIComponent(el.dataset.to))"
+}
+
+// deleteTagAction asks before it removes a tag from all its decks.
+func (v OwnView) deleteTagAction(tag string) string {
+	return "confirm('Remove the tag " + tag + " from all its decks?') && " +
+		"@post('" + v.manageBase() + "op=deltag&tag=" + url.QueryEscape(tag) + "')"
+}
+
+// renameFieldAction asks for a new name of a field.
+func (v OwnView) renameFieldAction(key, label string) string {
+	return renameFieldAction(v.manageBase(), key, label)
+}
+
+// deleteFieldAction asks before it deletes a field.
+func (v OwnView) deleteFieldAction(key, label string) string {
+	return deleteFieldAction(v.manageBase(), key, label)
+}
+
+// addFieldAction adds the field of the name and kind inputs.
+func (v OwnView) addFieldAction() string {
+	return "$fieldName.trim() !== '' && @post('" + v.manageBase() +
+		"op=addfield&field=' + encodeURIComponent($fieldName) + '&kind=' + $fieldKind)"
+}
 
 // fieldKind is the label of the kind of a field.
 func fieldKind(number bool) string {

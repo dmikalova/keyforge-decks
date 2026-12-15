@@ -22,11 +22,11 @@ func (s *Postgres) Fields(ctx context.Context, userID string) ([]Field, error) {
 	}
 
 	const q = `
-		SELECT f.name, f.kind, count(v.deck_id)
+		SELECT f.name, COALESCE(NULLIF(f.label, ''), f.name), f.kind, count(v.deck_id)
 		FROM keyforge_decks.fields f
 		LEFT JOIN keyforge_decks.field_values v ON v.user_id = f.user_id AND v.name = f.name
 		WHERE f.user_id = $1
-		GROUP BY f.name, f.kind ORDER BY f.name`
+		GROUP BY f.name, f.label, f.kind ORDER BY f.name COLLATE "C"`
 
 	rows, err := s.pool.Query(ctx, q, userID)
 	if err != nil {
@@ -35,7 +35,7 @@ func (s *Postgres) Fields(ctx context.Context, userID string) ([]Field, error) {
 
 	out, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (Field, error) {
 		var f Field
-		err := r.Scan(&f.Name, &f.Kind, &f.Decks)
+		err := r.Scan(&f.Name, &f.Label, &f.Kind, &f.Decks)
 
 		return f, err
 	})
@@ -49,7 +49,7 @@ func (s *Postgres) AddField(ctx context.Context, p Person, name, kind string) er
 		return err
 	}
 
-	n, err := NormalizeFieldName(name)
+	label, n, err := FieldLabel(name)
 	if err != nil {
 		return err
 	}
@@ -70,8 +70,9 @@ func (s *Postgres) AddField(ctx context.Context, p Person, name, kind string) er
 			return ErrTooManyFld
 		}
 
-		const q = `INSERT INTO keyforge_decks.fields (user_id, name, kind) VALUES ($1, $2, $3)`
-		if _, err := tx.Exec(ctx, q, p.ID, n, kind); err != nil {
+		const q = `INSERT INTO keyforge_decks.fields (user_id, name, label, kind)
+			VALUES ($1, $2, $3, $4)`
+		if _, err := tx.Exec(ctx, q, p.ID, n, label, kind); err != nil {
 			if isUnique(err) {
 				return ErrFieldExists
 			}
@@ -90,23 +91,17 @@ func (s *Postgres) RenameField(ctx context.Context, userID, name, to string) err
 		return err
 	}
 
-	from, err := NormalizeFieldName(name)
-	if err != nil {
-		return ErrNoField
-	}
-
-	n, err := NormalizeFieldName(to)
+	label, n, err := FieldLabel(to)
 	if err != nil {
 		return err
 	}
 
-	if n == from {
-		return nil
-	}
+	from := fieldKey(name)
 
-	const q = `UPDATE keyforge_decks.fields SET name = $3 WHERE user_id = $1 AND name = $2`
+	const q = `UPDATE keyforge_decks.fields SET name = $3, label = $4
+		WHERE user_id = $1 AND name = $2`
 
-	tag, err := s.pool.Exec(ctx, q, userID, from, n)
+	tag, err := s.pool.Exec(ctx, q, userID, from, n, label)
 	if err != nil {
 		if isUnique(err) {
 			return ErrFieldExists
@@ -128,13 +123,8 @@ func (s *Postgres) DeleteField(ctx context.Context, userID, name string) error {
 		return err
 	}
 
-	n, err := NormalizeFieldName(name)
-	if err != nil {
-		return nil
-	}
-
 	const q = `DELETE FROM keyforge_decks.fields WHERE user_id = $1 AND name = $2`
-	_, err = s.pool.Exec(ctx, q, userID, n)
+	_, err := s.pool.Exec(ctx, q, userID, fieldKey(name))
 
 	return wrap("delete the field", err)
 }
@@ -147,12 +137,13 @@ func (s *Postgres) DeckFields(ctx context.Context, userID, deckID string) ([]Fie
 	}
 
 	const q = `
-		SELECT f.name, f.kind, v.name IS NOT NULL, COALESCE(v.num, 0), COALESCE(v.body, '')
+		SELECT f.name, COALESCE(NULLIF(f.label, ''), f.name), f.kind, v.name IS NOT NULL,
+			COALESCE(v.num, 0), COALESCE(v.body, '')
 		FROM keyforge_decks.fields f
 		LEFT JOIN keyforge_decks.field_values v
 			ON v.user_id = f.user_id AND v.name = f.name AND v.deck_id = $2
 		WHERE f.user_id = $1
-		ORDER BY f.name`
+		ORDER BY f.name COLLATE "C"`
 
 	rows, err := s.pool.Query(ctx, q, userID, deckID)
 	if err != nil {
@@ -161,7 +152,7 @@ func (s *Postgres) DeckFields(ctx context.Context, userID, deckID string) ([]Fie
 
 	out, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (FieldValue, error) {
 		var v FieldValue
-		err := r.Scan(&v.Name, &v.Kind, &v.Set, &v.Num, &v.Text)
+		err := r.Scan(&v.Name, &v.Label, &v.Kind, &v.Set, &v.Num, &v.Text)
 
 		return v, err
 	})
@@ -176,10 +167,7 @@ func (s *Postgres) SetFieldValue(ctx context.Context, p Person, deckID, name, va
 		return err
 	}
 
-	n, err := NormalizeFieldName(name)
-	if err != nil {
-		return ErrNoField
-	}
+	n := fieldKey(name)
 
 	return s.write(ctx, p, func(tx pgx.Tx) error {
 		var kind string
