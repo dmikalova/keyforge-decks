@@ -289,8 +289,10 @@
       // A deleted pixel under a soft plate edge still needs a fill, or the
       // old logo shows through the edge.
       const isOpen = del && !inBorder && pa < 255;
-      open[i] = isOpen && inArt ? 1 : 0;
-      frameOpen[i] = isOpen && !inArt ? 1 : 0;
+      // Under the soft plate edge sits the plate outline, not art: fill it
+      // from the frame, or the art smears into the seam with the border.
+      open[i] = isOpen && inArt && pa === 0 ? 1 : 0;
+      frameOpen[i] = isOpen && (!inArt || pa > 0) ? 1 : 0;
       // The printed banner is no art: the smudge reaches past it.
       source[i] = !del && !inBorder && pa === 0 && inArt && !(banner && banner[i]) ? 1 : 0;
       // The outline along a plate cut is no frame to fill from.
@@ -466,7 +468,6 @@
         ? ((await layerData(layout, "plate-artifact-" + was, box, f)) ?? a.data)
         : a.data;
     const isBanner = (i) => ref[i + 3] > 127 && c[i + 3] < 128;
-    raiseBanner(a.data, isBanner, c, bw, bh, Math.round(f.s));
     const n = (await boxData(box, (m) => drawLogo(m, layout, logo, f))).data;
     const clip = await boxData(box, (m) => {
       m.fillStyle = "#000";
@@ -529,29 +530,6 @@
       blurShown(d, banner, bw, bh, Math.max(1, Math.round(f.s)));
     }
     return { plate: a, cut, banner };
-  }
-
-  // raiseBanner moves the title banner of the plate d (the pixels that
-  // banner(i) marks) up by s px, outside the plain plate c: the plate draws
-  // it a card px lower than the print.
-  function raiseBanner(d, banner, c, w, h, s) {
-    const src = d.slice();
-    const at = (x, y) => {
-      const i = 4 * (y * w + x);
-      return src[i + 3] > 127 && banner(i);
-    };
-    for (let y = 0; y < h; y++) {
-      for (let x = 0; x < w; x++) {
-        const i = 4 * (y * w + x);
-        if (c[i + 3] >= 128) continue;
-        if (y + s < h && at(x, y + s)) {
-          const j = 4 * ((y + s) * w + x);
-          for (let k = 0; k < 4; k++) d[i + k] = src[j + k];
-        } else if (at(x, y)) {
-          d[i + 3] = 0;
-        }
-      }
-    }
   }
 
   // blurShown blurs the banner pixels that the plate shows (alpha over 0 in
