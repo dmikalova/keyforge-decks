@@ -447,11 +447,10 @@
   // artifact it is the artifact plate with its title banner, on an upgrade
   // the upgrade plate: the left strip that turns into the banner. Inside the
   // banner clip of the new logo the plain (creature) plate shows; an upgrade
-  // keeps its strip there and has no plain plate.
-  // banner marks the pixels of its title banner.
-  // Outside the clip, right of the new logo, the printed banner shows,
-  // except where the old logo was. Inside the clip, where the plain plate
-  // does not reach, the printed banner goes: cut marks those pixels.
+  // keeps its strip there and has no plain plate. The printed banner inside
+  // the clip goes too: cut marks those pixels.
+  // Outside the clip, right of the new logo, the printed banner and frame
+  // show, except where the old logo was.
   async function emptyPlate(layout, was, logo, type, box, f, gone) {
     const variant = plateVariant(type);
     const name = "plate-" + variant + "-" + was;
@@ -470,7 +469,7 @@
     const clip = await boxData(box, (m) => {
       m.fillStyle = "#000";
       m.beginPath();
-      for (const p of bannerClip(layout, logo, n, box, f)) m.lineTo(p.x, p.y);
+      for (const p of bannerClip(layout, logo, f)) m.lineTo(p.x, p.y);
       m.closePath();
       m.fill();
     });
@@ -481,49 +480,51 @@
       all = Math.max(all, right[y]);
     }
     const d = a.data;
-    const cut = new Uint8Array(bw * bh);
+    const inClip = new Uint8Array(bw * bh);
+    // banner marks the pixels of the plate title banner.
     const banner = new Uint8Array(bw * bh);
+    for (let j = 0; j < bw * bh; j++) {
+      inClip[j] = clip.data[4 * j + 3] > 127 ? 1 : 0;
+      banner[j] = d[4 * j + 3] > 127 && isBanner(4 * j) ? 1 : 0;
+    }
+    const cut = new Uint8Array(bw * bh);
+    for (let j = 0; j < bw * bh; j++) {
+      if (!inClip[j]) continue;
+      const i = 4 * j;
+      if (banner[j]) cut[j] = 1;
+      // An upgrade has no corner plate: its strip turns into the banner.
+      if (variant === "upgrade") {
+        if (banner[j]) d[i + 3] = 0;
+      } else {
+        for (let k = 0; k < 4; k++) d[i + k] = c[i + k];
+      }
+    }
     for (let y = 0; y < bh; y++) {
       const r = right[y] >= 0 ? right[y] : all;
-      for (let x = 0; x < bw; x++) {
+      for (let x = r + 1; x < bw; x++) {
         const j = y * bw + x;
-        const i = 4 * j;
-        const inBanner = d[i + 3] > 127 && isBanner(i);
-        if (clip.data[i + 3] > 127) {
-          if (inBanner) cut[j] = banner[j] = 1;
-          // An upgrade has no corner plate: its strip turns into the banner.
-          if (variant === "upgrade") {
-            if (inBanner) d[i + 3] = 0;
-          } else {
-            for (let k = 0; k < 4; k++) d[i + k] = c[i + k];
-          }
-          continue;
-        }
-        if (!inBanner) {
-          // A tall logo (the Unfathomable tentacle) passes the plate top: keep
-          // the plate edge until the logo ends.
-          if (x > all && gone[i + 3] <= 64) d[i + 3] = 0;
-          continue;
-        }
-        banner[j] = 1;
-        if (x > r && gone[i + 3] <= 64) d[i + 3] = 0;
+        if (inClip[j] || !banner[j]) continue;
+        if (gone[4 * j + 3] <= 64) d[4 * j + 3] = 0;
+      }
+    }
+    // A tall logo (the Unfathomable tentacle) passes the plate top: keep the
+    // plate edge until the logo ends.
+    for (let y = 0; y < bh; y++) {
+      for (let x = all + 1; x < bw; x++) {
+        const j = y * bw + x;
+        if (inClip[j] || banner[j]) continue;
+        if (gone[4 * j + 3] <= 64) d[4 * j + 3] = 0;
       }
     }
     return { plate: a, cut, banner };
   }
 
   // bannerClip is the banner clip of the logo of house h, as canvas points:
-  // layout.banners[h] in Master Vault px of the logo box, else the area left
-  // of the logo (n, its pixels in the box) and under it, down and right
-  // like the lower edge of the banner tip.
-  function bannerClip(layout, h, n, [bx, by, bw, bh], f) {
+  // layout.banners[h] in Master Vault px of the logo box. A logo with no
+  // clip covers the whole banner, so it has none.
+  function bannerClip(layout, h, f) {
     const L = layout.logo;
-    const poly =
-      layout.banners?.[h] ??
-      defaultBanner(n, bw, bh, f.s).map(([x, y]) => ({
-        X: (x + bx - f.x) / f.s - L.x,
-        Y: (y + by - f.y) / f.s - L.y,
-      }));
+    const poly = layout.banners?.[h] ?? [];
     banners.set(
       h,
       poly.map((p) => [Math.round(p.X * 4) / 4, Math.round(p.Y * 4) / 4]),
@@ -533,26 +534,6 @@
 
   // banners are the banner clips that compose last used, for the editor.
   const banners = new Map();
-
-  // defaultBanner is the default banner clip in box px: left of the logo
-  // with 1 card px (s) of slack, and under it a line 2 px right for each px
-  // down.
-  function defaultBanner(n, w, h, s) {
-    const left = [];
-    for (let y = 0; y < h; y += Math.max(1, Math.round(2 * s))) {
-      for (let x = 0; x < w; x++) {
-        if (n[4 * (y * w + x) + 3] > 64) {
-          left.push([x - s, y]);
-          break;
-        }
-      }
-    }
-    if (left.length === 0) return [];
-    const [lx, ly] = left[left.length - 1];
-    const out = [[-s, -s], [left[0][0], -s], ...left];
-    out.push([lx + 2 * (h + s - ly), h + s], [-s, h + s]);
-    return out;
-  }
 
   // grownLogo draws the logo of house h grown by 2 card px: its print can
   // sit 1 px off, and it has a soft shadow.
