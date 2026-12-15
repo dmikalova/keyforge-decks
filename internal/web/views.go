@@ -1222,3 +1222,24 @@ func (v DeckView) EnhancementIcons() int {
 func (v DeckView) HasRows() bool {
 	return len(v.Accolades) > 0 || len(v.MyTags) > 0 || v.MyNote != ""
 }
+
+// ShareFields returns the fields of the share bars of a deck page that do
+// not depend on the deck: the stats, the abilities and the bonus icons. The
+// server warms their distributions at the start. The keyword fields come
+// from the index.
+func ShareFields() []string {
+	out := []string{
+		statCreatures, statActions, statArtifacts, statUpgrades, statAember, statPower,
+		statArmor, statMavericks, statLegacies, statAnomalies, statEnhanced, "bonus",
+	}
+
+	for _, a := range derive.Abilities {
+		out = append(out, abilityField(a))
+	}
+
+	for _, k := range previewBonusOrder {
+		out = append(out, "bonus:"+bonusKey(k))
+	}
+
+	return out
+}

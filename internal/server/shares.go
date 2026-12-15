@@ -11,11 +11,11 @@ import (
 	"github.com/dmikalova/keyforge-decks/internal/web"
 )
 
-// shareCache keeps the share of a count of the decks by query, for one
-// index. A deck page needs about 20 counts, and each count is a search of
-// about 10 ms, so the cache keeps them. A keyword count reads every card of
-// the index, about 600 ms, so the cache keeps the distribution of each
-// keyword: one read gives every count of the keyword.
+// shareCache keeps the distribution of each field of the share bars, for
+// one index. One pass over the index gives every count of a field, where a
+// search reads the index once for each count: a new deck page needs about
+// 20 counts. A field without a distribution falls back to a search per
+// count, which the cache keeps too.
 type shareCache struct {
 	mu    sync.Mutex
 	index *deckindex.Index
@@ -52,7 +52,7 @@ func (s *Server) share(ctx context.Context, field string, n int) (int, bool) {
 	total := c.total
 	c.mu.Unlock()
 
-	if d, ok := c.distribution(x, field); ok {
+	if d, ok := c.distribution(x, web.StatQuery(field)); ok {
 		return shareOf(d, n), true
 	}
 
@@ -110,8 +110,8 @@ func (c *shareCache) reset(x *deckindex.Index, s *Server) {
 	}()
 }
 
-// distribution returns the distribution of a keyword or trait field from
-// the cache, or gets it from x and keeps it. ok is false for another field.
+// distribution returns the distribution of a field from the cache, or gets
+// it from x and keeps it. ok is false for a field without a count.
 func (c *shareCache) distribution(x *deckindex.Index, field string) ([]int, bool) {
 	c.mu.Lock()
 	d, ok := c.dist[field]
@@ -154,7 +154,7 @@ func shareOf(d []int, n int) int {
 	return below * 100 / total
 }
 
-// WarmShares gets the distribution of each keyword of the index, so the
+// WarmShares gets the distribution of each field of the share bars, so the
 // first deck pages do not wait for them. Run it once at the start, in the
 // background. It stops when the context ends or the index changes.
 func (s *Server) WarmShares(ctx context.Context) {
@@ -167,13 +167,18 @@ func (s *Server) WarmShares(ctx context.Context) {
 	}
 	c.mu.Unlock()
 
+	fields := web.ShareFields()
 	for _, k := range x.SortKeys() {
+		if strings.HasPrefix(k, deckindex.FieldKeyword+":") {
+			fields = append(fields, k)
+		}
+	}
+
+	for _, f := range fields {
 		if ctx.Err() != nil || s.index() != x {
 			return
 		}
 
-		if strings.HasPrefix(k, deckindex.FieldKeyword+":") {
-			c.distribution(x, k)
-		}
+		c.distribution(x, web.StatQuery(f))
 	}
 }
