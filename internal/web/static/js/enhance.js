@@ -454,7 +454,11 @@
   // show, except where the old logo was.
   async function emptyPlate(layout, was, logo, type, box, f, gone) {
     const variant = plateVariant(type);
-    const name = "plate-" + variant + "-" + was;
+    // A corner plate takes the colors of the new logo. The artifact and
+    // upgrade plates keep the card house: their banner runs on in print.
+    const own = "plate-creature-" + logo;
+    const name =
+      variant === "creature" && layout.has.has(own) ? own : "plate-" + variant + "-" + was;
     if (!layout.has.has(name)) return null;
     const a = await boxData(box, (m) => drawLayer(m, layout, name, f));
     if (variant === "creature") return { plate: a, cut: null, banner: null };
