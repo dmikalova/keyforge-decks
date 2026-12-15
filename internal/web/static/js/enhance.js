@@ -291,8 +291,9 @@
       const isOpen = del && !inBorder && pa < 255;
       // Under the soft plate edge sits the plate outline, not art: fill it
       // from the frame, or the art smears into the seam with the border.
-      open[i] = isOpen && inArt && pa === 0 ? 1 : 0;
-      frameOpen[i] = isOpen && (!inArt || pa > 0) ? 1 : 0;
+      // Every other hole takes the art: a frame fill there made streaks.
+      open[i] = isOpen && pa === 0 ? 1 : 0;
+      frameOpen[i] = isOpen && pa > 0 ? 1 : 0;
       // The printed banner is no art: the smudge reaches past it.
       source[i] = !del && !inBorder && pa === 0 && inArt && !(banner && banner[i]) ? 1 : 0;
       // The outline along a plate cut is no frame to fill from.
@@ -475,9 +476,11 @@
     });
     const right = new Int32Array(bh).fill(-1);
     let all = -1;
+    let low = -1;
     for (let y = 0; y < bh; y++) {
       for (let x = 0; x < bw; x++) if (n[4 * (y * bw + x) + 3] > 64) right[y] = x;
       all = Math.max(all, right[y]);
+      if (right[y] >= 0) low = y;
     }
     const d = a.data;
     const inClip = new Uint8Array(bw * bh);
@@ -499,8 +502,9 @@
         for (let k = 0; k < 4; k++) d[i + k] = c[i + k];
       }
     }
+    // Below the logo the banner overhang goes right of its lowest pixel.
     for (let y = 0; y < bh; y++) {
-      const r = right[y] >= 0 ? right[y] : all;
+      const r = right[y] >= 0 ? right[y] : low >= 0 && y > low ? right[low] : all;
       for (let x = r + 1; x < bw; x++) {
         const j = y * bw + x;
         if (inClip[j] || !banner[j]) continue;
