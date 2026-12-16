@@ -410,6 +410,7 @@ func TestDeckPage(t *testing.T) {
 		`data-mk-peek="#card-0" data-mk-peek-open`,
 		`<template id="card-0"><div class="mk-card"><figure class="mk-card-image"><img src="https://storage.googleapis.com/`,
 		`<dl class="kf-cv-facts">`,
+		`style="background-image:url(/static/kfui/previews/decklist-blank.webp?v=`,
 		`<h2 class="mk-card-title"><a href="https://gallery.keyforge.cards/card/`,
 		"Data as of",
 		"Refresh accolades",

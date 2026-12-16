@@ -107,3 +107,7 @@ func ogOf(o *layout.OG, typ string) layout.OG {
 
 	return out
 }
+
+// decklistBlank is the URL of the deck list without a deck, which shows
+// while a deck list image loads.
+func decklistBlank() string { return Asset(kfui.DecklistBlankFile()) }

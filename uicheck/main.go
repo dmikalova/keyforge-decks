@@ -390,6 +390,31 @@ func (c *checker) deck() {
 	}
 
 	c.cardLink()
+	c.decklistPop()
+}
+
+// decklistPop opens the deck list image and checks that the blank deck
+// list shows behind it, and that the image keeps its place while it loads
+// and the scroll lock starts.
+func (c *checker) decklistPop() {
+	if !c.jsClick(".decklist-toggle") {
+		return
+	}
+
+	left := `String(Math.round(document.querySelector('#decklist img').getBoundingClientRect().left))`
+	first := c.eval(left)
+
+	bg := c.eval(`getComputedStyle(document.querySelector('#decklist img')).backgroundImage`)
+	c.expect("the blank deck list shows behind the deck list image",
+		strings.Contains(bg, "decklist-blank.webp"), bg)
+
+	c.wait(1500 * time.Millisecond)
+
+	after := c.eval(left)
+	c.expect("the deck list image keeps its place", first == after, first+" -> "+after)
+	c.shot("decklist-pop")
+	c.key("Escape")
+	c.wait(500 * time.Millisecond)
 }
 
 // cardLink checks that the open card view is in the URL, and that a page

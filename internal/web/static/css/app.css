@@ -1556,11 +1556,14 @@ button.site-link {
    margin 0 on every element, so set the popover position again. */
 /* The popover covers the whole view, so the page under it gets no hover
    and no click: a click anywhere closes it (decks.js). */
+/* The popover fills the viewport box, not 100vw: the scroll lock keeps a
+   stable gutter, and 100vw would change with it and move the image. */
 .decklist-pop {
   position: fixed;
   inset: 0;
-  width: 100vw;
-  height: 100dvh;
+  width: auto;
+  height: auto;
+  container-type: size;
   max-width: none;
   max-height: none;
   margin: 0;
@@ -1608,12 +1611,12 @@ button.site-link {
 
 .decklist-pop img {
   display: block;
-  width: min(94vw, var(--decklist-max), calc(92dvh * 1200 / 860));
+  width: min(94cqw, var(--decklist-max), calc(92cqh * 1200 / 860));
   height: auto;
   border-radius: 12px;
-  /* The parchment box shows while the image loads. */
+  /* The blank deck list shows while the image loads. */
   aspect-ratio: 1200 / 860;
-  background: #e8e0cc;
+  background: #e8e0cc center / cover no-repeat;
 }
 
 /* The lab page of the enhanced card composer. */
