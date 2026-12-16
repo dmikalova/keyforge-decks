@@ -104,10 +104,6 @@ func TestEdits(t *testing.T) {
 	check("drop", dropTerm(x, `card("bumpsy")>=2 house:mars`, `cards("bumpsy")>=2`), "house:mars")
 	check("drop of an error", dropTerm(x, "hous:x", "a"), "hous:x")
 
-	check("order", withOrder(x, "sort:name order:asc", "desc"), "sort:name order:desc")
-	check("order default", withOrder(x, "sort:name order:asc", ""), "sort:name")
-	check("order of an error", withOrder(x, "hous:x", "asc"), "hous:x")
-
 	for src, want := range map[string]string{
 		"power:50..70":      "50-70",
 		"power>=5 power<=9": "5-9",
@@ -162,7 +158,7 @@ func TestLiveControls(t *testing.T) {
 		"/results?op=range&field=power&min=50&max=":                  `"q":"power\u003e=50"`,
 		"/results?op=card&name=bumpsy&copies=2":                      `"q":"card(\"bumpsy\")\u003e=2"`,
 		"/results?op=drop&term=" + url.QueryEscape(`card("bumpsy")`): `"q":""`,
-		"/results?op=sort&key=seen":                                  `"q":"order:asc"`,
+		"/results?op=sort&key=seen":                                  `"q":"sort:-seen"`,
 	}
 
 	for target, want := range cases {

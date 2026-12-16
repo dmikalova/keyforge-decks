@@ -368,30 +368,6 @@ func dropTerm(x *deckindex.Index, src, term string) string {
 	return canonical(x, cut(src, spans))
 }
 
-// withOrder sets the order directive of a query: asc, desc, or "" for the
-// default of the sort.
-func withOrder(x *deckindex.Index, src, order string) string {
-	q, err := x.Parse(src)
-	if err != nil {
-		return src
-	}
-
-	var spans []query.Span
-
-	for _, d := range q.Directives {
-		if d.Name == deckindex.DirOrder {
-			spans = append(spans, d.Pos)
-		}
-	}
-
-	out := cut(src, spans)
-	if order == "asc" || order == "desc" {
-		out += " " + deckindex.DirOrder + ":" + order
-	}
-
-	return canonical(x, out)
-}
-
 // controls makes the sidebar of a query. sets and houses count the decks of
 // the result; all lists every value of the index.
 func (s *Server) controls(src string, res *deckindex.Result) web.Controls {
@@ -408,8 +384,7 @@ func (s *Server) controls(src string, res *deckindex.Result) web.Controls {
 		return c
 	}
 
-	sortKeyOf, _ := q.Directive(deckindex.DirSort)
-	order, _ := q.Directive(deckindex.DirOrder)
+	sortKeyOf, order := sortOf(q)
 	seed := s.seed()
 	c.Sorts = web.NewSortChips(x.SortKeys(), sortKeyOf, order, func(k string) string {
 		return web.SearchURL(cycleSort(x, src, k, seed))

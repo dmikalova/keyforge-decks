@@ -347,7 +347,7 @@ func (c *checker) sidebar() {
 	clickSort("Power")
 	c.expect("sort chip writes a directive", strings.Contains(q(), "sort:power"), q())
 	clickSort("Power")
-	c.expect("a second click turns the order", strings.Contains(q(), "sort:power order:asc"), q())
+	c.expect("a second click turns the order", strings.Contains(q(), "sort:-power"), q())
 	mode := c.eval(
 		`document.querySelector('[data-facet="Sort"] a.active .mk-facet-mode')?.dataset.mode || ""`,
 	)

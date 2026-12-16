@@ -272,18 +272,17 @@ the decks that you marked as yours: sign in first.
 
 [[field]]
 name = "sort"
-examples = ["sort:name", "sort:power", "sort:random seed:42"]
-notes = "The order of the results. The default is the newest deck first."
+examples = ["sort:name", "sort:power", "sort:-power", "sort:random(42)"]
+notes = """
+The order of the results. The default is the newest deck first. A minus turns
+the order: `sort:-power` puts the least power first. `sort:random(N)` shuffles
+the decks; the same N gives the same order.
+"""
 
 [[field]]
-name = "order"
-examples = ["sort:name order:desc"]
-notes = "The direction of the sort."
-
-[[field]]
-name = "seed"
-examples = ["sort:random seed:7"]
-notes = "Fixes the order of `sort:random`."
+name = "limit"
+examples = ["sort:power limit:10"]
+notes = "The most results to show, such as the top 10 of a sort."
 
 [[field]]
 name = "amber"

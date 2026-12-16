@@ -168,6 +168,14 @@ func (s *Server) searchPage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// A plain sort:random gets a new seed at each parse, so the URL takes
+	// one seed and every page of the results keeps one order.
+	if sortKey(x, q) == "random" && !strings.Contains(q, "random(") && !notFound {
+		http.Redirect(w, r, web.SearchURL(canonical(x, q)), http.StatusSeeOther)
+
+		return
+	}
+
 	// A query of a browse page moves to the page. ?sort= moved into the
 	// query above, so only q picks what the page shows. The other params,
 	// such as utm_source, go along.

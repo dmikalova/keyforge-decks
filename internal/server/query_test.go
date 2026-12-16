@@ -103,13 +103,15 @@ func TestCycleSort(t *testing.T) {
 
 	for _, tc := range []struct{ src, key, want string }{
 		{"house:mars", "power", "house:mars sort:power"},
-		{"house:mars sort:power", "power", "house:mars sort:power order:asc"},
+		{"house:mars sort:power", "power", "house:mars sort:-power"},
+		{"house:mars sort:-power", "power", "house:mars"},
 		{"house:mars sort:power order:asc", "power", "house:mars"},
-		{"sort:name", "name", "sort:name order:desc"},
-		{"house:mars", "seen", "house:mars order:asc"},
+		{"sort:name", "name", "sort:-name"},
+		{"house:mars", "seen", "house:mars sort:-seen"},
 		{"house:mars order:asc", "seen", "house:mars"},
-		{"sort:power order:asc", "name", "sort:name"},
-		{"sort:random seed:1", "random", "sort:random seed:1007"},
+		{"sort:-power", "name", "sort:name"},
+		{"sort:random seed:1", "random", "sort:random(7)"},
+		{"sort:random(1) limit:5", "power", "sort:power limit:5"},
 		{"hous:x", "power", "hous:x"},
 	} {
 		if got := cycleSort(x, tc.src, tc.key, 7); got != tc.want {

@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -308,6 +309,16 @@ func TestSearchRedirects(t *testing.T) {
 	if w.Header().Get("Location") != "/?q=house%3Amars+sort%3Aname" {
 		t.Errorf("sort redirect %q", w.Header().Get("Location"))
 	}
+
+	w = e.get("/?q=" + url.QueryEscape("house:mars sort:random"))
+	if loc := w.Header().Get("Location"); w.Code != http.StatusSeeOther ||
+		!regexp.MustCompile(`^/\?q=house%3Amars\+sort%3Arandom%28\d+%29$`).MatchString(loc) {
+		t.Errorf("random redirect %d %q", w.Code, loc)
+	}
+
+	if w = e.get("/?q=" + url.QueryEscape("sort:random(5)")); w.Code != http.StatusOK {
+		t.Errorf("seeded random: %d %q", w.Code, w.Header().Get("Location"))
+	}
 }
 
 func TestBatch(t *testing.T) {
@@ -366,7 +377,7 @@ func TestLive(t *testing.T) {
 	expectContains(t, "toggle off", body, `"q":"house:mars"`)
 
 	body = e.live("/results?op=sort&key=random", "house:mars sort:name order:asc")
-	expectContains(t, "sort", body, `"q":"house:mars sort:random seed:1042"`)
+	expectContains(t, "sort", body, `"q":"house:mars sort:random(42)"`)
 
 	body = e.live("/results?op=sort&key=seen", "house:mars sort:name")
 	expectContains(t, "default sort", body, `"q":"house:mars"`)

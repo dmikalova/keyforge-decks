@@ -13,7 +13,7 @@ import (
 
 // tileQuery is the order of the decks for the Decks tile: the index order,
 // oldest first. The search steps to an offset in this order at once.
-const tileQuery = "order:asc"
+const tileQuery = "sort:-seen"
 
 // errNoTileDeck is the error of a seed that finds no deck.
 var errNoTileDeck = errors.New("no deck for the Decks tile")

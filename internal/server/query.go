@@ -63,15 +63,21 @@ func facetTerm(field, value string) string {
 	return field + ":" + value
 }
 
-// withSort sets the sort of a query: it removes the sort, order, and seed
-// directives and adds the new sort. The default sort (seen) adds nothing.
-// sort:random gets a seed, so a reload keeps the order.
-func withSort(x *deckindex.Index, src, key string, seed uint64) string {
+// withSort sets the sort of a query: it replaces the sort directive.
+// value is a sort key, with a minus for the turned order of the key. The
+// default sort (seen) adds nothing. sort:random gets a seed, so a reload
+// keeps the order.
+func withSort(x *deckindex.Index, src, value string, seed uint64) string {
+	key := strings.TrimPrefix(value, "-")
 	if !slices.Contains(x.SortKeys(), key) {
 		return src
 	}
 
-	q, err := x.Parse(src)
+	// The canonical form folds the old order: and seed: into sort:, so one
+	// cut removes the whole order.
+	canon := canonical(x, src)
+
+	q, err := x.Parse(canon)
 	if err != nil {
 		return src
 	}
@@ -79,23 +85,39 @@ func withSort(x *deckindex.Index, src, key string, seed uint64) string {
 	var spans []query.Span
 
 	for _, d := range q.Directives {
-		switch d.Name {
-		case deckindex.DirSort, deckindex.DirOrder, deckindex.DirSeed:
+		if d.Name == deckindex.DirSort {
 			spans = append(spans, d.Pos)
 		}
 	}
 
-	out := cut(src, spans)
+	out := cut(canon, spans)
 
-	switch key {
-	case "seen":
-	case "random":
-		out += " sort:random seed:" + strconv.FormatUint(1000+seed%9000, 10)
+	switch {
+	case value == "seen":
+	case key == "random":
+		out += " sort:random(" + strconv.FormatUint(seed%randomSeeds, 10) + ")"
 	default:
-		out += " sort:" + key
+		out += " sort:" + value
 	}
 
 	return canonical(x, out)
+}
+
+// randomSeeds is the number of seeds of a shuffle (ADR 0015 of
+// keyforge-data).
+const randomSeeds = 100
+
+// sortOf returns the sort key of a query and its order: "" for the default
+// order of the key, or the turned order.
+func sortOf(q *query.Query) (key, order string) {
+	d, _ := q.LastDirective(deckindex.DirSort)
+
+	key, turned := strings.CutPrefix(d.Value, "-")
+	if turned {
+		order = web.TurnedOrder(cmp.Or(key, "seen"))
+	}
+
+	return key, order
 }
 
 // sortKey returns the sort key of a query, or "".
@@ -105,9 +127,7 @@ func sortKey(x *deckindex.Index, src string) string {
 		return ""
 	}
 
-	k, _ := q.Directive(deckindex.DirSort)
-
-	return k
+	return deckindex.OrderOf(q).Key
 }
 
 // cut removes the spans from a string.
@@ -141,15 +161,14 @@ func cycleSort(x *deckindex.Index, src, key string, seed uint64) string {
 		return src
 	}
 
-	cur, _ := q.Directive(deckindex.DirSort)
+	cur, order := sortOf(q)
 	cur = cmp.Or(cur, "seen")
-	order, _ := q.Directive(deckindex.DirOrder)
 
 	switch {
 	case key != cur || key == "random":
 		return withSort(x, src, key, seed)
 	case order == "":
-		return withOrder(x, src, web.TurnedOrder(key))
+		return withSort(x, src, "-"+key, seed)
 	}
 
 	return withSort(x, src, "seen", seed)
