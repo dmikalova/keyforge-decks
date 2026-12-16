@@ -270,9 +270,13 @@
     }
     const win = await cutMask(layout, "art-" + type, box, f);
     // The upgrade plate stops at the text box: its own inner outline would
-    // double the printed edge of the text box.
+    // double the printed edge of the text box. Where the old logo was, the
+    // plate stays over the smudge: the text box polygon reaches into the
+    // printed strip.
     if (plate && win && plateVariant(type) === "upgrade") {
-      for (let j = 0; j < win.length; j++) if (win[j]) plate.data[4 * j + 3] = 0;
+      for (let j = 0; j < win.length; j++) {
+        if (win[j] && gone[4 * j + 3] <= 64) plate.data[4 * j + 3] = 0;
+      }
     }
     if (plate && under) {
       const u = (await boxData(box, under)).data;
@@ -842,12 +846,13 @@
     }
     if (keep > 0) await keepPrinted(ctx, layout, col, keep, printedBase, f);
     if (swap) await drawLogo(ctx, layout, slug(logo), f);
-    // A printed maverick card has the maverick plate at the top right.
-    // Artifacts and upgrades have their own marker elsewhere on the frame.
-    const M = layout.maverick;
-    const corner = plateVariant(type) === "creature";
-    if (maverick && slug(was) && corner && !gigantic && M && layout.has.has("maverick")) {
-      const img = await loadImage(layerURL(layout, "maverick"));
+    // A printed maverick card has a maverick marker: a plate at the top
+    // right of a creature, and a marker of its own on an artifact or upgrade.
+    const v = plateVariant(type);
+    const M = layout.mavericks?.[v] ?? (v === "creature" ? layout.maverick : null);
+    const mark = v === "creature" ? "maverick" : "maverick-" + v;
+    if (maverick && slug(was) && !gigantic && M && layout.has.has(mark)) {
+      const img = await loadImage(layerURL(layout, mark));
       ctx.drawImage(img, f.x + M.x * f.s, f.y + M.y * f.s, M.w * f.s, M.h * f.s);
     }
     return canvas;
