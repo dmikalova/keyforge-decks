@@ -843,8 +843,10 @@
     if (keep > 0) await keepPrinted(ctx, layout, col, keep, printedBase, f);
     if (swap) await drawLogo(ctx, layout, slug(logo), f);
     // A printed maverick card has the maverick plate at the top right.
+    // Artifacts and upgrades have their own marker elsewhere on the frame.
     const M = layout.maverick;
-    if (maverick && slug(was) && !gigantic && M && layout.has.has("maverick")) {
+    const corner = plateVariant(type) === "creature";
+    if (maverick && slug(was) && corner && !gigantic && M && layout.has.has("maverick")) {
       const img = await loadImage(layerURL(layout, "maverick"));
       ctx.drawImage(img, f.x + M.x * f.s, f.y + M.y * f.s, M.w * f.s, M.h * f.s);
     }
