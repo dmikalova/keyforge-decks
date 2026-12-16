@@ -261,8 +261,18 @@
     const empty = await emptyPlate(layout, was, logo, type, box, f, gone);
     const plate = empty?.plate;
     const area = await cutMask(layout, "plate-" + type, box, f);
+    // The plate area ends the upgrade strip above the Æmber holder. Where the
+    // old logo reaches below it, the plate stays: a fill there made lines.
     if (plate && area) {
-      for (let j = 0; j < area.length; j++) if (!area[j]) plate.data[4 * j + 3] = 0;
+      for (let j = 0; j < area.length; j++) {
+        if (!area[j] && gone[4 * j + 3] <= 64) plate.data[4 * j + 3] = 0;
+      }
+    }
+    const win = await cutMask(layout, "art-" + type, box, f);
+    // The upgrade plate stops at the text box: its own inner outline would
+    // double the printed edge of the text box.
+    if (plate && win && plateVariant(type) === "upgrade") {
+      for (let j = 0; j < win.length; j++) if (win[j]) plate.data[4 * j + 3] = 0;
     }
     if (plate && under) {
       const u = (await boxData(box, under)).data;
@@ -271,7 +281,6 @@
     }
     const cut = empty?.cut;
     const banner = empty?.banner;
-    const win = await cutMask(layout, "art-" + type, box, f);
     const n = bw * bh;
     const tone = border ? borderTone(px, border, gone, n) : [0, 0, 0];
     const open = new Uint8Array(n);
@@ -833,6 +842,12 @@
     }
     if (keep > 0) await keepPrinted(ctx, layout, col, keep, printedBase, f);
     if (swap) await drawLogo(ctx, layout, slug(logo), f);
+    // A printed maverick card has the maverick plate at the top right.
+    const M = layout.maverick;
+    if (maverick && slug(was) && !gigantic && M && layout.has.has("maverick")) {
+      const img = await loadImage(layerURL(layout, "maverick"));
+      ctx.drawImage(img, f.x + M.x * f.s, f.y + M.y * f.s, M.w * f.s, M.h * f.s);
+    }
     return canvas;
   }
 
