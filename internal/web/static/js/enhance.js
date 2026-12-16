@@ -817,7 +817,8 @@
       layout.has.has("logo-" + slug(was));
     // keepPrinted takes the printed Æmber from the image without the old logo.
     let printedBase = base;
-    const col = column(amber, icons, house);
+    // A spec may give icons as null.
+    const col = column(amber, icons ?? [], house);
     if (swap) {
       // Printed Æmber at place 1 covers the plate tip, as on a print.
       const under =

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/base64"
+	"encoding/json"
 	"strings"
 	"testing"
 
@@ -273,6 +274,12 @@ func TestEnhanceLogo(t *testing.T) {
 	if s := enhanceSpec(NewCardRow(maverick, titleWords)); s == nil ||
 		s.Logo != "dis" || s.Was != "brobnar" || s.Type != "creature" || len(s.Icons) != 0 {
 		t.Errorf("maverick: %+v", s)
+	}
+	// enhance.js reads icons as a list: a copy with no bonus icons leaves
+	// the field out, not null.
+	if b, err := json.Marshal(enhanceSpec(NewCardRow(maverick, titleWords))); err != nil ||
+		bytes.Contains(b, []byte(`"icons"`)) {
+		t.Errorf("maverick JSON: %s", b)
 	}
 
 	// A houseless printing shows no logo to cover.

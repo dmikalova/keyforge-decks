@@ -44,7 +44,7 @@ type EnhanceSpec struct {
 	Card     string   `json:"card"`
 	House    string   `json:"house"`
 	Amber    int      `json:"amber"`
-	Icons    []string `json:"icons"`
+	Icons    []string `json:"icons,omitempty"`
 	Gigantic bool     `json:"gigantic,omitempty"`
 	Logo     string   `json:"logo,omitempty"`
 	Was      string   `json:"was,omitempty"`
