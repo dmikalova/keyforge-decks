@@ -31,14 +31,14 @@ const (
 // The errors of a custom field write that the limits refuse.
 var (
 	ErrFieldName = errors.New(
-		"a field name has 1 to 32 characters with a letter, digit or emoji, and is not tag or note",
+		"a property name has 1 to 32 characters with a letter, digit or emoji, and is not tag or note",
 	)
-	ErrFieldKind   = errors.New("a field is a number or a text")
-	ErrFieldExists = errors.New("you have a field with that name")
-	ErrNoField     = errors.New("you have no field with that name")
-	ErrTooManyFld  = errors.New("you have the most fields: delete a field first")
-	ErrFieldNumber = errors.New("the value of a number field is a whole number")
-	ErrFieldText   = errors.New("the value of a text field is one line of at most 32 characters")
+	ErrFieldKind   = errors.New("a property is a text or numeric")
+	ErrFieldExists = errors.New("you have a property with that name")
+	ErrNoField     = errors.New("you have no property with that name")
+	ErrTooManyFld  = errors.New("you have the most properties: delete a property first")
+	ErrFieldNumber = errors.New("the value of a numeric property is a whole number")
+	ErrFieldText   = errors.New("the value of a text property is one line of at most 32 characters")
 )
 
 // Field is a custom deck field of a person, with the number of decks that

@@ -648,21 +648,21 @@ func (s *Server) accountChange(w http.ResponseWriter, r *http.Request) {
 				q.Get("tag"),
 			)
 		case "addfield":
-			saved, err = "Field added.", s.track.store.AddField(
+			saved, err = "Property added.", s.track.store.AddField(
 				wctx,
 				p,
 				q.Get("field"),
 				q.Get("kind"),
 			)
 		case "renamefield":
-			saved, err = "Field renamed.", s.track.store.RenameField(
+			saved, err = "Property renamed.", s.track.store.RenameField(
 				wctx,
 				u.ID,
 				q.Get("field"),
 				q.Get("to"),
 			)
 		case "delfield":
-			saved, err = "Field deleted.", s.track.store.DeleteField(wctx, u.ID, q.Get("field"))
+			saved, err = "Property deleted.", s.track.store.DeleteField(wctx, u.ID, q.Get("field"))
 		case "delete":
 			err = s.track.store.Delete(wctx, u.ID)
 			deleted = err == nil

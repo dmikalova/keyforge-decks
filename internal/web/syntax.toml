@@ -95,11 +95,11 @@ title = "Fields"
 fields = true
 
 [[section]]
-title = "Your fields"
+title = "Your properties"
 text = """
-Add your own fields on the My decks page: a whole number, such as wins, or a
-short text, such as a location. Set them on a deck page. Only you see them.
-Search a field with `my.` and its name.
+Add your own properties on the My decks page: a short text, such as a
+location, or a numeric value, such as wins. Set them on a deck page. Only you
+see them. Search a property with `my.` and its name.
 """
 columns = ["Query", "Meaning"]
 # The rows need the fields of the reader, so they are no hints.
@@ -107,11 +107,11 @@ nohints = true
 
 [[section.row]]
 term = "my.wins>=3"
-text = "Compare a number field."
+text = "Compare a numeric property."
 
 [[section.row]]
 term = 'my.location:"box 3"'
-text = "A text field has the text."
+text = "A text property has the text."
 
 [[section.row]]
 term = "my.location:"

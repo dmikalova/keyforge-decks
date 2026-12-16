@@ -144,22 +144,22 @@ func (c *checker) tracking() {
 	c.clearCookies()
 }
 
-// customFields adds a number field and a text field on the account page,
+// customFields adds a numeric property and a text property on the account page,
 // sets them on the deck, and finds the deck by them.
 func (c *checker) customFields(deck string) {
 	c.open("/account")
 
 	for _, f := range [][2]string{{"wins", "number"}, {"Location", "text"}} {
-		c.typeInto(".field-add input", f[0])
+		c.typeInto("#fields-head ~ .mk-form-row input", f[0])
 		c.eval(
-			`(() => { const s = document.querySelector('.field-add select'); s.value = '` + f[1] +
+			`(() => { const s = document.querySelector('#fields-head ~ .mk-form-row select'); s.value = '` + f[1] +
 				`'; s.dispatchEvent(new Event('change', {bubbles: true})); return '' })()`,
 		)
-		c.jsClick(".field-add button")
-		c.waitFor("the field "+f[0]+" shows",
-			`[...document.querySelectorAll('.account-panel .tag-name')]`+
+		c.jsClick("#fields-head ~ .mk-form-row button")
+		c.waitFor("the property "+f[0]+" shows",
+			`[...document.querySelectorAll('.account-panel .mk-list-main a')]`+
 				`.some(a => a.textContent === '`+f[0]+`')`)
-		c.typeInto(".field-add input", "")
+		c.typeInto("#fields-head ~ .mk-form-row input", "")
 	}
 
 	// The wide and the narrow runs share the server, so wins counts on

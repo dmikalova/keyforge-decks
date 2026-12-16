@@ -293,7 +293,7 @@ func jsString(s string) string {
 // the URL of a change with its "?".
 func renameFieldAction(base, key, label string) string {
 	return "(el.dataset.to = prompt(" + jsString(
-		"Rename the field "+label,
+		"Rename the property "+label,
 	) + ", " + jsString(
 		label,
 	) +
@@ -306,7 +306,7 @@ func renameFieldAction(base, key, label string) string {
 // deleteFieldAction asks before it deletes a field and its values.
 func deleteFieldAction(base, key, label string) string {
 	return "confirm(" + jsString(
-		"Delete the field "+label+" and its values on all decks?",
+		"Delete the property "+label+" and its values on all decks?",
 	) + ") && " +
 		"@post('" + base + "op=delfield&field=" + url.QueryEscape(
 		key,
@@ -361,8 +361,8 @@ func (v OwnView) addFieldAction() string {
 // fieldKind is the label of the kind of a field.
 func fieldKind(number bool) string {
 	if number {
-		return "number"
+		return "Numeric"
 	}
 
-	return "text"
+	return "Text"
 }

@@ -574,7 +574,7 @@ func TestAccountTags(t *testing.T) {
 		"tag list",
 		body,
 		"Your tags",
-		`class="tag-name"`,
+		`class="mk-list"`,
 		">combo<",
 		"Rename",
 		"Delete",

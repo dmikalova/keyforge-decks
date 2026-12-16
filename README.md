@@ -103,8 +103,8 @@ save.
 ## Deck tracking
 
 A signed-in person can mark a deck as theirs, and keep a private note,
-private tags and custom fields on a deck. A custom field is a whole number or
-a short text, up to 12 per person. The search finds them with `user:me`,
+private tags and properties on a deck. A property is a short text or a
+numeric value (a whole number), up to 12 per person. The search finds them with `user:me`,
 `my.tag:<tag>`, `my.note:<text>` and `my.<field>` (`my.wins>=3`). `user:<user name>` finds the claimed decks of a person who
 shares. Sharing needs a user name on the login service. The rows are in the `keyforge_decks` schema, and the
 `keyforge_decks` role owns it. CI applies `db/schema.hcl` with Atlas before
