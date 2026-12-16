@@ -234,70 +234,84 @@
     return type === "artifact" || type === "upgrade" ? type : "creature";
   }
 
+  // swapKey is the key of the swap layers of a plate variant: the plate of
+  // an artifact or an upgrade depends on the new logo too.
+  function swapKey(variant, was, logo) {
+    return variant === "creature" ? `${variant}-${was}` : `${variant}-${was}-${logo}`;
+  }
+
+  // The class bits of a swap mask pixel, one class a channel: R the old
+  // logo to delete, G the card border, B the art window (128), a pixel the
+  // smudge may take art from (64) and a pixel the old logo touches (32).
+  const DEL = 1;
+  const BORDER = 2;
+  const ART = 4;
+  const ART_SOURCE = 8;
+  const TOUCHED = 16;
+
+  // maskBits reads the swap mask layer of key in the box, at the nearest
+  // pixel, as class bits.
+  async function maskBits(layout, key, box, f) {
+    const d = (
+      await boxData(box, (m) => {
+        m.imageSmoothingEnabled = false;
+        return drawLayer(m, layout, "swapmask-" + key, f);
+      })
+    ).data;
+    const out = new Uint8Array(d.length / 4);
+    for (let i = 0; i < out.length; i++) {
+      const b = Math.round(d[4 * i + 2] / 32);
+      out[i] =
+        (d[4 * i] > 127 ? DEL : 0) |
+        (d[4 * i + 1] > 127 ? BORDER : 0) |
+        (b & 4 ? ART : 0) |
+        (b & 2 ? ART_SOURCE : 0) |
+        (b & 1 ? TOUCHED : 0);
+    }
+    return out;
+  }
+
   // coverLogo swaps the house logo of the card (was) for the logo of the
-  // deck house, in this order:
-  //   1. delete the old logo area: the polygon layout.cuts["logo-" + was],
-  //      else the old logo grown by 2 card px;
-  //   2. fill the deleted border from the border of a houseless print: every
-  //      card prints the same border;
-  //   3. lay the empty plate of the card house over the corner, inside the
-  //      plate area of the card type (layout.cuts["plate-" + type]), if any;
-  //   4. fill the deleted pixels that are still open outside the art window
-  //      of the card type (layout.cuts["art-" + type]) from the plate, the
-  //      banner and the printed frame around them;
-  //   5. smudge the deleted art that is still open from the art to its
-  //      south-east, toward the north-west.
-  // compose draws the new logo last. A card with no house has no logo.
-  // under draws the printed parts of place 1 that cover the plate tip, or
-  // is null.
+  // deck house. The publish step drew the empty plate of the swap
+  // (swap-<key>) and the class of each pixel (swapmask-<key>), so only the
+  // fill that needs the card is left:
+  //   1. fill the deleted border from the border of a houseless print,
+  //      toned to the card: every card prints the same border;
+  //   2. fill the deleted pixels that are still open outside the art window
+  //      from the plate, the banner and the printed frame around them;
+  //   3. smudge the deleted art that is still open from the art to its
+  //      south-east, toward the north-west;
+  //   4. lay the plate over it all.
+  // compose draws the new logo last. under draws the printed parts of
+  // place 1 that cover the plate tip, or is null.
   async function coverLogo(ctx, layout, was, logo, type, f, under) {
     const variant = plateVariant(type);
+    const key = swapKey(variant, was, logo);
     const box = logoBox(layout, f);
     const [bx, by, bw, bh] = box;
-    const gone = (await boxData(box, (m) => logoArea(m, layout, was, f))).data;
+    const bits = await maskBits(layout, key, box, f);
     const border = await layerData(layout, "border-" + variant, box, f);
+    const plate = await layerData(layout, "swap-" + key, box, f);
     const img = ctx.getImageData(bx, by, bw, bh);
     const px = img.data;
-    const empty = await emptyPlate(layout, was, logo, type, box, f, gone);
-    const plate = empty?.plate;
-    const area = await cutMask(layout, "plate-" + type, box, f);
-    // The plate area ends the upgrade strip above the Æmber holder. Where the
-    // old logo reaches below it, the plate stays: a fill there made lines.
-    if (plate && area) {
-      for (let j = 0; j < area.length; j++) {
-        if (!area[j] && gone[4 * j + 3] <= 64) plate.data[4 * j + 3] = 0;
-      }
-    }
-    const win = await cutMask(layout, "art-" + type, box, f);
-    // The upgrade plate stops at the text box: its own inner outline would
-    // double the printed edge of the text box. Where the old logo was, the
-    // plate stays over the smudge: the text box polygon reaches into the
-    // printed strip.
-    if (plate && win && plateVariant(type) === "upgrade") {
-      for (let j = 0; j < win.length; j++) {
-        if (win[j] && gone[4 * j + 3] <= 64) plate.data[4 * j + 3] = 0;
-      }
-    }
     if (plate && under) {
       const u = (await boxData(box, under)).data;
-      const d = plate.data;
-      for (let i = 3; i < d.length; i += 4) d[i] = (d[i] * (255 - u[i])) / 255;
+      for (let i = 3; i < plate.length; i += 4) plate[i] = (plate[i] * (255 - u[i])) / 255;
     }
-    const cut = empty?.cut;
-    const banner = empty?.banner;
     const n = bw * bh;
-    const tone = border ? borderTone(px, border, gone, n) : [0, 0, 0];
+    const tone = border ? borderTone(px, border, bits, n) : [0, 0, 0];
     const open = new Uint8Array(n);
     const source = new Uint8Array(n);
     const frameOpen = new Uint8Array(n);
     const frameSource = new Uint8Array(n);
     const stop = new Uint8Array(n);
-    const pd = plate?.data;
+    const hasWin = variant !== "creature";
     for (let i = 0; i < n; i++) {
-      const del = gone[4 * i + 3] > 64 || (cut && cut[i] === 1);
-      const inBorder = border && border[4 * i + 3] > 0;
-      const pa = pd ? pd[4 * i + 3] : 0;
-      const inArt = !win || win[i] === 1;
+      const b = bits[i];
+      const del = (b & DEL) !== 0;
+      const inBorder = (b & BORDER) !== 0;
+      const inArt = (b & ART) !== 0;
+      const pa = plate ? plate[4 * i + 3] : 0;
       if (del && inBorder) for (let k = 0; k < 3; k++) px[4 * i + k] = border[4 * i + k] + tone[k];
       // A deleted pixel under a soft plate edge still needs a fill, or the
       // old logo shows through the edge.
@@ -311,19 +325,19 @@
       open[i] = isOpen && !frame ? 1 : 0;
       frameOpen[i] = isOpen && frame ? 1 : 0;
       // The printed banner is no art: the smudge reaches past it.
-      source[i] = !del && !inBorder && pa === 0 && inArt && !(banner && banner[i]) ? 1 : 0;
+      source[i] = !del && !inBorder && pa === 0 && inArt && b & ART_SOURCE ? 1 : 0;
       // The outline along a plate cut is no frame to fill from.
       frameSource[i] = (!del && !inBorder && !inArt) || pa > 127 ? 1 : 0;
-      stop[i] = (win && inArt) || (inBorder && pa === 0) ? 1 : 0;
+      stop[i] = (hasWin && inArt) || (inBorder && pa === 0) ? 1 : 0;
     }
     const lit = px.slice();
-    if (pd) composite(lit, pd);
+    if (plate) composite(lit, plate);
     frameFill(px, frameOpen, frameSource, stop, bw, bh, 12 * f.s, open, lit);
     // The print edge next to the hole carries the old logo shadow: skip it.
     let pure = source;
     for (let k = Math.max(1, Math.round(f.s)); k > 0; k--) pure = shrink(pure, bw, bh);
     smudge(px, open, pure, bw, bh);
-    if (pd) composite(px, pd);
+    if (plate) composite(px, plate);
     ctx.putImageData(img, bx, by);
   }
 
@@ -334,26 +348,6 @@
       if (a === 0) continue;
       for (let k = 0; k < 3; k++) px[i + k] = (d[i + k] * a + px[i + k] * (255 - a)) / 255;
     }
-  }
-
-  // cutMask is the polygon layout.cuts[name] (Master Vault px of the logo
-  // box) in the box: 1 inside, 0 outside; or null if there is none.
-  async function cutMask(layout, name, box, f) {
-    const poly = layout.cuts?.[name];
-    if (!poly) return null;
-    const L = layout.logo;
-    const d = (
-      await boxData(box, (m) => {
-        m.fillStyle = "#000";
-        m.beginPath();
-        for (const p of poly) m.lineTo(f.x + (L.x + p.X) * f.s, f.y + (L.y + p.Y) * f.s);
-        m.closePath();
-        m.fill();
-      })
-    ).data;
-    const out = new Uint8Array(d.length / 4);
-    for (let i = 0; i < out.length; i++) out[i] = d[4 * i + 3] > 127 ? 1 : 0;
-    return out;
   }
 
   // frameFill fills the open pixels from the frame sources around them
@@ -427,11 +421,11 @@
   // borderTone is the mean color of the card border minus the houseless
   // border, over the border pixels that the old logo leaves clear: prints
   // differ a little in tone.
-  function borderTone(px, border, gone, n) {
+  function borderTone(px, border, bits, n) {
     const sum = [0, 0, 0];
     let m = 0;
     for (let i = 0; i < n; i++) {
-      if (border[4 * i + 3] === 0 || gone[4 * i + 3] > 0) continue;
+      if (border[4 * i + 3] === 0 || bits[i] & TOUCHED) continue;
       for (let k = 0; k < 3; k++) sum[k] += px[4 * i + k] - border[4 * i + k];
       m++;
     }
@@ -458,130 +452,6 @@
     m.translate(-bx, -by);
     await draw(m);
     return m.getImageData(0, 0, bw, bh);
-  }
-
-  // emptyPlate is the empty plate of house was in the box, or null. On an
-  // artifact it is the artifact plate with its title banner, on an upgrade
-  // the upgrade plate: the left strip that turns into the banner. Inside the
-  // banner clip of the new logo the plain (creature) plate shows; an upgrade
-  // keeps its strip there and has no plain plate. The printed banner inside
-  // the clip goes too: cut marks those pixels.
-  // Outside the clip, right of the new logo, the printed banner and frame
-  // show, except where the old logo was.
-  async function emptyPlate(layout, was, logo, type, box, f, gone) {
-    const variant = plateVariant(type);
-    const name = "plate-" + variant + "-" + was;
-    if (!layout.has.has(name)) return null;
-    const a = await boxData(box, (m) => drawLayer(m, layout, name, f));
-    if (variant === "creature") return { plate: a, cut: null, banner: null };
-    const [, , bw, bh] = box;
-    const c = (await layerData(layout, "plate-creature-" + was, box, f)) ?? a.data;
-    // The upgrade banner is the artifact banner: the strip is no banner.
-    const ref =
-      variant === "upgrade"
-        ? ((await layerData(layout, "plate-artifact-" + was, box, f)) ?? a.data)
-        : a.data;
-    const isBanner = (i) => ref[i + 3] > 127 && c[i + 3] < 128;
-    const n = (await boxData(box, (m) => drawLogo(m, layout, logo, f))).data;
-    const clip = await boxData(box, (m) => {
-      m.fillStyle = "#000";
-      m.beginPath();
-      for (const p of bannerClip(layout, logo, f)) m.lineTo(p.x, p.y);
-      m.closePath();
-      m.fill();
-    });
-    const right = new Int32Array(bh).fill(-1);
-    let all = -1;
-    let low = -1;
-    for (let y = 0; y < bh; y++) {
-      for (let x = 0; x < bw; x++) if (n[4 * (y * bw + x) + 3] > 64) right[y] = x;
-      all = Math.max(all, right[y]);
-      if (right[y] >= 0) low = y;
-    }
-    const d = a.data;
-    const inClip = new Uint8Array(bw * bh);
-    // banner marks the pixels of the plate title banner.
-    const banner = new Uint8Array(bw * bh);
-    for (let j = 0; j < bw * bh; j++) {
-      inClip[j] = clip.data[4 * j + 3] > 127 ? 1 : 0;
-      banner[j] = d[4 * j + 3] > 127 && isBanner(4 * j) ? 1 : 0;
-    }
-    const cut = new Uint8Array(bw * bh);
-    for (let j = 0; j < bw * bh; j++) {
-      if (!inClip[j]) continue;
-      const i = 4 * j;
-      if (banner[j]) cut[j] = 1;
-      // An upgrade has no corner plate: its strip turns into the banner.
-      if (variant === "upgrade") {
-        if (banner[j]) d[i + 3] = 0;
-      } else {
-        for (let k = 0; k < 4; k++) d[i + k] = c[i + k];
-      }
-    }
-    // Below the logo the banner overhang goes right of its lowest pixel.
-    for (let y = 0; y < bh; y++) {
-      const r = right[y] >= 0 ? right[y] : low >= 0 && y > low ? right[low] : all;
-      for (let x = r + 1; x < bw; x++) {
-        const j = y * bw + x;
-        if (inClip[j] || !banner[j]) continue;
-        if (gone[4 * j + 3] <= 64) d[4 * j + 3] = 0;
-      }
-    }
-    // A tall logo (the Unfathomable tentacle) passes the plate top: keep the
-    // plate edge until the logo ends.
-    for (let y = 0; y < bh; y++) {
-      for (let x = all + 1; x < bw; x++) {
-        const j = y * bw + x;
-        if (inClip[j] || banner[j]) continue;
-        if (gone[4 * j + 3] <= 64) d[4 * j + 3] = 0;
-      }
-    }
-    return { plate: a, cut, banner };
-  }
-
-  // bannerClip is the banner clip of the logo of house h, as canvas points:
-  // layout.banners[h] in Master Vault px of the logo box. A logo with no
-  // clip covers the whole banner, so it has none.
-  function bannerClip(layout, h, f) {
-    const L = layout.logo;
-    const poly = layout.banners?.[h] ?? [];
-    banners.set(
-      h,
-      poly.map((p) => [Math.round(p.X * 4) / 4, Math.round(p.Y * 4) / 4]),
-    );
-    return poly.map((p) => ({ x: f.x + (L.x + p.X) * f.s, y: f.y + (L.y + p.Y) * f.s }));
-  }
-
-  // banners are the banner clips that compose last used, for the editor.
-  const banners = new Map();
-
-  // grownLogo draws the logo of house h grown by 2 card px: its print can
-  // sit 1 px off, and it has a soft shadow.
-  // logoArea draws the area of the old logo of house h to delete: the
-  // polygon layout.cuts["logo-" + h] if there is one, else the logo grown by
-  // 2 card px.
-  async function logoArea(m, layout, h, f) {
-    const poly = layout.cuts?.["logo-" + h];
-    if (!poly) return grownLogo(m, layout, h, f);
-    const L = layout.logo;
-    m.fillStyle = "#000";
-    m.beginPath();
-    for (const p of poly) m.lineTo(f.x + (L.x + p.X) * f.s, f.y + (L.y + p.Y) * f.s);
-    m.closePath();
-    m.fill();
-  }
-
-  async function grownLogo(m, layout, h, f) {
-    const g = f.s;
-    const steps = [-2 * g, -g, 0, g, 2 * g];
-    for (const dy of steps) {
-      for (const dx of steps) {
-        m.save();
-        m.translate(dx, dy);
-        await drawLogo(m, layout, h, f);
-        m.restore();
-      }
-    }
   }
 
   // shrink drops the sources next to a non-source: the printed edge of a
@@ -809,12 +679,12 @@
     f.h = canvas.height;
     // A maverick card shows the logo of the deck house on the plate of its own.
     const maverick = Boolean(logo) && slug(logo) !== slug(was);
-    // A printed logo with no fitted layer cannot be deleted: keep it.
+    // A printed logo with no swap layers cannot be deleted: keep it.
     const swap =
       maverick &&
       layout.logo &&
       layout.has.has("logo-" + slug(logo)) &&
-      layout.has.has("logo-" + slug(was));
+      layout.has.has("swapmask-" + swapKey(plateVariant(type), slug(was), slug(logo)));
     // keepPrinted takes the printed Æmber from the image without the old logo.
     let printedBase = base;
     // A spec may give icons as null.
@@ -949,7 +819,6 @@
     compose,
     column,
     configure,
-    banners,
     config,
     preload,
     toImage,
