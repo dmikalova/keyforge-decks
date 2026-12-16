@@ -679,12 +679,14 @@
     f.h = canvas.height;
     // A maverick card shows the logo of the deck house on the plate of its own.
     const maverick = Boolean(logo) && slug(logo) !== slug(was);
+    // A houseless print has the grey plate of the old house "none".
+    const from = slug(was) || "none";
     // A printed logo with no swap layers cannot be deleted: keep it.
     const swap =
       maverick &&
       layout.logo &&
       layout.has.has("logo-" + slug(logo)) &&
-      layout.has.has("swapmask-" + swapKey(plateVariant(type), slug(was), slug(logo)));
+      layout.has.has("swapmask-" + swapKey(plateVariant(type), from, slug(logo)));
     // keepPrinted takes the printed Æmber from the image without the old logo.
     let printedBase = base;
     // A spec may give icons as null.
@@ -697,7 +699,7 @@
               for (const part of parts(layout, col[0], 1)) await drawPart(m, layout, part, 1, f);
             }
           : null;
-      await coverLogo(ctx, layout, slug(was), slug(logo), type, f, under);
+      await coverLogo(ctx, layout, from, slug(logo), type, f, under);
       printedBase = newCanvas(canvas.width, canvas.height);
       printedBase.getContext("2d").drawImage(canvas, 0, 0);
     }

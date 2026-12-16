@@ -92,8 +92,13 @@ func TestCompose(t *testing.T) {
 			logo: true,
 		},
 		{
-			name: "artifact logo swap with a grown logo",
+			name: "artifact logo swap",
 			spec: enhanced.Spec{House: "brobnar", Logo: "dis", Was: "brobnar", Type: "artifact"},
+			logo: true,
+		},
+		{
+			name: "houseless card gets the deck house logo",
+			spec: enhanced.Spec{Logo: "brobnar", Type: "creature"},
 			logo: true,
 		},
 		{

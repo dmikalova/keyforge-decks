@@ -89,16 +89,6 @@ func (c *Compositor) WithCircles(dir string) *Compositor {
 	return c
 }
 
-// point is a point on the card canvas.
-type point struct{ x, y float64 }
-
-// Pt is a point of a polygon of the layout, in Master Vault px of the logo
-// box.
-type Pt struct {
-	X float64 `json:"X"`
-	Y float64 `json:"Y"`
-}
-
 // Rect is a box of the layout in Master Vault px.
 type Rect struct {
 	X float64 `json:"x"`
@@ -108,7 +98,7 @@ type Rect struct {
 }
 
 // Layout is layout.json of the layer folder: the build, the card size, the
-// boxes of the places and the logo, the polygons and the layer names.
+// boxes of the places and the logo, and the layer names.
 type Layout struct {
 	Build string `json:"build"`
 	MV    struct {
@@ -127,8 +117,6 @@ type Layout struct {
 		R float64 `json:"r"`
 	} `json:"badge"`
 	Logo      *Rect           `json:"logo"`
-	Banners   map[string][]Pt `json:"banners"`
-	Cuts      map[string][]Pt `json:"cuts"`
 	Maverick  *Rect           `json:"maverick"`
 	Mavericks map[string]Rect `json:"mavericks"`
 	Layers    []string        `json:"layers"`

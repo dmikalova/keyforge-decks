@@ -21,10 +21,14 @@ var Layers = []string{
 	"logo-brobnar",
 	"logo-staralliance",
 	"logo-dis",
-	"plate-creature-staralliance",
-	"plate-artifact-staralliance",
-	"plate-upgrade-staralliance",
-	"plate-creature-brobnar",
+	"swap-creature-staralliance",
+	"swapmask-creature-staralliance",
+	"swap-upgrade-staralliance-brobnar",
+	"swapmask-upgrade-staralliance-brobnar",
+	"swap-artifact-brobnar-dis",
+	"swapmask-artifact-brobnar-dis",
+	"swap-creature-none",
+	"swapmask-creature-none",
 	"border-creature",
 	"border-upgrade",
 	"border-artifact",
@@ -54,13 +58,6 @@ var Layers = []string{
 
 // Layout is the test layout.json.
 func Layout() []byte {
-	tri := []map[string]float64{{"X": 0, "Y": 0}, {"X": 60, "Y": 0}, {"X": 0, "Y": 60}}
-	quad := []map[string]float64{
-		{"X": 20, "Y": 40},
-		{"X": 96, "Y": 40},
-		{"X": 96, "Y": 96},
-		{"X": 20, "Y": 96},
-	}
 	l := map[string]any{
 		"build": "test",
 		"mv":    map[string]float64{"w": 300, "h": 420},
@@ -70,22 +67,8 @@ func Layout() []byte {
 			"w": 48.8,
 			"h": 51.6,
 		},
-		"badge": map[string]float64{"x": 24.2, "y": 25.4, "r": 13.8},
-		"logo":  map[string]float64{"x": 0, "y": 0, "w": 96, "h": 96},
-		"banners": map[string]any{
-			"brobnar": []map[string]float64{
-				{"X": 30, "Y": 40},
-				{"X": 60, "Y": 40},
-				{"X": 60, "Y": 70},
-				{"X": 30, "Y": 70},
-			},
-		},
-		"cuts": map[string]any{
-			"logo-staralliance": tri,
-			"art-upgrade":       quad,
-			"plate-upgrade":     tri,
-			"art-creature":      quad,
-		},
+		"badge":    map[string]float64{"x": 24.2, "y": 25.4, "r": 13.8},
+		"logo":     map[string]float64{"x": 0, "y": 0, "w": 96, "h": 96},
 		"maverick": map[string]float64{"x": 204, "y": 0, "w": 96, "h": 96},
 		"mavericks": map[string]any{
 			"upgrade": map[string]float64{"x": 224, "y": 164, "w": 76, "h": 76},

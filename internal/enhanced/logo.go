@@ -60,79 +60,72 @@ func (j *job) layerData(name string, b box) ([]uint8, error) {
 	return boxData(b, func(m *canvas) error { return j.drawLayer(m, name, 0, 0) })
 }
 
-// logoPoly is the polygon poly of the logo box as canvas points.
-func (j *job) logoPoly(poly []Pt) []point {
-	l := j.l.Logo
-	f := j.f
-	out := make([]point, len(poly))
-
-	for i, p := range poly {
-		out[i] = point{x: f.x + (l.X+p.X)*f.s, y: f.y + (l.Y+p.Y)*f.s}
+// swapKey is the key of the swap layers of a plate variant: the plate of
+// an artifact or an upgrade depends on the new logo too.
+func swapKey(variant, was, logo string) string {
+	if variant == "creature" {
+		return variant + "-" + was
 	}
 
-	return out
+	return variant + "-" + was + "-" + logo
 }
 
-// cutMask is the polygon layout.cuts[name] in the box: 1 inside, 0
-// outside; or nil if there is none.
-func (j *job) cutMask(name string, b box) []uint8 {
-	poly, ok := j.l.Cuts[name]
-	if !ok || len(poly) == 0 {
-		return nil
+// The class bits of a swap mask pixel, one class a channel: R the old logo
+// to delete, G the card border, B the art window (128), a pixel the smudge
+// may take art from (64) and a pixel the old logo touches (32).
+const (
+	maskDel uint8 = 1 << iota
+	maskBorder
+	maskArt
+	maskArtSource
+	maskTouched
+)
+
+// maskBits reads the swap mask layer of key in the box, at the nearest
+// pixel, as class bits.
+func (j *job) maskBits(key string, b box) ([]uint8, error) {
+	img, err := j.layer("swapmask-" + key)
+	if err != nil {
+		return nil, err
 	}
 
 	m := boxCanvas(b)
-	m.fillPoly(j.logoPoly(poly))
-
-	return alphaMask(m.pixels(m.all()))
-}
-
-func alphaMask(d []uint8) []uint8 {
+	l := j.l.Logo
+	f := j.f
+	m.drawNearest(img, f.x+l.X*f.s, f.y+l.Y*f.s, l.W*f.s, l.H*f.s)
+	d := m.pixels(m.all())
 	out := make([]uint8, len(d)/4)
 
 	for i := range out {
-		if d[4*i+3] > 127 {
-			out[i] = 1
-		}
+		c := jsRound(float64(d[4*i+2]) / 32)
+		out[i] = bit(d[4*i] > 127, maskDel) |
+			bit(d[4*i+1] > 127, maskBorder) |
+			bit(c&4 != 0, maskArt) |
+			bit(c&2 != 0, maskArtSource) |
+			bit(c&1 != 0, maskTouched)
 	}
 
-	return out
+	return out, nil
 }
 
-// logoArea draws the area of the old logo of house h to delete: the
-// polygon layout.cuts["logo-" + h] if there is one, else the logo grown by
-// 2 card px (its print can sit 1 px off, and it has a soft shadow).
-func (j *job) logoArea(m *canvas, h string) error {
-	if poly, ok := j.l.Cuts["logo-"+h]; ok && len(poly) > 0 {
-		m.fillPoly(j.logoPoly(poly))
-
-		return nil
+func bit(b bool, v uint8) uint8 {
+	if b {
+		return v
 	}
 
-	g := j.f.s
-	steps := []float64{-2 * g, -g, 0, g, 2 * g}
-
-	for _, dy := range steps {
-		for _, dx := range steps {
-			if err := j.drawLayer(m, "logo-"+h, dx, dy); err != nil {
-				return err
-			}
-		}
-	}
-
-	return nil
+	return 0
 }
 
 // borderTone is the mean color of the card border minus the houseless
 // border, over the border pixels that the old logo leaves clear: prints
 // differ a little in tone.
-func borderTone(px, border, gone []uint8, n int) [3]float64 {
+func borderTone(px, border, bits []uint8, n int) [3]float64 {
 	var sum [3]float64
 
 	m := 0
 
 	for i := range n {
-		if border[4*i+3] == 0 || gone[4*i+3] > 0 {
+		if border[4*i+3] == 0 || bits[i]&maskTouched != 0 {
 			continue
 		}
 
@@ -152,30 +145,26 @@ func borderTone(px, border, gone []uint8, n int) [3]float64 {
 	return sum
 }
 
-// plate is the empty plate of the old house: its pixels, the pixels of the
-// printed banner to delete (cut), and the pixels of the plate title banner.
-type plate struct {
-	plate, cut, banner []uint8
-}
-
 // coverLogo swaps the house logo of the card (was) for the logo of the
-// deck house, as enhance.js coverLogo does:
-//  1. delete the old logo area;
-//  2. fill the deleted border from the border of a houseless print;
-//  3. lay the empty plate of the card house over the corner, inside the
-//     plate area of the card type;
-//  4. fill the deleted pixels still open outside the art window from the
+// deck house, as enhance.js coverLogo does. The publish step drew the empty
+// plate of the swap (swap-<key>) and the class of each pixel
+// (swapmask-<key>), so only the fill that needs the card is left:
+//  1. fill the deleted border from the border of a houseless print, toned
+//     to the card;
+//  2. fill the deleted pixels still open outside the art window from the
 //     plate, the banner and the printed frame around them;
-//  5. smudge the deleted art that is still open from the art to its
-//     south-east.
+//  3. smudge the deleted art that is still open from the art to its
+//     south-east;
+//  4. lay the plate over it all.
 //
 // compose draws the new logo last. under draws the printed parts of place
 // 1 that cover the plate tip, or is nil.
 func (j *job) coverLogo(cv *canvas, was, logo, typ string, under func(*canvas) error) error {
 	variant := plateVariant(typ)
+	key := swapKey(variant, was, logo)
 	b := j.logoBox()
 
-	gone, err := boxData(b, func(m *canvas) error { return j.logoArea(m, was) })
+	bits, err := j.maskBits(key, b)
 	if err != nil {
 		return err
 	}
@@ -185,100 +174,43 @@ func (j *job) coverLogo(cv *canvas, was, logo, typ string, under func(*canvas) e
 		return err
 	}
 
+	pd, err := j.layerData("swap-"+key, b)
+	if err != nil {
+		return err
+	}
+
+	if pd != nil && under != nil {
+		u, err := boxData(b, under)
+		if err != nil {
+			return err
+		}
+
+		for i := 3; i < len(pd); i += 4 {
+			pd[i] = u8(float64(pd[i]) * (255 - float64(u[i])) / 255)
+		}
+	}
+
 	px := cv.pixels(b)
-
-	empty, err := j.emptyPlate(was, logo, typ, b, gone)
-	if err != nil {
-		return err
-	}
-
-	var pd []uint8
-	if empty != nil {
-		pd = empty.plate
-	}
-
-	if err := j.trimPlate(pd, gone, typ, b, under); err != nil {
-		return err
-	}
-
-	j.fillLogo(
-		&logoFill{
-			px:      px,
-			border:  border,
-			gone:    gone,
-			plate:   empty,
-			win:     j.cutMask("art-"+typ, b),
-			variant: variant,
-		},
-		b,
-	)
+	j.fillLogo(&logoFill{px: px, border: border, bits: bits, plate: pd, variant: variant}, b)
 	cv.put(px, b)
-
-	return nil
-}
-
-// trimPlate clears the parts of the plate pd that must not show.
-func (j *job) trimPlate(pd, gone []uint8, typ string, b box, under func(*canvas) error) error {
-	if pd == nil {
-		return nil
-	}
-
-	// The plate area ends the upgrade strip above the Æmber holder. Where the
-	// old logo reaches below it, the plate stays: a fill there made lines.
-	if area := j.cutMask("plate-"+typ, b); area != nil {
-		for i := range area {
-			if area[i] == 0 && gone[4*i+3] <= 64 {
-				pd[4*i+3] = 0
-			}
-		}
-	}
-
-	// The upgrade plate stops at the text box: its own inner outline would
-	// double the printed edge of the text box.
-	if win := j.cutMask("art-"+typ, b); win != nil && plateVariant(typ) == "upgrade" {
-		for i := range win {
-			if win[i] == 1 && gone[4*i+3] <= 64 {
-				pd[4*i+3] = 0
-			}
-		}
-	}
-
-	if under == nil {
-		return nil
-	}
-
-	u, err := boxData(b, under)
-	if err != nil {
-		return err
-	}
-
-	for i := 3; i < len(pd); i += 4 {
-		pd[i] = u8(float64(pd[i]) * (255 - float64(u[i])) / 255)
-	}
 
 	return nil
 }
 
 // logoFill holds the pixels of the logo box for fillLogo.
 type logoFill struct {
-	px, border, gone, win []uint8
-	plate                 *plate
-	variant               string
+	px, border, bits, plate []uint8
+	variant                 string
 }
 
-// fillLogo fills the deleted old logo in px (steps 2 to 5 of coverLogo).
+// fillLogo fills the deleted old logo in px and lays the plate over it.
 func (j *job) fillLogo(lf *logoFill, b box) {
 	n := b.w * b.h
-	px, border, gone, win := lf.px, lf.border, lf.gone, lf.win
-
-	var pd, cut, banner []uint8
-	if lf.plate != nil {
-		pd, cut, banner = lf.plate.plate, lf.plate.cut, lf.plate.banner
-	}
+	px, border, bits, pd := lf.px, lf.border, lf.bits, lf.plate
 
 	var tone [3]float64
 	if border != nil {
-		tone = borderTone(px, border, gone, n)
+		tone = borderTone(px, border, bits, n)
 	}
 
 	open := make([]uint8, n)
@@ -286,19 +218,19 @@ func (j *job) fillLogo(lf *logoFill, b box) {
 	frameOpen := make([]uint8, n)
 	frameSource := make([]uint8, n)
 	stop := make([]uint8, n)
+	hasWin := lf.variant != "creature"
 
 	for i := range n {
-		del := gone[4*i+3] > 64 || (cut != nil && cut[i] == 1)
-		inBorder := border != nil && border[4*i+3] > 0
+		del := bits[i]&maskDel != 0
+		inBorder := bits[i]&maskBorder != 0
+		inArt := bits[i]&maskArt != 0
 
 		pa := uint8(0)
 		if pd != nil {
 			pa = pd[4*i+3]
 		}
 
-		inArt := win == nil || win[i] == 1
-
-		if del && inBorder {
+		if del && inBorder && border != nil {
 			for k := range 3 {
 				px[4*i+k] = u8(float64(border[4*i+k]) + tone[k])
 			}
@@ -312,10 +244,10 @@ func (j *job) fillLogo(lf *logoFill, b box) {
 		open[i] = flag(isOpen && !frame)
 		frameOpen[i] = flag(isOpen && frame)
 		// The printed banner is no art: the smudge reaches past it.
-		source[i] = flag(!del && !inBorder && pa == 0 && inArt && (banner == nil || banner[i] == 0))
+		source[i] = flag(!del && !inBorder && pa == 0 && inArt && bits[i]&maskArtSource != 0)
 		// The outline along a plate cut is no frame to fill from.
 		frameSource[i] = flag((!del && !inBorder && !inArt) || pa > 127)
-		stop[i] = flag((win != nil && inArt) || (inBorder && pa == 0))
+		stop[i] = flag((hasWin && inArt) || (inBorder && pa == 0))
 	}
 
 	lit := clone(px)
@@ -347,140 +279,4 @@ func flag(b bool) uint8 {
 	}
 
 	return 0
-}
-
-// emptyPlate is the empty plate of house was in the box, or nil. On an
-// artifact it is the artifact plate with its title banner, on an upgrade
-// the upgrade plate. Inside the banner clip of the new logo the plain
-// (creature) plate shows; an upgrade keeps its strip there. The printed
-// banner inside the clip goes too: cut marks those pixels.
-func (j *job) emptyPlate(was, logo, typ string, b box, gone []uint8) (*plate, error) {
-	variant := plateVariant(typ)
-
-	name := "plate-" + variant + "-" + was
-	if !j.l.Has(name) {
-		return nil, nil
-	}
-
-	d, err := j.layerData(name, b)
-	if err != nil {
-		return nil, err
-	}
-
-	if variant == "creature" {
-		return &plate{plate: d}, nil
-	}
-
-	c, err := j.layerOr("plate-creature-"+was, b, d)
-	if err != nil {
-		return nil, err
-	}
-
-	// The upgrade banner is the artifact banner: the strip is no banner.
-	ref := d
-	if variant == "upgrade" {
-		if ref, err = j.layerOr("plate-artifact-"+was, b, d); err != nil {
-			return nil, err
-		}
-	}
-
-	logoPx, err := boxData(b, func(m *canvas) error { return j.drawLogo(m, logo) })
-	if err != nil {
-		return nil, err
-	}
-
-	clip := boxCanvas(b)
-	clip.fillPoly(j.logoPoly(j.l.Banners[logo]))
-
-	inClip := alphaMask(clip.pixels(clip.all()))
-	n := b.w * b.h
-	banner := make([]uint8, n)
-
-	for i := range n {
-		banner[i] = flag(d[4*i+3] > 127 && ref[4*i+3] > 127 && c[4*i+3] < 128)
-	}
-
-	cut := make([]uint8, n)
-
-	for i := range n {
-		if inClip[i] == 0 {
-			continue
-		}
-
-		cut[i] = banner[i]
-
-		// An upgrade has no corner plate: its strip turns into the banner.
-		switch {
-		case variant != "upgrade":
-			copy(d[4*i:4*i+4], c[4*i:4*i+4])
-		case banner[i] == 1:
-			d[4*i+3] = 0
-		}
-	}
-
-	trimBanner(d, logoPx, inClip, banner, gone, b)
-
-	return &plate{plate: d, cut: cut, banner: banner}, nil
-}
-
-// layerOr is the pixels of a layer in the box, or or if there is none.
-func (j *job) layerOr(name string, b box, or []uint8) ([]uint8, error) {
-	d, err := j.layerData(name, b)
-	if err != nil || d != nil {
-		return d, err
-	}
-
-	return or, nil
-}
-
-// trimBanner clears the plate banner right of the new logo, where the
-// printed banner shows, except where the old logo was.
-func trimBanner(d, logoPx, inClip, banner, gone []uint8, b box) {
-	right := make([]int, b.h)
-	all, low := -1, -1
-
-	for y := range b.h {
-		right[y] = -1
-
-		for x := range b.w {
-			if logoPx[4*(y*b.w+x)+3] > 64 {
-				right[y] = x
-			}
-		}
-
-		all = max(all, right[y])
-		if right[y] >= 0 {
-			low = y
-		}
-	}
-
-	// Below the logo the banner overhang goes right of its lowest pixel.
-	for y := range b.h {
-		r := all
-
-		switch {
-		case right[y] >= 0:
-			r = right[y]
-		case low >= 0 && y > low:
-			r = right[low]
-		}
-
-		for x := r + 1; x < b.w; x++ {
-			i := y*b.w + x
-			if inClip[i] == 0 && banner[i] == 1 && gone[4*i+3] <= 64 {
-				d[4*i+3] = 0
-			}
-		}
-	}
-
-	// A tall logo passes the plate top: keep the plate edge until the logo
-	// ends.
-	for y := range b.h {
-		for x := all + 1; x < b.w; x++ {
-			i := y*b.w + x
-			if inClip[i] == 0 && banner[i] == 0 && gone[4*i+3] <= 64 {
-				d[4*i+3] = 0
-			}
-		}
-	}
 }

@@ -318,8 +318,14 @@ func (j *job) compose(cv *canvas, s Spec) error {
 	logo, was := slug(s.Logo), slug(s.Was)
 	// A maverick card shows the logo of the deck house on the plate of its own.
 	maverick := logo != "" && logo != was
-	// A printed logo with no fitted layer cannot be deleted: keep it.
-	swap := maverick && j.l.Logo != nil && j.l.Has("logo-"+logo) && j.l.Has("logo-"+was)
+	// A houseless print has the grey plate of the old house "none".
+	from := was
+	if from == "" {
+		from = "none"
+	}
+	// A printed logo with no swap layers cannot be deleted: keep it.
+	swap := maverick && j.l.Logo != nil && j.l.Has("logo-"+logo) &&
+		j.l.Has("swapmask-"+swapKey(plateVariant(s.Type), from, logo))
 	col := column(s.Amber, s.Icons, s.House)
 
 	if swap {
@@ -329,7 +335,7 @@ func (j *job) compose(cv *canvas, s Spec) error {
 			under = func(m *canvas) error { return j.drawPlace(m, col[0], 1) }
 		}
 
-		if err := j.coverLogo(cv, was, logo, s.Type, under); err != nil {
+		if err := j.coverLogo(cv, from, logo, s.Type, under); err != nil {
 			return err
 		}
 

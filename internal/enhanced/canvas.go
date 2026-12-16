@@ -2,12 +2,10 @@ package enhanced
 
 import (
 	"image"
-	"image/color"
 	"math"
 
 	xdraw "golang.org/x/image/draw"
 	"golang.org/x/image/math/f64"
-	"golang.org/x/image/vector"
 )
 
 // canvas is a premultiplied image with a translation, as a 2D canvas
@@ -45,26 +43,21 @@ func (c *canvas) draw(src image.Image, x, y, w, h float64) {
 	xdraw.CatmullRom.Transform(c.img, s2d, src, sb, xdraw.Over, nil)
 }
 
-// fillPoly fills the polygon of the points in black.
-func (c *canvas) fillPoly(pts []point) {
-	if len(pts) < 3 {
+// drawNearest draws src as draw does, at the nearest source pixel: a mask
+// of class bits must not blend.
+func (c *canvas) drawNearest(src image.Image, x, y, w, h float64) {
+	sb := src.Bounds()
+	if sb.Empty() || w <= 0 || h <= 0 {
 		return
 	}
 
-	b := c.img.Bounds()
-	z := vector.NewRasterizer(b.Dx(), b.Dy())
-
-	for i, p := range pts {
-		x, y := float32(p.x+c.tx), float32(p.y+c.ty)
-		if i == 0 {
-			z.MoveTo(x, y)
-		} else {
-			z.LineTo(x, y)
-		}
+	sx := w / float64(sb.Dx())
+	sy := h / float64(sb.Dy())
+	s2d := f64.Aff3{
+		sx, 0, x + c.tx - sx*float64(sb.Min.X),
+		0, sy, y + c.ty - sy*float64(sb.Min.Y),
 	}
-
-	z.ClosePath()
-	z.Draw(c.img, b, image.NewUniform(color.Black), image.Point{})
+	xdraw.NearestNeighbor.Transform(c.img, s2d, src, sb, xdraw.Over, nil)
 }
 
 // pixels returns the straight (not premultiplied) RGBA bytes of the box b
