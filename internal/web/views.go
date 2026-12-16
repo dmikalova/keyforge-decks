@@ -301,6 +301,9 @@ func PageTitle(q string) string {
 
 // DeckView is the deck page.
 type DeckView struct {
+	// Linked is the ?card= value of the page: the link name of the card
+	// view that the page opens and that the link preview shows.
+	Linked string
 	Chrome
 	ID        string
 	Name      string
@@ -379,7 +382,10 @@ type CardRow struct {
 	Peek string
 	// PeekID is the element ID of the template of the card view on a deck
 	// page (AddCardViews), or "".
-	PeekID   string
+	PeekID string
+	// Link is the link name of the card view on a deck page: the ?card=
+	// value of a URL that opens the view (CardLink).
+	Link     string
 	Maverick bool
 	Legacy   bool
 	Anomaly  bool

@@ -27,8 +27,12 @@ import (
 // CardTemplate is the card view of one card copy of a deck page, in a
 // template with the element ID ID.
 type CardTemplate struct {
-	ID   string
-	Card cardview.Card
+	ID string
+	// Link is the link name of the view (CardRow.Link).
+	Link string
+	// Image is the URL of the card image of the view, for a link preview.
+	Image string
+	Card  cardview.Card
 	// Enhance is the enhanced image of an enhanced copy, or nil.
 	Enhance *EnhanceSpec
 }
@@ -259,6 +263,7 @@ func (v *DeckView) eachView(f func(row *CardRow, id string, first bool)) {
 // one template.
 func (v *DeckView) AddCardViews(cd CardData) {
 	seen := map[string]bool{}
+	links := map[string]int{}
 
 	setByID := make(map[string]sets.Set, len(cd.Sets))
 	for _, s := range cd.Sets {
@@ -268,10 +273,13 @@ func (v *DeckView) AddCardViews(cd CardData) {
 	v.eachView(func(row *CardRow, id string, first bool) {
 		row.PeekID = id
 		if first {
+			row.Link = cardLink(row.Title, id, links)
 			k := deckCard(row.copy, *row, cd, setByID)
 			k.Rulings = RulingViews(cd.Rulings.Card(k.ID))
 			v.CardViews = append(v.CardViews, CardTemplate{
 				ID:      id,
+				Link:    row.Link,
+				Image:   row.Image,
 				Card:    k,
 				Enhance: enhanceSpec(*row),
 			})
@@ -289,6 +297,8 @@ func (v *DeckView) AddCardViews(cd CardData) {
 
 				v.Rulings = append(v.Rulings, c)
 			}
+		} else {
+			row.Link = v.linkOf(id)
 		}
 	})
 
@@ -297,6 +307,50 @@ func (v *DeckView) AddCardViews(cd CardData) {
 	})
 
 	markShared(v.Rulings)
+}
+
+// cardLink returns the link name of a card view: the slug of the card
+// title. Two views of one title, such as two houses, get "-2", "-3" in
+// view order. A title without a slug uses the view ID.
+func cardLink(title, id string, links map[string]int) string {
+	base := Slug(title)
+	if base == "" {
+		base = id
+	}
+
+	links[base]++
+	if n := links[base]; n > 1 {
+		return base + "-" + strconv.Itoa(n)
+	}
+
+	return base
+}
+
+// linkOf returns the link name of the card view id, or "".
+func (v *DeckView) linkOf(id string) string {
+	for i := range v.CardViews {
+		if v.CardViews[i].ID == id {
+			return v.CardViews[i].Link
+		}
+	}
+
+	return ""
+}
+
+// LinkedView returns the card view whose link name is the ?card= value of
+// the page (Linked), for the link preview of the page.
+func (v DeckView) LinkedView() (CardTemplate, bool) {
+	if v.Linked == "" {
+		return CardTemplate{}, false
+	}
+
+	for i := range v.CardViews {
+		if v.CardViews[i].Link == v.Linked {
+			return v.CardViews[i], true
+		}
+	}
+
+	return CardTemplate{}, false
 }
 
 // AddCardViewURLs gives each card row of a deck preview the URL of its

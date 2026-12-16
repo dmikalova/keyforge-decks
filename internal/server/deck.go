@@ -142,6 +142,7 @@ func (s *Server) deckPageOf(w http.ResponseWriter, r *http.Request, slug string)
 
 	v := web.NewDeckView(s.chrome(w, r), d, x.HouseName)
 	v.Packets = deckPackets(d, ds)
+	v.Linked = r.URL.Query().Get("card")
 
 	if q := r.URL.Query().Get("q"); q != "" {
 		m, err := x.CardMatches(r.Context(), q, []string{id})

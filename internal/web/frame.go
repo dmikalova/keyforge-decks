@@ -117,6 +117,17 @@ func deckMeta(v DeckView) Meta {
 	og := DecklistOG(v.ID, v.DecklistVersion)
 	og.Title = v.Name
 
+	// A link to a card view previews the card, and the page stays the
+	// canonical deck page.
+	if c, ok := v.LinkedView(); ok && c.Image != "" {
+		og.Title = c.Card.Title + " · " + v.Name
+		og.Image = c.Image
+		og.ImageType = CardImageType
+		og.ImageWidth = CardImageWidth
+		og.ImageHeight = CardImageHeight
+		og.ImageAlt = c.Card.Title
+	}
+
 	return Meta{
 		Title:         v.Name,
 		NoDescription: true,
@@ -126,6 +137,13 @@ func deckMeta(v DeckView) Meta {
 		OG:            og,
 	}
 }
+
+// The card images of the bucket are 300 × 420 WebP.
+const (
+	CardImageType   = "image/webp"
+	CardImageWidth  = 300
+	CardImageHeight = 420
+)
 
 // LabEnhancePath is the path of the lab page of the enhanced card composer.
 const LabEnhancePath = "/lab/enhance"

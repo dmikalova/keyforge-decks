@@ -239,6 +239,7 @@ templ cardRow(c CardRow) {
 		if c.PeekID != "" {
 			data-mk-peek={ "#" + c.PeekID }
 			data-mk-peek-open
+			data-mk-peek-link={ c.Link }
 		} else {
 			data-mk-peek={ c.Peek }
 			data-mk-peek-img={ c.Image }

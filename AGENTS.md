@@ -123,6 +123,11 @@ stub in `accountStubs` for a new live URL of a page.
   title: the deck name only. It has no description, so a link preview
   shows the name and the deck list image only. It has `og:type` `article`
   and the breadcrumbs. Every page has the WebSite JSON-LD.
+- **A card link opens a card view.** Each card row has a link name
+  (`CardRow.Link`, the slug of the title). The open view is in the URL as
+  `?card=<name>` (`data-mk-peek-link` of mklv-ui). A deck page with
+  `?card=` previews that card in a link preview, with the title
+  "Card · Deck", and keeps the deck page as its canonical.
 - **A tap target is 24px tall or more.** `mage ui:check` measures the links
   and buttons on the first screen of the search, deck and syntax pages.
 - **Commit the generated templ code.** Run `mage templ` after you edit a

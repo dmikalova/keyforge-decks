@@ -67,6 +67,24 @@ func TestAddCardViews(t *testing.T) {
 			rows[2].PeekID)
 	}
 
+	if rows[0].Link != "troll" || rows[1].Link != "troll" || rows[2].Link != "troll-2" ||
+		v.CardViews[1].Link != "troll-2" {
+		t.Errorf("links %q %q %q", rows[0].Link, rows[1].Link, rows[2].Link)
+	}
+
+	v.Linked = "troll-2"
+	m := deckMeta(v)
+	if m.OG.Title != "Troll · "+v.Name || !strings.HasSuffix(m.OG.Image, "cota/100.webp") ||
+		m.OG.ImageWidth != CardImageWidth || m.OG.ImageAlt != "Troll" {
+		t.Errorf("linked OG = %+v", m.OG)
+	}
+
+	v.Linked = "gone"
+	if m := deckMeta(v); m.OG.Title != v.Name || strings.HasSuffix(m.OG.Image, ".webp") &&
+		strings.Contains(m.OG.Image, "/cards/") {
+		t.Errorf("unknown link OG = %+v", m.OG)
+	}
+
 	k := v.CardViews[0].Card
 	if k.House.Value != "Brobnar" || k.Type.Value != "Creature" || len(k.Rarities) != 1 ||
 		k.Rarities[0].Value != "Rare" || len(k.Copy) != 1 || k.Copy[0].Value != "Maverick" ||
@@ -106,7 +124,10 @@ func TestAddCardViews(t *testing.T) {
 	}
 
 	html := render(t, cardRow(rows[0]))
-	if !strings.Contains(html, `data-mk-peek="#card-0" data-mk-peek-open`) ||
+	if !strings.Contains(
+		html,
+		`data-mk-peek="#card-0" data-mk-peek-open data-mk-peek-link="troll"`,
+	) ||
 		strings.Contains(html, "data-mk-peek-img") {
 		t.Errorf("row = %s", html)
 	}

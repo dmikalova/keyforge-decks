@@ -421,6 +421,21 @@ func TestDeckPage(t *testing.T) {
 		t.Errorf("%d card rows", n)
 	}
 
+	// A ?card= link previews that card and keeps the deck page canonical.
+	link := regexp.MustCompile(`data-mk-peek-link="([^"]+)"`).FindStringSubmatch(body)
+	if link == nil {
+		t.Fatal("no card link")
+	}
+
+	linked := e.get(e.deckPath(id) + "?card=" + link[1]).Body.String()
+	expectContains(
+		t,
+		"linked deck",
+		linked,
+		`<meta property="og:image" content="https://storage.googleapis.com/mklv-keyforge-cards-public/images/cards/`,
+		`<meta property="og:image:width" content="300"`,
+	)
+
 	canon := e.deckPath(id)
 	if canon == "/d/"+id {
 		t.Fatalf("no slug in %s", canon)

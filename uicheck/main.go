@@ -388,6 +388,35 @@ func (c *checker) deck() {
 		c.expect("refresh shows the hourglass", c.count("#refresh .hourglass") == 1,
 			c.text("#refresh"))
 	}
+
+	c.cardLink()
+}
+
+// cardLink checks that the open card view is in the URL, and that a page
+// load of that URL opens the view again.
+func (c *checker) cardLink() {
+	link := c.eval(`document.querySelector('.decklist .card-row').dataset.mkPeekLink || ''`)
+	c.expect("a card row has a link name", link != "", link)
+
+	c.jsClick(".decklist .card-row")
+	c.wait(800 * time.Millisecond)
+
+	got := c.eval(`new URL(location.href).searchParams.get('card') || ''`)
+	c.expect("the open card view is in the URL", got == link, got)
+
+	c.key("Escape")
+	c.wait(500 * time.Millisecond)
+
+	got = c.eval(`new URL(location.href).searchParams.get('card') || ''`)
+	c.expect("closing the card view takes it out of the URL", got == "", got)
+
+	c.open(c.eval(`location.pathname`) + "?card=" + link)
+
+	open := c.eval(`String(!!document.querySelector('.mk-peek-dialog[open]'))`)
+	c.expect("a card link opens its card view on load", open == "true", open)
+	c.shot("card-link")
+	c.key("Escape")
+	c.wait(500 * time.Millisecond)
 }
 
 // peekIn shows the card view of the first match of sel (mklv-ui peek): the
