@@ -378,6 +378,31 @@ func CardViewURL(deckID, id string) string {
 	return u
 }
 
+// CardTemplate returns the card view template id of the deck page
+// (AddCardViews).
+func (v DeckView) CardTemplate(id string) (CardTemplate, bool) {
+	for i := range v.CardViews {
+		if v.CardViews[i].ID == id {
+			return v.CardViews[i], true
+		}
+	}
+
+	return CardTemplate{}, false
+}
+
+// EnhancedURL is the path of the enhanced image of the card view id of a
+// deck, drawn on the server for a link preview.
+func EnhancedURL(deckID, id string) string {
+	return "/d/" + deckID + "/card/" + id + "/enhanced.webp"
+}
+
+// The enhanced images of the server are WebP at twice the card size.
+const (
+	EnhancedType   = "image/webp"
+	EnhancedWidth  = 600
+	EnhancedHeight = 840
+)
+
 // CardView returns the card view id of the deck page (AddCardViews), as an
 // HTML fragment for a peek.
 func (v DeckView) CardView(id string) (templ.Component, bool) {

@@ -127,7 +127,10 @@ stub in `accountStubs` for a new live URL of a page.
   (`CardRow.Link`, the slug of the title). The open view is in the URL as
   `?card=<name>` (`data-mk-peek-link` of mklv-ui). A deck page with
   `?card=` previews that card in a link preview, with the title
-  "Card · Deck", and keeps the deck page as its canonical.
+  "Card · Deck", and keeps the deck page as its canonical. The preview of
+  an enhanced copy is its enhanced image, which the site draws at
+  `/d/{id}/card/{view}/enhanced.webp` (`internal/enhanced`, a Go port of
+  `enhance.js`). Change both when the compositor changes.
 - **A tap target is 24px tall or more.** `mage ui:check` measures the links
   and buttons on the first screen of the search, deck and syntax pages.
 - **Commit the generated templ code.** Run `mage templ` after you edit a

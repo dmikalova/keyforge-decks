@@ -126,6 +126,15 @@ func deckMeta(v DeckView) Meta {
 		og.ImageWidth = CardImageWidth
 		og.ImageHeight = CardImageHeight
 		og.ImageAlt = c.Card.Title
+
+		// An enhanced copy previews its enhanced image: the bonus icons
+		// and the house logo of the deck.
+		if c.Enhance != nil {
+			og.Image = Origin + EnhancedURL(v.ID, c.ID)
+			og.ImageType = EnhancedType
+			og.ImageWidth = EnhancedWidth
+			og.ImageHeight = EnhancedHeight
+		}
 	}
 
 	return Meta{

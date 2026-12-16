@@ -32,6 +32,7 @@ import (
 
 	"github.com/dmikalova/keyforge-decks/internal/cards"
 	"github.com/dmikalova/keyforge-decks/internal/catalog"
+	"github.com/dmikalova/keyforge-decks/internal/enhanced"
 	"github.com/dmikalova/keyforge-decks/internal/refresh"
 	"github.com/dmikalova/keyforge-decks/internal/tracking"
 	"github.com/dmikalova/keyforge-decks/internal/web"
@@ -97,6 +98,9 @@ type Options struct {
 	// the browser checks. Nil turns the route off. It also lets the
 	// changes come from a localhost origin.
 	DevSignIn http.Handler
+	// Enhance draws the enhanced card images of the link previews. Nil
+	// loads the layers from the public bucket.
+	Enhance *enhanced.Compositor
 }
 
 // Rulings gives the newest index of the published rulings. A nil index has
@@ -129,10 +133,12 @@ type Server struct {
 	// accountData checks the calls of the login service (accountdata.go).
 	accountData *idtoken.Verifier
 	devSignIn   http.Handler
-	log         *slog.Logger
-	now         func() time.Time
-	seed        func() uint64
-	slots       chan struct{}
+	// enhanced draws the enhanced card images (enhanced.go).
+	enhanced *enhancedImages
+	log      *slog.Logger
+	now      func() time.Time
+	seed     func() uint64
+	slots    chan struct{}
 	// replace lets a newer search bar search of a page stop the older one
 	// (replace.go).
 	replace *replacer
@@ -173,6 +179,7 @@ func New(o Options) *Server {
 		seed:        o.Seed,
 		timeout:     o.Timeout,
 		replace:     newReplacer(),
+		enhanced:    newEnhancedImages(o.Enhance),
 	}
 
 	if s.log == nil {
@@ -232,6 +239,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /d/{id}/retry", s.retryDeck)
 	mux.HandleFunc("GET /d/{id}/status", s.status)
 	mux.HandleFunc("GET /d/{id}/card/{view}", s.cardView)
+	mux.HandleFunc("GET /d/{id}/card/{view}/enhanced.webp", s.enhancedImage)
 	mux.HandleFunc("GET /d/{id}/decklist.webp", s.decklistImage())
 	// The Decks tile of the landing page: the deck list that the seed picks.
 	mux.HandleFunc("GET "+kfui.RandomDecklistPath, s.randomDecklist)
