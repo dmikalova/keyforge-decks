@@ -44,6 +44,8 @@ type CardTemplate struct {
 // is the deck house when the image shows another house logo (Was) or none:
 // a maverick, or a card that prints in the house of the deck. Type is the
 // card type of a logo swap: it picks the corner plate under the logo.
+// Redraw draws the printed Æmber from the layers: the anomaly frame prints
+// it in a grey holder that leaves a gap above the first bonus icon.
 type EnhanceSpec struct {
 	Card     string   `json:"card"`
 	House    string   `json:"house"`
@@ -53,6 +55,7 @@ type EnhanceSpec struct {
 	Logo     string   `json:"logo,omitempty"`
 	Was      string   `json:"was,omitempty"`
 	Type     string   `json:"type,omitempty"`
+	Redraw   bool     `json:"redraw,omitempty"`
 }
 
 // enhanceIDPrefix starts the element ID of the image of an enhanced card
@@ -94,6 +97,7 @@ func enhanceSpec(row CardRow) *EnhanceSpec {
 	s := &EnhanceSpec{
 		Card: row.Image, House: row.house, Amber: row.copy.Card.Aember,
 		Gigantic: row.copy.Card.HasFlag("gigantic"),
+		Redraw:   len(row.bonus) > 0 && anomalyFrame(row.copy),
 	}
 	if swap {
 		s.Logo, s.Was, s.Type = row.house, was, row.copy.Card.Type
@@ -713,6 +717,11 @@ func group(c *card.Card, cp deckindex.Copy) string {
 // imageHouse is the house whose logo the card image of a copy shows, or ""
 // for an image with no house logo.
 func imageHouse(cp deckindex.Copy) string {
+	// A dataset before anomaly printings had the house none.
+	if anomalyFrame(cp) {
+		return ""
+	}
+
 	if p := cp.Printing; p != nil && p.House != "" {
 		if p.House == card.HouseNone {
 			return ""
@@ -722,6 +731,13 @@ func imageHouse(cp deckindex.Copy) string {
 	}
 
 	return cp.Card.House
+}
+
+// anomalyFrame reports whether the image of a copy has the anomaly frame.
+// Master Vault also flags the house printings of an anomaly card, so only
+// the anomaly rarity marks the frame.
+func anomalyFrame(cp deckindex.Copy) bool {
+	return cp.Printing != nil && cp.Printing.Anomaly && cp.Printing.Rarity == "Anomaly"
 }
 
 // cardTerm returns the deck search for a card with a value, such as

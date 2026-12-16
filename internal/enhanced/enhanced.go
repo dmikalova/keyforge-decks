@@ -52,6 +52,8 @@ type Spec struct {
 	Logo     string
 	Was      string
 	Type     string
+	// Redraw draws the printed Æmber from the layers too.
+	Redraw bool
 }
 
 // Compositor draws enhanced images. It keeps the layout and the images

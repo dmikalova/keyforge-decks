@@ -311,3 +311,34 @@ func TestEnhanceLogo(t *testing.T) {
 		t.Errorf("houseless: %+v", s)
 	}
 }
+
+func TestEnhanceAnomaly(t *testing.T) {
+	ecto := &card.Card{
+		ID: "ectocharge-geistoid", Title: "Ecto-Charge", House: "geistoid", Type: "action",
+		Aember: 1,
+		Printings: []card.Printing{
+			{Set: "dm", Number: "71", Image: "dm/71.webp"},
+			{
+				Set: "woe", Number: "A11", Image: "woe/A11.webp", Rarity: "Anomaly",
+				Anomaly: true, House: card.HouseNone,
+			},
+		},
+	}
+	anomaly := deckindex.Copy{
+		Card: ecto, Printing: &ecto.Printings[1],
+		Print: deckindex.Print{DeckHouse: "staralliance"},
+	}
+	anomaly.Bonus = []string{"draw"}
+	if s := enhanceSpec(NewCardRow(anomaly, titleWords)); s == nil || !s.Redraw ||
+		s.Logo != "staralliance" || s.Was != "" {
+		t.Errorf("anomaly: %+v", s)
+	}
+
+	// A copy of the house printing keeps the printed Æmber.
+	house := anomaly
+	house.Printing = &ecto.Printings[0]
+	house.Print.DeckHouse = "geistoid"
+	if s := enhanceSpec(NewCardRow(house, titleWords)); s == nil || s.Redraw {
+		t.Errorf("house printing: %+v", s)
+	}
+}

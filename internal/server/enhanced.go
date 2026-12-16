@@ -127,7 +127,7 @@ func (s *Server) enhancedImage(w http.ResponseWriter, r *http.Request) {
 	e := t.Enhance
 	spec := enhanced.Spec{
 		Card: e.Card, House: e.House, Amber: e.Amber, Icons: e.Icons,
-		Gigantic: e.Gigantic, Logo: e.Logo, Was: e.Was, Type: e.Type,
+		Gigantic: e.Gigantic, Logo: e.Logo, Was: e.Was, Type: e.Type, Redraw: e.Redraw,
 	}
 
 	b, err := s.enhanced.get(r.Context(), e.ImageID(), spec)

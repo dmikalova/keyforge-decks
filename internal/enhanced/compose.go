@@ -349,9 +349,14 @@ func (j *job) compose(cv *canvas, s Spec) error {
 	}
 
 	// Printed Æmber that no house icon moved is right on the base image.
+	// Redraw draws it from the layers.
 	keep := slices.IndexFunc(col, func(p place) bool { return p.kind != "printed" })
 	if keep == -1 {
 		keep = len(col)
+	}
+
+	if s.Redraw {
+		keep = 0
 	}
 
 	// Lower places go first, so each place covers the top of the place
