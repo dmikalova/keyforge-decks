@@ -323,7 +323,15 @@ templ previewRows(d DeckView) {
 			<p class="preview-row preview-tags">
 				<span class="mk-sr">Your tags:</span>
 				for _, t := range d.MyTags {
-					<a class="tag-chip" href={ templ.SafeURL(SearchURL("my.tag:" + t)) }>{ t }</a>
+					<a class="tag-chip" href={ templ.SafeURL(tagSearch(t)) } title={ "Your decks with the tag " + t }>{ t }</a>
+				}
+			</p>
+		}
+		if len(d.MyDetails) > 0 {
+			<p class="preview-row preview-details">
+				<span class="mk-sr">Your details:</span>
+				for _, f := range d.MyDetails {
+					<span class="preview-detail"><span class="preview-detail-name">{ f.Label }:</span> { f.Value }</span>
 				}
 			</p>
 		}

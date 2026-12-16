@@ -344,6 +344,8 @@ type DeckView struct {
 	// which a deck preview shows.
 	MyTags []string
 	MyNote string
+	// MyDetails are the set details of the signed-in reader on the deck.
+	MyDetails []Detail
 	// Query is the search that marked the matching cards (MarkMatches).
 	// The deck link carries it, so the deck page marks the same cards.
 	Query string
@@ -1077,9 +1079,18 @@ func fromCardview(i cardview.Icon) Icon {
 // previewNote is the most of a note that a deck preview shows.
 const previewNote = 160
 
-// NoteLine returns the note of the reader, cut for a deck preview.
+// NoteLine returns the note of the reader, cut for a deck preview. It keeps
+// the line breaks and drops the empty lines.
 func (v DeckView) NoteLine() string {
-	r := []rune(strings.Join(strings.Fields(v.MyNote), " "))
+	var lines []string
+
+	for l := range strings.Lines(v.MyNote) {
+		if l = strings.Join(strings.Fields(l), " "); l != "" {
+			lines = append(lines, l)
+		}
+	}
+
+	r := []rune(strings.Join(lines, "\n"))
 	if len(r) <= previewNote {
 		return string(r)
 	}
@@ -1222,10 +1233,16 @@ func (v DeckView) EnhancementIcons() int {
 	return n
 }
 
-// HasRows reports whether a deck preview has a row of accolades, tags or
-// a note.
+// Detail is the value of a detail (a custom field) of the reader on a deck.
+// Key is the search key, Label the name that the reader gave.
+type Detail struct {
+	Key, Label, Value string
+}
+
+// HasRows reports whether a deck preview has a row of accolades, tags,
+// details or a note.
 func (v DeckView) HasRows() bool {
-	return len(v.Accolades) > 0 || len(v.MyTags) > 0 || v.MyNote != ""
+	return len(v.Accolades) > 0 || len(v.MyTags) > 0 || len(v.MyDetails) > 0 || v.MyNote != ""
 }
 
 // ShareFields returns the fields of the share bars of a deck page that do

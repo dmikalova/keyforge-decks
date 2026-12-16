@@ -160,6 +160,53 @@ func (s *Postgres) DeckFields(ctx context.Context, userID, deckID string) ([]Fie
 	return out, wrap("read the deck fields", err)
 }
 
+// DecksFields returns the set custom field values of a person on a list of
+// decks, by deck.
+func (s *Postgres) DecksFields(
+	ctx context.Context,
+	userID string,
+	deckIDs []string,
+) (map[string][]FieldValue, error) {
+	if err := checkIDs(append([]string{userID}, deckIDs...)...); err != nil {
+		return nil, err
+	}
+
+	if len(deckIDs) == 0 {
+		return nil, nil
+	}
+
+	const q = `
+		SELECT v.deck_id::text, f.name, COALESCE(NULLIF(f.label, ''), f.name), f.kind,
+			COALESCE(v.num, 0), COALESCE(v.body, '')
+		FROM keyforge_decks.field_values v
+		JOIN keyforge_decks.fields f ON f.user_id = v.user_id AND f.name = v.name
+		WHERE v.user_id = $1 AND v.deck_id = ANY($2::uuid[])
+		ORDER BY f.name COLLATE "C"`
+
+	rows, err := s.pool.Query(ctx, q, userID, deckIDs)
+	if err != nil {
+		return nil, wrap("read the decks fields", err)
+	}
+	defer rows.Close()
+
+	out := map[string][]FieldValue{}
+
+	for rows.Next() {
+		var (
+			id string
+			v  = FieldValue{Set: true}
+		)
+
+		if err := rows.Scan(&id, &v.Name, &v.Label, &v.Kind, &v.Num, &v.Text); err != nil {
+			return nil, wrap("read the decks fields", err)
+		}
+
+		out[id] = append(out[id], v)
+	}
+
+	return out, wrap("read the decks fields", rows.Err())
+}
+
 // SetFieldValue keeps the value of a custom field of a person on a deck.
 // An empty value removes it.
 func (s *Postgres) SetFieldValue(ctx context.Context, p Person, deckID, name, value string) error {

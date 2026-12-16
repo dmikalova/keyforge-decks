@@ -146,7 +146,7 @@ func WithMyFields(c Completions, fields []FieldCount) Completions {
 	c.Query.Fields = slices.Clone(c.Query.Fields)
 
 	for _, f := range fields {
-		desc := "Your property " + f.Label
+		desc := "Your detail " + f.Label
 		if f.Number {
 			desc += " (numeric)"
 		}

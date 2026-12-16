@@ -144,7 +144,7 @@ func (c *checker) tracking() {
 	c.clearCookies()
 }
 
-// customFields adds a numeric property and a text property on the account page,
+// customFields adds a numeric detail and a text detail on the account page,
 // sets them on the deck, and finds the deck by them.
 func (c *checker) customFields(deck string) {
 	c.open("/account")
@@ -156,7 +156,7 @@ func (c *checker) customFields(deck string) {
 				`'; s.dispatchEvent(new Event('change', {bubbles: true})); return '' })()`,
 		)
 		c.jsClick("#fields-head ~ .mk-form-row button")
-		c.waitFor("the property "+f[0]+" shows",
+		c.waitFor("the detail "+f[0]+" shows",
 			`[...document.querySelectorAll('.account-panel .mk-list-main a')]`+
 				`.some(a => a.textContent === '`+f[0]+`')`)
 		c.typeInto("#fields-head ~ .mk-form-row input", "")

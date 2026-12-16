@@ -337,6 +337,8 @@ func TestNormalizeTag(t *testing.T) {
 		{" two   words ", "two-words"},
 		{"tier_1", "tier_1"},
 		{"Ællo", "ællo"},
+		{"🏠 Box", "🏠-box"},
+		{"👍🏽", "👍🏽"},
 		{"", ""},
 		{"a,b", ""},
 		{`quote"`, ""},

@@ -14,7 +14,7 @@ The KeyForge deck search at decks.keyforge.cards.
 Read [CONTEXT.md](CONTEXT.md) for the vocabulary. The open work is in Notion,
 on the "Projects / KeyForge" page.
 
-The card text, images, and icons are the property of Ghost Galaxy. This project
+The card text, images, and icons are the detail of Ghost Galaxy. This project
 is a fan project and is not affiliated with Ghost Galaxy.
 
 ## Routes
@@ -103,7 +103,7 @@ save.
 ## Deck tracking
 
 A signed-in person can mark a deck as theirs, and keep a private note,
-private tags and properties on a deck. A property is a short text or a
+private tags and details on a deck. A detail is a short text or a
 numeric value (a whole number), up to 12 per person. The search finds them with `user:me`,
 `my.tag:<tag>`, `my.note:<text>` and `my.<field>` (`my.wins>=3`). `user:<user name>` finds the claimed decks of a person who
 shares. Sharing needs a user name on the login service. The rows are in the `keyforge_decks` schema, and the

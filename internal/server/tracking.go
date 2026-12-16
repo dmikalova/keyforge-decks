@@ -648,21 +648,21 @@ func (s *Server) accountChange(w http.ResponseWriter, r *http.Request) {
 				q.Get("tag"),
 			)
 		case "addfield":
-			saved, err = "Property added.", s.track.store.AddField(
+			saved, err = "Detail added.", s.track.store.AddField(
 				wctx,
 				p,
 				q.Get("field"),
 				q.Get("kind"),
 			)
 		case "renamefield":
-			saved, err = "Property renamed.", s.track.store.RenameField(
+			saved, err = "Detail renamed.", s.track.store.RenameField(
 				wctx,
 				u.ID,
 				q.Get("field"),
 				q.Get("to"),
 			)
 		case "delfield":
-			saved, err = "Property deleted.", s.track.store.DeleteField(wctx, u.ID, q.Get("field"))
+			saved, err = "Detail deleted.", s.track.store.DeleteField(wctx, u.ID, q.Get("field"))
 		case "delete":
 			err = s.track.store.Delete(wctx, u.ID)
 			deleted = err == nil
@@ -983,8 +983,8 @@ func (s *Server) reader(r *http.Request) *layout.Reader {
 // sessionRead marks a request whose session withUser read.
 type sessionRead struct{}
 
-// addMarks adds the tags and the note of the signed-in reader to the deck
-// previews. A store error leaves the previews without them.
+// addMarks adds the tags, the details and the note of the signed-in reader
+// to the deck previews. A store error leaves the previews without them.
 func (s *Server) addMarks(ctx context.Context, views []web.DeckView) {
 	u := person(ctx)
 	if u == nil || !s.trackOn() || len(views) == 0 {
@@ -1006,9 +1006,19 @@ func (s *Server) addMarks(ctx context.Context, views []web.DeckView) {
 		return
 	}
 
+	details, err := s.track.store.DecksFields(ctx, u.ID, ids)
+	if err != nil {
+		s.log.Warn("read the deck details", "error", err)
+	}
+
 	for i := range views {
 		if m, ok := marks[views[i].ID]; ok {
 			views[i].MyTags, views[i].MyNote = m.Tags, m.Note
+		}
+
+		for _, f := range details[views[i].ID] {
+			views[i].MyDetails = append(views[i].MyDetails,
+				web.Detail{Key: f.Name, Label: f.Label, Value: f.String()})
 		}
 	}
 }

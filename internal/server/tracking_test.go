@@ -140,7 +140,7 @@ func TestDeckPageColumn(t *testing.T) {
 	}
 
 	expectContains(t, "signed-in deck page", w.Body.String(), `id="deck-own"`, `id="own-note"`,
-		`data-note-url="/d/`+id+`/note"`, `placeholder="Add notes"`, `maxlength="5000"`,
+		`data-note-url="/d/`+id+`/note"`, `<label for="own-note">Notes</label>`, `maxlength="5000"`,
 		`&#34;in&#34;:true,&#34;name&#34;:&#34;Ada&#34;`)
 
 	if bytes.Contains(w.Body.Bytes(), []byte("Sharing o")) {
@@ -574,15 +574,15 @@ func TestAccountTags(t *testing.T) {
 		"tag list",
 		body,
 		"Your tags",
-		`class="mk-list"`,
-		">combo<",
+		`class="tag-edit-list"`,
+		">combo",
 		"Rename",
 		"Delete",
 	)
 
 	body = e.as(&ada, http.MethodPost, web.AccountPath+"?op=rename&tag=combo&to=Big+Combo", `{}`).
 		Body.String()
-	expectContains(t, "rename", body, "Tag renamed.", ">big-combo<")
+	expectContains(t, "rename", body, "Tag renamed.", ">big-combo")
 
 	body = e.as(&ada, http.MethodPost, web.AccountPath+"?op=rename&tag=big-combo&to=%23x", `{}`).
 		Body.String()
@@ -607,9 +607,12 @@ func TestPreviewRows(t *testing.T) {
 
 	e.note(&ada, id, "Trade at the Store Champs")
 	e.change(&ada, id, "op=tag", `{"ownTag":"sealed"}`)
+	e.as(&ada, http.MethodPost, web.AccountPath+"?op=addfield&field=Wins&kind=number", `{}`)
+	e.as(&ada, http.MethodPost, "/d/"+id+"/field?name=wins&value=3", `{}`)
 
 	body := e.search(&ada, "tag:sealed")
-	expectContains(t, "tags", body, `<a class="tag-chip" href="/?q=my.tag%3Asealed">sealed</a>`)
+	expectContains(t, "tags", body, `<a class="tag-chip" href="/?q=my.tag%3Asealed"`, `>sealed</a>`)
+	expectContains(t, "details", body, `<span class="preview-detail-name">Wins:</span> 3`)
 	expectContains(t, "note", body, `Your note:</span> Trade at the Store Champs`)
 
 	for who, p := range map[string]*tracking.Person{"bob": &bob, "signed out": nil} {
@@ -653,4 +656,14 @@ func TestUserTerm(t *testing.T) {
 		body, "Cy") {
 		t.Error("the badge names an owner without a user name")
 	}
+}
+
+func TestEmojiTag(t *testing.T) {
+	e := newTrackEnv(t)
+	id := e.firstDeck("")
+
+	e.change(&ada, id, "op=tag", `{"ownTag":"🏠 Box"}`)
+
+	body := e.search(&ada, "my.tag:🏠-box")
+	expectContains(t, "emoji tag", body, `href="/?q=my.tag%3A%F0%9F%8F%A0-box"`)
 }

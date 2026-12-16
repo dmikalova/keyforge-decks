@@ -516,10 +516,14 @@ main {
   min-width: 0;
 }
 
+/* The note keeps its lines, at most four of them. */
 .preview-note {
+  display: -webkit-box;
   overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
+  white-space: pre-line;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  line-clamp: 4;
 }
 
 .preview-accolades {
@@ -570,21 +574,35 @@ main {
   flex-wrap: wrap;
 }
 
+/* A tag of a preview is a chip that searches the tag: it looks like a
+   button, not like link text. */
 .tag-chip {
-  padding: 0 0.5rem;
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  padding: 0.1rem 0.7rem;
+  border: 1px solid var(--outline);
   border-radius: 999px;
   background: var(--secondary-container);
   color: var(--on-secondary-container);
+  font-weight: 500;
   text-decoration: none;
-  line-height: 1.5;
 }
 
 .tag-chip:hover {
-  text-decoration: underline;
+  background: color-mix(in srgb, var(--secondary-container) 85%, var(--on-secondary-container));
 }
 
 .preview-note {
-  display: block;
+  color: var(--muted);
+}
+
+.preview-details {
+  flex-wrap: wrap;
+  gap: 0.15rem 0.9rem;
+}
+
+.preview-detail-name {
   color: var(--muted);
 }
 
@@ -1872,35 +1890,73 @@ button.site-link {
   gap: 0.5rem;
 }
 
-/* The properties of the reader on a deck: the name, then the value box.
-   A numeric value has - and + buttons around its box. */
+/* The details of the reader on a deck, one on each line. Each field has
+   its name on its border (mk-float) and takes the whole line. */
 .field-list {
   list-style: none;
-  display: grid;
-  grid-template-columns: minmax(0, max-content) minmax(0, 1fr);
-  align-items: center;
-  gap: 0.35rem 0.6rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
   margin: 0;
   padding: 0;
 }
 
-.field-list li {
-  display: contents;
+/* The tags of the reader in the dialog and on the account page: chips that
+   wrap, with the rename and delete buttons in each chip. */
+.tag-edit-list {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0;
 }
 
-.field-list label {
+.tag-edit {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.1rem;
+  min-width: 0;
+  max-width: 100%;
+  padding: 0.1rem 0.15rem 0.1rem 0.75rem;
+  border: 1px solid var(--outline);
+  border-radius: 999px;
+  background: var(--secondary-container);
+  color: var(--on-secondary-container);
+}
+
+.tag-edit > a {
   overflow: hidden;
+  margin-right: 0.2rem;
+  color: inherit;
+  font-weight: 500;
+  text-decoration: none;
   text-overflow: ellipsis;
   white-space: nowrap;
-  color: var(--muted);
 }
 
-.field-list > li > input {
-  min-width: 0;
+.tag-edit > a:hover {
+  text-decoration: underline;
 }
 
-.field-list .mk-stepper {
-  justify-self: start;
+.tag-edit-note {
+  margin-left: 0.35rem;
+  opacity: 0.75;
+  font-size: 0.85em;
+  font-weight: 400;
+}
+
+.tag-edit .mk-icon-btn.mk-small {
+  flex: none;
+  width: 1.6rem;
+  height: 1.6rem;
+  border-color: transparent;
+  background: transparent;
+  color: inherit;
+}
+
+.tag-edit .mk-icon-btn.mk-small:hover {
+  background: color-mix(in srgb, currentcolor 15%, transparent);
 }
 
 .own-note {
@@ -1914,10 +1970,7 @@ button.site-link {
   field-sizing: content;
   width: 100%;
   min-height: 4.5rem;
-  padding: 0.45rem 0.6rem 1.6rem;
-  border: 1px solid var(--outline);
-  border-radius: var(--radius);
-  background: var(--card);
+  padding: 0.55rem 0.7rem 1.6rem;
   line-height: 1.4;
   resize: none;
   overflow: hidden;

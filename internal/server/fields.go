@@ -197,12 +197,12 @@ func (s *Server) applyManage(
 	case "deltag":
 		return "Tag removed from all its decks.", st.DeleteTag(ctx, userID, q.Get("tag"))
 	case "addfield":
-		return "Property added.", st.AddField(ctx, p, cmp.Or(q.Get("field"), sig.FieldName),
+		return "Detail added.", st.AddField(ctx, p, cmp.Or(q.Get("field"), sig.FieldName),
 			cmp.Or(q.Get("kind"), sig.FieldKind))
 	case "renamefield":
-		return "Property renamed.", st.RenameField(ctx, userID, q.Get("field"), q.Get("to"))
+		return "Detail renamed.", st.RenameField(ctx, userID, q.Get("field"), q.Get("to"))
 	case "delfield":
-		return "Property deleted.", st.DeleteField(ctx, userID, q.Get("field"))
+		return "Detail deleted.", st.DeleteField(ctx, userID, q.Get("field"))
 	}
 
 	return "", nil

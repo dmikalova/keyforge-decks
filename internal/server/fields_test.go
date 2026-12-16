@@ -25,13 +25,13 @@ func TestCustomFields(t *testing.T) {
 		`{}`,
 	).
 		Body.String()
-	expectContains(t, "add wins", body, "Property added.", `href="/?q=my.wins%3A"`)
+	expectContains(t, "add wins", body, "Detail added.", `href="/?q=my.wins%3A"`)
 
 	e.as(&ada, http.MethodPost, web.AccountPath+"?op=addfield&field=location&kind=text", `{}`)
 
 	body = e.as(&ada, http.MethodPost, web.AccountPath+"?op=addfield&field=tags&kind=text", `{}`).
 		Body.String()
-	expectContains(t, "reserved name", body, "A property name has")
+	expectContains(t, "reserved name", body, "A detail name has")
 
 	// The search bar completes the fields of the reader, and only of them.
 	home := e.as(&ada, http.MethodGet, "/", "")
@@ -40,7 +40,7 @@ func TestCustomFields(t *testing.T) {
 		"my completions",
 		home.Body.String(),
 		"my.wins",
-		"Your property Wins (numeric)",
+		"Your detail Wins (numeric)",
 		"my.location",
 	)
 
@@ -48,7 +48,7 @@ func TestCustomFields(t *testing.T) {
 		t.Errorf("a page with the fields of the reader has Cache-Control %q", cc)
 	}
 
-	if bytes.Contains(e.get("/").Body.Bytes(), []byte("Your property")) {
+	if bytes.Contains(e.get("/").Body.Bytes(), []byte("Your detail")) {
 		t.Error("an anonymous page completes the fields of a reader")
 	}
 
@@ -70,10 +70,10 @@ func TestCustomFields(t *testing.T) {
 	expectContains(t, "add 2", body, `value="2"`)
 
 	body = field(id, "name=wins&value=many")
-	expectContains(t, "not a number", body, "The value of a numeric property is a whole number.")
+	expectContains(t, "not a number", body, "The value of a numeric detail is a whole number.")
 
 	body = field(id, "name=location&add=1")
-	expectContains(t, "add to text", body, "The value of a numeric property")
+	expectContains(t, "add to text", body, "The value of a numeric detail")
 
 	field(id, "name=location&value=Box+3")
 	field(other, "name=location&value=shelf")
@@ -102,7 +102,7 @@ func TestCustomFields(t *testing.T) {
 	); w.Code != http.StatusOK {
 		t.Errorf("bob field: %d", w.Code)
 	} else {
-		expectContains(t, "bob field", w.Body.String(), "You have no property with that name.")
+		expectContains(t, "bob field", w.Body.String(), "You have no detail with that name.")
 	}
 
 	e.as(&ada, http.MethodPost, web.AccountPath+"?op=renamefield&field=location&to=box", `{}`)
@@ -114,7 +114,7 @@ func TestCustomFields(t *testing.T) {
 		web.AccountPath+"?op=delfield&field=wins",
 		`{}`,
 	).Body.String()
-	expectContains(t, "deleted", body, "Property deleted.")
+	expectContains(t, "deleted", body, "Detail deleted.")
 }
 
 func TestManageDialog(t *testing.T) {
@@ -141,16 +141,16 @@ func TestManageDialog(t *testing.T) {
 		t,
 		"field",
 		body,
-		"Property added.",
+		"Detail added.",
 		`id="own-field-box_spot_🏠"`,
 		"my.box_spot_🏠",
 	)
 
 	body = manage("op=renamefield&field=box_spot_🏠&to=Ящик", `{}`)
-	expectContains(t, "rename", body, "Property renamed.", `id="own-field-ящик"`)
+	expectContains(t, "rename", body, "Detail renamed.", `id="own-field-ящик"`)
 
 	body = manage("op=addfield", `{"fieldName":"!!!","fieldKind":"text"}`)
-	expectContains(t, "bad name", body, "A property name has")
+	expectContains(t, "bad name", body, "A detail name has")
 
 	body = manage("op=rename&tag=sealed-box&to=boxed", `{}`)
 	expectContains(t, "rename tag", body, "Tag renamed.", "Remove the tag boxed from this deck")

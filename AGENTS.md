@@ -153,16 +153,16 @@ stub in `accountStubs` for a new live URL of a page.
   through `deckindex.SearchFor`, which keeps its results out of the shared
   caches. A page of a signed-in person has `Cache-Control: private,
   no-store`. The log lines and the query error reports drop the values of
-  `tag:`, `note:` and the properties (`my.<key>`, `redact`).
-- **The pages call a custom field a property.** "Field" is a term of the
-  query language, so the pages and the messages say "property", and its
+  `tag:`, `note:` and the details (`my.<key>`, `redact`).
+- **The pages call a custom field a detail.** "Field" is a term of the
+  query language, so the pages and the messages say "detail", and its
   kinds are "Text" (the default) and "Numeric". The code, the routes and
   the store keep the name "field".
-- **A property has a name and a key.** The name is any one line of
+- **A detail has a name and a key.** The name is any one line of
   text. The key is `deckindex.FieldKey` of the name (lower case, `_` for
   each run of spaces and punctuation), and the search reads it as
   `my.<key>`. The store keeps the name in `label` and the key in `name`.
-- **Notes, tags and properties are private.** Only their owner sees them. The owner badge
+- **Notes, tags and details are private.** Only their owner sees them. The owner badge
   and the profile page (`/u/<user name>`) show the claimed decks of a person
   who turned the sharing on, never the notes or the tags. Sharing needs the
   user name of the login service. `user:<user name>` finds the claimed decks
@@ -183,10 +183,10 @@ stub in `accountStubs` for a new live URL of a page.
 - **The deck page has the deck data in the first paint.** The deck page
   reads the session (`withUser`), so the header shows the reader at once
   (`layout.Page.Reader`), and the third column under the deck list has the
-  chips, the properties and the note. A change of a chip sends
-  `#own-chips` only, and a change of a property `#own-fields` only. The gear
-  opens the tags and properties dialog (`#own-manage`, an `mk-dialog` of
-  mklv-ui), and a change there sends the chips, the properties and the dialog
+  chips, the details and the note. A change of a chip sends
+  `#own-chips` only, and a change of a detail `#own-fields` only. The gear
+  opens the tags and details dialog (`#own-manage`, an `mk-dialog` of
+  mklv-ui), and a change there sends the chips, the details and the dialog
   body. No answer
   of the server writes into the note box: `decks.js` saves the note one
   post at a time, 800 ms after the last key and on blur and page exit.

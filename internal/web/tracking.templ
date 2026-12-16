@@ -5,14 +5,14 @@ import "github.com/dmikalova/mklv-ui/icons"
 // OwnColumn is the deck data of the reader of a deck page, in the third
 // column under the deck list: the owner badge, which every reader sees,
 // and for a signed-in reader the Mine chip, the tag chips, the
-// properties and the note. A gear opens the dialog that manages the tags
-// and the properties. The server renders it with the page, so the page does not
+// details and the note. A gear opens the dialog that manages the tags
+// and the details. The server renders it with the page, so the page does not
 // move when it loads.
 templ OwnColumn(v OwnView) {
 	<section id="deck-own" class="deck-own" aria-labelledby="own-head" data-signals="{ownTag: '', fieldName: '', fieldKind: 'text'}">
 		<h2 id="own-head">
 			if v.SignedIn() {
-				Notes and tags
+				Notes
 			} else {
 				Owners
 			}
@@ -38,7 +38,10 @@ templ OwnColumn(v OwnView) {
 				// decks.js saves the note as the reader types. No answer of the
 				// server writes into the box. The save state is an icon in the
 				// corner of the box; the hidden status line reads it out.
-				<textarea id="own-note" rows="3" maxlength={ itoa(MaxNote) } placeholder="Add notes" aria-label="Notes" aria-describedby="own-note-status" data-note-url={ v.noteURL() }>{ v.Note }</textarea>
+				<div class="mk-float">
+					<textarea id="own-note" rows="3" maxlength={ itoa(MaxNote) } placeholder=" " aria-describedby="own-note-status" data-note-url={ v.noteURL() }>{ v.Note }</textarea>
+					<label for="own-note">Notes</label>
+				</div>
 				<span id="own-note-count" class="own-count" hidden></span>
 				<span id="own-note-state" class="own-state" hidden>
 					<svg class="own-icon own-icon-saving" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle></svg>
@@ -49,7 +52,7 @@ templ OwnColumn(v OwnView) {
 			</div>
 			<dialog id="own-manage" class="mk-dialog own-manage" aria-labelledby="own-manage-title">
 				<div class="mk-dialog-head">
-					<h2 id="own-manage-title">Tags and properties</h2>
+					<h2 id="own-manage-title">Tags and details</h2>
 					<button type="button" class="mk-icon-btn mk-close" data-mk-close aria-label="Close" title="Close (Esc)">
 						@icons.Close(icons.Size(16))
 					</button>
@@ -77,7 +80,7 @@ templ OwnChips(v OwnView) {
 					Mine
 				</button>
 			}
-			<button type="button" class="mk-icon-btn own-gear" data-mk-open="own-manage" aria-label="Manage your tags and properties" title="Manage your tags and properties">
+			<button type="button" class="mk-icon-btn mk-small own-gear" data-mk-open="own-manage" aria-label="Manage your tags and details" title="Manage your tags and details">
 				@icons.Gear()
 			</button>
 		</div>
@@ -100,29 +103,30 @@ templ OwnChips(v OwnView) {
 	</div>
 }
 
-// OwnFields are the properties of the reader on a deck, one on each line:
-// a numeric value with - and + buttons, or a short text. A change keeps the
-// value and replaces them.
+// OwnFields are the details of the reader on a deck, one on each line:
+// a numeric value with - and + buttons, or a short text. Each field has its
+// name on its border and takes the whole line. A change keeps the value and
+// replaces them.
 templ OwnFields(v OwnView) {
 	<div id="own-fields" class="own-fields">
 		if len(v.Fields) > 0 {
-			<ul class="field-list" aria-label="Your properties">
+			<ul class="field-list" aria-label="Your details">
 				for _, f := range v.Fields {
-					<li>
-						<label for={ fieldInputID(f.Name) }>{ f.Label }</label>
+					<li class="mk-float">
 						if f.Number {
 							<span class="mk-stepper">
 								<button type="button" class="mk-icon-btn mk-small" aria-label={ "One less " + f.Label } title={ "One less " + f.Label } data-on:click={ v.addField(f.Name, -1) }>
 									@icons.Minus()
 								</button>
-								<input id={ fieldInputID(f.Name) } type="number" inputmode="numeric" step="1" value={ f.Value } data-on:change={ v.setField(f.Name) }/>
+								<input id={ fieldInputID(f.Name) } type="number" inputmode="numeric" step="1" placeholder=" " value={ f.Value } data-on:change={ v.setField(f.Name) }/>
 								<button type="button" class="mk-icon-btn mk-small" aria-label={ "One more " + f.Label } title={ "One more " + f.Label } data-on:click={ v.addField(f.Name, 1) }>
 									@icons.Plus()
 								</button>
 							</span>
 						} else {
-							<input id={ fieldInputID(f.Name) } type="text" maxlength={ itoa(MaxFieldText) } value={ f.Value } autocomplete="off" data-on:change={ v.setField(f.Name) }/>
+							<input id={ fieldInputID(f.Name) } type="text" maxlength={ itoa(MaxFieldText) } placeholder=" " value={ f.Value } autocomplete="off" data-on:change={ v.setField(f.Name) }/>
 						}
+						<label for={ fieldInputID(f.Name) } title={ f.Label }>{ f.Label }</label>
 					</li>
 				}
 			</ul>
@@ -134,8 +138,8 @@ templ OwnFields(v OwnView) {
 }
 
 // OwnManage is the body of the dialog that manages the tags and the
-// properties of the reader from a deck page. A change replaces it, the
-// chips and the properties.
+// details of the reader from a deck page. A change replaces it, the
+// chips and the details.
 templ OwnManage(v OwnView) {
 	<div id="own-manage-body" class="mk-dialog-body own-manage-body">
 		<p class="own-status" role="status">
@@ -148,41 +152,53 @@ templ OwnManage(v OwnView) {
 		<section aria-labelledby="own-manage-tags">
 			<h3 id="own-manage-tags">Tags</h3>
 			if len(v.AllTags) > 0 {
-				<ul class="mk-list" aria-label="Your tags">
+				<ul class="tag-edit-list" aria-label="Your tags">
 					for _, t := range v.AllTags {
-						<li>
-							<span class="mk-list-main">
-								<a href={ templ.SafeURL(tagSearch(t)) } title={ "Your decks with the tag " + t }>{ t }</a>
-							</span>
-							@rowButtons("tag "+t, v.renameTagAction(t), v.deleteTagAction(t))
-						</li>
+						@tagEditChip(t, "", v.renameTagAction(t), v.deleteTagAction(t))
 					}
 				</ul>
 			}
 			<div class="mk-form-row">
-				<input id="own-tag" type="text" maxlength={ itoa(MaxTagLen) } placeholder="New tag" aria-label="New tag" autocomplete="off" data-bind:own-tag data-on:keydown={ "evt.key === 'Enter' && (evt.preventDefault(), " + v.manageAction("tag") + ")" }/>
+				<div class="mk-float">
+					<input id="own-tag" type="text" maxlength={ itoa(MaxTagLen) } placeholder=" " autocomplete="off" data-bind:own-tag data-on:keydown={ "evt.key === 'Enter' && (evt.preventDefault(), " + v.manageAction("tag") + ")" }/>
+					<label for="own-tag">New tag</label>
+				</div>
 				<button type="button" class="mk-button" data-on:click={ v.manageAction("tag") }>Add to this deck</button>
 			</div>
 		</section>
 		<section aria-labelledby="own-manage-fields">
-			<h3 id="own-manage-fields">Properties</h3>
-			<p class="hint">A property keeps a text or a numeric value on each deck, such as a location or wins. Search it with <code>my.</code> and its name, such as <code>my.wins>=3</code>.</p>
+			<h3 id="own-manage-fields">Details</h3>
 			if len(v.Fields) > 0 {
-				<ul class="mk-list" aria-label="Your properties">
+				<ul class="mk-list" aria-label="Your details">
 					for _, f := range v.Fields {
 						<li>
 							<span class="mk-list-main">
 								<a href={ templ.SafeURL(fieldSearch(f.Name)) } title={ "Your decks with a value of " + f.Label }>{ f.Label }</a>
 								<span class="mk-list-note">{ fieldKind(f.Number) }, <code>{ MyField(f.Name) }</code></span>
 							</span>
-							@rowButtons("property "+f.Label, v.renameFieldAction(f.Name, f.Label), v.deleteFieldAction(f.Name, f.Label))
+							@rowButtons("detail "+f.Label, v.renameFieldAction(f.Name, f.Label), v.deleteFieldAction(f.Name, f.Label))
 						</li>
 					}
 				</ul>
 			}
-			@fieldAdd(v.addFieldAction())
+			@fieldAdd("own-new-detail", v.addFieldAction())
 		</section>
 	</div>
+}
+
+// tagEditChip is a tag of the reader as a chip: the tag searches its decks,
+// and the rename and delete buttons are in the chip. note is the deck count
+// on the account page.
+templ tagEditChip(tag, note, rename, del string) {
+	<li class="tag-edit">
+		<a href={ templ.SafeURL(tagSearch(tag)) } title={ "Your decks with the tag " + tag }>
+			{ tag }
+			if note != "" {
+				<span class="tag-edit-note">{ note }</span>
+			}
+		</a>
+		@rowButtons("tag "+tag, rename, del)
+	</li>
 }
 
 // rowButtons are the rename and delete buttons of a row of a manage list.
@@ -195,15 +211,18 @@ templ rowButtons(what, rename, del string) {
 	</button>
 }
 
-// fieldAdd is the form row that adds a property. Text is the default kind.
-templ fieldAdd(add string) {
+// fieldAdd is the form row that adds a detail. Text is the default kind.
+templ fieldAdd(id, add string) {
 	<div class="mk-form-row">
-		<input type="text" maxlength={ itoa(MaxFieldName) } placeholder="New property" aria-label="New property name" autocomplete="off" data-bind:field-name data-on:keydown={ "evt.key === 'Enter' && (evt.preventDefault(), " + add + ")" }/>
-		<select aria-label="New property kind" data-bind:field-kind>
+		<div class="mk-float">
+			<input id={ id } type="text" maxlength={ itoa(MaxFieldName) } placeholder=" " autocomplete="off" data-bind:field-name data-on:keydown={ "evt.key === 'Enter' && (evt.preventDefault(), " + add + ")" }/>
+			<label for={ id }>New detail</label>
+		</div>
+		<select aria-label="New detail kind" data-bind:field-kind>
 			<option value="text">Text</option>
 			<option value="number">Numeric</option>
 		</select>
-		<button type="button" class="mk-button" data-on:click={ add }>Add property</button>
+		<button type="button" class="mk-button" data-on:click={ add }>Add detail</button>
 	</div>
 }
 
@@ -264,7 +283,7 @@ templ AccountPanel(v AccountView) {
 				<h2 id="mine-head">Your decks</h2>
 				<p>
 					<a href={ templ.SafeURL(SearchURL("user:me")) }>{ commas(v.Decks) } { plural(v.Decks, "deck", "decks") }</a> marked as yours.
-					Search them with <code>user:me</code>, your tags with <code>my.tag:name</code>, your notes with <code>my.note:text</code>, and your properties with <code>my.</code> and the property name.
+					Search them with <code>user:me</code>, your tags with <code>my.tag:name</code>, your notes with <code>my.note:text</code>, and your details with <code>my.</code> and the detail name.
 				</p>
 			</section>
 			<section aria-labelledby="tags-head">
@@ -272,41 +291,35 @@ templ AccountPanel(v AccountView) {
 				if len(v.Tags) == 0 {
 					<p class="hint">No tags yet. Add a tag with the + chip on a deck page.</p>
 				} else {
-					<ul class="mk-list" aria-label="Your tags">
+					<ul class="tag-edit-list" aria-label="Your tags">
 						for _, t := range v.Tags {
-							<li>
-								<span class="mk-list-main">
-									<a href={ templ.SafeURL(tagSearch(t.Name)) } title={ "Your decks with the tag " + t.Name }>{ t.Name }</a>
-									<span class="mk-list-note">{ commas(t.Decks) } { plural(t.Decks, "deck", "decks") }</span>
-								</span>
-								@rowButtons("tag "+t.Name, renameAction(t.Name), deleteTagAction(t.Name))
-							</li>
+							@tagEditChip(t.Name, commas(t.Decks), renameAction(t.Name), deleteTagAction(t.Name))
 						}
 					</ul>
 				}
 			</section>
 			<section aria-labelledby="fields-head" data-signals="{fieldName: '', fieldKind: 'text'}">
-				<h2 id="fields-head">Your properties</h2>
-				<p>A property keeps a short text or a numeric value on each deck, such as a location or wins. Only you see it. Set it on a deck page, and search it with <code>my.location:"box 3"</code> or <code>my.wins>=3</code>.</p>
+				<h2 id="fields-head">Your details</h2>
+				<p>A detail keeps a short text or a numeric value on each deck, such as a location or wins. Only you see it. Set it on a deck page, and search it with <code>my.location:"box 3"</code> or <code>my.wins>=3</code>.</p>
 				if len(v.Fields) > 0 {
-					<ul class="mk-list" aria-label="Your properties">
+					<ul class="mk-list" aria-label="Your details">
 						for _, f := range v.Fields {
 							<li>
 								<span class="mk-list-main">
 									<a href={ templ.SafeURL(fieldSearch(f.Name)) } title={ "Your decks with a value of " + f.Label }>{ f.Label }</a>
 									<span class="mk-list-note">{ fieldKind(f.Number) }, <code>{ MyField(f.Name) }</code>, { commas(f.Decks) } { plural(f.Decks, "deck", "decks") }</span>
 								</span>
-								@rowButtons("property "+f.Label, renameFieldAction(AccountPath, f.Name, f.Label), deleteFieldAction(AccountPath, f.Name, f.Label))
+								@rowButtons("detail "+f.Label, renameFieldAction(AccountPath, f.Name, f.Label), deleteFieldAction(AccountPath, f.Name, f.Label))
 							</li>
 						}
 					</ul>
 				}
-				@fieldAdd(addFieldAction)
-				<p class="hint">You can have up to 12 properties. The search reads a name in lower case, with _ for a space.</p>
+				@fieldAdd("account-new-detail", addFieldAction)
+				<p class="hint">You can have up to 12 details. The search reads a name in lower case, with _ for a space.</p>
 			</section>
 			<section aria-labelledby="delete-head">
 				<h2 id="delete-head">Delete</h2>
-				<p>Delete your marks, notes, tags, properties and sharing setting on this site. Your account stays.</p>
+				<p>Delete your marks, notes, tags, details and sharing setting on this site. Your account stays.</p>
 				<button type="button" data-on:click="confirm('Delete all your deck data on this site? You cannot undo this.') && @post('/account?op=delete')">Delete my deck data</button>
 			</section>
 		}

@@ -15,10 +15,10 @@ import (
 	"errors"
 	"strings"
 	"time"
-	"unicode"
 	"unicode/utf8"
 
 	"github.com/dmikalova/keyforge-data/deckindex"
+	"github.com/dmikalova/keyforge-data/query"
 	"github.com/google/uuid"
 )
 
@@ -40,7 +40,9 @@ const (
 
 // The errors of a write that the limits refuse.
 var (
-	ErrBadTag     = errors.New("a tag has letters, digits, - and _ only, and at most 32 characters")
+	ErrBadTag = errors.New(
+		"a tag has letters, digits, emoji, - and _ only, and at most 32 characters",
+	)
 	ErrLongNote   = errors.New("a note has at most 5,000 characters")
 	ErrDeckTags   = errors.New("a deck has at most 20 tags")
 	ErrTooManyTag = errors.New("you have the most tags: remove a tag from all its decks first")
@@ -160,6 +162,13 @@ type Store interface {
 	// DeckFields returns each custom field of a person with its value on a
 	// deck, by name.
 	DeckFields(ctx context.Context, userID, deckID string) ([]FieldValue, error)
+	// DecksFields returns the set custom field values of a person on a list
+	// of decks, by deck. A deck without a value is not in the map.
+	DecksFields(
+		ctx context.Context,
+		userID string,
+		deckIDs []string,
+	) (map[string][]FieldValue, error)
 	// SetFieldValue keeps the value of a custom field of a person on a
 	// deck. An empty value removes it.
 	SetFieldValue(ctx context.Context, p Person, deckID, name, value string) error
@@ -170,8 +179,9 @@ type Store interface {
 }
 
 // NormalizeTag returns the stored form of a tag: lower case, with a dash for
-// each run of spaces. It returns ErrBadTag for an empty or long tag, or for
-// a tag with another character.
+// each run of spaces. A tag has the characters of a detail name, such as
+// emoji, and dashes. It returns ErrBadTag for an empty or long tag, or for a
+// tag with another character.
 func NormalizeTag(tag string) (string, error) {
 	t := strings.Join(strings.Fields(strings.ToLower(tag)), "-")
 	if t == "" || utf8.RuneCountInString(t) > MaxTagLen {
@@ -179,7 +189,7 @@ func NormalizeTag(tag string) (string, error) {
 	}
 
 	for _, r := range t {
-		if !unicode.IsLetter(r) && !unicode.IsDigit(r) && r != '-' && r != '_' {
+		if !query.NameRune(r) && r != '-' {
 			return "", ErrBadTag
 		}
 	}

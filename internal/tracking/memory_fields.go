@@ -162,6 +162,39 @@ func (m *Memory) DeckFields(_ context.Context, userID, deckID string) ([]FieldVa
 	return out, nil
 }
 
+// DecksFields returns the set custom field values of a person on a list of
+// decks, by deck.
+func (m *Memory) DecksFields(
+	_ context.Context,
+	userID string,
+	deckIDs []string,
+) (map[string][]FieldValue, error) {
+	if err := checkIDs(append([]string{userID}, deckIDs...)...); err != nil {
+		return nil, err
+	}
+
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	mp := m.people[userID]
+	if mp == nil {
+		return nil, nil
+	}
+
+	out := map[string][]FieldValue{}
+
+	for _, key := range slices.Sorted(maps.Keys(mp.fields)) {
+		for _, id := range deckIDs {
+			if v, ok := mp.values[key][id]; ok {
+				v.Label = mp.fields[key].Label
+				out[id] = append(out[id], v)
+			}
+		}
+	}
+
+	return out, nil
+}
+
 // SetFieldValue keeps the value of a custom field of a person on a deck.
 func (m *Memory) SetFieldValue(_ context.Context, p Person, deckID, name, value string) error {
 	if err := checkIDs(p.ID, deckID); err != nil {
