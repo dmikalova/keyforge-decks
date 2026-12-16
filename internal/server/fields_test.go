@@ -1,6 +1,7 @@
 package server
 
 import (
+	"bytes"
 	"net/http"
 	"strings"
 	"testing"
@@ -31,6 +32,19 @@ func TestCustomFields(t *testing.T) {
 	body = e.as(&ada, http.MethodPost, web.AccountPath+"?op=addfield&field=tags&kind=text", `{}`).
 		Body.String()
 	expectContains(t, "reserved name", body, "A field name has")
+
+	// The search bar completes the fields of the reader, and only of them.
+	home := e.as(&ada, http.MethodGet, "/", "")
+	expectContains(t, "my completions", home.Body.String(), "my.wins", "Your field Wins (a number)",
+		"my.location")
+
+	if cc := home.Header().Get("Cache-Control"); !strings.Contains(cc, "private") {
+		t.Errorf("a page with the fields of the reader has Cache-Control %q", cc)
+	}
+
+	if bytes.Contains(e.get("/").Body.Bytes(), []byte("Your field")) {
+		t.Error("an anonymous page completes the fields of a reader")
+	}
 
 	field := func(deck, params string) string {
 		t.Helper()

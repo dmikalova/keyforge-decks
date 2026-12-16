@@ -575,18 +575,31 @@ func (s *Server) accountView(ctx context.Context) web.AccountView {
 		v.Tags = append(v.Tags, web.TagCount{Name: t.Name, Decks: t.Decks})
 	}
 
+	v.Fields = s.myFields(ctx)
+
+	return v
+}
+
+// myFields returns the custom fields of the signed-in reader, or nil.
+func (s *Server) myFields(ctx context.Context) []web.FieldCount {
+	u := person(ctx)
+	if u == nil || !s.trackOn() {
+		return nil
+	}
+
 	fields, err := s.track.store.Fields(ctx, u.ID)
 	if err != nil {
 		s.log.Warn("read the fields", "error", err)
 	}
 
+	out := make([]web.FieldCount, 0, len(fields))
 	for _, f := range fields {
-		v.Fields = append(v.Fields, web.FieldCount{
+		out = append(out, web.FieldCount{
 			Name: f.Name, Label: f.Label, Number: f.Kind == tracking.KindNumber, Decks: f.Decks,
 		})
 	}
 
-	return v
+	return out
 }
 
 // accountChange turns the sharing on or off, or deletes the deck data of

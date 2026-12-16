@@ -573,3 +573,16 @@ func TestSortSectionKeywordIcon(t *testing.T) {
 		t.Errorf("power chip: %+v", sec.Values)
 	}
 }
+
+func TestSortLabel(t *testing.T) {
+	for key, want := range map[string]string{
+		"bonus:damage":         "Damage icons",
+		"pod().bonus:geistoid": "Geistoid icons in one pod",
+		"type:creature":        "Creature cards",
+		"keyword:elusive":      "Elusive cards",
+	} {
+		if got := sortLabel(key); got != want {
+			t.Errorf("sortLabel(%q) = %q, want %q", key, got, want)
+		}
+	}
+}

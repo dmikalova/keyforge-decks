@@ -919,11 +919,15 @@ func (v *DeckView) MarkMatches(q string, slots []int) {
 }
 
 // sortLabel names a sort key: a fixed label, or a label made from a keyed
-// sort such as "bonus:damage" (Damage icons) or "podbonus:geistoid"
+// sort such as "bonus:damage" (Damage icons) or "pod().bonus:geistoid"
 // (Geistoid icons in one pod).
 func sortLabel(k string) string {
 	if label := sortLabels[k]; label != "" {
 		return label
+	}
+
+	if stat, ok := strings.CutPrefix(k, "pod()."); ok {
+		return sortLabel(stat) + " in one pod"
 	}
 
 	field, value, ok := strings.Cut(k, ":")
@@ -940,8 +944,6 @@ func sortLabel(k string) string {
 		return name + " cards"
 	case "bonus":
 		return name + " icons"
-	case "podbonus":
-		return name + " icons in one pod"
 	case "keyword":
 		return name + " cards"
 	}

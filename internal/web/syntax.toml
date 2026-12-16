@@ -220,16 +220,25 @@ every house. Without a kind, `bonus>=10` counts all the bonus icons.
 
 [[field]]
 name = "pod"
-examples = ["pod(type:creature)>=8", "pod(bonus:capture)>=3"]
+examples = [
+  "pod(power>=40)",
+  "pod(card(trait:giant) power>=20)",
+  "pod(card(type:creature)>=8)",
+  "pod(bonus:capture>=3)",
+  "sort:pod().power",
+  "sort:pod(card(trait:giant)).power",
+]
 notes = """
-A card query for one pod: the copies in one of the deck's houses.
-`pod(...)>=n` matches a deck with n or more matching copies in one house.
+A pod is the copies in one of the deck's houses. `pod(...)` matches a deck with
+a pod that meets all of its terms. Inside, a stat is the pod total:
+`pod(power>=40)` is a pod with 40 or more power in all, and
+`pod(bonus:capture>=3)` a pod with 3 or more capture icons. `type:`, `rarity:`,
+`keyword:` and `trait:` count the cards of the pod. `card(...)>=n` counts the
+copies in the pod that meet the card query. Any other card field means that a
+card of the pod has it. `sort:pod(...).stat` sorts by the stat of the best pod
+that meets the terms: `sort:pod().power` puts the decks with the strongest pod
+first.
 """
-
-[[field]]
-name = "podbonus"
-examples = ["podbonus:damage>=6", "sort:podbonus:damage"]
-notes = "The most bonus icons of a kind in one pod. It counts icons, not copies."
 
 [[field]]
 name = "keyword"

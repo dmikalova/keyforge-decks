@@ -328,7 +328,7 @@ func (s *Server) index() *deckindex.Index { return s.cat.Index() }
 func (s *Server) chrome(w http.ResponseWriter, r *http.Request) web.Chrome {
 	return web.Chrome{
 		Feedback: s.feedback.Enabled(),
-		Complete: s.completions(),
+		Complete: web.WithMyFields(s.completions(), s.myFields(r.Context())),
 		Lang:     s.pageLang(w, r),
 		Reader:   s.reader(r),
 	}

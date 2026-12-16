@@ -1,6 +1,7 @@
 package web
 
 import (
+	"slices"
 	"strings"
 
 	"github.com/dmikalova/keyforge-data/query"
@@ -26,8 +27,7 @@ var completeDocs = map[string]string{
 	"house":    "House",
 	"accolade": "Accolade name, or a count: accolade>=2",
 	"card":     `Card query: card("library access")`,
-	"pod":      "Card query in one house: pod(type:creature)>=8",
-	"podbonus": "Most bonus icons in one house",
+	"pod":      "One house of the deck: pod(power>=40)",
 	"type":     "Cards of a type: type:creature>=20",
 	"rarity":   "Cards of a rarity: rarity:rare>=3",
 	"bonus":    "Bonus icons: bonus:draw>=3",
@@ -110,7 +110,7 @@ func NewCompletions(
 		case f.Kind == query.KindEnum || f.Kind == query.KindFlag:
 			cf.Values, cf.List = f.Values, true
 		case f.Kind == query.KindDirective:
-			cf.Values = f.Values
+			cf.Values = directiveValues(f.Values)
 		}
 
 		d.Fields = append(d.Fields, cf)
@@ -120,6 +120,43 @@ func NewCompletions(
 		Query: d,
 		Cards: complete.Data{Mode: complete.ModeNames, Names: names},
 	}
+}
+
+// directiveValues drops the old sort keys that the canonical form
+// rewrites: podbonus:<icon> is pod().bonus:<icon>.
+func directiveValues(values []string) []string {
+	out := make([]string, 0, len(values))
+
+	for _, v := range values {
+		if !strings.HasPrefix(v, "podbonus:") {
+			out = append(out, v)
+		}
+	}
+
+	return out
+}
+
+// WithMyFields adds the custom fields of the reader (my.<key>) to the
+// completions of the search bar. The shared data does not change.
+func WithMyFields(c Completions, fields []FieldCount) Completions {
+	if len(fields) == 0 {
+		return c
+	}
+
+	c.Query.Fields = slices.Clone(c.Query.Fields)
+
+	for _, f := range fields {
+		desc := "Your field " + f.Label
+		if f.Number {
+			desc += " (a number)"
+		}
+
+		c.Query.Fields = append(c.Query.Fields, complete.Field{
+			Name: MyField(f.Name), Desc: desc, Num: f.Number,
+		})
+	}
+
+	return c
 }
 
 // queryBox is the completion of the search bar.

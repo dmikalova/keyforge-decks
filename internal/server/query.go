@@ -112,8 +112,8 @@ const randomSeeds = 100
 func sortOf(q *query.Query) (key, order string) {
 	d, _ := q.LastDirective(deckindex.DirSort)
 
-	key, turned := strings.CutPrefix(d.Value, "-")
-	if turned {
+	key = deckindex.OrderOf(q).Name()
+	if strings.HasPrefix(d.Value, "-") {
 		order = web.TurnedOrder(cmp.Or(key, "seen"))
 	}
 
@@ -127,7 +127,7 @@ func sortKey(x *deckindex.Index, src string) string {
 		return ""
 	}
 
-	return deckindex.OrderOf(q).Key
+	return deckindex.OrderOf(q).Name()
 }
 
 // cut removes the spans from a string.
