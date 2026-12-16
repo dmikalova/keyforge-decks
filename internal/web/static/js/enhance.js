@@ -291,9 +291,12 @@
       const isOpen = del && !inBorder && pa < 255;
       // Under the soft plate edge sits the plate outline, not art: fill it
       // from the frame, or the art smears into the seam with the border.
-      // Every other hole takes the art: a frame fill there made streaks.
-      open[i] = isOpen && pa === 0 ? 1 : 0;
-      frameOpen[i] = isOpen && pa > 0 ? 1 : 0;
+      // On an upgrade, a hole outside the text box is strip or frame: fill it
+      // from the frame too. Every other hole takes the art: a frame fill
+      // there made streaks.
+      const frame = pa > 0 || (variant === "upgrade" && !inArt);
+      open[i] = isOpen && !frame ? 1 : 0;
+      frameOpen[i] = isOpen && frame ? 1 : 0;
       // The printed banner is no art: the smudge reaches past it.
       source[i] = !del && !inBorder && pa === 0 && inArt && !(banner && banner[i]) ? 1 : 0;
       // The outline along a plate cut is no frame to fill from.
