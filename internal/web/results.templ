@@ -51,7 +51,7 @@ templ ResultsView(r Results) {
 					<p class="hint own-signin"><a href={ templ.SafeURL(r.SignIn) }>Sign in</a> to search your decks, tags and notes.</p>
 				}
 				if r.Total == 0 {
-					@emptyResults()
+					@emptyResults(r.FieldHint)
 				}
 				<div id="decks" class="previews">
 					@Previews(r.Decks)
@@ -280,9 +280,12 @@ templ Sentinel(next string) {
 
 // emptyResults is the text of a query without results: what the reader can
 // do next, as in the card gallery.
-templ emptyResults() {
+templ emptyResults(hint string) {
 	<div class="empty">
 		<p><strong>No deck matches the query.</strong></p>
+		if hint != "" {
+			<p class="field-hint">Did you mean <code>{ hint }</code>?</p>
+		}
 		<ul>
 			<li>Remove a filter: click a marked value in the sidebar.</li>
 			<li>Check the spelling of a card name.</li>

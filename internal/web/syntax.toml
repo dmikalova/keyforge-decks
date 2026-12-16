@@ -181,12 +181,22 @@ the Mars house bonus icon, and `bonus:house` a house icon of any house.
 `icons:` counts the printed æmber of the card with the bonus icons of the copy:
 `icons:amber>=2` matches 1 printed and 1 bonus æmber. `type:prophecy`,
 `type:"archon power"`, `type:tide`, and `type:"token creature"` find the cards
-outside the 36. A prophecy card has a prophecy on each side. `pair:` is the
-name of the other side: `card("forge ahead" pair:"stars aligned")` finds the
-decks with these two prophecies on one card. `pair:` finds only the decks with
-a known prophecy order. Master Vault gives the order one deck at a time, so the
-results grow until about early January 2027. Add a count to ask for more
-copies.
+outside the 36. Add a count to ask for more copies.
+"""
+
+[[field]]
+name = "prophecy"
+examples = [
+  'prophecy("forge ahead" and "stars aligned")',
+  'prophecy("forge ahead" or "stars aligned")',
+]
+notes = """
+A prophecy card has a prophecy on each side. A name in `prophecy()` matches a
+card with that prophecy on one of its sides, so
+`prophecy("forge ahead" and "stars aligned")` finds the decks with these two
+prophecies on one card. It finds only the decks with a known prophecy order.
+Master Vault gives the order one deck at a time, so the results grow until
+about early January 2027. The old `card(x pair:y)` still works.
 """
 
 [[field]]

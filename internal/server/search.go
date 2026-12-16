@@ -231,13 +231,18 @@ func (s *Server) results(
 	c := s.controls(q, res)
 	c.Mine = s.mineFacets(ctx, q)
 
-	return web.Results{
+	r := web.Results{
 		Total:    res.Total,
 		Decks:    s.previews(ctx, q, res.Decks, lg),
 		Next:     web.BatchURL(q, len(res.Decks), res.Total),
 		Controls: c,
 		SignIn:   s.signInHint(ctx, q),
 	}
+	if res.Total == 0 {
+		r.FieldHint = s.index().FieldHint(res.Query)
+	}
+
+	return r
 }
 
 // previews makes the deck previews of a page of decks, with the Menagerie

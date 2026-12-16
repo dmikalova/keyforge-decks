@@ -289,6 +289,9 @@ func TestSearchQuery(t *testing.T) {
 
 	body = e.get("/?q=" + url.QueryEscape("name:zzzzzzzz")).Body.String()
 	expectContains(t, "empty", body, "No deck matches the query.")
+
+	body = e.get("/?q=" + url.QueryEscape("accolades")).Body.String()
+	expectContains(t, "field hint", body, "Did you mean <code>accolade:</code>?")
 }
 
 func TestSearchRedirects(t *testing.T) {

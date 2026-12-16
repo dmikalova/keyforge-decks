@@ -81,6 +81,9 @@ type Results struct {
 	// SignIn is the sign-in link of a reader who searches their own decks
 	// (user:me, my.tag:, my.note:) and is not signed in.
 	SignIn string
+	// FieldHint is the field that a bare word of a query without results
+	// names, such as "accolade:" for the word accolades.
+	FieldHint string
 }
 
 // ErrorView is a parse error, with the query split at the error.

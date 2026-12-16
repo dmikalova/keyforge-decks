@@ -37,6 +37,7 @@ var completeDocs = map[string]string{
 	"my.tag":   "Your private tag",
 	"my.note":  "Text in your private note",
 	"user":     "Decks of a player; user:me for yours",
+	"prophecy": "Prophecy card by its two sides",
 	"sort":     "Sort key; sort:-key turns the order",
 	"limit":    "Most results: limit:10",
 	"amber":    "Printed æmber of all cards",
