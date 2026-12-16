@@ -1939,6 +1939,43 @@ button.site-link {
   text-decoration: underline;
 }
 
+/* An item shows its name and buttons, or its inline rename, or its delete
+   question. */
+.row-idle {
+  display: contents;
+}
+
+.row-rename,
+.row-confirm {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  min-width: 0;
+}
+
+.row-rename input {
+  flex: 1 1 8rem;
+  min-width: 0;
+}
+
+.row-confirm > span {
+  flex: 1 1 10rem;
+}
+
+.mk-button.row-danger {
+  border-color: var(--error);
+  background: var(--error);
+  color: var(--on-error);
+}
+
+.tag-edit:has(.row-rename:not([style*="none"]), .row-confirm:not([style*="none"])) {
+  flex: 1 1 100%;
+  padding: 0.3rem 0.4rem;
+  border-radius: var(--radius);
+}
+
 .tag-edit-note {
   margin-left: 0.35rem;
   opacity: 0.75;

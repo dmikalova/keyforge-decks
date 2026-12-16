@@ -9,7 +9,7 @@ import "github.com/dmikalova/mklv-ui/icons"
 // and the details. The server renders it with the page, so the page does not
 // move when it loads.
 templ OwnColumn(v OwnView) {
-	<section id="deck-own" class="deck-own" aria-labelledby="own-head" data-signals="{ownTag: '', fieldName: '', fieldKind: 'text'}">
+	<section id="deck-own" class="deck-own" aria-labelledby="own-head" data-signals={ "{ownTag: '', fieldName: '', fieldKind: 'text', " + rowSignals + "}" }>
 		<h2 id="own-head">
 			if v.SignedIn() {
 				Notes
@@ -154,7 +154,7 @@ templ OwnManage(v OwnView) {
 			if len(v.AllTags) > 0 {
 				<ul class="tag-edit-list" aria-label="Your tags">
 					for _, t := range v.AllTags {
-						@tagEditChip(t, "", v.renameTagAction(t), v.deleteTagAction(t))
+						@tagEditChip(v.tagEdit(t), "")
 					}
 				</ul>
 			}
@@ -172,11 +172,9 @@ templ OwnManage(v OwnView) {
 				<ul class="mk-list" aria-label="Your details">
 					for _, f := range v.Fields {
 						<li>
-							<span class="mk-list-main">
-								<a href={ templ.SafeURL(fieldSearch(f.Name)) } title={ "Your decks with a value of " + f.Label }>{ f.Label }</a>
+							@fieldEditRow(v.fieldEdit(f.Name, f.Label), f.Name) {
 								<span class="mk-list-note">{ fieldKind(f.Number) }, <code>{ MyField(f.Name) }</code></span>
-							</span>
-							@rowButtons("detail "+f.Label, v.renameFieldAction(f.Name, f.Label), v.deleteFieldAction(f.Name, f.Label))
+							}
 						</li>
 					}
 				</ul>
@@ -189,26 +187,57 @@ templ OwnManage(v OwnView) {
 // tagEditChip is a tag of the reader as a chip: the tag searches its decks,
 // and the rename and delete buttons are in the chip. note is the deck count
 // on the account page.
-templ tagEditChip(tag, note, rename, del string) {
+templ tagEditChip(e itemEdit, note string) {
 	<li class="tag-edit">
-		<a href={ templ.SafeURL(tagSearch(tag)) } title={ "Your decks with the tag " + tag }>
-			{ tag }
-			if note != "" {
-				<span class="tag-edit-note">{ note }</span>
-			}
-		</a>
-		@rowButtons("tag "+tag, rename, del)
+		<span class="row-idle" data-show={ e.idle() }>
+			<a href={ templ.SafeURL(tagSearch(e.Name)) } title={ "Your decks with the tag " + e.Name }>
+				{ e.Name }
+				if note != "" {
+					<span class="tag-edit-note">{ note }</span>
+				}
+			</a>
+			@rowButtons(e)
+		</span>
+		@rowEditViews(e)
 	</li>
 }
 
-// rowButtons are the rename and delete buttons of a row of a manage list.
-templ rowButtons(what, rename, del string) {
-	<button type="button" class="mk-icon-btn mk-small" aria-label={ "Rename the " + what } title="Rename" data-on:click={ rename }>
+// fieldEditRow is the name of a detail, its kind and key, and its rename
+// and delete buttons, in a row of an mk-list.
+templ fieldEditRow(e itemEdit, key string) {
+	<span class="row-idle" data-show={ e.idle() }>
+		<span class="mk-list-main">
+			<a href={ templ.SafeURL(fieldSearch(key)) } title={ "Your decks with a value of " + e.Name }>{ e.Name }</a>
+			{ children... }
+		</span>
+		@rowButtons(e)
+	</span>
+	@rowEditViews(e)
+}
+
+// rowButtons are the rename and delete buttons of an item.
+templ rowButtons(e itemEdit) {
+	<button type="button" class="mk-icon-btn mk-small" aria-label={ "Rename the " + e.What } title="Rename" data-on:click={ e.startEdit() }>
 		@icons.Edit()
 	</button>
-	<button type="button" class="mk-icon-btn mk-small" aria-label={ "Delete the " + what } title="Delete" data-on:click={ del }>
+	<button type="button" class="mk-icon-btn mk-small" aria-label={ "Delete the " + e.What } title="Delete" data-on:click={ e.startDelete() }>
 		@icons.Trash()
 	</button>
+}
+
+// rowEditViews are the inline rename and the delete question of an item.
+// They are hidden until the reader picks Rename or Delete.
+templ rowEditViews(e itemEdit) {
+	<span class="row-rename" style="display:none" data-show={ e.editing() }>
+		<input id={ e.InputID() } type="text" aria-label={ "New name of the " + e.What } autocomplete="off" data-bind:row-to data-on:keydown={ e.keys() }/>
+		<button type="button" class="mk-button" data-on:click={ e.save() }>Save</button>
+		<button type="button" class="mk-button" data-on:click="$rowEdit = ''">Cancel</button>
+	</span>
+	<span class="row-confirm" style="display:none" data-show={ e.deleting() }>
+		<span>{ e.Question }</span>
+		<button type="button" class="mk-button row-danger" data-on:click={ e.del() }>Delete</button>
+		<button type="button" class="mk-button" data-on:click="$rowDel = ''">Cancel</button>
+	</span>
 }
 
 // fieldAdd is the form row that adds a detail. Text is the default kind.
@@ -245,7 +274,7 @@ templ AccountPage(v AccountView) {
 
 // AccountPanel is the part of the account page that a change replaces.
 templ AccountPanel(v AccountView) {
-	<div id="account-panel" class="account-panel">
+	<div id="account-panel" class="account-panel" data-signals={ "{" + rowSignals + "}" }>
 		if v.Deleted {
 			<p role="status">Your deck data on this site is deleted.</p>
 		} else {
@@ -293,7 +322,7 @@ templ AccountPanel(v AccountView) {
 				} else {
 					<ul class="tag-edit-list" aria-label="Your tags">
 						for _, t := range v.Tags {
-							@tagEditChip(t.Name, commas(t.Decks), renameAction(t.Name), deleteTagAction(t.Name))
+							@tagEditChip(tagEdit(t.Name), commas(t.Decks))
 						}
 					</ul>
 				}
@@ -305,11 +334,9 @@ templ AccountPanel(v AccountView) {
 					<ul class="mk-list" aria-label="Your details">
 						for _, f := range v.Fields {
 							<li>
-								<span class="mk-list-main">
-									<a href={ templ.SafeURL(fieldSearch(f.Name)) } title={ "Your decks with a value of " + f.Label }>{ f.Label }</a>
+								@fieldEditRow(fieldEdit(AccountPath+"?", f.Name, f.Label), f.Name) {
 									<span class="mk-list-note">{ fieldKind(f.Number) }, <code>{ MyField(f.Name) }</code>, { commas(f.Decks) } { plural(f.Decks, "deck", "decks") }</span>
-								</span>
-								@rowButtons("detail "+f.Label, renameFieldAction(AccountPath, f.Name, f.Label), deleteFieldAction(AccountPath, f.Name, f.Label))
+								}
 							</li>
 						}
 					</ul>
@@ -320,7 +347,14 @@ templ AccountPanel(v AccountView) {
 			<section aria-labelledby="delete-head">
 				<h2 id="delete-head">Delete</h2>
 				<p>Delete your marks, notes, tags, details and sharing setting on this site. Your account stays.</p>
-				<button type="button" data-on:click="confirm('Delete all your deck data on this site? You cannot undo this.') && @post('/account?op=delete')">Delete my deck data</button>
+				<div data-signals="{confirmDelete: false}">
+					<button type="button" data-show="!$confirmDelete" data-on:click="$confirmDelete = true">Delete my deck data</button>
+					<div class="row-confirm" style="display:none" data-show="$confirmDelete">
+						<span>Delete all your deck data on this site? You cannot undo this.</span>
+						<button type="button" class="mk-button row-danger" data-on:click="$confirmDelete = false; @post('/account?op=delete')">Delete</button>
+						<button type="button" class="mk-button" data-on:click="$confirmDelete = false">Cancel</button>
+					</div>
+				</div>
 			</section>
 		}
 	</div>

@@ -228,20 +228,90 @@ func starFill(full bool) string {
 	return "none"
 }
 
-// renameAction asks for the new name of a tag and posts it. A tag has
-// letters, digits, - and _ only, so it is safe in a script string.
+// renameTo is the script value of the new name of an item that the reader
+// renames inline: the rowTo signal.
+const renameTo = "encodeURIComponent($rowTo)"
+
+// renameAction posts the new name of a tag.
 func renameAction(tag string) string {
-	return "(el.dataset.to = prompt('Rename the tag " + tag + " on all its decks', '" + tag + "') || '') && " +
-		"@post('" + AccountPath + "?op=rename&tag=" + url.QueryEscape(
+	return "@post('" + AccountPath + "?op=rename&tag=" + url.QueryEscape(
 		tag,
-	) +
-		"&to=' + encodeURIComponent(el.dataset.to))"
+	) + "&to=' + " + renameTo + ")"
 }
 
-// deleteTagAction asks before it removes a tag from all its decks.
+// deleteTagAction removes a tag from all its decks.
 func deleteTagAction(tag string) string {
-	return "confirm('Remove the tag " + tag + " from all its decks?') && " +
-		"@post('" + AccountPath + "?op=deltag&tag=" + url.QueryEscape(tag) + "')"
+	return "@post('" + AccountPath + "?op=deltag&tag=" + url.QueryEscape(tag) + "')"
+}
+
+// itemEdit is the inline rename and delete of a tag or a detail. Edit
+// shows a name field with Save and Cancel, and Delete shows the question
+// with Delete and Cancel, in the place of the item. No browser dialog asks.
+type itemEdit struct {
+	// Key is unique on the page, such as "tag:combo".
+	Key string
+	// Name is the name of the item now, and What its kind and name, such
+	// as "tag combo".
+	Name, What string
+	// Rename posts the rowTo signal as the new name. Delete posts the
+	// delete. Question asks before the delete.
+	Rename, Delete, Question string
+}
+
+func (e itemEdit) key() string { return jsString(e.Key) }
+
+// InputID is the id of the name field of the rename.
+func (e itemEdit) InputID() string { return "row-to-" + e.Key }
+
+func (e itemEdit) idle() string {
+	return "$rowEdit !== " + e.key() + " && $rowDel !== " + e.key()
+}
+
+func (e itemEdit) editing() string { return "$rowEdit === " + e.key() }
+
+func (e itemEdit) deleting() string { return "$rowDel === " + e.key() }
+
+// startEdit opens the rename with the name in the field, and focuses it.
+func (e itemEdit) startEdit() string {
+	return "$rowDel = ''; $rowTo = " + jsString(e.Name) + "; $rowEdit = " + e.key() +
+		"; setTimeout(() => document.getElementById(" + jsString(e.InputID()) + ")?.select())"
+}
+
+func (e itemEdit) startDelete() string { return "$rowEdit = ''; $rowDel = " + e.key() }
+
+// save posts the rename if the name changed, and closes it.
+func (e itemEdit) save() string {
+	return "($rowEdit = '', $rowTo.trim() !== '' && $rowTo !== " + jsString(e.Name) +
+		" && " + e.Rename + ")"
+}
+
+func (e itemEdit) del() string { return "($rowDel = '', " + e.Delete + ")" }
+
+// keys saves on Enter and closes on Escape.
+func (e itemEdit) keys() string {
+	return "evt.key === 'Enter' && (evt.preventDefault(), " + e.save() + "); " +
+		"evt.key === 'Escape' && ($rowEdit = '')"
+}
+
+// rowSignals are the signals of the inline rename and delete.
+const rowSignals = "rowEdit: '', rowDel: '', rowTo: ''"
+
+// tagEdit is the inline edit of a tag on the account page.
+func tagEdit(tag string) itemEdit {
+	return itemEdit{
+		Key: "tag:" + tag, Name: tag, What: "tag " + tag,
+		Rename: renameAction(tag), Delete: deleteTagAction(tag),
+		Question: "Remove " + tag + " from all its decks?",
+	}
+}
+
+// fieldEdit is the inline edit of a detail, with the URL of a change.
+func fieldEdit(base, key, label string) itemEdit {
+	return itemEdit{
+		Key: "detail:" + key, Name: label, What: "detail " + label,
+		Rename: renameFieldAction(base, key), Delete: deleteFieldAction(base, key),
+		Question: "Delete " + label + " and its values on all decks?",
+	}
 }
 
 // ProfileLink returns the profile page of the reader of the account page.
@@ -289,28 +359,17 @@ func jsString(s string) string {
 	return string(b)
 }
 
-// renameFieldAction asks for a new name of a field and posts it to base,
-// the URL of a change with its "?".
-func renameFieldAction(base, key, label string) string {
-	return "(el.dataset.to = prompt(" + jsString(
-		"Rename the detail "+label,
-	) + ", " + jsString(
-		label,
-	) +
-		") || '') && @post('" + base + "op=renamefield&field=" + url.QueryEscape(
+// renameFieldAction posts the new name of a field to base, the URL of a
+// change with its "?".
+func renameFieldAction(base, key string) string {
+	return "@post('" + base + "op=renamefield&field=" + url.QueryEscape(
 		key,
-	) +
-		"&to=' + encodeURIComponent(el.dataset.to))"
+	) + "&to=' + " + renameTo + ")"
 }
 
-// deleteFieldAction asks before it deletes a field and its values.
-func deleteFieldAction(base, key, label string) string {
-	return "confirm(" + jsString(
-		"Delete the detail "+label+" and its values on all decks?",
-	) + ") && " +
-		"@post('" + base + "op=delfield&field=" + url.QueryEscape(
-		key,
-	) + "')"
+// deleteFieldAction deletes a field and its values.
+func deleteFieldAction(base, key string) string {
+	return "@post('" + base + "op=delfield&field=" + url.QueryEscape(key) + "')"
 }
 
 // addFieldAction adds the field of the name and kind inputs.
@@ -327,29 +386,20 @@ func (v OwnView) manageAction(op string) string {
 	return "@post('" + v.manageBase() + "op=" + op + "')"
 }
 
-// renameTagAction asks for a new name of a tag on all its decks.
-func (v OwnView) renameTagAction(tag string) string {
-	return "(el.dataset.to = prompt('Rename the tag " + tag + " on all its decks', '" + tag + "') || '') && " +
-		"@post('" + v.manageBase() + "op=rename&tag=" + url.QueryEscape(
+// tagEdit is the inline edit of a tag in the dialog.
+func (v OwnView) tagEdit(tag string) itemEdit {
+	e := tagEdit(tag)
+	e.Rename = "@post('" + v.manageBase() + "op=rename&tag=" + url.QueryEscape(
 		tag,
-	) +
-		"&to=' + encodeURIComponent(el.dataset.to))"
+	) + "&to=' + " + renameTo + ")"
+	e.Delete = "@post('" + v.manageBase() + "op=deltag&tag=" + url.QueryEscape(tag) + "')"
+
+	return e
 }
 
-// deleteTagAction asks before it removes a tag from all its decks.
-func (v OwnView) deleteTagAction(tag string) string {
-	return "confirm('Remove the tag " + tag + " from all its decks?') && " +
-		"@post('" + v.manageBase() + "op=deltag&tag=" + url.QueryEscape(tag) + "')"
-}
-
-// renameFieldAction asks for a new name of a field.
-func (v OwnView) renameFieldAction(key, label string) string {
-	return renameFieldAction(v.manageBase(), key, label)
-}
-
-// deleteFieldAction asks before it deletes a field.
-func (v OwnView) deleteFieldAction(key, label string) string {
-	return deleteFieldAction(v.manageBase(), key, label)
+// fieldEdit is the inline edit of a detail in the dialog.
+func (v OwnView) fieldEdit(key, label string) itemEdit {
+	return fieldEdit(v.manageBase(), key, label)
 }
 
 // addFieldAction adds the field of the name and kind inputs.

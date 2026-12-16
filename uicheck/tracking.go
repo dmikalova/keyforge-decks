@@ -105,6 +105,7 @@ func (c *checker) tracking() {
 	)
 	c.noSideScroll("account page")
 	c.shot("account")
+	c.inlineEdit()
 
 	profile := c.eval(
 		`document.querySelector('.account-panel a[href^="/u/"]')?.getAttribute('href') ?? ''`,
@@ -331,4 +332,26 @@ func (c *checker) forgetMe() {
 	c.guard.mu.Lock()
 	delete(c.guard.stubs, meURL)
 	c.guard.mu.Unlock()
+}
+
+// inlineEdit opens the inline rename and the delete question of the first
+// tag on the account page, and closes them. No browser dialog asks.
+func (c *checker) inlineEdit() {
+	c.jsClick(`.tag-edit button[aria-label^="Rename"]`)
+	c.waitFor("the inline rename opens with the tag name",
+		`(() => { const i = document.querySelector('.tag-edit .row-rename input');`+
+			` return !!i && i.offsetParent !== null && i.value !== '' })()`)
+	c.shot("account-rename")
+	c.eval(`(() => { document.querySelector('.tag-edit .row-rename input').dispatchEvent(` +
+		`new KeyboardEvent('keydown', {key: 'Escape', bubbles: true})); return '' })()`)
+	c.waitFor("Escape closes the rename",
+		`document.querySelector('.tag-edit .row-rename').offsetParent === null`)
+
+	c.jsClick(`.tag-edit button[aria-label^="Delete"]`)
+	c.waitFor("the delete question shows in the chip",
+		`document.querySelector('.tag-edit .row-confirm').offsetParent !== null`)
+	c.shot("account-delete")
+	c.jsClick(`.tag-edit .row-confirm button:last-child`)
+	c.waitFor("Cancel closes the question",
+		`document.querySelector('.tag-edit .row-confirm').offsetParent === null`)
 }
