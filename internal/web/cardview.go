@@ -165,8 +165,21 @@ func RulingViews(rs []rulingsfeed.Ruling) []cardview.Ruling {
 	for _, r := range rs {
 		out = append(out, cardview.Ruling{
 			Kind: r.Kind, Question: r.Question, Answer: r.Answer, Date: r.Date, Source: r.Source,
-			Mentions: mentionViews(r.Mentions),
+			Sources: sourceViews(r.Sources), Mentions: mentionViews(r.Mentions),
 		})
+	}
+
+	return out
+}
+
+func sourceViews(ss []rulingsfeed.Source) []cardview.Link {
+	if len(ss) == 0 {
+		return nil
+	}
+
+	out := make([]cardview.Link, 0, len(ss))
+	for _, s := range ss {
+		out = append(out, cardview.Link{Title: s.Title, URL: s.URL})
 	}
 
 	return out
