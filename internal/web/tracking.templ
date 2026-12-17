@@ -264,31 +264,16 @@ templ starIcon(full bool) {
 
 // ProfilePage is the public page of the decks of a person.
 templ ProfilePage(v ProfileView) {
-	@page(v.Meta(), v.Chrome, "", false) {
-		<main class="profile">
-			<h1>{ v.Heading() }</h1>
+	@page(v.Meta(), v.Chrome, v.Query, true) {
+		<main class="search">
+			<header id="browse-head" class="browse-head mk-sr">
+				<h1>{ v.Heading() }</h1>
+				<p class="intro">{ v.Intro() }</p>
+			</header>
 			if v.Self && !v.Share {
-				<p class="hint">Only you see this page: sharing is off. <a href={ templ.SafeURL(AccountURL) }>Change it</a>.</p>
+				<p class="hint profile-private">Only you see this page: sharing is off. <a href={ templ.SafeURL(AccountURL) }>Change it</a>.</p>
 			}
-			<p class="count"><strong>{ commas(v.Total) }</strong> { plural(v.Total, "deck", "decks") }</p>
-			if len(v.Decks) < v.Total {
-				<p class="hint">The page shows the first { commas(len(v.Decks)) } by name.</p>
-			}
-			<ul class="profile-decks">
-				for _, d := range v.Decks {
-					<li>
-						<span class="profile-set">
-							@icon(d.Set.Icon)
-						</span>
-						<a href={ templ.SafeURL(d.URL) }>{ d.Name }</a>
-						<span class="profile-houses">
-							for _, h := range d.Houses {
-								@icon(h)
-							}
-						</span>
-					</li>
-				}
-			</ul>
+			@ResultsView(v.Results)
 		</main>
 	}
 }

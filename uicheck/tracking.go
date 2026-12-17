@@ -108,7 +108,7 @@ func (c *checker) tracking() {
 	badge := c.text("#deck-own")
 	c.expect(
 		"another reader sees the owner, not the note or the tag",
-		strings.Contains(badge, "Owned by Dev Tester") &&
+		strings.Contains(badge, "Owned by dev-tester") &&
 			!strings.Contains(badge, "uicheck"),
 		badge,
 	)

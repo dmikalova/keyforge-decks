@@ -30,8 +30,6 @@ const (
 	trackTimeout = 5 * time.Second
 	// maxOwners is the number of owners that a deck page names.
 	maxOwners = 5
-	// maxProfileDecks is the number of decks that a profile page lists.
-	maxProfileDecks = 1000
 	// writesPerMinute and writeBurst limit the changes of one person.
 	writesPerMinute = 60
 	writeBurst      = 30
@@ -492,7 +490,7 @@ func (s *Server) ownView(ctx context.Context, id string, wait time.Duration) web
 	for _, o := range owners {
 		v.Owners = append(
 			v.Owners,
-			web.OwnerView{Name: ownerName(o.Name), URL: web.ProfileURL(o.Username)},
+			web.OwnerView{Name: ownerName(o.Username), URL: web.ProfileURL(o.Username)},
 		)
 	}
 
@@ -678,32 +676,29 @@ func (s *Server) profilePage(w http.ResponseWriter, r *http.Request) {
 
 		return
 	case self:
-		id = u.ID
-
-		if p.Name == "" {
-			p.Name = u.Name
+		if p.Username == "" {
+			p.Username = u.Username
 		}
 	}
 
-	mine := func(ctx context.Context, t deckindex.UserTerm) ([]string, error) {
-		if t.Field != query.FlagField {
-			return nil, nil
-		}
+	v := web.ProfileView{Key: key, Username: p.Username, Self: self, Share: public}
 
-		return s.track.store.Match(ctx, id, t)
+	// The page is the search of the user's decks. Only the person sees
+	// their own decks without sharing, so their query is user:me.
+	v.Query = "user:me"
+	if public {
+		v.Query = "user:" + p.Username
 	}
 
-	v := web.ProfileView{UserID: id, Key: key, Name: p.Name, Self: self, Share: public}
-
-	res, err := s.searchWith(pctx, "user:me sort:name", 0, maxProfileDecks, mine)
+	res, err := s.search(pctx, v.Query, 0, web.BatchSize)
 	if err != nil {
 		s.log.Warn("list the decks of a profile", "error", err)
 	} else {
 		v.Total = res.Total
-		v.Decks = profileDecks(s.index(), res.Decks)
 	}
 
 	v.Chrome = s.chrome(w, r)
+	v.Results = s.results(ctx, v.Query, res, err, v.Lang)
 	s.render(w, r, http.StatusOK, web.ProfilePage(v))
 }
 
@@ -755,22 +750,6 @@ func (s *Server) sharedDecks(ctx context.Context, name string) ([]string, error)
 	}
 
 	return ids, nil
-}
-
-// profileDecks makes the rows of a profile page.
-func profileDecks(x *deckindex.Index, decks []deckindex.Summary) []web.ProfileDeck {
-	out := make([]web.ProfileDeck, 0, len(decks))
-
-	for _, d := range decks {
-		pd := web.ProfileDeck{Name: d.Name, URL: web.DeckURL(d.ID, d.Name), Set: web.NewSet(d.Set)}
-		for _, h := range d.Houses {
-			pd.Houses = append(pd.Houses, web.HouseIcon(h, x.HouseName(h)))
-		}
-
-		out = append(out, pd)
-	}
-
-	return out
 }
 
 // cors answers CORS for the account page of keyforge.cards, with

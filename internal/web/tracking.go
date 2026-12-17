@@ -146,36 +146,35 @@ type TagCount struct {
 	Decks int    `json:"decks"`
 }
 
-// ProfileView is the public page of the decks of a person.
+// ProfileView is the page of the decks of a person: the search of their
+// decks, under their user name.
 type ProfileView struct {
 	Chrome
 
-	UserID string
 	// Key is the path part of the page: the user name, or the user ID.
-	Key  string
-	Name string
+	Key      string
+	Username string
 	// Self is true when the person reads their own page.
 	Self  bool
 	Share bool
-	Total int
-	Decks []ProfileDeck
-}
-
-// ProfileDeck is one deck of a profile page.
-type ProfileDeck struct {
-	Name   string
-	URL    string
-	Set    SetView
-	Houses []Icon
+	// Query is the search of the page, which the search bar shows.
+	Query   string
+	Total   int
+	Results Results
 }
 
 // Heading is the h1 of a profile page.
 func (v ProfileView) Heading() string {
-	if v.Name == "" {
+	if v.Username == "" {
 		return "Claimed decks"
 	}
 
-	return v.Name + "'s decks"
+	return v.Username + "'s decks"
+}
+
+// Intro is the count line under the h1.
+func (v ProfileView) Intro() string {
+	return commas(v.Total) + " " + plural(v.Total, "deck", "decks") + ", newest first."
 }
 
 // Meta is the head of a profile page. It is public, but it is the page of

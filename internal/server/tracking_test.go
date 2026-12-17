@@ -304,8 +304,8 @@ func TestOwnPrivacy(t *testing.T) {
 			t.Errorf("%s shows a note or a tag", label)
 		}
 
-		if !strings.Contains(body, "Ada") {
-			t.Errorf("%s does not name the owner", label)
+		if !strings.Contains(body, ">ada</a>") && !strings.Contains(body, "<h1>ada&#39;s decks") {
+			t.Errorf("%s does not name the owner by the user name", label)
 		}
 	}
 
@@ -313,11 +313,17 @@ func TestOwnPrivacy(t *testing.T) {
 		t,
 		"profile",
 		e.as(nil, http.MethodGet, web.ProfileURL(ada.Username), "").Body.String(),
-		"Ada&#39;s decks",
-		"<strong>1</strong> deck",
+		"ada&#39;s decks",
+		"1 deck, newest first.",
+		">user:ada</textarea>",
 		e.deckPath(id),
 		"noindex",
 	)
+
+	w = e.as(nil, http.MethodGet, "/?q=user:ADA", "")
+	if w.Code != http.StatusSeeOther || w.Header().Get("Location") != "/u/ada" {
+		t.Errorf("the user: search: %d %q", w.Code, w.Header().Get("Location"))
+	}
 
 	for path, want := range map[string]string{
 		web.ProfileURL(ada.ID): "/u/ada",
@@ -624,7 +630,7 @@ func TestUserTerm(t *testing.T) {
 	e.acct(&ada, `{"op":"share"}`)
 
 	// The user: term works without a session, and shows no sign-in hint.
-	body := e.search(nil, "user:ADA")
+	body := e.search(nil, "user:ADA sort:name")
 	expectContains(t, "user:ADA", body, "<strong>1</strong> deck")
 
 	if strings.Contains(body, "to search your decks") {

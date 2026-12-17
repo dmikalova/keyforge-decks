@@ -325,3 +325,38 @@ func (s *Server) browsePage(w http.ResponseWriter, r *http.Request, st *browseSe
 
 	s.render(w, r, http.StatusOK, web.BrowsePage(v))
 }
+
+// userPath returns the profile page of a query that is only user:<name>,
+// for a person who shares their decks. The page shows the same decks under
+// the user name. Any other user: search stays, with its message.
+func (s *Server) userPath(ctx context.Context, src string) (string, bool) {
+	if !s.trackOn() {
+		return "", false
+	}
+
+	q, err := s.index().Parse(src)
+	if err != nil || len(q.Directives) > 0 {
+		return "", false
+	}
+
+	nodes := topNodes(q)
+	if len(nodes) != 1 {
+		return "", false
+	}
+
+	t, ok := nodes[0].(*query.Term)
+	if !ok || t.Field != deckindex.FieldUser || t.Op != query.OpHas || t.Key != "" ||
+		strings.EqualFold(t.Value.Text, "me") {
+		return "", false
+	}
+
+	ctx, cancel := context.WithTimeout(ctx, trackTimeout)
+	defer cancel()
+
+	_, p, ok, err := s.track.store.Shared(ctx, t.Value.Text)
+	if err != nil || !ok {
+		return "", false
+	}
+
+	return web.ProfileURL(p.Username), true
+}

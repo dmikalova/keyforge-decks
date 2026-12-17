@@ -2005,8 +2005,7 @@ button.site-link {
   border-radius: 0.35rem;
 }
 
-.account,
-.profile {
+.account {
   display: flex;
   flex-direction: column;
   gap: 1rem;
@@ -2018,35 +2017,9 @@ button.site-link {
   gap: 0.5rem;
 }
 
-.account h1,
-.profile h1 {
+.account h1 {
   font-size: 1.6rem;
   line-height: 1.2;
-}
-
-.profile-decks {
-  list-style: none;
-  display: flex;
-  flex-direction: column;
-  gap: 0.2rem;
-  padding: 0;
-}
-
-.profile-decks li {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  min-height: 28px;
-}
-
-.profile-decks a {
-  line-height: 24px;
-}
-
-.profile-houses {
-  display: inline-flex;
-  gap: 0.2rem;
-  margin-left: auto;
 }
 
 /* A link in the text of these parts is a tap target too: 24px tall. */

@@ -192,6 +192,12 @@ func (s *Server) searchPage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if path, ok := s.userPath(r.Context(), q); ok && !notFound {
+		http.Redirect(w, r, path, http.StatusSeeOther)
+
+		return
+	}
+
 	c := s.chrome(w, r)
 	res, err := s.search(r.Context(), q, 0, web.BatchSize)
 	shown := canonical(x, q)

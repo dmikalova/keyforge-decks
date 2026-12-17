@@ -174,7 +174,10 @@ stub in `accountStubs` for a new live URL of a page.
   and the profile page (`/u/<user name>`) show the claimed decks of a person
   who turned the sharing on, never the notes or the tags. Sharing needs the
   user name of the login service. `user:<user name>` finds the claimed decks
-  of a person who shares.
+  of a person who shares. The profile page is the search page of
+  `user:<user name>`, and the search page of that query moves to it with a
+  303 (the sharing can change). The owner badge and the page show the user
+  name, which is the only name of a login account.
 - **Each change of the deck data checks the session and the origin.** The
   routes are behind `client.CrossOrigin` and the session middleware of
   login/client, and the write limit of each person (`allow`). The store
