@@ -263,14 +263,17 @@ main {
   white-space: nowrap;
 }
 
+/* The link clips its line box. Stacked marks, such as the Vietnamese
+   circumflex plus tilde, rise above the line box, so the link has more
+   padding above the text than below it. */
 /* The deck name is the h2 of a preview. The link cuts a long name, not
    the heading, so the hover border shows on all four sides. Its link takes the color of the
    head: on-secondary-container passes the text contrast on
    secondary-container in every theme. */
 .preview-name a {
   display: block;
-  margin: 0 -0.3rem;
-  padding: 0.15rem 0.25rem;
+  margin: -0.25rem -0.3rem -0.1rem;
+  padding: 0.4rem 0.25rem 0.25rem;
   border: 1px solid transparent;
   border-radius: 0.35rem;
   overflow: hidden;
@@ -1456,8 +1459,7 @@ button.site-link {
 }
 
 /* Tap targets: each link is 24px tall or more (WCAG 2.5.8). */
-.card-row .title,
-.preview-name {
+.card-row .title {
   display: block;
   min-height: 24px;
   line-height: 24px;

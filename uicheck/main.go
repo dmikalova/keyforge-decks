@@ -259,6 +259,18 @@ func (c *checker) search() {
 	c.noSideScroll("search page")
 	c.shot("search")
 
+	c.eval(
+		`(() => { document.querySelector('#decks .preview-name a').textContent = 'Man Lam, "Cừu Non Dễ Chịu"'; return '' })()`,
+	)
+	c.eval(
+		`(() => { document.querySelectorAll('dialog[open]').forEach(d => d.close()); return '' })()`,
+	)
+
+	var marks []byte
+	c.must(chromedp.Run(c.ctx, chromedp.Sleep(400*time.Millisecond),
+		chromedp.Screenshot("#decks .preview-head", &marks, chromedp.ByQuery)))
+	c.must(os.WriteFile(filepath.Join(c.out, c.w.name+"-search-stacked-marks.png"), marks, 0o600))
+
 	c.eval(`(() => { document.getElementById('sentinel').scrollIntoView(); return '' })()`)
 	c.wait(1500 * time.Millisecond)
 
