@@ -203,10 +203,6 @@ func run() error {
 		ReadHeaderTimeout: readHeaderTimeout,
 	}
 
-	// The count of the variants takes seconds, so it runs in the background
-	// while the server listens. Searches go on during it.
-	cat.TrackUnique()
-
 	return serve(ctx, srv, log, "decks", x.Header().Decks)
 }
 
