@@ -455,6 +455,7 @@ func viewKey(cp deckindex.Copy) string {
 	return strings.Join([]string{
 		cp.Card.ID, img, cp.Print.DeckHouse,
 		strconv.FormatBool(cp.Print.Maverick), strconv.FormatBool(cp.Legacy),
+		strconv.FormatBool(cp.Unique),
 		// An enhanced copy shows its own image.
 		strings.Join(cp.Bonus, ","),
 	}, "|")
@@ -569,7 +570,8 @@ func deckCard(
 	return k
 }
 
-// copyMarks are the marks of the copy in the deck: Maverick and Legacy.
+// copyMarks are the marks of the copy in the deck: Maverick, Legacy and
+// Unique.
 // deckCard adds the bonus icons of the copy after them.
 func copyMarks(cp deckindex.Copy) []cardview.Value {
 	var out []cardview.Value
@@ -585,6 +587,13 @@ func copyMarks(cp deckindex.Copy) []cardview.Value {
 		out = append(out, cardview.Value{
 			Value: "Legacy", Icon: cardview.Icon{URL: kfui.MarkIcon("legacy"), Mask: true},
 			Term: "is:legacy",
+		})
+	}
+
+	if cp.Unique {
+		out = append(out, cardview.Value{
+			Value: "Unique", Icon: cardview.Icon{URL: kfui.MarkIcon("unique"), Mask: true},
+			Term: "is:unique",
 		})
 	}
 

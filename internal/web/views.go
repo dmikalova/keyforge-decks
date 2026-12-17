@@ -40,6 +40,7 @@ const (
 	statUpgrades     = "type:upgrade"
 	statMavericks    = "mavericks"
 	statLegacies     = "legacies"
+	statUniques      = "uniques"
 	statAnomalies    = "anomalies"
 	statEnhanced     = "enhanced"
 	statAember       = "aember"
@@ -111,6 +112,7 @@ var sortLabels = map[string]string{
 	"random":    "Random",
 	"mavericks": "Mavericks",
 	"legacies":  "Legacies",
+	"uniques":   "Uniques",
 	"anomalies": "Anomalies",
 	"enhanced":  "Enhanced cards",
 	"accolades": "Accolades",
@@ -390,6 +392,8 @@ type CardRow struct {
 	Link     string
 	Maverick bool
 	Legacy   bool
+	// Unique marks the only copy of its card, house and bonus icons.
+	Unique   bool
 	Anomaly  bool
 	Enhanced bool
 	Token    bool
@@ -549,6 +553,7 @@ func NewCardRow(cp deckindex.Copy, houseName func(string) string) CardRow {
 		Peek:       kfui.PeekURL(c.ID),
 		Maverick:   cp.Print.Maverick,
 		Legacy:     cp.Legacy,
+		Unique:     cp.Unique,
 		Anomaly:    cp.Print.Anomaly,
 		Enhanced:   cp.Print.Enhanced || len(cp.Bonus) > 0,
 		Token:      c.HasFlag("tokencreature") || strings.EqualFold(c.Type, "token creature"),
@@ -645,6 +650,7 @@ var statQueries = map[string]string{
 	statAember:    "amber",
 	statMavericks: "card(is:maverick)",
 	statLegacies:  "card(is:legacy)",
+	statUniques:   "card(is:unique)",
 	statAnomalies: "card(is:anomaly)",
 	statEnhanced:  "card(is:enhanced)",
 }
@@ -671,6 +677,7 @@ func deckStats(stats map[string]int) []Stat {
 		{statArmor, "Armor", "stat/armor-badge.svg"},
 		{statMavericks, "Mavericks", "mark/maverick.svg"},
 		{statLegacies, "Legacies", "mark/legacy.svg"},
+		{statUniques, "Unique", "mark/unique.svg"},
 		{statAnomalies, "Anomalies", "rarity/anomaly.svg"},
 		{statEnhanced, "Enhanced", ""},
 	}
@@ -1260,7 +1267,7 @@ func (v DeckView) HasRows() bool {
 func ShareFields() []string {
 	out := []string{
 		statCreatures, statActions, statArtifacts, statUpgrades, statAember, statPower,
-		statArmor, statMavericks, statLegacies, statAnomalies, statEnhanced, "bonus",
+		statArmor, statMavericks, statLegacies, statUniques, statAnomalies, statEnhanced, "bonus",
 	}
 
 	for _, a := range derive.Abilities {

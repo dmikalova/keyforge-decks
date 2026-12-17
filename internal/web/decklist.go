@@ -82,6 +82,7 @@ func decklistCard(r CardRow) decklist.Card {
 		Group:    ir.Group,
 		Maverick: r.Maverick,
 		Legacy:   r.Legacy,
+		Unique:   r.Unique,
 		Anomaly:  r.Anomaly,
 		Enhanced: r.Enhanced,
 		Bonus:    r.bonus,

@@ -368,6 +368,10 @@ examples = ["is:legacy"]
 notes = "A legacy card."
 
 [[flag]]
+examples = ["is:unique", "card(is:unique)>=2"]
+notes = "A unique card: the only copy of its card, house and bonus icons."
+
+[[flag]]
 examples = ["is:anomaly"]
 notes = "An anomaly."
 
@@ -462,7 +466,7 @@ nohints = true
 examples = ["sort:power"]
 notes = """
 Sort by a number, the most first: power, armor, amber, icons, accolades,
-mavericks, legacies, anomalies or enhanced.
+mavericks, legacies, uniques, anomalies or enhanced.
 """
 
 [[directive]]

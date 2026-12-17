@@ -33,7 +33,7 @@ var completeDocs = map[string]string{
 	"bonus":    "Bonus icons: bonus:draw>=3",
 	"keyword":  "Cards with a keyword: keyword:elusive>=3",
 	"trait":    "Cards with a trait: trait:knight>=4",
-	"is":       "Flag: maverick, legacy, anomaly; card(is:maverick)>=2",
+	"is":       "Flag: maverick, legacy, unique, anomaly; card(is:maverick)>=2",
 	"my.tag":   "Your private tag",
 	"my.note":  "Text in your private note",
 	"user":     "Decks of a player; user:me for yours",

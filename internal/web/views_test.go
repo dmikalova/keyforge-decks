@@ -221,13 +221,36 @@ func TestCardRowMarks(t *testing.T) {
 		Card:   &cardFixture,
 		Print:  deckindex.Print{Maverick: true, Anomaly: true, DeckHouse: "dis"},
 		Legacy: true,
+		Unique: true,
 		Bonus:  []string{"draw"},
 	}
 
 	row := NewCardRow(c, name)
-	if !row.Maverick || !row.Anomaly || !row.Legacy || !row.Enhanced || row.RarityIcon.URL == "" ||
-		row.Image != "" || len(row.Bonus) != 1 {
+	if !row.Maverick || !row.Anomaly || !row.Legacy || !row.Unique || !row.Enhanced ||
+		row.RarityIcon.URL == "" ||
+		row.Image != "" ||
+		len(row.Bonus) != 1 {
 		t.Errorf("row = %+v", row)
+	}
+
+	var b strings.Builder
+	if err := cardMarks(row).Render(t.Context(), &b); err != nil {
+		t.Fatal(err)
+	}
+
+	html := b.String()
+	if !strings.Contains(html, `mark-icon unique`) ||
+		strings.Index(html, `mark-icon legacy`) > strings.Index(html, `mark-icon unique`) {
+		t.Errorf("marks = %s", html)
+	}
+
+	var terms []string
+	for _, m := range copyMarks(c) {
+		terms = append(terms, m.Term)
+	}
+
+	if !slices.Equal(terms, []string{"is:maverick", "is:legacy", "is:unique"}) {
+		t.Errorf("copy marks = %v", terms)
 	}
 }
 

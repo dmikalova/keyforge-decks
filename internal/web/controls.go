@@ -70,6 +70,7 @@ func (f FlagField) Term() string { return f.Field + ":" + f.Value }
 var FlagFields = []FlagField{
 	{"is", "maverick", "Maverick"},
 	{"is", "legacy", "Legacy"},
+	{"is", "unique", "Unique"},
 	{"is", "anomaly", "Anomaly"},
 	{"is", "enhanced", "Enhanced"},
 	{"accolade", "", "Accolades"},
