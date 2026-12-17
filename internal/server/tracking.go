@@ -60,6 +60,9 @@ const accountOrigin = "https://keyforge.cards"
 // fails.
 var errTracking = errors.New("your decks are not available now: try again later")
 
+// errUnknownOp is the error of an account change with an unknown op.
+var errUnknownOp = errors.New("unknown change")
+
 // errWriteLimit is the error of a change over the write limit.
 var errWriteLimit = errors.New("too many changes: wait a minute")
 
@@ -151,6 +154,9 @@ func (s *Server) trackRoutes(mux *http.ServeMux) {
 	)
 	mux.Handle("PUT /api/sharing", s.cors(apiWrites(s.withUser(s.apiSetSharing))))
 	mux.Handle("OPTIONS /api/sharing", s.cors(nil))
+	mux.Handle("GET /api/account", s.cors(s.withUser(s.apiAccount)))
+	mux.Handle("POST /api/account", s.cors(apiWrites(s.withUser(s.apiAccountChange))))
+	mux.Handle("OPTIONS /api/account", s.cors(nil))
 }
 
 // userDecks returns the lookup of the user terms of a search for the person
@@ -614,73 +620,73 @@ func (s *Server) accountChange(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	var (
-		saved string
-		err   error
-	)
-
-	deleted := false
-
-	if !s.allow(u.ID) {
-		err = errWriteLimit
-	} else {
-		wctx, cancel := context.WithTimeout(ctx, trackTimeout)
-		p := personOf(u)
-
-		q := r.URL.Query()
-
-		switch q.Get("op") {
-		case "share":
-			saved, err = "Sharing is on.", s.track.store.SetShare(wctx, p, true)
-		case "unshare":
-			saved, err = "Sharing is off.", s.track.store.SetShare(wctx, p, false)
-		case "rename":
-			saved, err = "Tag renamed.", s.track.store.RenameTag(
-				wctx,
-				u.ID,
-				q.Get("tag"),
-				q.Get("to"),
-			)
-		case "deltag":
-			saved, err = "Tag removed from all its decks.", s.track.store.DeleteTag(
-				wctx,
-				u.ID,
-				q.Get("tag"),
-			)
-		case "addfield":
-			saved, err = "Detail added.", s.track.store.AddField(
-				wctx,
-				p,
-				q.Get("field"),
-				q.Get("kind"),
-			)
-		case "renamefield":
-			saved, err = "Detail renamed.", s.track.store.RenameField(
-				wctx,
-				u.ID,
-				q.Get("field"),
-				q.Get("to"),
-			)
-		case "delfield":
-			saved, err = "Detail deleted.", s.track.store.DeleteField(wctx, u.ID, q.Get("field"))
-		case "delete":
-			err = s.track.store.Delete(wctx, u.ID)
-			deleted = err == nil
-		}
-
-		cancel()
-		s.changed(u.ID)
-	}
+	q := r.URL.Query()
+	saved, deleted, err := s.accountOp(ctx, u, accountArgs{
+		Op: q.Get("op"), Tag: q.Get("tag"), To: q.Get("to"),
+		Field: q.Get("field"), Kind: q.Get("kind"),
+	})
 
 	v := s.accountView(ctx)
 	v.Saved, v.Deleted = saved, deleted
 
-	if err != nil {
+	if err != nil && !errors.Is(err, errUnknownOp) {
 		v.Err = s.changeError(err)
 	}
 
 	sse := datastar.NewSSE(w, r)
 	s.send(sse.PatchElementTempl(web.AccountPanel(v)), "the account panel")
+}
+
+// accountArgs are the arguments of a change of the account page: the op and
+// the tag, the field and the new name or kind that it needs.
+type accountArgs struct {
+	Op    string `json:"op"`
+	Tag   string `json:"tag,omitempty"`
+	To    string `json:"to,omitempty"`
+	Field string `json:"field,omitempty"`
+	Kind  string `json:"kind,omitempty"`
+}
+
+// accountOp applies one change of the account page. It returns the text
+// for the reader and whether the deck data is deleted.
+func (s *Server) accountOp(
+	ctx context.Context,
+	u *client.User,
+	a accountArgs,
+) (saved string, deleted bool, err error) {
+	if !s.allow(u.ID) {
+		return "", false, errWriteLimit
+	}
+
+	wctx, cancel := context.WithTimeout(ctx, trackTimeout)
+	defer cancel()
+	defer s.changed(u.ID)
+
+	p := personOf(u)
+	st := s.track.store
+
+	switch a.Op {
+	case "share":
+		return "Sharing is on.", false, st.SetShare(wctx, p, true)
+	case "unshare":
+		return "Sharing is off.", false, st.SetShare(wctx, p, false)
+	case "rename":
+		return "Tag renamed.", false, st.RenameTag(wctx, u.ID, a.Tag, a.To)
+	case "deltag":
+		return "Tag removed from all its decks.", false, st.DeleteTag(wctx, u.ID, a.Tag)
+	case "addfield":
+		return "Detail added.", false, st.AddField(wctx, p, a.Field, a.Kind)
+	case "renamefield":
+		return "Detail renamed.", false, st.RenameField(wctx, u.ID, a.Field, a.To)
+	case "delfield":
+		return "Detail deleted.", false, st.DeleteField(wctx, u.ID, a.Field)
+	case "delete":
+		err = st.Delete(wctx, u.ID)
+
+		return "", err == nil, err
+	}
+
+	return "", false, errUnknownOp
 }
 
 // profilePage is the public page of the decks of a person: /u/<user name>.
@@ -832,7 +838,7 @@ func (s *Server) cors(next http.Handler) http.Handler {
 
 		if next == nil {
 			if h.Get("Access-Control-Allow-Origin") != "" {
-				h.Set("Access-Control-Allow-Methods", "GET, PUT")
+				h.Set("Access-Control-Allow-Methods", "GET, PUT, POST")
 				h.Set("Access-Control-Allow-Headers", "Content-Type")
 				h.Set("Access-Control-Max-Age", "600")
 			}
@@ -1026,3 +1032,77 @@ func (s *Server) addMarks(ctx context.Context, views []web.DeckView) {
 // personal reports whether a user term reads the data of the reader. The
 // user: term reads the shared decks of another person.
 func personal(t deckindex.UserTerm) bool { return t.Field != deckindex.FieldUser }
+
+// apiAccountState is the deck data settings of the reader, for the account
+// page of keyforge.cards.
+type apiAccountState struct {
+	Share  bool             `json:"share"`
+	Decks  int              `json:"decks"`
+	Tags   []web.TagCount   `json:"tags"`
+	Fields []web.FieldCount `json:"fields"`
+	Saved  string           `json:"saved,omitempty"`
+	Error  string           `json:"error,omitempty"`
+}
+
+func (s *Server) apiAccountOf(ctx context.Context) apiAccountState {
+	v := s.accountView(ctx)
+	out := apiAccountState{
+		Share: v.Share, Decks: v.Decks, Tags: v.Tags, Fields: v.Fields, Error: v.Err,
+	}
+
+	if out.Tags == nil {
+		out.Tags = []web.TagCount{}
+	}
+
+	if out.Fields == nil {
+		out.Fields = []web.FieldCount{}
+	}
+
+	return out
+}
+
+// apiAccount is GET /api/account: the tags, the details and the sharing
+// setting of the reader.
+func (s *Server) apiAccount(w http.ResponseWriter, r *http.Request) {
+	if _, ok := s.apiPerson(w, r); !ok {
+		return
+	}
+
+	writeJSON(w, http.StatusOK, s.apiAccountOf(r.Context()))
+}
+
+// apiAccountChange is POST /api/account: one change of the account page,
+// as accountArgs. The answer is the new state, with the error text of a
+// change that did not save.
+func (s *Server) apiAccountChange(w http.ResponseWriter, r *http.Request) {
+	u, ok := s.apiPerson(w, r)
+	if !ok {
+		return
+	}
+
+	var a accountArgs
+
+	raw, err := io.ReadAll(io.LimitReader(r.Body, maxAPIBody))
+	if err != nil || json.Unmarshal(raw, &a) != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "bad_body"})
+
+		return
+	}
+
+	saved, _, err := s.accountOp(r.Context(), u, a)
+	out := s.apiAccountOf(r.Context())
+	out.Saved = saved
+
+	status := http.StatusOK
+
+	switch {
+	case errors.Is(err, errUnknownOp):
+		status, out.Saved, out.Error = http.StatusBadRequest, "", "Unknown change."
+	case errors.Is(err, errWriteLimit):
+		status, out.Saved, out.Error = http.StatusTooManyRequests, "", s.changeError(err)
+	case err != nil:
+		status, out.Saved, out.Error = http.StatusBadRequest, "", s.changeError(err)
+	}
+
+	writeJSON(w, status, out)
+}

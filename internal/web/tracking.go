@@ -38,10 +38,10 @@ type FieldView struct {
 
 // FieldCount is a custom field of a person with its number of decks.
 type FieldCount struct {
-	Name   string
-	Label  string
-	Number bool
-	Decks  int
+	Name   string `json:"name"`
+	Label  string `json:"label"`
+	Number bool   `json:"number"`
+	Decks  int    `json:"decks"`
 }
 
 // OwnView is the part of a deck page for the deck data of the person who
@@ -162,8 +162,8 @@ type AccountView struct {
 
 // TagCount is one tag of a person with its number of decks.
 type TagCount struct {
-	Name  string
-	Decks int
+	Name  string `json:"name"`
+	Decks int    `json:"decks"`
 }
 
 // ProfileView is the public page of the decks of a person.

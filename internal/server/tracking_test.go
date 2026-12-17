@@ -667,3 +667,55 @@ func TestEmojiTag(t *testing.T) {
 	body := e.search(&ada, "my.tag:🏠-box")
 	expectContains(t, "emoji tag", body, `href="/?q=my.tag%3A%F0%9F%8F%A0-box"`)
 }
+
+// TestAccountAPI checks the deck data settings API of the account page of
+// keyforge.cards: read, one change, a bad change, and a change from another
+// origin.
+func TestAccountAPI(t *testing.T) {
+	e := newTrackEnv(t)
+	id := e.firstDeck("")
+	e.change(&ada, id, "op=tag", `{"ownTag":"combo"}`)
+
+	if w := e.as(nil, http.MethodGet, "/api/account", ""); w.Code != http.StatusUnauthorized {
+		t.Errorf("signed out: %d", w.Code)
+	}
+
+	w := e.as(&ada, http.MethodGet, "/api/account", "", "Origin", accountOrigin)
+	expectContains(t, "GET", w.Body.String(), `"name":"combo"`, `"decks":1`, `"fields":[]`)
+
+	w = e.as(&ada, http.MethodPost, "/api/account",
+		`{"op":"rename","tag":"combo","to":"engine"}`, "Origin", accountOrigin)
+	if w.Code != http.StatusOK {
+		t.Errorf("rename: %d %s", w.Code, w.Body)
+	}
+
+	expectContains(t, "rename", w.Body.String(), `"name":"engine"`, "Tag renamed.")
+
+	add := `{"op":"addfield","field":"wins","kind":"number"}`
+	e.as(&ada, http.MethodPost, "/api/account", add, "Origin", accountOrigin)
+
+	w = e.as(&ada, http.MethodPost, "/api/account", add, "Origin", accountOrigin)
+	if w.Code != http.StatusBadRequest || !bytes.Contains(w.Body.Bytes(), []byte(`"error"`)) {
+		t.Errorf("bad field: %d %s", w.Code, w.Body)
+	}
+
+	w = e.as(&ada, http.MethodPost, "/api/account", `{"op":"nosuch"}`, "Origin", accountOrigin)
+	if w.Code != http.StatusBadRequest {
+		t.Errorf("unknown op: %d", w.Code)
+	}
+
+	w = e.as(&ada, http.MethodPost, "/api/account", `{"op":"delete"}`,
+		"Origin", "https://evil.example")
+	if w.Code != http.StatusForbidden {
+		t.Errorf("POST from another origin: %d", w.Code)
+	}
+
+	w = e.as(&ada, http.MethodPost, "/api/account", `{"op":"delete"}`, "Origin", accountOrigin)
+	if w.Code != http.StatusOK {
+		t.Errorf("delete: %d %s", w.Code, w.Body)
+	}
+
+	if _, ok, _ := e.store.Profile(t.Context(), ada.ID); ok {
+		t.Error("the delete kept the data")
+	}
+}
