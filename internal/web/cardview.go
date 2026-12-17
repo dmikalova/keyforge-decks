@@ -89,7 +89,8 @@ func (t CardTemplate) Options() cardview.Options {
 // no image, or with no bonus icons and the house logo of its deck house.
 func enhanceSpec(row CardRow) *EnhanceSpec {
 	was := imageHouse(row.copy)
-	swap := row.house != "" && was != row.house
+	logo := logoHouse(row.house)
+	swap := logo != "" && was != logo
 	if row.Image == "" || (len(row.bonus) == 0 && !swap) {
 		return nil
 	}
@@ -100,7 +101,7 @@ func enhanceSpec(row CardRow) *EnhanceSpec {
 		Redraw:   len(row.bonus) > 0 && anomalyFrame(row.copy),
 	}
 	if swap {
-		s.Logo, s.Was, s.Type = row.house, was, row.copy.Card.Type
+		s.Logo, s.Was, s.Type = logo, was, row.copy.Card.Type
 	}
 	for _, b := range row.bonus {
 		// The index names the Æmber icon aember; enhance.js names it amber.
@@ -764,4 +765,18 @@ func numberTerm(field, value string) string {
 	}
 
 	return "card(" + field + "=" + value + ")"
+}
+
+// logoParents are the Martian Civil War factions, which print the Mars logo
+// and have no logo layer of their own.
+var logoParents = map[string]string{"elders": "mars", "ironyxrebels": "mars"}
+
+// logoHouse returns the house whose logo a copy in the deck house shows:
+// Clone Home, a houseless print, in an Elders pod gets the Mars logo.
+func logoHouse(house string) string {
+	if p, ok := logoParents[house]; ok {
+		return p
+	}
+
+	return house
 }

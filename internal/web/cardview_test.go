@@ -310,6 +310,27 @@ func TestEnhanceLogo(t *testing.T) {
 		s.Logo != "brobnar" || s.Was != "" {
 		t.Errorf("houseless: %+v", s)
 	}
+
+	// A Martian Civil War faction shows the Mars logo: Clone Home in an
+	// Elders pod gets it, and a Mars print in an Elders pod needs no swap.
+	elders := houseless
+	elders.Print = deckindex.Print{DeckHouse: "elders"}
+	if s := enhanceSpec(NewCardRow(elders, titleWords)); s == nil ||
+		s.Logo != "mars" || s.Was != "" || s.House != "elders" {
+		t.Errorf("houseless in elders: %+v", s)
+	}
+
+	marsCard := &card.Card{
+		ID: "mars-card", Title: "Mars Card", House: "mars", Type: "creature",
+		Printings: []card.Printing{{Set: "mcw", Number: "2", Image: "mcw/2.webp"}},
+	}
+	rebel := deckindex.Copy{
+		Card: marsCard, Printing: &marsCard.Printings[0],
+		Print: deckindex.Print{DeckHouse: "ironyxrebels"},
+	}
+	if s := enhanceSpec(NewCardRow(rebel, titleWords)); s != nil {
+		t.Errorf("mars print in ironyx rebels: %+v", s)
+	}
 }
 
 func TestEnhanceAnomaly(t *testing.T) {
