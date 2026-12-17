@@ -138,6 +138,8 @@ func run() error {
 		if _, err := cat.Apply(loadCtx); err != nil {
 			log.Warn("first deck delta apply", "error", err)
 		}
+
+		cat.TrackUnique()
 	}
 
 	fb := server.Feedback(cfg.DiscordWebhook, log)

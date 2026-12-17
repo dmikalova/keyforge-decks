@@ -173,6 +173,25 @@ func (c *Catalog) Kick(age time.Duration) bool {
 	return true
 }
 
+// TrackUnique counts the copies of each variant, so that each later apply
+// keeps the unique copies current (deckindex.Index.TrackUnique). It takes
+// about 0.3 s on the full catalog. Call it before the server listens, when
+// no apply runs.
+func (c *Catalog) TrackUnique() {
+	if c.delta == nil {
+		return
+	}
+
+	start := c.now()
+	if !c.x.TrackUnique() {
+		c.log.Warn("the unique copies are not tracked: an apply ran during the count")
+
+		return
+	}
+
+	c.log.Info("unique copies tracked", "ms", c.now().Sub(start).Milliseconds())
+}
+
 // startLocked returns the running apply, or starts one. c.mu must be held.
 func (c *Catalog) startLocked() *run {
 	if c.cur != nil {

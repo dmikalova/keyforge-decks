@@ -346,3 +346,63 @@ func TestApplyCountsTheRunningApply(t *testing.T) {
 		t.Errorf("Apply = %d rows, want 1", r.n)
 	}
 }
+
+// TestTrackUnique checks that an apply after TrackUnique keeps the unique
+// copies current: a second count from the start changes no mark.
+func TestTrackUnique(t *testing.T) {
+	x, err := fixture.Index()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	id := "11111111-2222-4333-8444-555555555555"
+	delta := &fakeDelta{rows: []deckindex.DeltaRow{newDeckRow(t, x, 1, id)}}
+	c := New(x, delta, nil)
+
+	c.TrackUnique()
+
+	if _, err := c.Apply(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+
+	if !x.Has(id) {
+		t.Fatal("the apply did not add the new deck")
+	}
+
+	uniques := func() (int, int) {
+		res, err := x.Search(context.Background(), "is:unique", 0, 1)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		v, _ := x.Deck(id)
+		n := 0
+
+		for _, cp := range v.Cards {
+			if cp.Unique {
+				n++
+			}
+		}
+
+		return res.Total, n
+	}
+
+	decks, copies := uniques()
+	if decks == 0 {
+		t.Fatal("no deck has a unique copy after the count")
+	}
+
+	if !x.TrackUnique() {
+		t.Fatal("the second count did not track")
+	}
+
+	if d, n := uniques(); d != decks || n != copies {
+		t.Errorf(
+			"a new count gives %d decks and %d copies, the apply gave %d and %d",
+			d,
+			n,
+			decks,
+			copies,
+		)
+	}
+}
