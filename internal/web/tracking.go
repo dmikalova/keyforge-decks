@@ -112,6 +112,10 @@ func (v OwnView) Show() bool { return v.User || len(v.Owners) > 0 }
 type OwnerView struct {
 	Name string
 	URL  string
+	// AvatarURL and AvatarStyle show the avatar of the person: the card
+	// image and the crop. Without them the chip shows a person icon.
+	AvatarURL   string
+	AvatarStyle string
 }
 
 // ProfileURL returns the public page of the decks of a person: the user

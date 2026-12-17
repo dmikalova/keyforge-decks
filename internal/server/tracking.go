@@ -114,7 +114,27 @@ func person(ctx context.Context) *client.User { return client.UserFrom(ctx) }
 
 // personOf returns the store person of a signed-in user.
 func personOf(u *client.User) tracking.Person {
-	return tracking.Person{ID: u.ID, Name: u.Name, Username: u.Username}
+	p := tracking.Person{ID: u.ID, Name: u.Name, Username: u.Username}
+	if u.Avatar != nil {
+		if b, err := json.Marshal(u.Avatar); err == nil {
+			p.Avatar = string(b)
+		}
+	}
+
+	return p
+}
+
+// ownerView is the chip of a person who claimed a deck: the user name and
+// the avatar, if the person has one.
+func ownerView(o tracking.Owner) web.OwnerView {
+	v := web.OwnerView{Name: ownerName(o.Username), URL: web.ProfileURL(o.Username)}
+
+	var a client.Avatar
+	if o.Avatar != "" && json.Unmarshal([]byte(o.Avatar), &a) == nil {
+		v.AvatarURL, v.AvatarStyle = a.ImageURL(), a.ImageStyle()
+	}
+
+	return v
 }
 
 // withUser adds the signed-in person to the request. A page with user data
@@ -488,10 +508,7 @@ func (s *Server) ownView(ctx context.Context, id string, wait time.Duration) web
 	}
 
 	for _, o := range owners {
-		v.Owners = append(
-			v.Owners,
-			web.OwnerView{Name: ownerName(o.Username), URL: web.ProfileURL(o.Username)},
-		)
+		v.Owners = append(v.Owners, ownerView(o))
 	}
 
 	v.MoreOwners = max(total-len(owners), 0)

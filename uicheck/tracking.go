@@ -108,10 +108,11 @@ func (c *checker) tracking() {
 	badge := c.text("#deck-own")
 	c.expect(
 		"another reader sees the owner, not the note or the tag",
-		strings.Contains(badge, "Owned by dev-tester") &&
-			!strings.Contains(badge, "uicheck"),
+		c.count("#deck-own .owner-chip") == 1 && strings.Contains(badge, "dev-tester") &&
+			!strings.Contains(badge, "Owned by") && !strings.Contains(badge, "uicheck"),
 		badge,
 	)
+	c.shot("owner-chip")
 
 	c.open("/?q=" + url.QueryEscape("user:dev-tester"))
 	n = c.text("#count")

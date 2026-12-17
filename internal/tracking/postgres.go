@@ -142,10 +142,12 @@ func (s *Postgres) Decks(
 func (s *Postgres) write(ctx context.Context, p Person, fn func(pgx.Tx) error) error {
 	return pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		const q = `
-			INSERT INTO keyforge_decks.accounts (user_id, name, username) VALUES ($1, $2, NULLIF($3, ''))
+			INSERT INTO keyforge_decks.accounts (user_id, name, username, avatar)
+			VALUES ($1, $2, NULLIF($3, ''), NULLIF($4, ''))
 			ON CONFLICT (user_id) DO UPDATE
-			SET name = EXCLUDED.name, username = EXCLUDED.username, updated_at = now()`
-		if _, err := tx.Exec(ctx, q, p.ID, name(p.Name), p.Username); err != nil {
+			SET name = EXCLUDED.name, username = EXCLUDED.username, avatar = EXCLUDED.avatar,
+				updated_at = now()`
+		if _, err := tx.Exec(ctx, q, p.ID, name(p.Name), p.Username, p.Avatar); err != nil {
 			return wrap("keep the account", err)
 		}
 
@@ -378,7 +380,7 @@ func (s *Postgres) Owners(ctx context.Context, deckID string, limit int) ([]Owne
 	}
 
 	const q = `
-		SELECT a.user_id::text, a.name, a.username, count(*) OVER ()
+		SELECT a.user_id::text, a.name, a.username, COALESCE(a.avatar, ''), count(*) OVER ()
 		FROM keyforge_decks.marks m
 		JOIN keyforge_decks.accounts a ON a.user_id = m.user_id
 		WHERE m.deck_id = $1 AND a.share AND a.username IS NOT NULL
@@ -398,7 +400,7 @@ func (s *Postgres) Owners(ctx context.Context, deckID string, limit int) ([]Owne
 
 	for rows.Next() {
 		var o Owner
-		if err := rows.Scan(&o.ID, &o.Name, &o.Username, &total); err != nil {
+		if err := rows.Scan(&o.ID, &o.Name, &o.Username, &o.Avatar, &total); err != nil {
 			return nil, 0, wrap("read the owners", err)
 		}
 
@@ -463,9 +465,10 @@ func (s *Postgres) KeepPerson(ctx context.Context, p Person) error {
 
 	const q = `
 		UPDATE keyforge_decks.accounts
-		SET name = $2, username = NULLIF($3, ''), updated_at = now()
-		WHERE user_id = $1 AND (name, COALESCE(username, '')) IS DISTINCT FROM ($2, $3)`
-	_, err := s.pool.Exec(ctx, q, p.ID, name(p.Name), p.Username)
+		SET name = $2, username = NULLIF($3, ''), avatar = NULLIF($4, ''), updated_at = now()
+		WHERE user_id = $1 AND (name, COALESCE(username, ''), COALESCE(avatar, ''))
+			IS DISTINCT FROM ($2, $3, $4)`
+	_, err := s.pool.Exec(ctx, q, p.ID, name(p.Name), p.Username, p.Avatar)
 
 	return wrap("keep the person", err)
 }

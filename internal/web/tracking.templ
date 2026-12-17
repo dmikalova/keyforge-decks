@@ -18,18 +18,27 @@ templ OwnColumn(v OwnView) {
 			}
 		</h2>
 		if len(v.Owners) > 0 {
-			<p class="own-owners">
-				Owned by
-				for i, o := range v.Owners {
-					if i > 0 {
-						{ ", " }
-					}
-					<a href={ templ.SafeURL(o.URL) }>{ o.Name }</a>
+			// Many people can claim one deck, so each one is a chip, not an
+			// "owned by" sentence.
+			<ul class="chip-row own-owners" aria-label="People who claimed this deck">
+				for _, o := range v.Owners {
+					<li>
+						<a class="owner-chip" href={ templ.SafeURL(o.URL) } title={ o.Name + "'s decks" }>
+							if o.AvatarURL != "" {
+								<span class="owner-avatar"><img src={ o.AvatarURL } style={ templ.SafeCSS(o.AvatarStyle) } alt="" loading="lazy"/></span>
+							} else {
+								<span class="owner-avatar owner-icon">
+									@icons.Person(icons.Size(16))
+								</span>
+							}
+							{ o.Name }
+						</a>
+					</li>
 				}
 				if v.MoreOwners > 0 {
-					{ " and " + itoa(v.MoreOwners) + " more" }
+					<li class="owner-more muted">{ "+" + itoa(v.MoreOwners) + " more" }</li>
 				}
-			</p>
+			</ul>
 		}
 		if v.SignedIn() {
 			@OwnChips(v)

@@ -59,6 +59,8 @@ type Person struct {
 	ID       string
 	Name     string
 	Username string
+	// Avatar is the JSON of the login avatar (client.Avatar), or empty.
+	Avatar string
 }
 
 // Deck is the data of one person on one deck.
@@ -79,6 +81,8 @@ type Owner struct {
 	ID       string
 	Name     string
 	Username string
+	// Avatar is the JSON of the login avatar, or empty.
+	Avatar string
 }
 
 // Profile is the public part of a person.

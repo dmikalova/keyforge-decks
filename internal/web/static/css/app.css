@@ -1748,7 +1748,47 @@ button.site-link {
 }
 
 .hint,
-.own-owners {
+/* Each person who claimed the deck is a chip: the avatar and the user
+   name. The chip links to the person's decks. */
+.owner-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 28px;
+  padding: 0.15rem 0.75rem 0.15rem 0.2rem;
+  border: 1px solid var(--outline-variant);
+  border-radius: 999px;
+  color: var(--on-surface);
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.owner-chip:hover {
+  background: var(--surface-container-high);
+}
+
+.owner-avatar {
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  overflow: hidden;
+  flex: none;
+}
+
+.owner-avatar img {
+  display: block;
+  max-width: none;
+  height: auto;
+}
+
+.owner-icon {
+  background: var(--surface-container-high);
+  color: var(--muted);
+}
+
+.owner-more {
   color: var(--muted);
 }
 

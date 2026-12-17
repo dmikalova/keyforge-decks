@@ -26,6 +26,7 @@ type Memory struct {
 type memPerson struct {
 	name     string
 	username string
+	avatar   string
 	share    bool
 	// updated orders the writes, as updated_at does in Postgres.
 	updated int
@@ -62,6 +63,7 @@ func (m *Memory) person(p Person) *memPerson {
 
 	mp.name = name(p.Name)
 	mp.username = p.Username
+	mp.avatar = p.Avatar
 	m.seq++
 	mp.updated = m.seq
 
@@ -309,7 +311,10 @@ func (m *Memory) Owners(_ context.Context, deckID string, limit int) ([]Owner, i
 
 	for id, mp := range m.people {
 		if seq, ok := mp.mine[deckID]; ok && mp.share && mp.username != "" {
-			all = append(all, owner{Owner{ID: id, Name: mp.name, Username: mp.username}, seq})
+			all = append(
+				all,
+				owner{Owner{ID: id, Name: mp.name, Username: mp.username, Avatar: mp.avatar}, seq},
+			)
 		}
 	}
 

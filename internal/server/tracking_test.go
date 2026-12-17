@@ -304,7 +304,8 @@ func TestOwnPrivacy(t *testing.T) {
 			t.Errorf("%s shows a note or a tag", label)
 		}
 
-		if !strings.Contains(body, ">ada</a>") && !strings.Contains(body, "<h1>ada&#39;s decks") {
+		if !strings.Contains(body, `class="owner-chip" href="/u/ada"`) &&
+			!strings.Contains(body, "<h1>ada&#39;s decks") {
 			t.Errorf("%s does not name the owner by the user name", label)
 		}
 	}

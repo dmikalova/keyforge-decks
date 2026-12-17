@@ -25,6 +25,13 @@ table "accounts" {
     null = true
   }
 
+  // The avatar of the login service at the last write, as the JSON of
+  // client.Avatar, or NULL. The owner chips show it.
+  column "avatar" {
+    type = text
+    null = true
+  }
+
   // Others see the decks of the person on the profile page and the owner
   // badge. Never the notes or the tags.
   column "share" {
