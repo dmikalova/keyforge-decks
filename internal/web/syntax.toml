@@ -61,7 +61,7 @@ examples = ["accolade:champion"]
 notes = "Search for decks with an accolade."
 
 [[example]]
-examples = ["house:brobnar and house:mars"]
+examples = ["house:brobnar and house:saurian"]
 notes = "Use `and` to search for decks that match both terms."
 
 [[example]]
@@ -73,11 +73,11 @@ examples = ["-house:shadows"]
 notes = "Use `-` to exclude the decks that match a term."
 
 [[example]]
-examples = ["(house:logos or house:mars) and set:dt"]
+examples = ["(house:untamed or house:unfathomable) and r:uncommon>=10"]
 notes = "Use parentheses to group terms together."
 
 [[example]]
-examples = ["h:ek s:dt"]
+examples = ["h:ek k:hea"]
 notes = "The start of a field name or a value is enough. The search bar writes it out in full."
 
 # ---------------------------------------------------------------------------
@@ -92,7 +92,7 @@ sortable = true
 [[field]]
 name = "set"
 alias = "s"
-examples = ['set:"Dark Tidings"', "s:woe"]
+examples = ['set:"Dark Tidings"', "s:dt"]
 notes = "Matches on the set code or name."
 
 [[field]]
@@ -104,18 +104,18 @@ notes = "Matches on one of the three houses."
 [[field]]
 name = "name"
 alias = "n"
-examples = ["name:ooze", 'n:"the big ooze"']
+examples = ["name:pupil", 'n:"the curious"']
 notes = "Matches on the deck name. A bare word searches it too."
 
 [[field]]
 name = "card"
 alias = "c"
-examples = ['card("library access")', "c(power>=5)>=3"]
+examples = ['card("auction off")', "c(armor>=2)>=3"]
 notes = "Matches on a card query in parentheses. A number counts the copies."
 
 [[field]]
 name = "pod"
-examples = ["pod(power>=40)", "pod(card(trait:giant) power>=20)"]
+examples = ["pod(amber>=8)", "pod(card(power>=4)>=6)"]
 notes = "Matches on one house of the deck. A number is the total of the house."
 
 [[field]]
@@ -129,13 +129,13 @@ order one deck at a time, so some decks do not match yet.
 [[field]]
 name = "accolade"
 alias = "acc"
-examples = ["accolade:champion", "acc>=2"]
+examples = ["accolade:contender", "acc>=2"]
 notes = "Matches on an accolade name. A number counts the accolades."
 
 [[field]]
 name = "type"
 alias = "t"
-examples = ["type:creature>=20", "t:action<=8"]
+examples = ["type:artifact>=5", "t:action<=8"]
 notes = "Counts the cards of a type."
 
 [[field]]
@@ -171,7 +171,7 @@ notes = "Matches on the printed Æmber of all cards."
 [[field]]
 name = "power"
 alias = "p"
-examples = ["power>=80", "p:50..70"]
+examples = ["power>=80", "p<35"]
 notes = "Matches on the power of all creatures."
 
 [[field]]
@@ -216,7 +216,7 @@ examples = ['card("arise" deckhouse:logos)']
 notes = "`deckhouse:` is the house that the copy is in. `house:` is the house of the card."
 
 [[card]]
-examples = ['card("whirlpool" bonus:house)', "card(bonus:capture>=2)"]
+examples = ['card("whirlpool" bonus:damage)', "card(bonus:capture>=2)"]
 notes = "`bonus:` matches the bonus icons of the copy."
 
 [[card]]
@@ -226,10 +226,6 @@ notes = "Counts the printed and the bonus Æmber of the copy."
 [[card]]
 examples = ['card(type:"token creature")']
 notes = "Matches the cards outside the 36."
-
-[[card]]
-examples = ["card(is:maverick house:mars)>=2"]
-notes = "Counts the copies with a flag."
 
 [[card]]
 examples = ["card(is:gigantic)"]
@@ -248,29 +244,29 @@ examples = ["pod(power>=40)"]
 notes = "A stat is the total of the pod."
 
 [[pod]]
-examples = ["pod(bonus:capture>=3)"]
+examples = ["pod(bonus:amber>=4)"]
 notes = "A bonus icon counts all the icons of the pod."
 
 [[pod]]
-examples = ["pod(card(type:creature)>=8)"]
+examples = ["pod(card(trait:martian)>=4)"]
 notes = "`card()` counts the copies of the pod."
 
 [[pod]]
-examples = ["pod(keyword:elusive>=2)"]
+examples = ["pod(keyword:assault>=2)"]
 notes = "`type:`, `rarity:`, `keyword:` and `trait:` count the cards of the pod."
 
 # ---------------------------------------------------------------------------
 
 [[section]]
 title = "Flags"
-text = "Flags match the decks with 1 or more such cards. Count them with [`card(is:maverick)>=2`]."
+text = "Flags match the decks with 1 or more such cards. `card()` counts them."
 columns = ["Example", "Notes"]
 rows = "flag"
 sortable = true
 
 [[flag]]
-examples = ["is:maverick"]
-notes = "A maverick card."
+examples = ["is:maverick", "card(is:maverick)>=2"]
+notes = "A maverick card, or 2 or more."
 
 [[flag]]
 examples = ["is:legacy"]
@@ -312,8 +308,8 @@ most first.
 """
 
 [[directive]]
-examples = ["sort:-power"]
-notes = "Turn the key around: the least power first."
+examples = ["sort:-armor"]
+notes = "Turn the key around: the least armor first."
 
 [[directive]]
 examples = ["sort:name"]
@@ -324,23 +320,19 @@ examples = ["sort:seen"]
 notes = "The newest deck first: the order without a `sort:`."
 
 [[directive]]
-examples = ["sort:keyword:taunt", "sort:bonus:damage"]
+examples = ["sort:keyword:poison", "sort:type:upgrade"]
 notes = "Sort by a count of the deck."
 
 [[directive]]
-examples = ["sort:pod().power", "sort:pod(card(trait:giant)).power"]
+examples = ["sort:pod().power", "sort:pod(card(trait:dragon)).power"]
 notes = "Sort by the stat of the best pod that meets the terms."
 
 [[directive]]
-examples = ["sort:random"]
-notes = "Shuffle the results."
+examples = ["sort:random", "sort:random(7)"]
+notes = "Shuffle the results. A seed keeps the order on a reload."
 
 [[directive]]
-examples = ["sort:random(7)"]
-notes = "Fix the random order, so a reload keeps it."
-
-[[directive]]
-examples = ["sort:power limit:10"]
+examples = ["sort:amber limit:10"]
 notes = "Show the first 10 results after the sort."
 
 # ---------------------------------------------------------------------------
@@ -366,7 +358,7 @@ examples = ['my.location:"box 3"']
 notes = "Matches on a text detail."
 
 [[detail]]
-examples = ["my.location:"]
+examples = ["my.event:"]
 notes = "The deck has a value for the detail."
 
 # ---------------------------------------------------------------------------
@@ -378,15 +370,15 @@ columns = ["Example", "Notes"]
 rows = "operator"
 
 [[operator]]
-examples = ["h:mars and t:creature>=20", "h:mars t:creature>=20"]
+examples = ["k:deploy>=2 and tr:scientist>=3", "k:deploy>=2 tr:scientist>=3"]
 notes = "Use `and` to search for decks that match all of the terms. A space is the same as `and`."
 
 [[operator]]
-examples = ["h:logos or h:mars", "h:logos,mars"]
+examples = ["k:alpha or k:omega", "k:alpha,omega"]
 notes = "Use `or` to search for decks that match at least one of the terms. A comma between values is the same as `or`."
 
 [[operator]]
-examples = ["not h:mars", "-is:maverick"]
+examples = ["not tr:robot", "-k:hazardous"]
 notes = "Use `not` to exclude a term. A minus sign is the same as `not`."
 
 [[operator]]
@@ -406,11 +398,11 @@ examples = ["accolade:"]
 notes = "A field with no value matches each deck that has any value for it."
 
 [[operator]]
-examples = ["h:ek s:dt k:elu"]
+examples = ["k:ste r:com"]
 notes = "The start of a value or a field name is enough when only one thing starts with it."
 
 [[operator]]
-examples = ['name:"the big ooze"', "name:the big ooze"]
+examples = ['name:"silent hand"', "name:silent hand"]
 notes = "Quotes keep the words together. After `name:`, the next bare words are part of the name."
 
 # ---------------------------------------------------------------------------
