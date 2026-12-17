@@ -292,7 +292,7 @@ func TestOwnPrivacy(t *testing.T) {
 		t.Errorf("the own profile without sharing: %d", w.Code)
 	}
 
-	w = e.as(&ada, http.MethodPost, web.AccountPath+"?op=share", `{}`)
+	w = e.acct(&ada, `{"op":"share"}`)
 	expectContains(t, "share", w.Body.String(), "Sharing is on.")
 
 	for label, body := range map[string]string{
@@ -376,17 +376,17 @@ func TestAccountPage(t *testing.T) {
 	id := e.firstDeck("")
 
 	w := e.as(nil, http.MethodGet, web.AccountPath, "", "Sec-Fetch-Mode", "navigate")
-	if w.Code != http.StatusSeeOther && w.Code != http.StatusFound {
-		t.Errorf("the account page without a session: %d", w.Code)
+	if w.Code != http.StatusMovedPermanently || w.Header().Get("Location") != web.AccountURL {
+		t.Errorf("the old account page: %d %q", w.Code, w.Header().Get("Location"))
 	}
 
 	e.change(&ada, id, "op=mark", `{}`)
 	e.change(&ada, id, "op=tag", `{"ownTag":"combo"}`)
 
-	body := e.as(&ada, http.MethodGet, web.AccountPath, "").Body.String()
-	expectContains(t, "account", body, web.ShareLine, "Sharing off", "combo", "1 deck</a> marked")
+	body := e.as(&ada, http.MethodGet, "/api/account", "").Body.String()
+	expectContains(t, "account", body, `"share":false`, `"name":"combo"`, `"decks":1`)
 
-	body = e.as(&ada, http.MethodPost, web.AccountPath+"?op=delete", `{}`).Body.String()
+	body = e.acct(&ada, `{"op":"delete"}`).Body.String()
 	expectContains(t, "delete", body, "is deleted")
 
 	if _, ok, _ := e.store.Profile(t.Context(), ada.ID); ok {
@@ -484,7 +484,7 @@ func TestDevSignIn(t *testing.T) {
 
 	hint := false
 
-	r := httptest.NewRequest(http.MethodGet, web.AccountPath, nil)
+	r := httptest.NewRequest(http.MethodGet, "/api/account", nil)
 	for _, c := range w.Result().Cookies() {
 		r.AddCookie(c)
 		hint = hint || c.Name == kfui.SignedInCookie && c.Value == "1" && !c.HttpOnly
@@ -494,8 +494,8 @@ func TestDevSignIn(t *testing.T) {
 	e.h.ServeHTTP(rec, r)
 
 	body, _ := io.ReadAll(rec.Body)
-	if rec.Code != http.StatusOK || !bytes.Contains(body, []byte(web.ShareLine)) {
-		t.Errorf("the account page after the dev sign-in: %d", rec.Code)
+	if rec.Code != http.StatusOK || !bytes.Contains(body, []byte(`"share":false`)) {
+		t.Errorf("the account API after the dev sign-in: %d", rec.Code)
 	}
 
 	if !hint {
@@ -568,33 +568,17 @@ func TestAccountTags(t *testing.T) {
 
 	e.change(&ada, id, "op=tag", `{"ownTag":"combo"}`)
 
-	body := e.as(&ada, http.MethodGet, web.AccountPath, "").Body.String()
-	expectContains(
-		t,
-		"tag list",
-		body,
-		"Your tags",
-		`class="tag-edit-list"`,
-		">combo",
-		"Rename",
-		"Delete",
-	)
+	body := e.as(&ada, http.MethodGet, "/api/account", "").Body.String()
+	expectContains(t, "tag list", body, `"tags":[{"name":"combo","decks":1}]`)
 
-	body = e.as(&ada, http.MethodPost, web.AccountPath+"?op=rename&tag=combo&to=Big+Combo", `{}`).
-		Body.String()
-	expectContains(t, "rename", body, "Tag renamed.", ">big-combo")
+	body = e.acct(&ada, `{"op":"rename","tag":"combo","to":"Big Combo"}`).Body.String()
+	expectContains(t, "rename", body, "Tag renamed.", `"name":"big-combo"`)
 
-	body = e.as(&ada, http.MethodPost, web.AccountPath+"?op=rename&tag=big-combo&to=%23x", `{}`).
-		Body.String()
+	body = e.acct(&ada, `{"op":"rename","tag":"big-combo","to":"#x"}`).Body.String()
 	expectContains(t, "bad rename", body, "A tag has letters")
 
-	body = e.as(
-		&ada,
-		http.MethodPost,
-		web.AccountPath+"?op=deltag&tag=big-combo",
-		`{}`,
-	).Body.String()
-	expectContains(t, "delete", body, "Tag removed from all its decks.", "No tags yet")
+	body = e.acct(&ada, `{"op":"deltag","tag":"big-combo"}`).Body.String()
+	expectContains(t, "delete", body, "Tag removed from all its decks.", `"tags":[]`)
 
 	if d, _ := e.store.Deck(t.Context(), ada.ID, id); len(d.Tags) != 0 {
 		t.Errorf("the deck keeps the tags %v", d.Tags)
@@ -607,7 +591,7 @@ func TestPreviewRows(t *testing.T) {
 
 	e.note(&ada, id, "Trade at the Store Champs")
 	e.change(&ada, id, "op=tag", `{"ownTag":"sealed"}`)
-	e.as(&ada, http.MethodPost, web.AccountPath+"?op=addfield&field=Wins&kind=number", `{}`)
+	e.acct(&ada, `{"op":"addfield","field":"Wins","kind":"number"}`)
 	e.as(&ada, http.MethodPost, "/d/"+id+"/field?name=wins&value=3", `{}`)
 
 	body := e.search(&ada, "tag:sealed")
@@ -630,14 +614,14 @@ func TestUserTerm(t *testing.T) {
 	e.change(&ada, id, "op=mark", `{}`)
 	e.change(&cy, id, "op=mark", `{}`)
 
-	w := e.as(&cy, http.MethodPost, web.AccountPath+"?op=share", `{}`)
+	w := e.acct(&cy, `{"op":"share"}`)
 	expectContains(t, "share without a user name", w.Body.String(),
-		"Set a user name on your account first", "set a user name on")
+		"Set a user name on your account first")
 
 	noSharer := "No one with the user name ada shares their decks"
 	expectContains(t, "before the sharing", e.search(nil, "user:ada"), noSharer)
 
-	e.as(&ada, http.MethodPost, web.AccountPath+"?op=share", `{}`)
+	e.acct(&ada, `{"op":"share"}`)
 
 	// The user: term works without a session, and shows no sign-in hint.
 	body := e.search(nil, "user:ADA")
@@ -718,4 +702,12 @@ func TestAccountAPI(t *testing.T) {
 	if _, ok, _ := e.store.Profile(t.Context(), ada.ID); ok {
 		t.Error("the delete kept the data")
 	}
+}
+
+// acct posts one change of the account page to /api/account, as the
+// account page of keyforge.cards does.
+func (e *trackEnv) acct(p *tracking.Person, args string) *httptest.ResponseRecorder {
+	e.t.Helper()
+
+	return e.as(p, http.MethodPost, "/api/account", args, "Origin", accountOrigin)
 }

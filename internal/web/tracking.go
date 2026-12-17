@@ -9,8 +9,12 @@ import (
 
 // The paths of the deck tracking pages.
 const (
-	// AccountPath is the settings page of the deck data of a person.
+	// AccountPath is the old settings page of the deck data of a person.
+	// It moves to AccountURL.
 	AccountPath = "/account"
+	// AccountURL is the account page of keyforge.cards, which has the
+	// deck data settings.
+	AccountURL = "https://keyforge.cards/account"
 	// ShareLine says what the sharing toggle shares.
 	ShareLine = "Shares your claimed decks, not notes or tags."
 )
@@ -136,30 +140,6 @@ func NoteURL(deckID string) string { return "/d/" + deckID + "/note" }
 // tagSearch returns the search of the decks with a tag.
 func tagSearch(tag string) string { return SearchURL("my.tag:" + tag) }
 
-// AccountView is the settings page of the deck data of a person.
-type AccountView struct {
-	Chrome
-
-	UserID string
-	Name   string
-	// Username is the user name of the login service, or "".
-	Username string
-	// LoginAccount is the account page of the login service, where the
-	// person sets the user name.
-	LoginAccount string
-	Share        bool
-	// Decks is the number of decks that the person marked as theirs.
-	Decks int
-	Tags  []TagCount
-	// Fields are the custom deck fields of the person, by name.
-	Fields []FieldCount
-	// Err is the error of the last change, and Saved its result.
-	Err   string
-	Saved string
-	// Deleted is true after the person deleted their deck data.
-	Deleted bool
-}
-
 // TagCount is one tag of a person with its number of decks.
 type TagCount struct {
 	Name  string `json:"name"`
@@ -209,16 +189,6 @@ func (v ProfileView) Meta() Meta {
 	}
 }
 
-// accountMeta is the head of the account page.
-func accountMeta() Meta {
-	return Meta{
-		Title:       "My decks · " + siteTitle,
-		Description: "The settings of your decks on " + siteTitle + ".",
-		Canonical:   Canonical(AccountPath, nil),
-		NoIndex:     true,
-	}
-}
-
 // starFill is the fill of the star of the Mine button.
 func starFill(full bool) string {
 	if full {
@@ -231,18 +201,6 @@ func starFill(full bool) string {
 // renameTo is the script value of the new name of an item that the reader
 // renames inline: the rowTo signal.
 const renameTo = "encodeURIComponent($rowTo)"
-
-// renameAction posts the new name of a tag.
-func renameAction(tag string) string {
-	return "@post('" + AccountPath + "?op=rename&tag=" + url.QueryEscape(
-		tag,
-	) + "&to=' + " + renameTo + ")"
-}
-
-// deleteTagAction removes a tag from all its decks.
-func deleteTagAction(tag string) string {
-	return "@post('" + AccountPath + "?op=deltag&tag=" + url.QueryEscape(tag) + "')"
-}
 
 // itemEdit is the inline rename and delete of a tag or a detail. Edit
 // shows a name field with Save and Cancel, and Delete shows the question
@@ -296,11 +254,10 @@ func (e itemEdit) keys() string {
 // rowSignals are the signals of the inline rename and delete.
 const rowSignals = "rowEdit: '', rowDel: '', rowTo: ''"
 
-// tagEdit is the inline edit of a tag on the account page.
+// tagEdit is the inline edit of a tag, without its change URLs.
 func tagEdit(tag string) itemEdit {
 	return itemEdit{
 		Key: "tag:" + tag, Name: tag, What: "tag " + tag,
-		Rename: renameAction(tag), Delete: deleteTagAction(tag),
 		Question: "Remove " + tag + " from all its decks?",
 	}
 }
@@ -313,19 +270,6 @@ func fieldEdit(base, key, label string) itemEdit {
 		Question: "Delete " + label + " and its values on all decks?",
 	}
 }
-
-// ProfileLink returns the profile page of the reader of the account page.
-func (v AccountView) ProfileLink() string {
-	if v.Username != "" {
-		return ProfileURL(v.Username)
-	}
-
-	return ProfileURL(v.UserID)
-}
-
-// CanShare reports whether the reader can turn the sharing on: the profile
-// URL and the user: term need a user name.
-func (v AccountView) CanShare() bool { return v.Username != "" }
 
 // FieldURL returns the URL that sets a custom field of the reader on a deck.
 func FieldURL(deckID string) string { return "/d/" + deckID + "/field" }
@@ -371,10 +315,6 @@ func renameFieldAction(base, key string) string {
 func deleteFieldAction(base, key string) string {
 	return "@post('" + base + "op=delfield&field=" + url.QueryEscape(key) + "')"
 }
-
-// addFieldAction adds the field of the name and kind inputs.
-const addFieldAction = "$fieldName.trim() !== '' && @post('" + AccountPath +
-	"?op=addfield&field=' + encodeURIComponent($fieldName) + '&kind=' + $fieldKind)"
 
 // manageBase is the URL of a change in the tags and fields dialog of a
 // deck page, with its "?".

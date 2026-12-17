@@ -83,33 +83,15 @@ func (c *checker) tracking() {
 
 	c.customFields(deck)
 
-	c.open("/account")
-	c.expect(
-		"the account page has the sharing line",
-		strings.Contains(
-			c.text("main"),
-			"Shares your claimed decks, not notes or tags",
-		),
-		c.text("main"),
-	)
-
-	if c.eval(
-		`String(!!document.querySelector('.share-row button[aria-pressed="false"]'))`,
-	) == "true" {
-		c.jsClick(".share-row button")
-	}
-
-	c.waitFor(
-		"the sharing turns on",
-		`!!document.querySelector('.share-row button[aria-pressed="true"]')`,
-	)
-	c.noSideScroll("account page")
-	c.shot("account")
+	// The account page of keyforge.cards sets the sharing through the API.
+	c.open(deck)
+	c.eval(`fetch('/api/sharing', {method: 'PUT', headers: {'Content-Type': 'application/json'},` +
+		` body: '{"share":true}'}).then((r) => (window.uicheckShare = r.status)); ''`)
+	c.waitFor("the sharing turns on", `window.uicheckShare === 200`)
+	c.openManage()
 	c.inlineEdit()
 
-	profile := c.eval(
-		`document.querySelector('.account-panel a[href^="/u/"]')?.getAttribute('href') ?? ''`,
-	)
+	profile := "/u/dev-tester"
 
 	c.devSignIn("Other Tester", "/dev/sign-in?other=1&next="+url.QueryEscape(deck))
 	c.expect(
@@ -125,8 +107,6 @@ func (c *checker) tracking() {
 		badge,
 	)
 
-	c.expect("the profile URL has the user name", profile == "/u/dev-tester", profile)
-
 	c.open("/?q=" + url.QueryEscape("user:dev-tester"))
 	n = c.text("#count")
 	c.expect("another reader finds the shared deck with user:", strings.HasPrefix(n, "1 deck"), n)
@@ -138,7 +118,7 @@ func (c *checker) tracking() {
 	c.noSideScroll("profile page")
 	c.shot("profile")
 
-	for _, p := range []string{deck, "/account", profile} {
+	for _, p := range []string{deck, profile} {
 		c.tapTargets(p)
 	}
 
@@ -148,19 +128,22 @@ func (c *checker) tracking() {
 // customFields adds a numeric detail and a text detail on the account page,
 // sets them on the deck, and finds the deck by them.
 func (c *checker) customFields(deck string) {
-	c.open("/account")
+	c.open(deck)
+	c.openManage()
 
 	for _, f := range [][2]string{{"wins", "number"}, {"Location", "text"}} {
-		c.typeInto("#fields-head ~ .mk-form-row input", f[0])
+		c.typeInto("#own-new-detail", f[0])
 		c.eval(
-			`(() => { const s = document.querySelector('#fields-head ~ .mk-form-row select'); s.value = '` + f[1] +
+			`(() => { const s = document.querySelector('#own-manage select[aria-label="New detail kind"]'); s.value = '` + f[1] +
 				`'; s.dispatchEvent(new Event('change', {bubbles: true})); return '' })()`,
 		)
-		c.jsClick("#fields-head ~ .mk-form-row button")
+		c.eval(
+			`[...document.querySelectorAll('#own-manage button')].find((b) => b.textContent.trim() === 'Add detail').click(); ''`,
+		)
 		c.waitFor("the detail "+f[0]+" shows",
-			`[...document.querySelectorAll('.account-panel .mk-list-main a')]`+
-				`.some(a => a.textContent === '`+f[0]+`')`)
-		c.typeInto("#fields-head ~ .mk-form-row input", "")
+			`[...document.querySelectorAll('#own-manage-body li')]`+
+				`.some(li => li.textContent.includes('`+f[0]+`'))`)
+		c.typeInto("#own-new-detail", "")
 	}
 
 	// The wide and the narrow runs share the server, so wins counts on
@@ -341,7 +324,7 @@ func (c *checker) inlineEdit() {
 	c.waitFor("the inline rename opens with the tag name",
 		`(() => { const i = document.querySelector('.tag-edit .row-rename input');`+
 			` return !!i && i.offsetParent !== null && i.value !== '' })()`)
-	c.shot("account-rename")
+	c.shot("manage-rename")
 	c.eval(`(() => { document.querySelector('.tag-edit .row-rename input').dispatchEvent(` +
 		`new KeyboardEvent('keydown', {key: 'Escape', bubbles: true})); return '' })()`)
 	c.waitFor("Escape closes the rename",
@@ -350,8 +333,14 @@ func (c *checker) inlineEdit() {
 	c.jsClick(`.tag-edit button[aria-label^="Delete"]`)
 	c.waitFor("the delete question shows in the chip",
 		`document.querySelector('.tag-edit .row-confirm').offsetParent !== null`)
-	c.shot("account-delete")
+	c.shot("manage-delete")
 	c.jsClick(`.tag-edit .row-confirm button:last-child`)
 	c.waitFor("Cancel closes the question",
 		`document.querySelector('.tag-edit .row-confirm').offsetParent === null`)
+}
+
+// openManage opens the tags and details dialog of the deck page.
+func (c *checker) openManage() {
+	c.jsClick(`[data-mk-open="own-manage"]`)
+	c.waitFor("the tags and details dialog opens", `document.getElementById('own-manage').open`)
 }

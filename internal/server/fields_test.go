@@ -5,8 +5,6 @@ import (
 	"net/http"
 	"strings"
 	"testing"
-
-	"github.com/dmikalova/keyforge-decks/internal/web"
 )
 
 func TestCustomFields(t *testing.T) {
@@ -18,19 +16,12 @@ func TestCustomFields(t *testing.T) {
 	expectContains(t, "gear", e.as(&ada, http.MethodGet, e.deckPath(id), "").Body.String(),
 		`data-mk-open="own-manage"`, `id="own-manage-body"`)
 
-	body := e.as(
-		&ada,
-		http.MethodPost,
-		web.AccountPath+"?op=addfield&field=Wins&kind=number",
-		`{}`,
-	).
-		Body.String()
-	expectContains(t, "add wins", body, "Detail added.", `href="/?q=my.wins%3A"`)
+	body := e.acct(&ada, `{"op":"addfield","field":"Wins","kind":"number"}`).Body.String()
+	expectContains(t, "add wins", body, "Detail added.", `"name":"wins"`)
 
-	e.as(&ada, http.MethodPost, web.AccountPath+"?op=addfield&field=location&kind=text", `{}`)
+	e.acct(&ada, `{"op":"addfield","field":"location","kind":"text"}`)
 
-	body = e.as(&ada, http.MethodPost, web.AccountPath+"?op=addfield&field=tags&kind=text", `{}`).
-		Body.String()
+	body = e.acct(&ada, `{"op":"addfield","field":"tags","kind":"text"}`).Body.String()
 	expectContains(t, "reserved name", body, "A detail name has")
 
 	// The search bar completes the fields of the reader, and only of them.
@@ -105,15 +96,10 @@ func TestCustomFields(t *testing.T) {
 		expectContains(t, "bob field", w.Body.String(), "You have no detail with that name.")
 	}
 
-	e.as(&ada, http.MethodPost, web.AccountPath+"?op=renamefield&field=location&to=box", `{}`)
+	e.acct(&ada, `{"op":"renamefield","field":"location","to":"box"}`)
 	expectContains(t, "renamed", e.search(&ada, "my.box:shelf"), "<strong>1</strong> deck")
 
-	body = e.as(
-		&ada,
-		http.MethodPost,
-		web.AccountPath+"?op=delfield&field=wins",
-		`{}`,
-	).Body.String()
+	body = e.acct(&ada, `{"op":"delfield","field":"wins"}`).Body.String()
 	expectContains(t, "deleted", body, "Detail deleted.")
 }
 

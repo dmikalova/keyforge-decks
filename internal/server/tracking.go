@@ -143,9 +143,8 @@ func (s *Server) trackRoutes(mux *http.ServeMux) {
 	mux.Handle("POST /d/{id}/manage", writes(s.manageChange))
 	mux.Handle(
 		"GET "+web.AccountPath,
-		s.withUser(s.track.auth.RequireUser(http.HandlerFunc(s.accountPage)).ServeHTTP),
+		http.RedirectHandler(web.AccountURL, http.StatusMovedPermanently),
 	)
-	mux.Handle("POST "+web.AccountPath, writes(s.accountChange))
 	mux.Handle("GET /u/{id}", s.withUser(s.profilePage))
 
 	mux.Handle("GET /api/sharing", s.cors(s.withUser(s.apiSharing)))
@@ -532,27 +531,10 @@ func ownerName(n string) string {
 	return n
 }
 
-// accountPage is the settings page of the deck data of the reader.
-func (s *Server) accountPage(w http.ResponseWriter, r *http.Request) {
-	if !s.trackOn() {
-		s.notFoundWith(w, r, "")
-
-		return
-	}
-
-	v := s.accountView(r.Context())
-	v.Chrome = s.chrome(w, r)
-
-	s.render(w, r, http.StatusOK, web.AccountPage(v))
-}
-
-// accountView reads the settings of the reader.
-func (s *Server) accountView(ctx context.Context) web.AccountView {
+// accountView reads the deck data settings of the reader.
+func (s *Server) accountView(ctx context.Context) apiAccountState {
 	u := person(ctx)
-	v := web.AccountView{
-		UserID: u.ID, Name: u.Name, Username: u.Username,
-		LoginAccount: s.track.auth.AccountURL(),
-	}
+	v := apiAccountState{Tags: []web.TagCount{}}
 
 	ctx, cancel := context.WithTimeout(ctx, trackTimeout)
 	defer cancel()
@@ -567,7 +549,7 @@ func (s *Server) accountView(ctx context.Context) web.AccountView {
 	if err != nil {
 		s.log.Warn("read the profile", "error", err)
 
-		v.Err = "Your deck data is not available now. Try again later."
+		v.Error = "Your deck data is not available now. Try again later."
 	}
 
 	v.Share, v.Decks = p.Share, p.Decks
@@ -608,35 +590,6 @@ func (s *Server) myFields(ctx context.Context) []web.FieldCount {
 	return out
 }
 
-// accountChange turns the sharing on or off, or deletes the deck data of
-// the reader.
-func (s *Server) accountChange(w http.ResponseWriter, r *http.Request) {
-	ctx := r.Context()
-	u := person(ctx)
-
-	if u == nil || !s.trackOn() {
-		http.Error(w, "sign in first", http.StatusUnauthorized)
-
-		return
-	}
-
-	q := r.URL.Query()
-	saved, deleted, err := s.accountOp(ctx, u, accountArgs{
-		Op: q.Get("op"), Tag: q.Get("tag"), To: q.Get("to"),
-		Field: q.Get("field"), Kind: q.Get("kind"),
-	})
-
-	v := s.accountView(ctx)
-	v.Saved, v.Deleted = saved, deleted
-
-	if err != nil && !errors.Is(err, errUnknownOp) {
-		v.Err = s.changeError(err)
-	}
-
-	sse := datastar.NewSSE(w, r)
-	s.send(sse.PatchElementTempl(web.AccountPanel(v)), "the account panel")
-}
-
 // accountArgs are the arguments of a change of the account page: the op and
 // the tag, the field and the new name or kind that it needs.
 type accountArgs struct {
@@ -648,14 +601,14 @@ type accountArgs struct {
 }
 
 // accountOp applies one change of the account page. It returns the text
-// for the reader and whether the deck data is deleted.
+// for the reader.
 func (s *Server) accountOp(
 	ctx context.Context,
 	u *client.User,
 	a accountArgs,
-) (saved string, deleted bool, err error) {
+) (string, error) {
 	if !s.allow(u.ID) {
-		return "", false, errWriteLimit
+		return "", errWriteLimit
 	}
 
 	wctx, cancel := context.WithTimeout(ctx, trackTimeout)
@@ -667,26 +620,24 @@ func (s *Server) accountOp(
 
 	switch a.Op {
 	case "share":
-		return "Sharing is on.", false, st.SetShare(wctx, p, true)
+		return "Sharing is on.", st.SetShare(wctx, p, true)
 	case "unshare":
-		return "Sharing is off.", false, st.SetShare(wctx, p, false)
+		return "Sharing is off.", st.SetShare(wctx, p, false)
 	case "rename":
-		return "Tag renamed.", false, st.RenameTag(wctx, u.ID, a.Tag, a.To)
+		return "Tag renamed.", st.RenameTag(wctx, u.ID, a.Tag, a.To)
 	case "deltag":
-		return "Tag removed from all its decks.", false, st.DeleteTag(wctx, u.ID, a.Tag)
+		return "Tag removed from all its decks.", st.DeleteTag(wctx, u.ID, a.Tag)
 	case "addfield":
-		return "Detail added.", false, st.AddField(wctx, p, a.Field, a.Kind)
+		return "Detail added.", st.AddField(wctx, p, a.Field, a.Kind)
 	case "renamefield":
-		return "Detail renamed.", false, st.RenameField(wctx, u.ID, a.Field, a.To)
+		return "Detail renamed.", st.RenameField(wctx, u.ID, a.Field, a.To)
 	case "delfield":
-		return "Detail deleted.", false, st.DeleteField(wctx, u.ID, a.Field)
+		return "Detail deleted.", st.DeleteField(wctx, u.ID, a.Field)
 	case "delete":
-		err = st.Delete(wctx, u.ID)
-
-		return "", err == nil, err
+		return "Your deck data is deleted.", st.Delete(wctx, u.ID)
 	}
 
-	return "", false, errUnknownOp
+	return "", errUnknownOp
 }
 
 // profilePage is the public page of the decks of a person: /u/<user name>.
@@ -1044,23 +995,6 @@ type apiAccountState struct {
 	Error  string           `json:"error,omitempty"`
 }
 
-func (s *Server) apiAccountOf(ctx context.Context) apiAccountState {
-	v := s.accountView(ctx)
-	out := apiAccountState{
-		Share: v.Share, Decks: v.Decks, Tags: v.Tags, Fields: v.Fields, Error: v.Err,
-	}
-
-	if out.Tags == nil {
-		out.Tags = []web.TagCount{}
-	}
-
-	if out.Fields == nil {
-		out.Fields = []web.FieldCount{}
-	}
-
-	return out
-}
-
 // apiAccount is GET /api/account: the tags, the details and the sharing
 // setting of the reader.
 func (s *Server) apiAccount(w http.ResponseWriter, r *http.Request) {
@@ -1068,7 +1002,7 @@ func (s *Server) apiAccount(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	writeJSON(w, http.StatusOK, s.apiAccountOf(r.Context()))
+	writeJSON(w, http.StatusOK, s.accountView(r.Context()))
 }
 
 // apiAccountChange is POST /api/account: one change of the account page,
@@ -1089,8 +1023,8 @@ func (s *Server) apiAccountChange(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	saved, _, err := s.accountOp(r.Context(), u, a)
-	out := s.apiAccountOf(r.Context())
+	saved, err := s.accountOp(r.Context(), u, a)
+	out := s.accountView(r.Context())
 	out.Saved = saved
 
 	status := http.StatusOK

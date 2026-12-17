@@ -262,111 +262,13 @@ templ starIcon(full bool) {
 	</svg>
 }
 
-// AccountPage is the settings page of the deck data of a person.
-templ AccountPage(v AccountView) {
-	@page(accountMeta(), v.Chrome, "", false) {
-		<main class="account">
-			<h1>My decks</h1>
-			@AccountPanel(v)
-		</main>
-	}
-}
-
-// AccountPanel is the part of the account page that a change replaces.
-templ AccountPanel(v AccountView) {
-	<div id="account-panel" class="account-panel" data-signals={ "{" + rowSignals + "}" }>
-		if v.Deleted {
-			<p role="status">Your deck data on this site is deleted.</p>
-		} else {
-			<p class="own-status" role="status">
-				if v.Err != "" {
-					<span class="own-err">{ v.Err }</span>
-				} else if v.Saved != "" {
-					{ v.Saved }
-				}
-			</p>
-			<section aria-labelledby="share-head">
-				<h2 id="share-head">Sharing</h2>
-				<div class="share-row">
-					if v.Share {
-						<button type="button" class="primary" aria-pressed="true" data-on:click="@post('/account?op=unshare')">Sharing on</button>
-					} else if v.CanShare() {
-						<button type="button" aria-pressed="false" data-on:click="@post('/account?op=share')">Sharing off</button>
-					} else {
-						<button type="button" aria-pressed="false" disabled aria-describedby="share-need">Sharing off</button>
-					}
-					<span class="hint">{ ShareLine }</span>
-				</div>
-				if !v.CanShare() {
-					<p id="share-need" class="hint">To share your decks, set a user name on <a href={ templ.SafeURL(v.LoginAccount) }>your account</a> first. Your profile page has the user name in its address.</p>
-				}
-				<p>
-					if v.Share && v.CanShare() {
-						Others see your claimed decks on <a href={ templ.SafeURL(v.ProfileLink()) }>your profile page</a>, and your name on the pages of these decks. They can search them with <code>user:{ v.Username }</code>.
-					} else {
-						Only you see <a href={ templ.SafeURL(v.ProfileLink()) }>your profile page</a>.
-					}
-				</p>
-			</section>
-			<section aria-labelledby="mine-head">
-				<h2 id="mine-head">Your decks</h2>
-				<p>
-					<a href={ templ.SafeURL(SearchURL("user:me")) }>{ commas(v.Decks) } { plural(v.Decks, "deck", "decks") }</a> marked as yours.
-					Search them with <code>user:me</code>, your tags with <code>my.tag:name</code>, your notes with <code>my.note:text</code>, and your details with <code>my.</code> and the detail name.
-				</p>
-			</section>
-			<section aria-labelledby="tags-head">
-				<h2 id="tags-head">Your tags</h2>
-				if len(v.Tags) == 0 {
-					<p class="hint">No tags yet. Add a tag with the + chip on a deck page.</p>
-				} else {
-					<ul class="tag-edit-list" aria-label="Your tags">
-						for _, t := range v.Tags {
-							@tagEditChip(tagEdit(t.Name), commas(t.Decks))
-						}
-					</ul>
-				}
-			</section>
-			<section aria-labelledby="fields-head" data-signals="{fieldName: '', fieldKind: 'text'}">
-				<h2 id="fields-head">Your details</h2>
-				<p>A detail keeps a short text or a numeric value on each deck, such as a location or wins. Only you see it. Set it on a deck page, and search it with <code>my.location:"box 3"</code> or <code>my.wins>=3</code>.</p>
-				if len(v.Fields) > 0 {
-					<ul class="mk-list" aria-label="Your details">
-						for _, f := range v.Fields {
-							<li>
-								@fieldEditRow(fieldEdit(AccountPath+"?", f.Name, f.Label), f.Name) {
-									<span class="mk-list-note">{ fieldKind(f.Number) }, <code>{ MyField(f.Name) }</code>, { commas(f.Decks) } { plural(f.Decks, "deck", "decks") }</span>
-								}
-							</li>
-						}
-					</ul>
-				}
-				@fieldAdd("account-new-detail", addFieldAction)
-				<p class="hint">You can have up to 12 details. The search reads a name in lower case, with _ for a space.</p>
-			</section>
-			<section aria-labelledby="delete-head">
-				<h2 id="delete-head">Delete</h2>
-				<p>Delete your marks, notes, tags, details and sharing setting on this site. Your account stays.</p>
-				<div data-signals="{confirmDelete: false}">
-					<button type="button" data-show="!$confirmDelete" data-on:click="$confirmDelete = true">Delete my deck data</button>
-					<div class="row-confirm" style="display:none" data-show="$confirmDelete">
-						<span>Delete all your deck data on this site? You cannot undo this.</span>
-						<button type="button" class="mk-button row-danger" data-on:click="$confirmDelete = false; @post('/account?op=delete')">Delete</button>
-						<button type="button" class="mk-button" data-on:click="$confirmDelete = false">Cancel</button>
-					</div>
-				</div>
-			</section>
-		}
-	</div>
-}
-
 // ProfilePage is the public page of the decks of a person.
 templ ProfilePage(v ProfileView) {
 	@page(v.Meta(), v.Chrome, "", false) {
 		<main class="profile">
 			<h1>{ v.Heading() }</h1>
 			if v.Self && !v.Share {
-				<p class="hint">Only you see this page: sharing is off. <a href={ templ.SafeURL(AccountPath) }>Change it</a>.</p>
+				<p class="hint">Only you see this page: sharing is off. <a href={ templ.SafeURL(AccountURL) }>Change it</a>.</p>
 			}
 			<p class="count"><strong>{ commas(v.Total) }</strong> { plural(v.Total, "deck", "decks") }</p>
 			if len(v.Decks) < v.Total {

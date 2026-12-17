@@ -1833,13 +1833,6 @@ button.site-link {
   color: var(--muted);
 }
 
-.share-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.4rem 0.6rem;
-}
-
 .chip-row {
   list-style: none;
   display: flex;
@@ -2111,12 +2104,6 @@ button.site-link {
 .profile h1 {
   font-size: 1.6rem;
   line-height: 1.2;
-}
-
-.account-panel {
-  display: flex;
-  flex-direction: column;
-  gap: 1.5rem;
 }
 
 .profile-decks {
