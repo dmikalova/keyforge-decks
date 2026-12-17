@@ -90,6 +90,8 @@ type Catalog struct {
 	mu   sync.Mutex
 	cur  *run
 	last time.Time
+	// track asks the next apply to count the variants first (TrackUnique).
+	track bool
 }
 
 // run is one delta apply. done closes when it ends.
@@ -173,6 +175,44 @@ func (c *Catalog) Kick(age time.Duration) bool {
 	return true
 }
 
+// TrackUnique starts an apply that first counts the copies of each variant,
+// so that this apply and each later one keep the unique copies current
+// (deckindex.Index.TrackUnique). The count takes seconds, so call it after
+// the server listens. If an apply runs, the next apply counts.
+func (c *Catalog) TrackUnique() {
+	if c.delta == nil {
+		return
+	}
+
+	c.mu.Lock()
+	defer c.mu.Unlock()
+
+	c.track = true
+	c.startLocked()
+}
+
+// trackUnique counts the variants in the goroutine of an apply, so that no
+// apply waits for the write lock of the index during the count.
+func (c *Catalog) trackUnique() {
+	c.mu.Lock()
+	track := c.track
+	c.track = false
+	c.mu.Unlock()
+
+	if !track {
+		return
+	}
+
+	start := c.now()
+	if !c.x.TrackUnique() {
+		c.log.Warn("the unique copies are not tracked: the index changed during the count")
+
+		return
+	}
+
+	c.log.Info("unique copies tracked", "ms", c.now().Sub(start).Milliseconds())
+}
+
 // startLocked returns the running apply, or starts one. c.mu must be held.
 func (c *Catalog) startLocked() *run {
 	if c.cur != nil {
@@ -184,6 +224,7 @@ func (c *Catalog) startLocked() *run {
 	c.last = c.now()
 
 	go func() {
+		c.trackUnique()
 		r.n, r.err = c.applyAll()
 
 		c.mu.Lock()
