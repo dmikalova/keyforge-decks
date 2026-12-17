@@ -343,13 +343,13 @@ func (s *Server) chrome(w http.ResponseWriter, r *http.Request) web.Chrome {
 }
 
 func (s *Server) syntaxPage(w http.ResponseWriter, r *http.Request) {
-	s.render(w, r, http.StatusOK, web.SyntaxPage(s.chrome(w, r), web.NewSyntax(s.index().Schema())))
+	s.render(w, r, http.StatusOK, web.SyntaxPage(s.chrome(w, r)))
 }
 
 // syntaxHelp sends the search examples alone, for the Help dialog.
 func (s *Server) syntaxHelp(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "public, max-age=3600")
-	s.render(w, r, http.StatusOK, web.SyntaxHelp(web.NewSyntax(s.index().Schema())))
+	s.render(w, r, http.StatusOK, web.SyntaxHelp())
 }
 
 // health reports the index. The mklv warming service pings it every 10

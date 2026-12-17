@@ -255,12 +255,19 @@ func TestSearchExamplesPage(t *testing.T) {
 	body := w.Body.String()
 	expectContains(t, "search examples page", body,
 		"<title>Search examples · KeyForge decks</title>",
-		"<h1>Search examples</h1>",
+		`<h1 id="syntax-title">Search examples</h1>`,
+		`data-intro-always="decks.intro"`,
 	)
 
 	if strings.Contains(body, "Query syntax") {
 		t.Error("the page still says Query syntax")
 	}
+
+	// The search page has the quick examples for a first visit.
+	expectContains(t, "search page", e.get("/").Body.String(),
+		`<dialog id="intro"`,
+		`data-intro-key="kfdecks.intro"`,
+	)
 }
 
 func TestSearchQuery(t *testing.T) {

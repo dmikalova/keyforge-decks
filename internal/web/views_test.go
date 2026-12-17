@@ -10,6 +10,7 @@ import (
 
 	"github.com/dmikalova/keyforge-data/card"
 	"github.com/dmikalova/keyforge-data/deckindex"
+	"github.com/dmikalova/keyforge-data/query"
 	kfui "github.com/dmikalova/keyforge-ui"
 
 	"github.com/dmikalova/keyforge-decks/internal/fixture"
@@ -318,39 +319,84 @@ func TestSyntaxExamplesParse(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	fields := NewSyntax(x.Schema())
-	if len(fields) < 20 {
-		t.Fatalf("%d fields", len(fields))
-	}
-
-	for _, f := range fields {
-		if len(f.Examples) == 0 {
-			t.Errorf("%s has no example", f.Name)
-		}
-
-		for _, e := range f.Examples {
-			if _, err := x.Parse(e); err != nil {
-				t.Errorf("example %q of %s: %v", e, f.Name, err)
-			}
-		}
-	}
-
 	for _, q := range SyntaxQueries() {
 		if _, err := x.Parse(q); err != nil {
 			t.Errorf("syntax page query %q: %v", q, err)
 		}
 	}
 
-	// A field in syntax.toml that the schema does not have is a typo: its
-	// notes would not show.
-	known := map[string]bool{}
-	for _, f := range fields {
-		known[f.Name] = true
+	if bad := SyntaxIcons(); len(bad) > 0 {
+		t.Errorf("syntax.toml names unknown icons %q", bad)
+	}
+}
+
+// TestSyntaxCoversSchema checks that the search examples page has a row for
+// each field, flag and directive that the deck schema shows, and no row for
+// a field that it does not have.
+func TestSyntaxCoversSchema(t *testing.T) {
+	x, err := fixture.Index()
+	if err != nil {
+		t.Fatal(err)
 	}
 
-	for _, name := range SyntaxFieldNames() {
+	rowed := func(table string) map[string]bool {
+		out := map[string]bool{}
+		for _, ex := range SyntaxRows(table) {
+			for _, e := range ex {
+				out[strings.TrimPrefix(e, "-")] = true
+			}
+		}
+
+		return out
+	}
+	flags, directives := rowed("flag"), rowed("directive")
+	fields := map[string]bool{}
+
+	for _, name := range SyntaxFields() {
+		fields[name] = true
+	}
+
+	known := map[string]bool{}
+
+	for _, f := range x.Schema().Fields() {
+		known[f.Name] = true
+
+		switch {
+		case f.Hidden:
+		case f.Kind == query.KindFlag:
+			for _, v := range f.Values {
+				// An alias flag, such as is:mine for user:me, has the row
+				// of its field.
+				e, err := x.Parse(f.Name + ":" + v)
+				if err != nil {
+					t.Fatal(err)
+				}
+
+				if c := e.String(); strings.HasPrefix(c, f.Name+":") && !flags[c] {
+					t.Errorf("no flag row for %s", c)
+				}
+			}
+		case f.Kind == query.KindDirective:
+			found := false
+
+			for d := range directives {
+				if strings.HasPrefix(d, f.Name+":") || strings.Contains(d, " "+f.Name+":") {
+					found = true
+				}
+			}
+
+			if !found {
+				t.Errorf("no directive row for %s", f.Name)
+			}
+		case !fields[f.Name]:
+			t.Errorf("no field row for %s", f.Name)
+		}
+	}
+
+	// A field row for a field that the schema does not have is a typo.
+	for name := range fields {
 		if !known[name] {
-			t.Errorf("syntax.toml has notes for %q, which is not a deck field", name)
+			t.Errorf("syntax.toml has a row for %q, which is not a deck field", name)
 		}
 	}
 }

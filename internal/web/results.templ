@@ -10,6 +10,7 @@ templ SearchPage(v SearchView) {
 			<h1 class="mk-sr">{ PageTitle(v.Query) }</h1>
 			@ResultsView(v.Results)
 		</main>
+		@IntroDialog()
 	}
 }
 

@@ -294,7 +294,8 @@ func (c *checker) devSignIn(name, path string) {
 	c.open(path)
 }
 
-// answerMe sets the answer of the guard to /api/me of login.
+// answerMe sets the answer of the guard to /api/me of login, and to the
+// settings that a page of a signed-in reader saves there.
 func (c *checker) answerMe(s stub) {
 	if c.guard == nil {
 		return
@@ -302,6 +303,7 @@ func (c *checker) answerMe(s stub) {
 
 	c.guard.mu.Lock()
 	c.guard.stubs[meURL] = s
+	c.guard.stubs[settingsURL] = stub{status: 204}
 	c.guard.mu.Unlock()
 }
 
@@ -314,6 +316,7 @@ func (c *checker) forgetMe() {
 
 	c.guard.mu.Lock()
 	delete(c.guard.stubs, meURL)
+	delete(c.guard.stubs, settingsURL)
 	c.guard.mu.Unlock()
 }
 

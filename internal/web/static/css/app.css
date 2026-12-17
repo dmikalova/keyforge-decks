@@ -732,89 +732,8 @@ main {
   word-break: break-word;
 }
 
-.syntax-page h1 {
-  margin: 0.5rem 0 1rem;
-}
-
-.syntax {
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-  padding-top: 0.6rem;
-  overflow-x: auto;
-}
-
-.syntax table {
-  border-collapse: collapse;
-  font-size: 0.9rem;
-}
-
-.syntax th,
-.syntax td {
-  text-align: left;
-  vertical-align: top;
-  padding: 0.3rem 0.6rem 0.3rem 0;
-  border-bottom: 1px solid var(--line);
-}
-
-/* A long example breaks at a space, so the notes keep room in the Help
-   dialog and on a phone. */
-.syntax .examples a {
-  display: block;
-  overflow-wrap: break-word;
-}
-
-@media (width > 600px) {
-  .syntax .fields td:last-child {
-    min-width: 14rem;
-  }
-}
-
-.syntax .values code {
-  overflow-wrap: anywhere;
-}
-
-.syntax .values {
-  display: block;
-  color: var(--muted);
-  margin-top: 0.2rem;
-}
-
-/* On a phone a row stacks: the query on one line, its text on the next,
-   so the text has the full width. The field table keeps the field, the
-   alias, the kind and the examples on one line, and its notes go below. */
-@media (max-width: 720px) {
-  .syntax table:not(.fields) thead {
-    display: none;
-  }
-
-  .syntax table:not(.fields) tr,
-  .syntax table:not(.fields) td {
-    display: block;
-  }
-
-  .syntax table:not(.fields) td:first-child {
-    border-bottom: none;
-    padding-bottom: 0;
-  }
-
-  .syntax .fields tr {
-    display: grid;
-    grid-template-columns: auto auto auto 1fr;
-  }
-
-  .syntax .fields th:last-child {
-    display: none;
-  }
-
-  .syntax .fields td:not(:last-child) {
-    border-bottom: none;
-  }
-
-  .syntax .fields td:last-child {
-    grid-column: 1 / -1;
-    padding-top: 0;
-  }
+.syntax-page {
+  max-width: 1040px;
 }
 
 /* Deck page */
@@ -1532,16 +1451,8 @@ button.site-link {
 
 /* Tap targets: each link is 24px tall or more (WCAG 2.5.8). */
 .card-row .title,
-.preview-name,
-.syntax .examples a {
+.preview-name {
   display: block;
-  min-height: 24px;
-  line-height: 24px;
-}
-
-/* The query links of a table row share one line. */
-.syntax td:first-child > a {
-  display: inline-block;
   min-height: 24px;
   line-height: 24px;
 }

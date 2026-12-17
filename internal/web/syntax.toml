@@ -1,323 +1,460 @@
 # The search examples page of decks.keyforge.cards (/syntax and the Help
 # dialog). Each [[section]] is one part of the page, in order. A section
-# shows the table that its `rows` names: rows = "grammar" shows the
-# [[grammar]] rows after it. Each row has `examples` (queries, each a link
-# to its search) and `notes`. In a text, `x` is code, and [`q`] is the
-# query q as a link to its search. A blank line starts a new paragraph. A
-# test runs every hint, example, field example and link as a search, so a
-# typo fails the build.
+# shows the table that its `rows` names: rows = "flag" shows the [[flag]]
+# rows after it. Each row has `examples` (queries, each a link to its
+# search) and `notes`. A sidebar row has an `icon` in place of examples,
+# and a key row has `keys`.
 #
-# The field table (rows = "field") lists the fields of the deck query
-# schema of keyforge-data, with their values. A [[field]] here gives a field
-# its notes and examples. A field without one gets a made-up example.
-
+# In a text, `x` is code, and [`q`] is the query q as a link to its search.
+# A blank line starts a new paragraph. `sortable = true` lets the reader
+# sort the table A to Z.
+#
+# The empty search bar shows one hint ("Try house:mars") at random on each
+# page load. The hints are the examples that fit the bar on a 390px phone,
+# plus the optional `hints` list. A section with `nohints = true` gives no
+# hints.
+#
+# A test runs every example and link as a search of the test decks, so a
+# typo fails the build. The test decks have the sets DT and WoE only.
+# Another test checks that each field, flag and directive of the site has a
+# row.
 title = "Search examples"
 
-# The empty search bar shows one hint ("Try house:mars") at random on each
-# page load: one of these, a field example, or a row term of a section
-# without `nohints`, if it fits the bar on a 390px phone.
-hints = [
-  "house:mars",
-  'card("troll")',
-  "set:WoE",
-  "accolade:champion",
-  "mavericks>=1",
-  "is:anomaly",
-  "keyword:elusive>=3",
-  "power>=80",
-  "amber>=12",
-  "bonus:draw>=3",
-  "trait:knight>=4",
-  "type:creature>=20",
-  "card(power>=5)>=3",
-  "sort:power",
-]
-
 [[section]]
 text = """
-Type terms in the query box. Terms next to each other must all match. The deck
-query language is the language of the card gallery, plus the deck fields
-below. A deck ID or a Master Vault or Decks of KeyForge link opens the deck.
+Use the search bar to filter KeyForge decks by their attributes, such as set,
+house, name, cards, accolades and more. A deck ID or a Master Vault or Decks
+of KeyForge link opens the deck. A click on a value in the sidebar also adds
+it to the search.
 """
-columns = ["Query", "Meaning"]
-# The rows show the grammar with made-up words, so they are no hints.
-nohints = true
-rows = "grammar"
 
-[[grammar]]
+# ---------------------------------------------------------------------------
+
+[[section]]
+title = "Quick Examples"
+intro = true
+columns = ["Example", "Notes"]
+rows = "example"
+
+[[example]]
 examples = ["ooze"]
-notes = "A bare word searches the deck name."
+notes = "A search across the deck name."
 
-[[grammar]]
-examples = ["a b", "a and b"]
-notes = "Both terms match."
+[[example]]
+examples = ['"the big ooze"']
+notes = "Use quotes for an exact search."
 
-[[grammar]]
-examples = ["a or b"]
-notes = "One of the terms matches."
+[[example]]
+examples = ["set:woe"]
+notes = "Search for decks in a set by its short code."
 
-[[grammar]]
-examples = ["-a"]
-notes = "The term does not match."
+[[example]]
+examples = ["house:mars"]
+notes = "Search for decks with a house."
 
-[[grammar]]
-examples = ["(house:brobnar or house:mars) set:WoE"]
-notes = "Group terms with parentheses."
+[[example]]
+examples = ['card("library access")']
+notes = "Search for decks with a card."
 
-[[grammar]]
-examples = ["power>=60", "power:50..70"]
-notes = "Compare a number with = != < <= > >=, or give a range."
+[[example]]
+examples = ["accolade:champion"]
+notes = "Search for decks with an accolade."
 
-[[grammar]]
-examples = ["house:brobnar,mars"]
-notes = "A comma list: one of the values matches."
+[[example]]
+examples = ["house:brobnar and house:mars"]
+notes = "Use `and` to search for decks that match both terms."
 
-[[grammar]]
-examples = ["name:the big ooze"]
-notes = 'The bare words right after name: are part of the name: `name:"the big ooze"`.'
+[[example]]
+examples = ["house:logos or house:sanctum"]
+notes = "Use `or` to search for decks that match at least one of the terms."
 
-[[grammar]]
-examples = ["card(is:maverick)>=2"]
-notes = "Count the cards with a flag: 2 or more mavericks."
+[[example]]
+examples = ["-house:shadows"]
+notes = "Use `-` to exclude the decks that match a term."
 
-[[grammar]]
-examples = ["accolade:"]
-notes = "An empty value finds a deck with any accolade."
+[[example]]
+examples = ["(house:logos or house:mars) and set:dt"]
+notes = "Use parentheses to group terms together."
 
-[[section]]
-text = """
-Enter writes the query in full: the full field names, the set slugs, and an
-`and` between the terms. `s:woe h:mars` becomes
-`set:windsofexchange and house:mars`. Enter also fixes a space after the colon
-(`set: woe`), a missing `)` at the end, an extra `)`, and an extra comma in a
-list.
-"""
+[[example]]
+examples = ["h:ek s:dt"]
+notes = "The start of a field name or a value is enough. The search bar writes it out in full."
+
+# ---------------------------------------------------------------------------
 
 [[section]]
 title = "Fields"
+text = "Fields search for decks by one attribute. Most fields have a short alias."
+columns = ["Example", "Notes"]
 rows = "field"
+sortable = true
+
+[[field]]
+name = "set"
+alias = "s"
+examples = ['set:"Dark Tidings"', "s:woe"]
+notes = "Matches on the set code or name."
+
+[[field]]
+name = "house"
+alias = "h"
+examples = ["house:staralliance", "h:star"]
+notes = "Matches on one of the three houses."
+
+[[field]]
+name = "name"
+alias = "n"
+examples = ["name:ooze", 'n:"the big ooze"']
+notes = "Matches on the deck name. A bare word searches it too."
+
+[[field]]
+name = "card"
+alias = "c"
+examples = ['card("library access")', "c(power>=5)>=3"]
+notes = "Matches on a card query in parentheses. A number counts the copies."
+
+[[field]]
+name = "pod"
+examples = ["pod(power>=40)", "pod(card(trait:giant) power>=20)"]
+notes = "Matches on one house of the deck. A number is the total of the house."
+
+[[field]]
+name = "prophecy"
+examples = ['prophecy("forge ahead" and "stars aligned")']
+notes = """
+Matches on the two prophecies of one card. Master Vault gives the prophecy
+order one deck at a time, so some decks do not match yet.
+"""
+
+[[field]]
+name = "accolade"
+alias = "acc"
+examples = ["accolade:champion", "acc>=2"]
+notes = "Matches on an accolade name. A number counts the accolades."
+
+[[field]]
+name = "type"
+alias = "t"
+examples = ["type:creature>=20", "t:action<=8"]
+notes = "Counts the cards of a type."
+
+[[field]]
+name = "rarity"
+alias = "r"
+examples = ["rarity:rare>=3", "r:special"]
+notes = "Counts the cards of a rarity."
+
+[[field]]
+name = "keyword"
+alias = "k"
+examples = ["keyword:elusive>=3", "k:taunt"]
+notes = "Counts the cards with a keyword."
+
+[[field]]
+name = "trait"
+alias = "tr"
+examples = ["trait:knight>=4", "tr:giant"]
+notes = "Counts the cards with a trait."
+
+[[field]]
+name = "bonus"
+alias = "b"
+examples = ["bonus:draw>=3", "b:house>=4", "bonus>=10"]
+notes = "Counts the bonus icons of a kind, or of all kinds."
+
+[[field]]
+name = "amber"
+alias = "a"
+examples = ["amber>=12", "a:10..14"]
+notes = "Matches on the printed Æmber of all cards."
+
+[[field]]
+name = "power"
+alias = "p"
+examples = ["power>=80", "p:50..70"]
+notes = "Matches on the power of all creatures."
+
+[[field]]
+name = "armor"
+alias = "ar"
+examples = ["armor>=6", "ar:0"]
+notes = "Matches on the armor of all creatures."
+
+[[field]]
+name = "user"
+examples = ["user:ada", "user:me"]
+notes = "Matches the decks that a player marked as theirs, if the player shares them."
+
+[[field]]
+name = "my.tag"
+examples = ["my.tag:sealed", "-my.tag:traded"]
+notes = "Matches on your private tags. Add them on a deck page."
+
+[[field]]
+name = "my.note"
+examples = ["my.note:trade", 'my.note:"store champs"']
+notes = "Matches on your private note. Write it on a deck page."
+
+# ---------------------------------------------------------------------------
+
+[[section]]
+title = "Inside card()"
+text = "A card query takes the fields of the card gallery. All of its terms apply to the same copy."
+columns = ["Example", "Notes"]
+rows = "card"
+
+[[card]]
+examples = ["card(type:creature power>=5)>=3"]
+notes = "Three or more creatures with 5 or more power."
+
+[[card]]
+examples = ["-card(name:ghosthawk)"]
+notes = "The deck does not have the card."
+
+[[card]]
+examples = ['card("arise" deckhouse:logos)']
+notes = "`deckhouse:` is the house that the copy is in. `house:` is the house of the card."
+
+[[card]]
+examples = ['card("whirlpool" bonus:house)', "card(bonus:capture>=2)"]
+notes = "`bonus:` matches the bonus icons of the copy."
+
+[[card]]
+examples = ["card(icons:amber>=2)"]
+notes = "Counts the printed and the bonus Æmber of the copy."
+
+[[card]]
+examples = ['card(type:"token creature")']
+notes = "Matches the cards outside the 36."
+
+[[card]]
+examples = ["card(is:maverick house:mars)>=2"]
+notes = "Counts the copies with a flag."
+
+[[card]]
+examples = ["card(is:gigantic)"]
+notes = "Takes the flags of the card gallery too."
+
+# ---------------------------------------------------------------------------
+
+[[section]]
+title = "Inside pod()"
+text = "A pod is the copies in one house of the deck. `pod()` matches a deck with a pod that meets all of its terms."
+columns = ["Example", "Notes"]
+rows = "pod"
+
+[[pod]]
+examples = ["pod(power>=40)"]
+notes = "A stat is the total of the pod."
+
+[[pod]]
+examples = ["pod(bonus:capture>=3)"]
+notes = "A bonus icon counts all the icons of the pod."
+
+[[pod]]
+examples = ["pod(card(type:creature)>=8)"]
+notes = "`card()` counts the copies of the pod."
+
+[[pod]]
+examples = ["pod(keyword:elusive>=2)"]
+notes = "`type:`, `rarity:`, `keyword:` and `trait:` count the cards of the pod."
+
+# ---------------------------------------------------------------------------
+
+[[section]]
+title = "Flags"
+text = "Flags match the decks with 1 or more such cards. Count them with [`card(is:maverick)>=2`]."
+columns = ["Example", "Notes"]
+rows = "flag"
+sortable = true
+
+[[flag]]
+examples = ["is:maverick"]
+notes = "A maverick card."
+
+[[flag]]
+examples = ["is:legacy"]
+notes = "A legacy card."
+
+[[flag]]
+examples = ["is:anomaly"]
+notes = "An anomaly."
+
+[[flag]]
+examples = ["is:enhanced", "-is:enhanced"]
+notes = "An enhanced card."
+
+[[flag]]
+examples = ["is:token"]
+notes = "A token creature."
+
+[[flag]]
+examples = ["is:mverror"]
+notes = "A Master Vault data error, such as wrong art or a maverick in its own house."
+
+# ---------------------------------------------------------------------------
+
+[[section]]
+title = "Directives"
+text = "A directive changes the order or the number of the results. It selects no decks."
+columns = ["Example", "Notes"]
+rows = "directive"
+sortable = true
+# A directive selects no decks, so it is no hint.
+nohints = true
+
+[[directive]]
+examples = ["sort:power"]
+notes = """
+Sort by a key: power, armor, amber, accolades, mavericks, legacies, anomalies,
+enhanced, icons, or a count such as `type:creature`. The number keys sort the
+most first.
+"""
+
+[[directive]]
+examples = ["sort:-power"]
+notes = "Turn the key around: the least power first."
+
+[[directive]]
+examples = ["sort:name"]
+notes = "Sort by the deck name."
+
+[[directive]]
+examples = ["sort:seen"]
+notes = "The newest deck first: the order without a `sort:`."
+
+[[directive]]
+examples = ["sort:keyword:taunt", "sort:bonus:damage"]
+notes = "Sort by a count of the deck."
+
+[[directive]]
+examples = ["sort:pod().power", "sort:pod(card(trait:giant)).power"]
+notes = "Sort by the stat of the best pod that meets the terms."
+
+[[directive]]
+examples = ["sort:random"]
+notes = "Shuffle the results."
+
+[[directive]]
+examples = ["sort:random(7)"]
+notes = "Fix the random order, so a reload keeps it."
+
+[[directive]]
+examples = ["sort:power limit:10"]
+notes = "Show the first 10 results after the sort."
+
+# ---------------------------------------------------------------------------
 
 [[section]]
 title = "Your details"
 text = """
-Add your own details on the My decks page: a short text, such as a
-location, or a numeric value, such as wins. Set them on a deck page. Only you
-see them. Search a detail with `my.` and its name.
+Add your own details on the My decks page: a text, such as a location, or a
+number, such as wins. Only you see them. Search a detail with `my.` and its
+name.
 """
-columns = ["Query", "Meaning"]
-# The rows need the fields of the reader, so they are no hints.
+columns = ["Example", "Notes"]
+# The rows need the details of the reader, so they are no hints.
 nohints = true
 rows = "detail"
 
 [[detail]]
 examples = ["my.wins>=3"]
-notes = "Compare a numeric detail."
+notes = "Compare a number detail."
 
 [[detail]]
 examples = ['my.location:"box 3"']
-notes = "A text detail has the text."
+notes = "Matches on a text detail."
 
 [[detail]]
 examples = ["my.location:"]
-notes = "The field has a value on the deck."
+notes = "The deck has a value for the detail."
+
+# ---------------------------------------------------------------------------
+
+[[section]]
+title = "Operators"
+text = "Operators join terms and compare the values of fields."
+columns = ["Example", "Notes"]
+rows = "operator"
+
+[[operator]]
+examples = ["h:mars and t:creature>=20", "h:mars t:creature>=20"]
+notes = "Use `and` to search for decks that match all of the terms. A space is the same as `and`."
+
+[[operator]]
+examples = ["h:logos or h:mars", "h:logos,mars"]
+notes = "Use `or` to search for decks that match at least one of the terms. A comma between values is the same as `or`."
+
+[[operator]]
+examples = ["not h:mars", "-is:maverick"]
+notes = "Use `not` to exclude a term. A minus sign is the same as `not`."
+
+[[operator]]
+examples = ["power=60", "power!=60", "power<60", "power<=60", "power>60", "power>=60"]
+notes = "Compare a number to an amount."
+
+[[operator]]
+examples = ["power:50..70"]
+notes = "A range matches both ends and the numbers between them."
+
+[[operator]]
+examples = ["t:creature:20", "t:creature>=20"]
+notes = "On a count, `:` means that many or more."
+
+[[operator]]
+examples = ["accolade:"]
+notes = "A field with no value matches each deck that has any value for it."
+
+[[operator]]
+examples = ["h:ek s:dt k:elu"]
+notes = "The start of a value or a field name is enough when only one thing starts with it."
+
+[[operator]]
+examples = ['name:"the big ooze"', "name:the big ooze"]
+notes = "Quotes keep the words together. After `name:`, the next bare words are part of the name."
+
+# ---------------------------------------------------------------------------
 
 [[section]]
 title = "Sidebar"
 text = """
-A Sort chip sorts the decks by its key. A second click on the active chip turns
-the order around, and a third click goes back to the newest deck first. The
-more button shows the other sort keys.
+A Sort chip sorts the decks by its key. A second click turns the order around,
+and a third click goes back to the newest deck first.
 
-A click on a value in the sidebar adds it to the query, and a second click
-removes it. An Alt-click or a long press excludes the value. The arrow button
-next to a heading changes the order of its values: A to Z, Z to A, the most
-decks first, then the fewest decks first. Its hover text gives the current
-order. The browser keeps the order for the next visit.
+A click on a value in the sidebar adds it to the search, and a second click
+removes it. An Alt-click or a long press excludes the value. The order button
+next to a heading changes the order of its values.
 """
+columns = ["Order", "Notes"]
+rows = "sidebar"
 
-# The notes and examples of the deck fields. The examples are links to
-# their search.
+[[sidebar]]
+icon = "natural"
+notes = "The default order of the values, such as the set order."
 
-[[field]]
-name = "name"
-examples = ["name:ooze", '"the packleader"']
-notes = "The deck name. A bare word searches it too."
+[[sidebar]]
+icon = "alpha"
+notes = "A to Z."
 
-[[field]]
-name = "set"
-examples = ["set:WoE", 'set:"Dark Tidings"']
-notes = "The set, by its code, slug, or name."
+[[sidebar]]
+icon = "ralpha"
+notes = "Z to A."
 
-[[field]]
-name = "house"
-examples = ["house:brobnar house:mars"]
-notes = "One of the three houses."
+[[sidebar]]
+icon = "count"
+notes = "The most decks first."
 
-[[field]]
-name = "accolade"
-examples = ["accolade:champion", "accolade:", "accolade>=2", "sort:accolades"]
-notes = """
-The name of an accolade. `accolade:` with no name finds a deck with any
-accolade, and a count compares the number of accolades.
-"""
+[[sidebar]]
+icon = "rcount"
+notes = "The fewest decks first."
 
-[[field]]
-name = "card"
-examples = [
-  'card("library access")',
-  "card(type:creature power>=5)>=3",
-  'card("arise" is:maverick deckhouse:logos)',
-  "card(bonus:capture>=2)",
-  "-card(name:ghosthawk)",
-  'card("whirlpool" bonus:house)',
-  "card(icons:amber>=2)",
-  'card(type:"token creature")',
-  "card(is:gigantic)",
-]
-notes = """
-A card query in parentheses, with the fields of the card gallery. All of its
-terms apply to the same copy. Inside, `is:maverick`, `is:legacy`,
-`is:anomaly`, `is:enhanced`, `deckhouse:`, and `bonus:` test the copy in the
-deck. `house:` is the house of the card, and `deckhouse:` is the house that the
-copy is in: a maverick is in another house. A houseless card, such as a
-skybeast or a mercenary, is never a maverick. `bonus:mars` finds a copy with
-the Mars house bonus icon, and `bonus:house` a house icon of any house.
-`icons:` counts the printed æmber of the card with the bonus icons of the copy:
-`icons:amber>=2` matches 1 printed and 1 bonus æmber. `type:prophecy`,
-`type:"archon power"`, `type:tide`, and `type:"token creature"` find the cards
-outside the 36. Add a count to ask for more copies.
-"""
+# ---------------------------------------------------------------------------
 
-[[field]]
-name = "prophecy"
-examples = [
-  'prophecy("forge ahead" and "stars aligned")',
-  'prophecy("forge ahead" or "stars aligned")',
-]
-notes = """
-A prophecy card has a prophecy on each side. A name in `prophecy()` matches a
-card with that prophecy on one of its sides, so
-`prophecy("forge ahead" and "stars aligned")` finds the decks with these two
-prophecies on one card. It finds only the decks with a known prophecy order.
-Master Vault gives the order one deck at a time, so the results grow until
-about early January 2027. The old `card(x pair:y)` still works.
-"""
+[[section]]
+title = "Keys"
+text = "These keys work on each page of the decks site, when the focus is not in a text field."
+rows = "key"
 
-[[field]]
-name = "type"
-examples = ["type:creature>=20", "type:action<=8"]
-notes = "The number of cards of a type."
-
-[[field]]
-name = "rarity"
-examples = ["rarity:rare>=3"]
-notes = "The number of cards of a rarity."
-
-[[field]]
-name = "bonus"
-examples = ["bonus:draw>=3", "bonus:damage", "bonus:house>=4", "bonus>=10", "sort:bonus:damage"]
-notes = """
-The number of bonus icons of a kind. A copy can have more than one icon of a
-kind, but at most one house icon. `bonus:house` counts the house icons of
-every house. Without a kind, `bonus>=10` counts all the bonus icons.
-"""
-
-[[field]]
-name = "pod"
-examples = [
-  "pod(power>=40)",
-  "pod(card(trait:giant) power>=20)",
-  "pod(card(type:creature)>=8)",
-  "pod(bonus:capture>=3)",
-  "sort:pod().power",
-  "sort:pod(card(trait:giant)).power",
-]
-notes = """
-A pod is the copies in one of the deck's houses. `pod(...)` matches a deck with
-a pod that meets all of its terms. Inside, a stat is the pod total:
-`pod(power>=40)` is a pod with 40 or more power in all, and
-`pod(bonus:capture>=3)` a pod with 3 or more capture icons. `type:`, `rarity:`,
-`keyword:` and `trait:` count the cards of the pod. `card(...)>=n` counts the
-copies in the pod that meet the card query. Any other card field means that a
-card of the pod has it. `sort:pod(...).stat` sorts by the stat of the best pod
-that meets the terms: `sort:pod().power` puts the decks with the strongest pod
-first.
-"""
-
-[[field]]
-name = "keyword"
-examples = ["keyword:elusive>=3", "sort:keyword:taunt"]
-notes = "The number of cards with a keyword. A card counts once, also with assault 3."
-
-[[field]]
-name = "trait"
-examples = ["trait:knight>=4"]
-notes = "The number of cards with a trait."
-
-[[field]]
-name = "is"
-examples = [
-  "is:maverick",
-  "card(is:maverick)>=2",
-  "is:anomaly",
-  "-is:enhanced",
-  "card(is:enhanced)>=6",
-  "is:mverror",
-]
-notes = """
-The deck has 1 or more such cards. To compare the number of maverick, legacy,
-anomaly, or enhanced cards, count them with card(): `card(is:maverick)>=2`.
-Add more conditions to the same card(): `card(is:maverick house:mars)>=2`.
-`is:mverror` finds a deck with a Master Vault data error: wrong or blank art, a
-maverick flag on a houseless card or a maverick in its own house, or a card
-outside the deck's houses. `card(is:mverror)` tests one copy. For the other
-card flags, use `card(is:gigantic)`.
-"""
-
-[[field]]
-name = "my.tag"
-examples = ["my.tag:sealed", "user:me -my.tag:traded"]
-notes = "Your decks with one of your private tags. Sign in, and add the tags on a deck page."
-
-[[field]]
-name = "my.note"
-examples = ["my.note:trade", 'my.note:"store champs"']
-notes = "Your decks with the text in your private note. Sign in, and write the note on a deck page."
-
-[[field]]
-name = "user"
-examples = ["user:ada", "user:ada house:mars", "user:me"]
-notes = """
-The decks that a player marked as theirs. It finds them only if the player
-shares their decks. The value is the user name of the player. `user:me` finds
-the decks that you marked as yours: sign in first.
-"""
-
-[[field]]
-name = "sort"
-examples = ["sort:name", "sort:power", "sort:-power", "sort:random(42)"]
-notes = """
-The order of the results. The default is the newest deck first. A minus turns
-the order: `sort:-power` puts the least power first. `sort:random(N)` shuffles
-the decks; the same N gives the same order.
-"""
-
-[[field]]
-name = "limit"
-examples = ["sort:power limit:10"]
-notes = "The most results to show, such as the top 10 of a sort."
-
-[[field]]
-name = "amber"
-examples = ["amber>=12"]
-notes = "The printed æmber of all cards."
-
-[[field]]
-name = "power"
-examples = ["power>=80"]
-notes = "The power of all creatures."
-
-[[field]]
-name = "armor"
-examples = ["armor>=6"]
-notes = "The armor of all creatures."
+[[key]]
+keys = ["Tab", "Enter"]
+notes = "Take the suggestion of the list."

@@ -4,23 +4,9 @@ import (
 	_ "embed"
 	"strings"
 
-	"github.com/dmikalova/keyforge-data/query"
 	"github.com/dmikalova/keyforge-ui/searchdoc"
+	"github.com/dmikalova/mklv-ui/layout"
 )
-
-// maxValues is the most values that the syntax panel lists for one field.
-const maxValues = 24
-
-// SyntaxField is one row of the syntax panel.
-type SyntaxField struct {
-	Name     string
-	Alias    string
-	Kind     string
-	Values   []string
-	More     int
-	Examples []string
-	Notes    string
-}
 
 // syntaxTOML is the text of the search examples page. Edit it to change
 // the page.
@@ -30,94 +16,70 @@ var syntaxTOML []byte
 
 var syntaxDoc = searchdoc.MustParse(syntaxTOML)
 
+// syntaxIcons are the icons that a row of the syntax file can name, with
+// their text for a screen reader: the order icons of the sidebar.
+var syntaxIcons = map[string]string{
+	"natural": "Default order",
+	"alpha":   "A to Z",
+	"ralpha":  "Z to A",
+	"count":   "Most decks first",
+	"rcount":  "Fewest decks first",
+}
+
+// syntaxPage is the search examples of the site for searchdoc. It is a
+// function: Site uses shortcuts, and the page uses Site.
+func syntaxPage() searchdoc.Page {
+	return searchdoc.Page{
+		Doc:       syntaxDoc,
+		SearchURL: SearchURL,
+		Icons:     syntaxIcons,
+		Keys:      layout.KeysTable(Site),
+		Setting:   "decks.intro",
+		Storage:   "kfdecks.intro",
+	}
+}
+
 // SyntaxQueries returns every query that the search examples page runs, so
 // a test can parse each one.
 func SyntaxQueries() []string { return syntaxDoc.Queries() }
 
-// SyntaxFieldNames returns the fields that syntax.toml writes notes for.
-func SyntaxFieldNames() []string {
-	fields := syntaxDoc.Fields()
-	out := make([]string, 0, len(fields))
+// SyntaxIcons returns the icon names of the rows of the syntax file that
+// the page does not know, so a test can fail on a typo.
+func SyntaxIcons() []string { return syntaxPage().UnknownIcons() }
 
-	for _, f := range fields {
+// SyntaxRows returns the examples of each row of a table of the syntax
+// file, such as "flag", so a test can check that the flags and directives
+// of the site have a row.
+func SyntaxRows(table string) [][]string {
+	rows := syntaxDoc.Rows(table)
+	out := make([][]string, 0, len(rows))
+
+	for _, r := range rows {
+		out = append(out, r.Examples)
+	}
+
+	return out
+}
+
+// SyntaxFields returns the field names of the field table.
+func SyntaxFields() []string {
+	out := make([]string, 0, len(syntaxDoc.Fields()))
+	for _, f := range syntaxDoc.Fields() {
 		out = append(out, f.Name)
 	}
 
 	return out
 }
 
-// kindNames name the value types of the fields.
-var kindNames = map[query.Kind]string{
-	query.KindText:      "text",
-	query.KindName:      "text",
-	query.KindEnum:      "value",
-	query.KindNumber:    "number",
-	query.KindKeyed:     "key and count",
-	query.KindFlag:      "flag",
-	query.KindDirective: "directive",
-	query.KindSub:       "card query",
-}
+// shortcuts are the keys of the site from the syntax file, for the Help
+// dialog and the Keys section.
+func shortcuts() []layout.Shortcut {
+	rows := syntaxDoc.Rows(searchdoc.KeyTable)
+	out := make([]layout.Shortcut, 0, len(rows))
 
-// NewSyntax makes the rows of the syntax panel from the deck query schema.
-func NewSyntax(schema query.Schema) []SyntaxField {
-	fields := schema.Fields()
-	out := make([]SyntaxField, 0, len(fields))
-
-	for _, f := range fields {
-		if f.Hidden {
-			continue
-		}
-
-		row := SyntaxField{Name: f.Name, Alias: f.Alias, Kind: kindNames[f.Kind]}
-
-		if f.Kind != query.KindSub && f.Kind != query.KindName {
-			row.Values = f.Values
-			if len(row.Values) > maxValues {
-				row.More = len(row.Values) - maxValues
-				row.Values = row.Values[:maxValues]
-			}
-		}
-
-		if n, ok := syntaxDoc.Field(f.Name); ok {
-			row.Notes = n.Notes
-			row.Examples = n.Examples
-		} else {
-			row.Examples = []string{example(f)}
-		}
-
-		out = append(out, row)
+	for _, r := range rows {
+		out = append(out, layout.Shortcut{Keys: strings.Join(r.Keys, ", "), Text: r.Notes})
 	}
 
 	return out
-}
-
-// example makes an example term of a field without a written one.
-func example(f query.FieldInfo) string {
-	v := "x"
-	if len(f.Values) > 0 {
-		v = f.Values[0]
-	}
-
-	switch f.Kind {
-	case query.KindNumber:
-		return f.Name + ">=1"
-	case query.KindKeyed:
-		return f.Name + ":" + v + ">=1"
-	default:
-		if strings.ContainsRune(v, ' ') {
-			v = `"` + v + `"`
-		}
-
-		return f.Name + ":" + v
-	}
-}
-
-// listSep is the text after value i of n in a list: a comma, or nothing
-// after the last value.
-func listSep(i, n int) string {
-	if i < n-1 {
-		return ", "
-	}
-
-	return ""
 }

@@ -22,6 +22,10 @@ const liveDomain = "keyforge.cards"
 // it, and the check fails. devSignIn adds a stub for a signed-in check.
 const meURL = "https://login." + liveDomain + "/api/me"
 
+// settingsURL is where a page of a signed-in reader saves a setting, such
+// as the choice of the first-visit dialog.
+const settingsURL = meURL + "/settings"
+
 // accountStubs answer the account calls of the mklv-ui frame for a
 // signed-out reader. The page view counter posts to /api/view.
 var accountStubs = map[string]stub{
@@ -141,6 +145,14 @@ func (g *liveGuard) answer(ctx context.Context, e *fetch.EventRequestPaused) {
 		headers = append(headers,
 			&fetch.HeaderEntry{Name: "Access-Control-Allow-Origin", Value: o},
 			&fetch.HeaderEntry{Name: "Access-Control-Allow-Credentials", Value: "true"},
+		)
+	}
+
+	// A PUT with JSON asks first with a preflight.
+	if e.Request.Method == "OPTIONS" {
+		headers = append(headers,
+			&fetch.HeaderEntry{Name: "Access-Control-Allow-Methods", Value: "GET, PUT"},
+			&fetch.HeaderEntry{Name: "Access-Control-Allow-Headers", Value: "Content-Type"},
 		)
 	}
 

@@ -3,105 +3,23 @@ package web
 import "github.com/dmikalova/keyforge-ui/searchdoc"
 
 // SyntaxPage is the search examples as their own page.
-templ SyntaxPage(c Chrome, fields []SyntaxField) {
+templ SyntaxPage(c Chrome) {
 	@page(Meta{Title: "Search examples · " + siteTitle, Description: "Search examples for decks.keyforge.cards.", Canonical: Canonical("/syntax", nil)}, c, "", false) {
-		<main class="syntax-page">
-			<h1>{ syntaxDoc.Title }</h1>
-			@SyntaxContent(fields)
+		<main class="syntax syntax-page">
+			@searchdoc.Content(syntaxPage())
 		</main>
 	}
 }
 
 // SyntaxHelp is the search examples in the Help dialog. The dialog loads
 // it on the first open.
-templ SyntaxHelp(fields []SyntaxField) {
-	@SyntaxContent(fields)
-}
-
-// SyntaxContent explains the query language. The fields come from the deck
-// query schema of keyforge-data.
-templ SyntaxContent(fields []SyntaxField) {
+templ SyntaxHelp() {
 	<div class="syntax">
-		for _, sec := range syntaxDoc.Sections {
-			if sec.Title != "" {
-				<h2>{ sec.Title }</h2>
-			}
-			for _, p := range sec.Paragraphs() {
-				<p>
-					@searchdoc.Inline(p, SearchURL)
-				</p>
-			}
-			if rows := syntaxDoc.Rows(sec.Table); sec.Table != searchdoc.FieldTable && len(rows) > 0 {
-				<table>
-					if len(sec.Columns) > 0 {
-						<thead>
-							<tr>
-								for _, c := range sec.Columns {
-									<th>{ c }</th>
-								}
-							</tr>
-						</thead>
-					}
-					<tbody>
-						for _, r := range rows {
-							<tr>
-								<td>
-									for i, q := range r.Examples {
-										if i > 0 {
-											{ ", " }
-										}
-										<a rel="nofollow" href={ templ.SafeURL(SearchURL(q)) }><code>{ q }</code></a>
-									}
-								</td>
-								<td>
-									@searchdoc.Inline(r.Notes, SearchURL)
-								</td>
-							</tr>
-						}
-					</tbody>
-				</table>
-			}
-			if sec.Table == searchdoc.FieldTable {
-				@syntaxFields(fields)
-			}
-		}
+		@searchdoc.Content(syntaxPage())
 	</div>
 }
 
-templ syntaxFields(fields []SyntaxField) {
-	<table class="fields">
-		<thead><tr><th>Field</th><th>Alias</th><th>Takes</th><th>Examples</th><th>Notes</th></tr></thead>
-		<tbody>
-			for _, f := range fields {
-				<tr>
-					<td><code>{ f.Name }</code></td>
-					<td>
-						if f.Alias != "" {
-							<code>{ f.Alias }</code>
-						}
-					</td>
-					<td>{ f.Kind }</td>
-					<td class="examples">
-						for _, e := range f.Examples {
-							<a rel="nofollow" href={ templ.SafeURL(SearchURL(e)) }><code>{ e }</code></a>
-						}
-					</td>
-					<td>
-						@searchdoc.Inline(f.Notes, SearchURL)
-						if len(f.Values) > 0 {
-							<span class="values">
-								Values:
-								for i, val := range f.Values {
-									<code>{ val }</code>{ listSep(i, len(f.Values)) }
-								}
-								if f.More > 0 {
-									and { itoa(f.More) } more.
-								}
-							</span>
-						}
-					</td>
-				</tr>
-			}
-		</tbody>
-	</table>
+// IntroDialog shows the quick examples to a first-time reader.
+templ IntroDialog() {
+	@searchdoc.IntroDialog(syntaxPage())
 }
