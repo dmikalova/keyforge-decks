@@ -278,7 +278,7 @@ func (c *checker) search() {
 
 	c.sidebar()
 
-	c.open("/?q=" + "hous:mars")
+	c.open("/?q=" + "houze:mars")
 	c.expect("parse error", c.count(".error mark") == 1, c.text(".error"))
 	c.shot("error")
 }

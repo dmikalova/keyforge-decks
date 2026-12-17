@@ -165,7 +165,7 @@ func SyntaxContent(fields []SyntaxField) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			if len(sec.Rows) > 0 {
+			if rows := syntaxDoc.Rows(sec.Table); sec.Table != searchdoc.FieldTable && len(rows) > 0 {
 				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 10, "<table>")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
@@ -203,12 +203,12 @@ func SyntaxContent(fields []SyntaxField) templ.Component {
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				for _, r := range sec.Rows {
+				for _, r := range rows {
 					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 16, "<tr><td>")
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
-					for i, q := range r.Queries() {
+					for i, q := range r.Examples {
 						if i > 0 {
 							var templ_7745c5c3_Var8 string
 							templ_7745c5c3_Var8, templ_7745c5c3_Err = templ.JoinStringErrs(", ")
@@ -255,7 +255,7 @@ func SyntaxContent(fields []SyntaxField) templ.Component {
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
-					templ_7745c5c3_Err = searchdoc.Inline(r.Text, SearchURL).Render(ctx, templ_7745c5c3_Buffer)
+					templ_7745c5c3_Err = searchdoc.Inline(r.Notes, SearchURL).Render(ctx, templ_7745c5c3_Buffer)
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
@@ -273,7 +273,7 @@ func SyntaxContent(fields []SyntaxField) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			if sec.Fields {
+			if sec.Table == searchdoc.FieldTable {
 				templ_7745c5c3_Err = syntaxFields(fields).Render(ctx, templ_7745c5c3_Buffer)
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err

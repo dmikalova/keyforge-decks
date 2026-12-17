@@ -31,7 +31,7 @@ templ SyntaxContent(fields []SyntaxField) {
 					@searchdoc.Inline(p, SearchURL)
 				</p>
 			}
-			if len(sec.Rows) > 0 {
+			if rows := syntaxDoc.Rows(sec.Table); sec.Table != searchdoc.FieldTable && len(rows) > 0 {
 				<table>
 					if len(sec.Columns) > 0 {
 						<thead>
@@ -43,10 +43,10 @@ templ SyntaxContent(fields []SyntaxField) {
 						</thead>
 					}
 					<tbody>
-						for _, r := range sec.Rows {
+						for _, r := range rows {
 							<tr>
 								<td>
-									for i, q := range r.Queries() {
+									for i, q := range r.Examples {
 										if i > 0 {
 											{ ", " }
 										}
@@ -54,14 +54,14 @@ templ SyntaxContent(fields []SyntaxField) {
 									}
 								</td>
 								<td>
-									@searchdoc.Inline(r.Text, SearchURL)
+									@searchdoc.Inline(r.Notes, SearchURL)
 								</td>
 							</tr>
 						}
 					</tbody>
 				</table>
 			}
-			if sec.Fields {
+			if sec.Table == searchdoc.FieldTable {
 				@syntaxFields(fields)
 			}
 		}

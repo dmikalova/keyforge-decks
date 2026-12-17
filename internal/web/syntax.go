@@ -36,8 +36,10 @@ func SyntaxQueries() []string { return syntaxDoc.Queries() }
 
 // SyntaxFieldNames returns the fields that syntax.toml writes notes for.
 func SyntaxFieldNames() []string {
-	out := make([]string, 0, len(syntaxDoc.Fields))
-	for _, f := range syntaxDoc.Fields {
+	fields := syntaxDoc.Fields()
+	out := make([]string, 0, len(fields))
+
+	for _, f := range fields {
 		out = append(out, f.Name)
 	}
 
