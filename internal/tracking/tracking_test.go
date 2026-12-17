@@ -87,9 +87,11 @@ func TestStore(t *testing.T) {
 			batch, err := s.Decks(ctx, ada.ID, []string{d1, d2, uuid.NewString()})
 			must(t, err)
 
-			if len(batch) != 2 || batch[d1].Note != "Trade at the Store Champs" ||
+			if len(batch) != 2 || !batch[d1].Mine || batch[d2].Mine ||
+				batch[d1].Note != "Trade at the Store Champs" ||
 				!slices.Equal(batch[d1].Tags, []string{"combo-deck"}) ||
-				batch[d2].Note != "" || !slices.Equal(batch[d2].Tags, []string{"sealed"}) {
+				batch[d2].Note != "" ||
+				!slices.Equal(batch[d2].Tags, []string{"sealed"}) {
 				t.Errorf("Decks = %+v", batch)
 			}
 

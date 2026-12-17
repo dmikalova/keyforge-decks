@@ -343,6 +343,8 @@ type DeckView struct {
 	Rulings []CardRulings
 	// Packets are the Menagerie packets of the deck.
 	Packets []cards.Packet
+	// Mine is true for a deck that the signed-in reader marked as theirs.
+	Mine bool
 	// MyTags and MyNote are the tags and the note of the signed-in reader,
 	// which a deck preview shows.
 	MyTags []string

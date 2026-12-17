@@ -940,7 +940,7 @@ func (s *Server) reader(r *http.Request) *layout.Reader {
 // sessionRead marks a request whose session withUser read.
 type sessionRead struct{}
 
-// addMarks adds the tags, the details and the note of the signed-in reader
+// addMarks adds the Mine mark, the tags, the details and the note of the signed-in reader
 // to the deck previews. A store error leaves the previews without them.
 func (s *Server) addMarks(ctx context.Context, views []web.DeckView) {
 	u := person(ctx)
@@ -970,7 +970,7 @@ func (s *Server) addMarks(ctx context.Context, views []web.DeckView) {
 
 	for i := range views {
 		if m, ok := marks[views[i].ID]; ok {
-			views[i].MyTags, views[i].MyNote = m.Tags, m.Note
+			views[i].MyTags, views[i].MyNote, views[i].Mine = m.Tags, m.Note, m.Mine
 		}
 
 		for _, f := range details[views[i].ID] {

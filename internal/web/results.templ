@@ -96,6 +96,11 @@ templ preview(d DeckView) {
 					{ itoa(d.AccoladeCount) }
 				</span>
 			}
+			if d.Mine {
+				<span class="preview-mine" role="img" aria-label="Mine" title="Mine">
+					@starIcon(true)
+				</span>
+			}
 		</header>
 		<div class="preview-body">
 			<p class="preview-set">

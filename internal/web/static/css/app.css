@@ -245,6 +245,12 @@ main {
   background: var(--secondary-container);
 }
 
+.preview-mine {
+  display: inline-flex;
+  flex: none;
+  color: var(--on-secondary-container);
+}
+
 /* The deck name has the font and the size of the deck page title (the h1
    of the deck page). */
 .preview-name {

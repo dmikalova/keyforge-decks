@@ -72,7 +72,7 @@ func (s *Postgres) Deck(ctx context.Context, userID, deckID string) (Deck, error
 	return d, nil
 }
 
-// Decks returns the notes and tags of a person on a list of decks.
+// Decks returns the marks, notes and tags of a person on a list of decks.
 func (s *Postgres) Decks(
 	ctx context.Context,
 	userID string,
@@ -87,12 +87,16 @@ func (s *Postgres) Decks(
 	}
 
 	const q = `
-		SELECT deck_id::text, max(body), COALESCE(array_agg(tag ORDER BY tag) FILTER (WHERE tag IS NOT NULL), '{}')
+		SELECT deck_id::text, max(body), COALESCE(array_agg(tag ORDER BY tag) FILTER (WHERE tag IS NOT NULL), '{}'),
+			bool_or(mine)
 		FROM (
-			SELECT deck_id, body, NULL::text AS tag FROM keyforge_decks.notes
+			SELECT deck_id, body, NULL::text AS tag, false AS mine FROM keyforge_decks.notes
 			WHERE user_id = $1 AND deck_id = ANY($2::uuid[])
 			UNION ALL
-			SELECT deck_id, NULL, tag FROM keyforge_decks.tags
+			SELECT deck_id, NULL, tag, false FROM keyforge_decks.tags
+			WHERE user_id = $1 AND deck_id = ANY($2::uuid[])
+			UNION ALL
+			SELECT deck_id, NULL, NULL, true FROM keyforge_decks.marks
 			WHERE user_id = $1 AND deck_id = ANY($2::uuid[])
 		) AS d
 		GROUP BY deck_id`
@@ -111,7 +115,7 @@ func (s *Postgres) Decks(
 			d    Deck
 		)
 
-		if err := rows.Scan(&id, &note, &d.Tags); err != nil {
+		if err := rows.Scan(&id, &note, &d.Tags, &d.Mine); err != nil {
 			return nil, fmt.Errorf("tracking: read the decks: %w", err)
 		}
 

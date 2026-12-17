@@ -74,8 +74,14 @@ func (c *checker) tracking() {
 			strings.Contains(strings.ToLower(rows), "uicheck note"),
 		rows,
 	)
+	c.expect("the preview of the Mine deck has the star",
+		c.count(`.preview-head .preview-mine[aria-label="Mine"]`) == 1, rows)
 	c.noSideScroll("search with preview rows")
 	c.shot("mine")
+
+	c.open("/")
+	c.expect("only the Mine deck has the star in a search of all decks",
+		c.count(".preview-mine") == 1, c.text("#count"))
 
 	c.open("/?q=" + url.QueryEscape(`tag:uicheck-tag note:"uicheck NOTE"`))
 	n = c.text("#count")

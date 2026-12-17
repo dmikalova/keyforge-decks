@@ -94,8 +94,8 @@ type Profile struct {
 type Store interface {
 	// Deck returns the data of a person on a deck.
 	Deck(ctx context.Context, userID, deckID string) (Deck, error)
-	// Decks returns the notes and tags of a person on a list of decks. A deck
-	// without a note or a tag is not in the map. The Mine mark is not read.
+	// Decks returns the marks, notes and tags of a person on a list of decks.
+	// A deck without a mark, a note or a tag is not in the map.
 	Decks(ctx context.Context, userID string, deckIDs []string) (map[string]Deck, error)
 	// SetMine marks a deck as the person's, or removes the mark.
 	SetMine(ctx context.Context, p Person, deckID string, mine bool) error

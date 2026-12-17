@@ -511,8 +511,10 @@ func (m *Memory) Decks(
 
 	for _, id := range deckIDs {
 		note, tags := mp.notes[id], mp.tags[id]
-		if note != "" || len(tags) > 0 {
-			out[id] = Deck{Note: note, Tags: slices.Clone(tags)}
+		_, mine := mp.mine[id]
+
+		if mine || note != "" || len(tags) > 0 {
+			out[id] = Deck{Mine: mine, Note: note, Tags: slices.Clone(tags)}
 		}
 	}
 
