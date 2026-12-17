@@ -16,8 +16,8 @@
 #
 # A test runs every example and link as a search of the test decks, so a
 # typo fails the build. The test decks have the sets DT and WoE only.
-# Another test checks that each field, flag and directive of the site has a
-# row.
+# Another test checks that the examples cover the syntax: each field, each
+# field inside card() and pod(), each flag and each sort key.
 title = "Search examples"
 
 [[section]]
@@ -49,7 +49,7 @@ examples = ["set:woe"]
 notes = "Search for decks in a set by its short code."
 
 [[example]]
-examples = ["house:mars"]
+examples = ["house:unfathomable"]
 notes = "Search for decks with a house."
 
 [[example]]
@@ -73,7 +73,7 @@ examples = ["-house:shadows"]
 notes = "Use `-` to exclude the decks that match a term."
 
 [[example]]
-examples = ["(house:untamed or house:unfathomable) and r:uncommon>=10"]
+examples = ["(house:mars or house:untamed) and r:uncommon>=10"]
 notes = "Use parentheses to group terms together."
 
 [[example]]
@@ -110,13 +110,13 @@ notes = "Matches on the deck name. A bare word searches it too."
 [[field]]
 name = "card"
 alias = "c"
-examples = ['card("auction off")', "c(armor>=2)>=3"]
-notes = "Matches on a card query in parentheses. A number counts the copies."
+examples = ['card("auction off")', 'c("hire on")>=2']
+notes = "Matches on a card query in parentheses. A number counts the copies. See Inside card()."
 
 [[field]]
 name = "pod"
-examples = ["pod(amber>=8)", "pod(card(power>=4)>=6)"]
-notes = "Matches on one house of the deck. A number is the total of the house."
+examples = ["pod(en:power)"]
+notes = "Matches on one house of the deck. See Inside pod()."
 
 [[field]]
 name = "prophecy"
@@ -199,67 +199,162 @@ notes = "Matches on your private note. Write it on a deck page."
 
 [[section]]
 title = "Inside card()"
-text = "A card query takes the fields of the card gallery. All of its terms apply to the same copy."
+text = """
+A card query matches one copy in the deck. All of its terms apply to the same
+copy. A number after it counts the copies.
+"""
 columns = ["Example", "Notes"]
 rows = "card"
 
 [[card]]
-examples = ["card(type:creature power>=5)>=3"]
-notes = "Three or more creatures with 5 or more power."
+examples = ["card(ab:reap p>=4)>=3"]
+notes = "Three or more copies with Reap and 4 or more power."
 
 [[card]]
 examples = ["-card(name:ghosthawk)"]
-notes = "The deck does not have the card."
+notes = "Matches on the card name. A minus finds the decks without the card."
 
 [[card]]
-examples = ['card("arise" deckhouse:logos)']
-notes = "`deckhouse:` is the house that the copy is in. `house:` is the house of the card."
+examples = ["card(x:archive)"]
+notes = "Matches on the card text."
+
+[[card]]
+examples = ["card(fl:soup)"]
+notes = "Matches on the flavor text."
+
+[[card]]
+examples = ["card(h:none)"]
+notes = "Matches on the house of the card. `none` is a card with no house."
+
+[[card]]
+examples = ['card("arise" dh:skyborn)']
+notes = "Matches on the house that the copy is in. A maverick is in another house than its card."
+
+[[card]]
+examples = ['card(set:"Winds of Exchange")']
+notes = "Matches on the set of the printing."
+
+[[card]]
+examples = ["card(first:dt)"]
+notes = "Matches on the set where the card was first printed."
+
+[[card]]
+examples = ["card(t:tide)", 'card(type:"token creature")']
+notes = "Matches on the card type, also the cards outside the 36."
+
+[[card]]
+examples = ["card(r:common ab:play)>=5"]
+notes = "Matches on the rarity. Alone, `card(r:common)` is the deck count `rarity:common`."
+
+[[card]]
+examples = ["card(k:graft p>=5)"]
+notes = "Matches on a keyword."
+
+[[card]]
+examples = ["card(ab:scrap)"]
+notes = "Matches on an ability trigger."
+
+[[card]]
+examples = ["card(tr:mutant ar>=1)"]
+notes = "Matches on a trait."
+
+[[card]]
+examples = ["card(number:1)"]
+notes = "Matches on the card number."
+
+[[card]]
+examples = ["card(p>=7)>=2"]
+notes = "Matches on the printed power."
+
+[[card]]
+examples = ["card(ar>=2)"]
+notes = "Matches on the printed armor."
+
+[[card]]
+examples = ["card(amber:4)"]
+notes = "Matches on the printed Æmber."
+
+[[card]]
+examples = ["card(en:discard)"]
+notes = "Matches on the enhance icons of the card."
+
+[[card]]
+examples = ['card(art:"Caravan Studio")']
+notes = "Matches on the artist."
 
 [[card]]
 examples = ['card("whirlpool" bonus:damage)', "card(bonus:capture>=2)"]
-notes = "`bonus:` matches the bonus icons of the copy."
+notes = "Matches on the bonus icons of the copy."
 
 [[card]]
 examples = ["card(icons:amber>=2)"]
 notes = "Counts the printed and the bonus Æmber of the copy."
 
-[[card]]
-examples = ['card(type:"token creature")']
-notes = "Matches the cards outside the 36."
-
-[[card]]
-examples = ["card(is:gigantic)"]
-notes = "Takes the flags of the card gallery too."
-
 # ---------------------------------------------------------------------------
 
 [[section]]
 title = "Inside pod()"
-text = "A pod is the copies in one house of the deck. `pod()` matches a deck with a pod that meets all of its terms."
+text = """
+A pod is the copies in one house of the deck. `pod()` matches a deck with a
+pod that meets all of its terms. A number field is the total of the pod, and a
+count field counts its cards. Each other field of `card()` means that a card
+of the pod has it.
+"""
 columns = ["Example", "Notes"]
 rows = "pod"
 
 [[pod]]
 examples = ["pod(power>=40)"]
-notes = "A stat is the total of the pod."
+notes = "The total power of the pod."
+
+[[pod]]
+examples = ["pod(ar>=4)"]
+notes = "The total armor of the pod."
+
+[[pod]]
+examples = ["pod(a>=9)"]
+notes = "The total printed Æmber of the pod."
 
 [[pod]]
 examples = ["pod(bonus:amber>=4)"]
-notes = "A bonus icon counts all the icons of the pod."
+notes = "Counts the bonus icons of the pod."
 
 [[pod]]
-examples = ["pod(card(trait:martian)>=4)"]
-notes = "`card()` counts the copies of the pod."
+examples = ["pod(icons:draw>=4)"]
+notes = "Counts the printed and the bonus icons of the pod."
+
+[[pod]]
+examples = ["pod(type:creature>=9)"]
+notes = "Counts the cards of a type."
+
+[[pod]]
+examples = ["pod(r:anomaly)"]
+notes = "Counts the cards of a rarity."
 
 [[pod]]
 examples = ["pod(keyword:assault>=2)"]
-notes = "`type:`, `rarity:`, `keyword:` and `trait:` count the cards of the pod."
+notes = "Counts the cards with a keyword."
+
+[[pod]]
+examples = ["pod(trait:martian>=4)"]
+notes = "Counts the cards with a trait."
+
+[[pod]]
+examples = ["pod(card(ab:fight)>=5)"]
+notes = "Counts the copies of the pod that match a card query."
+
+[[pod]]
+examples = ["pod(ab:destroyed)"]
+notes = "A card of the pod has the field."
 
 # ---------------------------------------------------------------------------
 
 [[section]]
 title = "Flags"
-text = "Flags match the decks with 1 or more such cards. `card()` counts them."
+text = """
+A deck flag matches the decks with 1 or more such cards. A card flag works
+inside `card()`.
+"""
 columns = ["Example", "Notes"]
 rows = "flag"
 sortable = true
@@ -288,6 +383,70 @@ notes = "A token creature."
 examples = ["is:mverror"]
 notes = "A Master Vault data error, such as wrong art or a maverick in its own house."
 
+[[flag]]
+examples = ["card(is:reprint)"]
+notes = "A card in more than one set."
+
+[[flag]]
+examples = ["card(is:errata)"]
+notes = "A card that has errata."
+
+[[flag]]
+examples = ["card(is:changed)"]
+notes = "A card with a change in its text."
+
+[[flag]]
+examples = ["card(is:skybeast)"]
+notes = "A Skybeast card."
+
+[[flag]]
+examples = ["card(is:revenant)"]
+notes = "A Revenant card."
+
+[[flag]]
+examples = ["card(is:mercenary)"]
+notes = "A Mercenary card."
+
+[[flag]]
+examples = ["card(is:houseless)"]
+notes = "A card without a default house."
+
+[[flag]]
+examples = ["card(is:archonpower)"]
+notes = "An archon power."
+
+[[flag]]
+examples = ["card(is:prophecy)"]
+notes = "A prophecy card."
+
+[[flag]]
+examples = ["card(is:thetide)"]
+notes = "The tide card."
+
+[[flag]]
+examples = ["card(is:reference)"]
+notes = "A reference card."
+
+[[flag]]
+examples = ["card(is:tokencreature)"]
+notes = "The token creature card of the deck."
+
+[[flag]]
+examples = ["card(is:gigantic)"]
+notes = "One half of a gigantic creature."
+
+[[flag]]
+examples = ["card(is:eviltwin)"]
+notes = "An Evil Twin card."
+
+[[flag]]
+examples = ["card(is:copies2)"]
+notes = "A card that is always in a deck 2 or more times."
+
+[[flag]]
+examples = ["card(is:copies3)"]
+notes = "A card that is always in a deck 3 or more times."
+
 # ---------------------------------------------------------------------------
 
 [[section]]
@@ -302,9 +461,8 @@ nohints = true
 [[directive]]
 examples = ["sort:power"]
 notes = """
-Sort by a key: power, armor, amber, accolades, mavericks, legacies, anomalies,
-enhanced, icons, or a count such as `type:creature`. The number keys sort the
-most first.
+Sort by a number, the most first: power, armor, amber, icons, accolades,
+mavericks, legacies, anomalies or enhanced.
 """
 
 [[directive]]
@@ -313,15 +471,23 @@ notes = "Turn the key around: the least armor first."
 
 [[directive]]
 examples = ["sort:name"]
-notes = "Sort by the deck name."
+notes = "Sort by the deck name, A to Z."
+
+[[directive]]
+examples = ["sort:set"]
+notes = "Sort by the set, in the set order."
 
 [[directive]]
 examples = ["sort:seen"]
 notes = "The newest deck first: the order without a `sort:`."
 
 [[directive]]
-examples = ["sort:keyword:poison", "sort:type:upgrade"]
-notes = "Sort by a count of the deck."
+examples = ["sort:keyword:poison", "sort:type:upgrade", "sort:rarity:uncommon", "sort:bonus:house"]
+notes = "Sort by a count of the deck: a keyword, a type, a rarity or a bonus icon."
+
+[[directive]]
+examples = ["sort:podbonus:capture"]
+notes = "Sort by the most bonus icons of a kind in one pod."
 
 [[directive]]
 examples = ["sort:pod().power", "sort:pod(card(trait:dragon)).power"]
@@ -370,7 +536,7 @@ columns = ["Example", "Notes"]
 rows = "operator"
 
 [[operator]]
-examples = ["k:deploy>=2 and tr:scientist>=3", "k:deploy>=2 tr:scientist>=3"]
+examples = ["k:exalt and tr:witch", "k:exalt tr:witch"]
 notes = "Use `and` to search for decks that match all of the terms. A space is the same as `and`."
 
 [[operator]]
@@ -390,7 +556,7 @@ examples = ["power:50..70"]
 notes = "A range matches both ends and the numbers between them."
 
 [[operator]]
-examples = ["t:creature:20", "t:creature>=20"]
+examples = ["k:skirmish:4", "k:skirmish>=4"]
 notes = "On a count, `:` means that many or more."
 
 [[operator]]

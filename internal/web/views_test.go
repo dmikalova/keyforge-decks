@@ -2,6 +2,7 @@ package web
 
 import (
 	"context"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -330,62 +331,77 @@ func TestSyntaxExamplesParse(t *testing.T) {
 	}
 }
 
-// TestSyntaxCoversSchema checks that the search examples page has a row for
-// each field, flag and directive that the deck schema shows, and no row for
-// a field that it does not have.
+// syntaxUse is one field that an example of the syntax page uses: the
+// card query or pod that holds it ("" for the deck), and its value.
+type syntaxUse struct{ in, field, value string }
+
+// syntaxUses walks node n, and returns the fields it uses.
+func syntaxUses(n query.Node, in string) []syntaxUse {
+	var out []syntaxUse
+
+	switch n := n.(type) {
+	case *query.And:
+		for _, c := range n.Children {
+			out = append(out, syntaxUses(c, in)...)
+		}
+	case *query.Or:
+		for _, c := range n.Children {
+			out = append(out, syntaxUses(c, in)...)
+		}
+	case *query.Not:
+		out = syntaxUses(n.Child, in)
+	case *query.Term:
+		out = []syntaxUse{{in, n.Field, n.Value.Text}}
+	case *query.Sub:
+		out = append([]syntaxUse{{in, n.Field, ""}}, syntaxUses(n.Child, n.Field)...)
+	}
+
+	return out
+}
+
+// TestSyntaxCoversSchema checks that the search examples page covers the
+// syntax: a row for each field, flag and directive of the deck schema, an
+// example of each field inside card() and pod(), each card flag, and each
+// sort key. A field that the parser writes as another field is an alias,
+// so it needs no example of its own.
 func TestSyntaxCoversSchema(t *testing.T) {
 	x, err := fixture.Index()
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	rowed := func(table string) map[string]bool {
-		out := map[string]bool{}
-		for _, ex := range SyntaxRows(table) {
-			for _, e := range ex {
-				out[strings.TrimPrefix(e, "-")] = true
-			}
+	used := map[syntaxUse]bool{}
+	usedIn := map[[2]string]bool{}
+
+	for _, q := range SyntaxQueries() {
+		p, err := x.Parse(q)
+		if err != nil {
+			continue
 		}
 
-		return out
+		for _, u := range syntaxUses(p.Root, "") {
+			used[u] = true
+			usedIn[[2]string{u.in, u.field}] = true
+		}
 	}
-	flags, directives := rowed("flag"), rowed("directive")
-	fields := map[string]bool{}
 
+	fields := map[string]bool{}
 	for _, name := range SyntaxFields() {
 		fields[name] = true
 	}
 
+	schema := x.Schema()
 	known := map[string]bool{}
 
-	for _, f := range x.Schema().Fields() {
+	for _, f := range schema.Fields() {
 		known[f.Name] = true
 
 		switch {
 		case f.Hidden:
 		case f.Kind == query.KindFlag:
-			for _, v := range f.Values {
-				// An alias flag, such as is:mine for user:me, has the row
-				// of its field.
-				e, err := x.Parse(f.Name + ":" + v)
-				if err != nil {
-					t.Fatal(err)
-				}
-
-				if c := e.String(); strings.HasPrefix(c, f.Name+":") && !flags[c] {
-					t.Errorf("no flag row for %s", c)
-				}
-			}
+			checkFlags(t, x, f, "", used)
 		case f.Kind == query.KindDirective:
-			found := false
-
-			for d := range directives {
-				if strings.HasPrefix(d, f.Name+":") || strings.Contains(d, " "+f.Name+":") {
-					found = true
-				}
-			}
-
-			if !found {
+			if !syntaxTableHas("directive", f.Name+":") {
 				t.Errorf("no directive row for %s", f.Name)
 			}
 		case !fields[f.Name]:
@@ -393,10 +409,155 @@ func TestSyntaxCoversSchema(t *testing.T) {
 		}
 	}
 
-	// A field row for a field that the schema does not have is a typo.
 	for name := range fields {
 		if !known[name] {
 			t.Errorf("syntax.toml has a row for %q, which is not a deck field", name)
+		}
+	}
+
+	card, _ := schema.Field("card")
+	pod, _ := schema.Field("pod")
+
+	for _, f := range card.Sub.Fields() {
+		switch {
+		case f.Hidden || isAlias(x, "card(", f):
+		case f.Kind == query.KindFlag:
+			checkFlags(t, x, f, "card", used)
+		case !usedIn[[2]string{"card", f.Name}]:
+			t.Errorf("no example of %s inside card()", f.Name)
+		}
+	}
+
+	// In pod(), a number field is the total of the pod and a count field
+	// counts its cards. The other fields mean what they mean in card().
+	for _, f := range pod.Sub.Fields() {
+		deck, ok := schema.Field(f.Name)
+		total := ok && (deck.Kind == query.KindNumber || deck.Kind == query.KindKeyed)
+
+		if (total || f.Name == "card") && !f.Hidden && !usedIn[[2]string{"pod", f.Name}] {
+			t.Errorf("no example of %s inside pod()", f.Name)
+		}
+	}
+
+	checkSortKeys(t, x)
+}
+
+// isAlias reports whether the parser writes field f, inside the sub query
+// that open starts, as another field.
+func isAlias(x *deckindex.Index, open string, f query.FieldInfo) bool {
+	v := "x"
+	if len(f.Values) > 0 {
+		v = strconv.Quote(f.Values[0])
+	}
+
+	if f.Kind == query.KindNumber {
+		v = "1"
+	}
+
+	q := open + f.Name + ":" + v + ")"
+	if f.Kind == query.KindName {
+		q = open + f.Name + ":x)"
+	}
+
+	p, err := x.Parse(q)
+	if err != nil {
+		return false
+	}
+
+	for _, u := range syntaxUses(p.Root, "") {
+		if u.field == f.Name {
+			return false
+		}
+	}
+
+	return true
+}
+
+// checkFlags checks that each value of flag field f that stays a flag has
+// an example, at the deck or inside card().
+func checkFlags(
+	t *testing.T,
+	x *deckindex.Index,
+	f query.FieldInfo,
+	in string,
+	used map[syntaxUse]bool,
+) {
+	t.Helper()
+
+	for _, v := range f.Values {
+		q := f.Name + ":" + v
+		if in != "" {
+			q = in + "(" + q + ")"
+		}
+
+		p, err := x.Parse(q)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		if !slices.Contains(syntaxUses(p.Root, ""), syntaxUse{in, f.Name, v}) {
+			continue
+		}
+
+		if !used[syntaxUse{"", f.Name, v}] && !used[syntaxUse{"card", f.Name, v}] {
+			t.Errorf("no example of %s", q)
+		}
+	}
+}
+
+// syntaxTableHas reports whether an example of a table of the syntax file
+// starts with prefix, or has it after a space.
+func syntaxTableHas(table, prefix string) bool {
+	for _, ex := range SyntaxRows(table) {
+		for _, e := range ex {
+			if strings.HasPrefix(e, prefix) || strings.Contains(e, " "+prefix) {
+				return true
+			}
+		}
+	}
+
+	return false
+}
+
+// checkSortKeys checks that the directive rows name each sort key, as an
+// example or in the notes.
+func checkSortKeys(t *testing.T, x *deckindex.Index) {
+	t.Helper()
+
+	f, _ := x.Schema().Field("sort")
+
+	var text strings.Builder
+	for _, r := range syntaxDoc.Rows("directive") {
+		text.WriteString(strings.Join(r.Examples, " ") + " " + r.Notes + " ")
+	}
+
+	seen := map[string]bool{}
+
+	for _, v := range f.Values {
+		key, _, keyed := strings.Cut(v, ":")
+		if seen[key] {
+			continue
+		}
+
+		seen[key] = true
+
+		// A field that the parser writes as another field, such as aember,
+		// is another spelling of a key.
+		if p, err := x.Parse(key + ">=1"); err == nil && p.Root != nil {
+			if u := syntaxUses(p.Root, ""); len(u) == 1 && u[0].field != key {
+				continue
+			}
+		}
+
+		if !keyed && key != "pod" {
+			p, err := x.Parse("sort:" + key)
+			if err == nil && len(p.Directives) > 0 && p.Directives[0].Value != key {
+				continue
+			}
+		}
+
+		if !regexp.MustCompile(`\b` + regexp.QuoteMeta(key) + `\b`).MatchString(text.String()) {
+			t.Errorf("no directive row names the sort key %s", key)
 		}
 	}
 }
