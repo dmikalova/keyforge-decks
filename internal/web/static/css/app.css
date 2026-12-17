@@ -1834,22 +1834,21 @@ button.site-link {
   padding: 0.1rem 0.15rem 0.1rem 0.75rem;
   border: 1px solid var(--outline);
   border-radius: 999px;
-  background: var(--secondary-container);
-  color: var(--on-secondary-container);
+  background: transparent;
+  color: var(--on-surface);
 }
 
-.tag-edit > a {
+.tag-edit a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
   overflow: hidden;
-  margin-right: 0.2rem;
+  margin-right: 0.5rem;
   color: inherit;
   font-weight: 500;
   text-decoration: none;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.tag-edit > a:hover {
-  text-decoration: underline;
 }
 
 /* An item shows its name and buttons, or its inline rename, or its delete
