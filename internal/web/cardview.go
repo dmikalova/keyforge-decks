@@ -90,7 +90,8 @@ func (t CardTemplate) Options() cardview.Options {
 func enhanceSpec(row CardRow) *EnhanceSpec {
 	was := imageHouse(row.copy)
 	logo := logoHouse(row.house)
-	swap := logo != "" && was != logo
+	// An Ironyx Rebels print in an Ironyx Rebels pod already shows its logo.
+	swap := logo != "" && was != row.house && logoHouse(was) != logo
 	if row.Image == "" || (len(row.bonus) == 0 && !swap) {
 		return nil
 	}
@@ -767,8 +768,8 @@ func numberTerm(field, value string) string {
 	return "card(" + field + "=" + value + ")"
 }
 
-// logoParents are the Martian Civil War factions, which print the Mars logo
-// and have no logo layer of their own.
+// logoParents are the Martian Civil War factions, which have no logo layer
+// of their own: a swap to one of them draws the Mars logo.
 var logoParents = map[string]string{"elders": "mars", "ironyxrebels": "mars"}
 
 // logoHouse returns the house whose logo a copy in the deck house shows:

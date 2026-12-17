@@ -23,8 +23,18 @@ var kinds = map[string]bool{
 	"amber": true, "capture": true, "damage": true, "draw": true, "discard": true, "power": true,
 }
 
-// ribbonOf is the house whose ribbon a house prints with.
-var ribbonOf = map[string]string{"elders": "mars"}
+// houseOf is the house whose ribbon and badge a faction prints with: Elders
+// is a Mars faction and shows the Mars logo.
+var houseOf = map[string]string{"elders": "mars"}
+
+// asHouse returns the house of a faction, or the house itself.
+func asHouse(h string) string {
+	if o, ok := houseOf[h]; ok {
+		return o
+	}
+
+	return h
+}
 
 var notSlug = regexp.MustCompile(`[^a-z0-9]`)
 
@@ -91,18 +101,17 @@ func (j *job) parts(p place, k int) []part {
 
 	switch p.kind {
 	case "printed":
-		r := p.house
-		if o, ok := ribbonOf[r]; ok {
-			r = o
-		}
+		r := asHouse(p.house)
 
 		return []part{{layer: j.pick("ribbon-"+r+"-"+n, "lightning-amber-"+n)}, {layer: "gem-" + n}}
 	case "amber":
 		return []part{{layer: "lightning-amber-" + n}, {layer: "gem-" + n}}
 	case "bonus":
-		badge := part{layer: j.pick("badge-" + p.house)}
+		h := asHouse(p.house)
+
+		badge := part{layer: j.pick("badge-" + h)}
 		if badge.layer == "" {
-			badge = part{circle: j.c.circles + p.house + ".png"}
+			badge = part{circle: j.c.circles + h + ".png"}
 		}
 
 		return []part{{layer: "lightning-" + n}, badge}

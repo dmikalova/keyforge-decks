@@ -331,6 +331,19 @@ func TestEnhanceLogo(t *testing.T) {
 	if s := enhanceSpec(NewCardRow(rebel, titleWords)); s != nil {
 		t.Errorf("mars print in ironyx rebels: %+v", s)
 	}
+
+	// An Ironyx Rebels print in its own pod keeps its logo.
+	ironyxCard := &card.Card{
+		ID: "ironyx-card", Title: "Ironyx Card", House: "ironyxrebels", Type: "creature",
+		Printings: []card.Printing{{Set: "mcw", Number: "67", Image: "mcw/67.webp"}},
+	}
+	own := deckindex.Copy{
+		Card: ironyxCard, Printing: &ironyxCard.Printings[0],
+		Print: deckindex.Print{DeckHouse: "ironyxrebels"},
+	}
+	if s := enhanceSpec(NewCardRow(own, titleWords)); s != nil {
+		t.Errorf("ironyx print in ironyx rebels: %+v", s)
+	}
 }
 
 func TestEnhanceAnomaly(t *testing.T) {

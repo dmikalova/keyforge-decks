@@ -28,12 +28,13 @@
     cards: script?.dataset.cards || BUCKET + "cards/",
     gigantic: { scale: 0.69, x: -0.9, y: 3.5 },
   };
-  // Elders has no Master Vault house badge: its circle comes from the
-  // scanned card backs.
+  // A house without a badge layer draws its circle from the scanned card
+  // backs.
   const CIRCLE = BUCKET + "enhance/v2/circle/";
   const KINDS = new Set(["amber", "capture", "damage", "draw", "discard", "power"]);
-  // RIBBON_OF is the house whose ribbon a house prints with.
-  const RIBBON_OF = { elders: "mars" };
+  // HOUSE_OF is the house whose ribbon and badge a faction prints with:
+  // Elders is a Mars faction and shows the Mars logo.
+  const HOUSE_OF = { elders: "mars" };
   const PLACES = 5;
 
   const images = new Map();
@@ -136,7 +137,7 @@
     switch (p.kind) {
       case "printed":
         return [
-          pick(`ribbon-${RIBBON_OF[p.house] || p.house}-${k}`, `lightning-amber-${k}`),
+          pick(`ribbon-${HOUSE_OF[p.house] || p.house}-${k}`, `lightning-amber-${k}`),
           `gem-${k}`,
         ];
       case "amber":
@@ -144,7 +145,9 @@
       case "bonus":
         return [
           `lightning-${k}`,
-          pick(`badge-${p.house}`) || { circle: CIRCLE + p.house + ".png" },
+          pick(`badge-${HOUSE_OF[p.house] || p.house}`) || {
+            circle: CIRCLE + (HOUSE_OF[p.house] || p.house) + ".png",
+          },
         ];
     }
     return [pick(`lightning-${p.kind}-${k}`, `lightning-${k}`), `icon-${p.kind}`];

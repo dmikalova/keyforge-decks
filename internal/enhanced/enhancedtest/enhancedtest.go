@@ -14,8 +14,8 @@ import (
 	"sync/atomic"
 )
 
-// Layers are the layers of the test layout. The Elders badge is missing,
-// so a bonus Elders icon draws the house circle.
+// Layers are the layers of the test layout. The Mars badge is missing, so
+// a bonus Elders (Mars) icon draws the house circle.
 var Layers = []string{
 	"badge-brobnar",
 	"logo-brobnar",
