@@ -230,7 +230,8 @@ func TestBrowsePathOf(t *testing.T) {
 		"house:geistoid":                 "",
 		"set:dt house:mars":              "",
 		"house:mars ooze":                "",
-		"hous:mars":                      "",
+		"houze:mars":                     "",
+		"hous:mars":                      "/house/mars",
 	} {
 		got, ok := e.srv.browsePath(q)
 		if got != want || ok != (want != "") {

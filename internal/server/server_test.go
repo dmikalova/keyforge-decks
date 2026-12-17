@@ -277,13 +277,13 @@ func TestSearchQuery(t *testing.T) {
 		`data-term="set:WoE"`,
 	)
 
-	body = e.get("/?q=" + url.QueryEscape("hous:mars")).Body.String()
+	body = e.get("/?q=" + url.QueryEscape("houze:mars")).Body.String()
 	expectContains(
 		t,
 		"error",
 		body,
 		`Unknown field`,
-		`<mark>hous</mark>`,
+		`<mark>houze</mark>`,
 		"Did you mean <code>house</code>",
 	)
 
@@ -357,7 +357,7 @@ func TestLive(t *testing.T) {
 		t.Error("typing rewrites the bar")
 	}
 
-	body = e.live("/results?op=type", "hous:mars")
+	body = e.live("/results?op=type", "houze:mars")
 	expectContains(t, "type error", body, "qerror", "Did you mean house?")
 
 	if strings.Contains(body, `id="results"`) {
