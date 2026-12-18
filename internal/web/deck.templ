@@ -136,7 +136,24 @@ templ extraColumn(v DeckView) {
 		if len(v.Packets) > 0 {
 			@packetList(v.Packets)
 		}
+		if len(v.Twins) > 0 {
+			@twinList(v)
+		}
 	</div>
+}
+
+// twinList links the other decks of the deck's twin pair.
+templ twinList(v DeckView) {
+	<h2>{ v.TwinHeading() }</h2>
+	<ul class="cards twins">
+		for _, t := range v.Twins {
+			<li class="packet">
+				<a class="chip packet-chip" href={ templ.SafeURL(t.URL()) } title={ "The deck page of " + t.Name }>
+					{ t.Name }
+				</a>
+			</li>
+		}
+	</ul>
 }
 
 // statRows is a list of counts, one on each line. Each line links to the

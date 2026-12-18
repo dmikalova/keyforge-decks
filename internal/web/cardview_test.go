@@ -378,3 +378,29 @@ func TestEnhanceAnomaly(t *testing.T) {
 		t.Errorf("house printing: %+v", s)
 	}
 }
+
+// TestTwinList checks that the deck page and the deck preview link the
+// other deck of a twin pair.
+func TestTwinList(t *testing.T) {
+	d := DeckView{ID: "abc", Name: "Pastoral Estelle", Twins: []TwinDeck{
+		{ID: "def", Name: "Evil Twin of Pastoral Estelle"},
+	}}
+	if !d.HasExtras() {
+		t.Error("a deck with a twin has no extras")
+	}
+
+	link := `<a class="chip packet-chip" href="/d/def/evil-twin-of-pastoral-estelle"`
+	for name, html := range map[string]string{
+		"deck page": render(t, extraColumn(d)),
+		"preview":   render(t, preview(d)),
+	} {
+		if !strings.Contains(html, link) || !strings.Contains(html, "Twin deck<") {
+			t.Errorf("%s: no twin link in %s", name, html)
+		}
+	}
+
+	d.Twins = append(d.Twins, TwinDeck{ID: "ghi", Name: "Other"})
+	if d.TwinHeading() != "Twin decks" {
+		t.Errorf("heading of 2 twins = %q", d.TwinHeading())
+	}
+}

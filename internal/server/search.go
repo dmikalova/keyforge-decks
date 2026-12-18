@@ -276,6 +276,7 @@ func (s *Server) previews(
 		if v, ok := x.Deck(d.ID); ok {
 			dv := web.NewDeckView(c, v, x.HouseName)
 			dv.Packets = deckPackets(x, v.ID)
+			dv.Twins = deckTwins(x, v.ID)
 			dv.AddCardViewURLs()
 			dv.MarkMatches(q, matches[d.ID])
 			out = append(out, dv)

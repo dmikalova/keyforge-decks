@@ -237,6 +237,26 @@ func DeckURL(id, name string) string {
 	return "/d/" + id
 }
 
+// TwinDeck is the other deck of a twin pair: the base deck of a Dark
+// Tidings evil twin or a Winds of Exchange "Twin of" deck, or the twin of a
+// base deck.
+type TwinDeck struct {
+	ID   string
+	Name string
+}
+
+// URL returns the path of the deck page of the twin deck.
+func (t TwinDeck) URL() string { return DeckURL(t.ID, t.Name) }
+
+// TwinHeading returns the heading of the twin decks of a deck.
+func (v DeckView) TwinHeading() string {
+	if len(v.Twins) > 1 {
+		return "Twin decks"
+	}
+
+	return "Twin deck"
+}
+
 // Origin is the production origin of the site. The canonical link and
 // og:url use it. They never use the request host, so a Cloud Run host does
 // not leak.
@@ -351,6 +371,8 @@ type DeckView struct {
 	Rulings []CardRulings
 	// Packets are the Menagerie packets of the deck.
 	Packets []cards.Packet
+	// Twins are the other decks of the deck's twin pair.
+	Twins []TwinDeck
 	// Mine is true for a deck that the signed-in reader marked as theirs.
 	Mine bool
 	// MyTags and MyNote are the tags and the note of the signed-in reader,
@@ -1017,9 +1039,9 @@ func extraKey(row CardRow) string {
 }
 
 // HasExtras reports whether a deck preview has a part under its three
-// houses: cards outside the houses, or Menagerie packets.
+// houses: cards outside the houses, Menagerie packets, or twin decks.
 func (v DeckView) HasExtras() bool {
-	if len(v.Packets) > 0 {
+	if len(v.Packets) > 0 || len(v.Twins) > 0 {
 		return true
 	}
 

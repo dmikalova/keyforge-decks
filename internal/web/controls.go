@@ -75,6 +75,7 @@ var FlagFields = []FlagField{
 	{"is", "enhanced", "Enhanced"},
 	{"accolade", "", "Accolades"},
 	{"is", "token", "Token creature"},
+	{"is", "twin", "Twin deck"},
 }
 
 // RangeField is one number field of the sidebar. Key is the key of a keyed

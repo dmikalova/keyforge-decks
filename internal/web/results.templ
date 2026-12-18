@@ -162,6 +162,20 @@ templ preview(d DeckView) {
 							</ul>
 						</div>
 					}
+					if len(d.Twins) > 0 {
+						<div class="preview-extra preview-packets">
+							<h3><span>{ d.TwinHeading() }</span></h3>
+							<ul class="cards compact">
+								for _, t := range d.Twins {
+									<li class="packet">
+										<a class="chip packet-chip" href={ templ.SafeURL(t.URL()) } title={ "The deck page of " + t.Name }>
+											{ t.Name }
+										</a>
+									</li>
+								}
+							</ul>
+						</div>
+					}
 				</div>
 			}
 			if d.HasRows() {

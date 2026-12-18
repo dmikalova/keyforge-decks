@@ -396,6 +396,10 @@ examples = ["is:token"]
 notes = "A token creature."
 
 [[flag]]
+examples = ["is:twin"]
+notes = "A twin deck: a Dark Tidings evil twin, a Winds of Exchange \"Twin of\" deck, or the base deck of one."
+
+[[flag]]
 examples = ["is:mverror"]
 notes = "A Master Vault data error, such as wrong art or a maverick in its own house."
 

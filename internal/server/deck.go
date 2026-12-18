@@ -32,6 +32,16 @@ const (
 	lastRetry  = 60
 )
 
+// deckTwins returns the other decks of the twin pair of a deck.
+func deckTwins(x *deckindex.Index, id string) []web.TwinDeck {
+	var out []web.TwinDeck
+	for _, t := range x.Twins(id) {
+		out = append(out, web.TwinDeck{ID: t.ID, Name: t.Name})
+	}
+
+	return out
+}
+
 // deckPackets returns the Menagerie packets of a deck from the index
 // (deckindex.Index.SetPackets), so the pages show what packet: finds.
 func deckPackets(x *deckindex.Index, id string) []cards.Packet {
@@ -109,6 +119,7 @@ func (s *Server) deckPageOf(w http.ResponseWriter, r *http.Request, slug string)
 
 	v := web.NewDeckView(s.chrome(w, r), d, x.HouseName)
 	v.Packets = deckPackets(x, d.ID)
+	v.Twins = deckTwins(x, d.ID)
 	v.Linked = r.URL.Query().Get("card")
 
 	if q := r.URL.Query().Get("q"); q != "" {
