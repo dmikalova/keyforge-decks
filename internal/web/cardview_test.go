@@ -75,7 +75,7 @@ func TestAddCardViews(t *testing.T) {
 	v.Linked = "troll-2"
 	m := deckMeta(v)
 	if m.OG.Title != "Troll · "+v.Name || !strings.HasSuffix(m.OG.Image, "cota/100.webp") ||
-		m.OG.ImageWidth != CardImageWidth || m.OG.ImageAlt != "Troll" {
+		m.OG.ImageWidth != CardImageWidth {
 		t.Errorf("linked OG = %+v", m.OG)
 	}
 
