@@ -40,10 +40,13 @@ func (c *checker) complete() {
 	c.wait(300 * time.Millisecond)
 	c.expect("value list", c.text("#q-ac [role=option] .mk-ac-text") == "brobnar",
 		c.text("#q-ac"))
+	// The search bar field is a searchbox, and a searchbox does not allow
+	// aria-expanded: the open list shows in the list itself.
 	c.expect(
-		"combobox expanded",
-		c.eval(`document.getElementById('q').getAttribute('aria-expanded')`) == "true",
-		"aria-expanded",
+		"list open",
+		c.eval(`String(document.getElementById('q-ac').hidden)`) == "false" &&
+			c.eval(`String(document.getElementById('q').hasAttribute('aria-expanded'))`) == "false",
+		"q-ac hidden or aria-expanded set",
 	)
 	c.viewShot("complete-values")
 

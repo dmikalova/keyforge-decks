@@ -27,7 +27,7 @@ func TestCardMatchMarks(t *testing.T) {
 		"deck page",
 		deck,
 		`class="card-row match"`,
-		`role="combobox">type:creature&gt;=1</textarea>`,
+		`>type:creature&gt;=1</textarea>`,
 	)
 
 	plain := e.get(e.deckPath(id)).Body.String()
