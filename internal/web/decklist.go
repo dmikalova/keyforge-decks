@@ -2,9 +2,11 @@ package web
 
 import (
 	"maps"
+	"net/url"
 	"slices"
 
 	"github.com/dmikalova/keyforge-data/deckindex"
+	kfui "github.com/dmikalova/keyforge-ui"
 	"github.com/dmikalova/keyforge-ui/decklist"
 	"github.com/dmikalova/mklv-ui/layout"
 )
@@ -114,20 +116,29 @@ func DecklistOG(id, version string) *layout.OG {
 	}
 }
 
-// PileURL is the path of the pile image of a deck at a version: its deck
-// list on blank deck lists.
-func PileURL(id, version string) string {
-	return "/d/" + id + "/pile.webp?v=" + version
+// SearchOGPath is the path of the link preview image of a search page.
+const SearchOGPath = "/og/search.webp"
+
+// SearchOGURL is the URL of the link preview image of the search page of q,
+// with the pile of a deck at a version.
+func SearchOGURL(q, id, version string) string {
+	v := url.Values{"d": {id}, "v": {version}}
+	if q != "" {
+		v.Set("q", q)
+	}
+
+	return SearchOGPath + "?" + v.Encode()
 }
 
-// PileOG returns the link preview of the home page: the pile image of a
-// deck. It has no og:image:alt, as DecklistOG.
-func PileOG(id, version string) *layout.OG {
+// SearchOG returns the link preview of a search page: the Decks preview
+// with the page text and the pile of a deck. It has no og:image:alt, as
+// DecklistOG.
+func SearchOG(q, id, version string) *layout.OG {
 	return &layout.OG{
-		Image:       Origin + PileURL(id, version),
+		Image:       Origin + SearchOGURL(q, id, version),
 		ImageType:   DecklistType,
-		ImageWidth:  decklist.OG.W,
-		ImageHeight: decklist.OG.H,
+		ImageWidth:  kfui.PreviewWidth,
+		ImageHeight: kfui.PreviewHeight,
 	}
 }
 

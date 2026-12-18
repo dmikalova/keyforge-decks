@@ -241,7 +241,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /d/{id}/card/{view}", s.cardView)
 	mux.HandleFunc("GET /d/{id}/card/{view}/enhanced.webp", s.enhancedImage)
 	mux.HandleFunc("GET /d/{id}/decklist.webp", s.deckImage(decklistKind))
-	mux.HandleFunc("GET /d/{id}/pile.webp", s.deckImage(pileKind))
+	mux.HandleFunc("GET "+web.SearchOGPath, s.searchOGImage)
 	// The Decks tile of the landing page: the deck list that the seed picks.
 	mux.HandleFunc("GET "+kfui.RandomDecklistPath, s.randomDecklist)
 	// The deck list image was a PNG, then a JPEG, before it was a WebP.

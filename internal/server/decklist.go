@@ -12,7 +12,6 @@ import (
 
 	"github.com/dmikalova/keyforge-data/deckindex"
 	"github.com/dmikalova/keyforge-ui/decklist"
-	"github.com/dmikalova/mklv-ui/layout"
 	"golang.org/x/image/font/opentype"
 	"golang.org/x/sync/semaphore"
 	"golang.org/x/sync/singleflight"
@@ -263,7 +262,7 @@ func (m *images) put(key string, b []byte) {
 	}
 }
 
-// imageKind is one kind of deck image: the deck list or the pile.
+// imageKind is one kind of deck image.
 type imageKind struct {
 	name    string
 	version func(*images, decklist.Deck) string
@@ -271,27 +270,18 @@ type imageKind struct {
 	url     func(id, version string) string
 }
 
-var (
-	decklistKind = imageKind{
-		name:    "deck list",
-		version: (*images).version,
-		get:     (*images).get,
-		url: func(id, ver string) string {
-			return web.DecklistURL(id, ver, web.DecklistWebP)
-		},
-	}
-	pileKind = imageKind{
-		name:    "pile",
-		version: (*images).pileVersion,
-		get:     (*images).pile,
-		url:     web.PileURL,
-	}
-)
+var decklistKind = imageKind{
+	name:    "deck list",
+	version: (*images).version,
+	get:     (*images).get,
+	url: func(id, ver string) string {
+		return web.DecklistURL(id, ver, web.DecklistWebP)
+	},
+}
 
 // deckImage serves an image of a deck: a WebP at the link preview size
 // (decklist.OG). The deck list image is the link preview of a deck, the
-// popover and the download. The pile image is the link preview of the home
-// page. The image at its current version stays in caches for a year. Any
+// popover and the download. The image at its current version stays in caches for a year. Any
 // other version, or none, redirects to the current version.
 func (s *Server) deckImage(kind imageKind) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
@@ -358,25 +348,9 @@ func (s *Server) homeDeck(res *deckindex.Result) (decklist.Deck, bool) {
 	return s.decklist(x, dv), true
 }
 
-// searchOG returns the link preview of a search page. The home page shows
-// the pile image of its first deck, the newest deck. A query page shows the
-// Decks preview.
-func (s *Server) searchOG(q string, res *deckindex.Result) *layout.OG {
-	if q != "" {
-		return nil
-	}
-
-	d, ok := s.homeDeck(res)
-	if !ok {
-		return nil
-	}
-
-	return web.PileOG(d.ID, s.images.pileVersion(d))
-}
-
 // WarmImages gets the icons of the deck list images, so the image versions
-// cover the icon set. Then it draws the pile image of the newest deck, the
-// link preview of the home page. Run it once at the start, in the
+// cover the icon set. Then it draws the link preview of the home page, with
+// the pile of the newest deck. Run it once at the start, in the
 // background. Until it ends, the versions cover the deck and the layout
 // only.
 func (s *Server) WarmImages(ctx context.Context) {
@@ -401,11 +375,23 @@ func (s *Server) WarmImages(ctx context.Context) {
 
 	start := s.now()
 
-	if _, err := s.images.pile(ctx, d); err != nil {
-		s.log.Warn("draw the home pile", "error", err)
+	sub := s.searchSubtitle("")
+	ver := s.images.searchOGVersion(d)
+
+	_, err = s.images.load(
+		ctx,
+		"og/"+ver+"/"+d.ID+"/"+sub,
+		func(ctx context.Context) ([]byte, error) {
+			return s.images.inSlot(ctx, func(ctx context.Context) ([]byte, error) {
+				return s.images.drawSearchOG(ctx, d, sub)
+			})
+		},
+	)
+	if err != nil {
+		s.log.Warn("draw the home preview", "error", err)
 	}
 
-	s.log.Info("drew the home pile", "ms", s.now().Sub(start).Milliseconds())
+	s.log.Info("drew the home preview", "ms", s.now().Sub(start).Milliseconds())
 }
 
 // decklistOld sends an old PNG or JPEG path of a deck list image to the

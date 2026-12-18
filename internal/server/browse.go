@@ -149,28 +149,35 @@ func browseQuery(x *deckindex.Index, st *browseSet, h *browseHouse) string {
 // /set/windsofexchange/house/brobnar. The empty query gives the home page.
 // The search page of such a query moves to the page.
 func (s *Server) browsePath(src string) (string, bool) {
-	path, _, ok := s.browseTarget(src)
+	b, ok := s.browseOf(src)
 
-	return path, ok
+	return b.path, ok
 }
 
 // browseLink returns the browse page of a query for a link, as browsePath
 // does, but only a page for an index: a thin page of a house in a set gets
 // the search link with its nofollow.
 func (s *Server) browseLink(src string) (string, bool) {
-	path, thin, ok := s.browseTarget(src)
+	b, ok := s.browseOf(src)
 
-	return path, ok && !thin
+	return b.path, ok && !b.thin
 }
 
-// browseTarget returns the browse page of a query, and whether the page is
-// thin (see thinDecks).
-func (s *Server) browseTarget(src string) (string, bool, bool) {
+// browseTarget is the browse page of a query: its path, its heading, and
+// whether it is thin (see thinDecks). The home page has no heading.
+type browseTarget struct {
+	path, heading string
+	thin          bool
+}
+
+// browseOf returns the browse page of a query, and false if the query has
+// none.
+func (s *Server) browseOf(src string) (browseTarget, bool) {
 	x := s.index()
 
 	q, err := x.Parse(src)
 	if err != nil || len(q.Directives) > 0 {
-		return "", false, false
+		return browseTarget{}, false
 	}
 
 	var setV, houseV string
@@ -178,7 +185,7 @@ func (s *Server) browseTarget(src string) (string, bool, bool) {
 	for _, n := range topNodes(q) {
 		t, ok := n.(*query.Term)
 		if !ok || t.Op != query.OpHas || t.Key != "" {
-			return "", false, false
+			return browseTarget{}, false
 		}
 
 		switch {
@@ -187,12 +194,12 @@ func (s *Server) browseTarget(src string) (string, bool, bool) {
 		case t.Field == deckindex.FieldHouse && houseV == "":
 			houseV = t.Value.Text
 		default:
-			return "", false, false
+			return browseTarget{}, false
 		}
 	}
 
 	if setV == "" && houseV == "" {
-		return "/", false, true
+		return browseTarget{path: "/"}, true
 	}
 
 	b := s.browse()
@@ -203,26 +210,36 @@ func (s *Server) browseTarget(src string) (string, bool, bool) {
 	if setV != "" {
 		var ok bool
 		if st, ok = b.findSet(setV); !ok {
-			return "", false, false
+			return browseTarget{}, false
 		}
 
 		hs = st.houses
 	}
 
 	if houseV == "" {
-		return web.SetURL(st.set.Slug), false, true
+		v := web.BrowseView{Set: st.set.Name}
+
+		return browseTarget{path: web.SetURL(st.set.Slug), heading: v.Heading()}, true
 	}
 
 	h, ok := findHouse(hs, houseV)
 	if !ok {
-		return "", false, false
+		return browseTarget{}, false
 	}
 
 	if setV == "" {
-		return web.HouseURL(h.slug), false, true
+		v := web.BrowseView{House: h.name}
+
+		return browseTarget{path: web.HouseURL(h.slug), heading: v.Heading()}, true
 	}
 
-	return web.SetHouseURL(st.set.Slug, h.slug), h.thin(), true
+	v := web.BrowseView{Set: st.set.Name, House: h.name}
+
+	return browseTarget{
+		path:    web.SetHouseURL(st.set.Slug, h.slug),
+		heading: v.Heading(),
+		thin:    h.thin(),
+	}, true
 }
 
 // thinDecks is the limit of a thin page of a house in a set. A page with
@@ -313,6 +330,10 @@ func (s *Server) browsePage(w http.ResponseWriter, r *http.Request, st *browseSe
 
 	v.Query = q
 	v.Results = s.results(r.Context(), q, res, err, v.Lang)
+
+	if err == nil {
+		v.OG = s.searchOG(q, res)
+	}
 
 	if err == nil {
 		v.Total = res.Total

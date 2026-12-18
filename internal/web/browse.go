@@ -1,5 +1,7 @@
 package web
 
+import "github.com/dmikalova/mklv-ui/layout"
+
 // The paths of the browse pages. The slugs are the lowercase house and set
 // slugs of the dataset ("staralliance", "windsofexchange").
 const (
@@ -35,6 +37,8 @@ type BrowseView struct {
 	// canonical, as a search page does.
 	NoIndex bool
 	Results Results
+	// OG is the link preview of the page, or nil for the Decks preview.
+	OG *layout.OG
 }
 
 // Heading is the h1 of the page: "Brobnar decks", "Winds of Exchange
@@ -88,6 +92,7 @@ func (v BrowseView) Meta() Meta {
 		Description: v.description(),
 		Canonical:   canon,
 		NoIndex:     v.NoIndex,
+		OG:          v.OG,
 		LD: []map[string]any{{
 			"@context":        "https://schema.org",
 			"@type":           "BreadcrumbList",

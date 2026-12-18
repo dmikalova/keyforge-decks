@@ -5,7 +5,6 @@ import (
 	"context"
 	"fmt"
 	"image"
-	"image/color"
 	"io/fs"
 	"math"
 	"sync"
@@ -17,10 +16,6 @@ import (
 	"golang.org/x/image/math/f64"
 	"golang.org/x/image/webp"
 )
-
-// pileLayout is the part of the pile image version that changes with the
-// layout below.
-const pileLayout = "p1"
 
 // pileScale is the size of the top deck list on the pile, a part of
 // decklist.OG.
@@ -64,22 +59,9 @@ func blankSheet() (image.Image, error) {
 	return blankImg, errBlank
 }
 
-// pileVersion returns the version of the pile image of d.
-func (m *images) pileVersion(d decklist.Deck) string {
-	return pileLayout + "-" + m.version(d)
-}
-
-// pile returns the WebP of the pile image of d, from the cache or drawn:
-// the deck list of d on blank deck lists, at decklist.OG.
-func (m *images) pile(ctx context.Context, d decklist.Deck) ([]byte, error) {
-	return m.load(ctx, d.ID+"/"+m.pileVersion(d), func(ctx context.Context) ([]byte, error) {
-		return m.inSlot(ctx, func(ctx context.Context) ([]byte, error) {
-			return m.drawPile(ctx, d)
-		})
-	})
-}
-
-func (m *images) drawPile(ctx context.Context, d decklist.Deck) ([]byte, error) {
+// pileLayer draws the pile of d at decklist.OG on a clear background: the
+// deck list of d on blank deck lists.
+func (m *images) pileLayer(ctx context.Context, d decklist.Deck) (*image.RGBA, error) {
 	blank, err := blankSheet()
 	if err != nil {
 		return nil, err
@@ -99,8 +81,6 @@ func (m *images) drawPile(ctx context.Context, d decklist.Deck) ([]byte, error) 
 	}
 
 	img := image.NewRGBA(image.Rect(0, 0, decklist.OG.W, decklist.OG.H))
-	draw.Draw(img, img.Bounds(), image.NewUniform(edgeColor(blank)), image.Point{}, draw.Src)
-
 	cx, cy := float64(decklist.OG.W)/2, float64(decklist.OG.H)/2+float64(decklist.OG.H)*0.02
 
 	for _, s := range pileSheets {
@@ -117,7 +97,7 @@ func (m *images) drawPile(ctx context.Context, d decklist.Deck) ([]byte, error) 
 		draw.Over,
 	)
 
-	return encodeWebP(img)
+	return img, nil
 }
 
 // placeSheet draws src at w by h, turned by deg degrees around its center,
@@ -136,23 +116,4 @@ func placeSheet(dst draw.Image, src image.Image, w, h int, deg, cx, cy float64) 
 	}
 
 	draw.CatmullRom.Transform(dst, aff, src, sb, draw.Over, nil)
-}
-
-// edgeColor returns the mean color of the top left corner of img: the dark
-// frame of a deck list, so the frames of the sheets blend into the canvas.
-func edgeColor(img image.Image) color.Color {
-	const n = 6
-
-	var r, g, b uint32
-
-	o := img.Bounds().Min
-
-	for y := range n {
-		for x := range n {
-			cr, cg, cb, _ := img.At(o.X+x, o.Y+y).RGBA()
-			r, g, b = r+cr, g+cg, b+cb
-		}
-	}
-
-	return color.RGBA64{R: uint16(r / n / n), G: uint16(g / n / n), B: uint16(b / n / n), A: 0xffff}
 }

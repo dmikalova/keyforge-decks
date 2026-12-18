@@ -5,15 +5,20 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"html"
 	"net/http"
+	"net/url"
 	"regexp"
 	"strings"
 	"sync/atomic"
 	"testing"
 
+	kfui "github.com/dmikalova/keyforge-ui"
 	"github.com/dmikalova/keyforge-ui/decklist"
 	"golang.org/x/image/font/opentype"
 	"golang.org/x/image/webp"
+
+	"github.com/dmikalova/keyforge-decks/internal/web"
 )
 
 // fakeIcons serves a circle for every icon, and counts the gets.
@@ -212,52 +217,71 @@ func TestDecklistOldRedirect(t *testing.T) {
 	}
 }
 
-var pileRef = regexp.MustCompile(`/d/[0-9a-f-]+/pile\.webp\?v=p1-[0-9a-f]+`)
+var searchOGRef = regexp.MustCompile(
+	`https://decks\.keyforge\.cards(/og/search\.webp\?d=([0-9a-f-]+)(?:&amp;q=[^&"]*)?&amp;v=s1-[0-9a-f]+)"`,
+)
 
-// TestPileImage checks the link preview of the home page: the pile image of
-// the newest deck, a WebP at the link preview size that stays in caches
-// for long at its version. A query page has the Decks preview.
-func TestPileImage(t *testing.T) {
+// TestSearchOGImage checks the link previews of the search pages: the
+// Decks preview with the pile of the newest deck of the page, a WebP at the
+// preview size that stays in caches for long at its version.
+func TestSearchOGImage(t *testing.T) {
 	e := newEnv(t, Options{Icons: (&fakeIcons{}).get})
-	id := e.firstDeck("")
 
-	body := e.get("/").Body.String()
+	for _, page := range []string{"/", "/?q=" + url.QueryEscape("card(bonus:draw)"), "/house/mars"} {
+		m := searchOGRef.FindStringSubmatch(e.get(page).Body.String())
+		if m == nil {
+			t.Fatalf("%s: no search preview", page)
+		}
 
-	ref := pileRef.FindString(body)
-	if !strings.Contains(
-		body,
-		`<meta property="og:image" content="https://decks.keyforge.cards`+ref+`"`,
-	) ||
-		!strings.HasPrefix(ref, "/d/"+id+"/") {
-		t.Fatalf("the home og:image is not the pile of %s: %q", id, ref)
+		ref := html.UnescapeString(m[1])
+
+		rec := e.get(ref)
+		if rec.Code != http.StatusOK ||
+			!strings.Contains(rec.Header().Get("Cache-Control"), "immutable") {
+			t.Fatalf(
+				"%s: status %d, Cache-Control %q",
+				ref,
+				rec.Code,
+				rec.Header().Get("Cache-Control"),
+			)
+		}
+
+		img, err := webp.Decode(bytes.NewReader(rec.Body.Bytes()))
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		if b := img.Bounds(); b.Dx() != kfui.PreviewWidth || b.Dy() != kfui.PreviewHeight {
+			t.Errorf("%s: size %v", ref, b)
+		}
+
+		old := e.get(strings.Replace(ref, "v=s1-", "v=old-", 1))
+		if old.Code != http.StatusFound || old.Header().Get("Location") != ref {
+			t.Errorf(
+				"%s old version: status %d, Location %q",
+				page,
+				old.Code,
+				old.Header().Get("Location"),
+			)
+		}
 	}
 
-	if pileRef.MatchString(e.get("/?q=house:dis").Body.String()) {
-		t.Error("a query page has the pile image")
+	if rec := e.get(web.SearchOGURL("", unknownID, "s1-x")); rec.Code != http.StatusNotFound {
+		t.Errorf("unknown deck: status %d", rec.Code)
 	}
+}
 
-	rec := e.get(ref)
-	if rec.Code != http.StatusOK ||
-		!strings.Contains(rec.Header().Get("Cache-Control"), "immutable") {
-		t.Fatalf(
-			"%s: status %d, Cache-Control %q",
-			ref,
-			rec.Code,
-			rec.Header().Get("Cache-Control"),
-		)
-	}
+// TestSearchSubtitle checks the text of the search previews.
+func TestSearchSubtitle(t *testing.T) {
+	e := newEnv(t, Options{Icons: (&fakeIcons{}).get})
 
-	img, err := webp.Decode(bytes.NewReader(rec.Body.Bytes()))
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	if b := img.Bounds(); b.Dx() != decklist.OG.W || b.Dy() != decklist.OG.H {
-		t.Errorf("size %v", b)
-	}
-
-	old := e.get("/d/" + id + "/pile.webp?v=old")
-	if old.Code != http.StatusFound || old.Header().Get("Location") != ref {
-		t.Errorf("old version: status %d, Location %q", old.Code, old.Header().Get("Location"))
+	for q, want := range map[string]string{
+		"":                 "Search KeyForge decks by the cards in them",
+		"house:mars":       "Mars decks",
+		"card(bonus:draw)": "Search: card(bonus:draw)",
+	} {
+		if got := e.srv.searchSubtitle(q); got != want {
+			t.Errorf("%q: %q, want %q", q, got, want)
+		}
 	}
 }
