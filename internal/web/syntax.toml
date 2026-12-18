@@ -397,7 +397,7 @@ notes = "A token creature."
 
 [[flag]]
 examples = ["is:twin"]
-notes = "A twin deck: a Dark Tidings evil twin, a Winds of Exchange \"Twin of\" deck, or the base deck of one."
+notes = "A deck twin: a Dark Tidings evil twin, a Winds of Exchange \"Twin of\" deck, or the base deck of one."
 
 [[flag]]
 examples = ["is:mverror"]

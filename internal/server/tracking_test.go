@@ -326,12 +326,16 @@ func TestOwnPrivacy(t *testing.T) {
 		t.Errorf("the user: search: %d %q", w.Code, w.Header().Get("Location"))
 	}
 
-	// A sharer's user:me becomes user:<name>, so its link works for others.
+	// A sharer's user:me and is:mine become user:<name>, so the link works
+	// for others.
 	for q, want := range map[string]string{
 		"user:me":           "/u/ada",
 		"user:me house:dis": web.SearchURL("user:ada house:dis"),
 		"-USER:ME user:me":  web.SearchURL("-user:ada user:ada"),
+		"is:mine house:dis": web.SearchURL("user:ada house:dis"),
+		"-is:mine":          web.SearchURL("-user:ada"),
 		"user:meadow":       "",
+		"is:mineral":        "",
 	} {
 		w := e.as(&ada, http.MethodGet, web.SearchURL(q), "")
 		got := w.Header().Get("Location")

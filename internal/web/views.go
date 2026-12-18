@@ -31,7 +31,7 @@ const (
 	decksOfKFBase    = "https://decksofkeyforge.com/decks/"
 	dateLayout       = time.DateOnly
 	siteTitle        = "KeyForge decks"
-	siteDescription  = "Search KeyForge decks by set, house, card, and accolade."
+	siteDescription  = "Search millions of KeyForge decks by set, house, card, accolade, and stats. Open a deck to see its cards and list image, and tag your own decks."
 	houseOther       = "other"
 	houseOtherLabel  = "Other cards"
 	statCreatures    = "type:creature"
@@ -251,10 +251,10 @@ func (t TwinDeck) URL() string { return DeckURL(t.ID, t.Name) }
 // TwinHeading returns the heading of the twin decks of a deck.
 func (v DeckView) TwinHeading() string {
 	if len(v.Twins) > 1 {
-		return "Twin decks"
+		return "Deck twins"
 	}
 
-	return "Twin deck"
+	return "Deck twin"
 }
 
 // Origin is the production origin of the site. The canonical link and

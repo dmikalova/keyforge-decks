@@ -348,10 +348,12 @@ func (s *Server) browsePage(w http.ResponseWriter, r *http.Request, st *browseSe
 	s.render(w, r, http.StatusOK, web.BrowsePage(v))
 }
 
-// userMe is a user:me term, with the text before it and after it.
-var userMe = regexp.MustCompile(`(?i)(^|[\s(])(-?)user:me($|[\s)])`)
+// userMe is a user:me or an is:mine term, with the text before it and after
+// it. For a person who shares their decks, both find the same decks as
+// user:<name>.
+var userMe = regexp.MustCompile(`(?i)(^|[\s(])(-?)(?:user:me|is:mine)($|[\s)])`)
 
-// meQuery returns a query with user:me as user:<name> of the signed-in
+// meQuery returns a query with user:me and is:mine as user:<name> of the signed-in
 // person, so that its link shows the same decks to other people. Only a
 // person who shares their decks gets it: for others, user:<name> is empty.
 func (s *Server) meQuery(ctx context.Context, src string) (string, bool) {

@@ -1,7 +1,6 @@
 package web
 
 import (
-	"encoding/json"
 	"strings"
 
 	"github.com/a-h/templ"
@@ -61,53 +60,26 @@ func frame(m Meta, c Chrome, q string, live bool) layout.Page {
 // webSite is the structured data of the site: a WebSite with a
 // SearchAction, so a search engine can offer the deck search.
 func webSite() map[string]any {
-	return map[string]any{
-		"@context": "https://schema.org",
-		"@type":    "WebSite",
-		"name":     siteTitle,
-		"url":      Origin + "/",
-		"potentialAction": map[string]any{
-			"@type":       "SearchAction",
-			"target":      Origin + "/?q={search_term_string}",
-			"query-input": "required name=search_term_string",
-		},
-	}
+	return layout.WebSite(siteTitle, Origin+"/", "", Origin+"/?q={search_term_string}")
 }
 
 // breadcrumbs is the structured data of a deck page: the search, then the
 // deck.
 func breadcrumbs(v DeckView) map[string]any {
-	return map[string]any{
-		"@context": "https://schema.org",
-		"@type":    "BreadcrumbList",
-		"itemListElement": []map[string]any{
-			{"@type": "ListItem", "position": 1, "name": siteTitle, "item": Origin + "/"},
-			{
-				"@type":    "ListItem",
-				"position": 2,
-				"name":     v.Name,
-				"item":     Canonical(v.URL(), nil),
-			},
-		},
-	}
+	return layout.Breadcrumbs(
+		layout.Crumb{Name: siteTitle, URL: Origin + "/"},
+		layout.Crumb{Name: v.Name, URL: Canonical(v.URL(), nil)},
+	)
 }
 
 // jsonLD writes each block of structured data in its own script element.
 func jsonLD(blocks []map[string]any) templ.Component {
-	var b strings.Builder
-
-	for _, block := range blocks {
-		j, err := json.Marshal(block)
-		if err != nil {
-			continue
-		}
-
-		// json.Marshal escapes <, > and &, so the text cannot end the
-		// script.
-		b.WriteString(`<script type="application/ld+json">` + string(j) + `</script>`)
+	out := make([]any, len(blocks))
+	for i, b := range blocks {
+		out[i] = b
 	}
 
-	return templ.Raw(b.String())
+	return layout.JSONLD(out...)
 }
 
 // deckMeta is the head of a deck page. The page title is the deck name. The

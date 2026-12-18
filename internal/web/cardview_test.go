@@ -394,13 +394,13 @@ func TestTwinList(t *testing.T) {
 		"deck page": render(t, extraColumn(d)),
 		"preview":   render(t, preview(d)),
 	} {
-		if !strings.Contains(html, link) || !strings.Contains(html, "Twin deck<") {
+		if !strings.Contains(html, link) || !strings.Contains(html, "Deck twin<") {
 			t.Errorf("%s: no twin link in %s", name, html)
 		}
 	}
 
 	d.Twins = append(d.Twins, TwinDeck{ID: "ghi", Name: "Other"})
-	if d.TwinHeading() != "Twin decks" {
+	if d.TwinHeading() != "Deck twins" {
 		t.Errorf("heading of 2 twins = %q", d.TwinHeading())
 	}
 }
