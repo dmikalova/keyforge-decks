@@ -295,6 +295,10 @@ examples = ['card("whirlpool" bonus:damage)', "card(bonus:capture>=2)"]
 notes = "Matches on the bonus icons of the copy."
 
 [[card]]
+examples = ['card(bonusorder:"capture,draw")', 'card(bonusorder:"house,amber")']
+notes = "Matches the bonus icons of the copy in order, and no other icons."
+
+[[card]]
 examples = ["card(icons:amber>=2)"]
 notes = "Counts the printed and the bonus Æmber of the copy."
 
