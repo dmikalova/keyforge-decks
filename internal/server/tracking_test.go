@@ -348,6 +348,38 @@ func TestOwnPrivacy(t *testing.T) {
 		t.Errorf("user:me of a person who does not share: %d", w.Code)
 	}
 
+	// The live search writes user:me as the name when the query is
+	// committed, and keeps the words while the person types.
+	live := func(op, q string) string {
+		sig := url.QueryEscape(`{"q":` + quoteJSON(q) + `}`)
+
+		return e.as(&ada, http.MethodGet, "/results?op="+op+"&datastar="+sig, "").Body.String()
+	}
+	if got := live(
+		"commit",
+		"user:me house:dis",
+	); !strings.Contains(
+		got,
+		`"q":"user:ada house:dis"`,
+	) {
+		t.Errorf("a committed user:me keeps its words:\n%s", got)
+	}
+
+	if got := live("type", "user:me"); !strings.Contains(got, url.QueryEscape("user:me")) {
+		t.Errorf("a typed user:me changed:\n%s", got)
+	}
+
+	// The Mine chip stands for user:ada too: it is on, and it removes it.
+	if got := e.search(
+		&ada,
+		"user:ada sort:name",
+	); !strings.Contains(
+		got,
+		"Remove the filter Mine",
+	) {
+		t.Error("the Mine chip is not on for user:ada")
+	}
+
 	for path, want := range map[string]string{
 		web.ProfileURL(ada.ID): "/u/ada",
 		"/u/ADA":               "/u/ada",

@@ -435,6 +435,15 @@ func (s *Server) live(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	// A committed query gets user:me as the user name, as a page load does,
+	// so that its URL shows the same decks to other people. A query that
+	// the person still types keeps its words.
+	if !keep {
+		if mq, ok := s.meQuery(ctx, q); ok {
+			q = mq
+		}
+	}
+
 	res, err := s.search(ctx, q, 0, web.BatchSize)
 
 	// The browser stopped the request of the replaced search, so it gets

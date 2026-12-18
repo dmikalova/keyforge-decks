@@ -250,7 +250,18 @@ func (s *Server) mineFacets(ctx context.Context, src string) []web.Facet {
 		}
 	}
 
-	out := []web.Facet{facet(deckindex.FieldUser+":me", "Mine")}
+	mine := facet(deckindex.FieldUser+":me", "Mine")
+
+	// A committed search writes user:me as the user name, so the chip
+	// stands for that term too.
+	if own := deckindex.FieldUser + ":" + u.Username; u.Username != "" &&
+		!mine.Active && !mine.Excluded {
+		if named := facet(own, "Mine"); named.Active || named.Excluded {
+			mine = named
+		}
+	}
+
+	out := []web.Facet{mine}
 
 	for _, t := range s.cachedTags(ctx, u.ID) {
 		out = append(out, facet(deckindex.FieldMyTag+":"+t.Name, t.Name))
