@@ -427,9 +427,13 @@ main {
 
 /* The packets of a deck preview have the size of its card rows. */
 .cards.compact .packet {
-  gap: 0.25rem;
+  gap: 0;
   padding: 0.05rem 0.15rem;
   font-size: 0.78rem;
+}
+
+.cards.compact .packet-text {
+  font-size: 0.7rem;
 }
 
 .preview-stats {
@@ -1280,64 +1284,26 @@ button.site-link {
   background: color-mix(in srgb, var(--primary) 22%, transparent);
 }
 
-/* The Menagerie packets of a deck. A hover or a focus shows the
-   description of a packet under its name. */
+/* The Menagerie packets of a deck: the name is a chip that searches the
+   decks with the packet, and the description of the reference card goes
+   under it as flavor text, as in the gallery card view. */
 .packet {
-  position: relative;
   display: flex;
-  align-items: center;
-  gap: 0.4rem;
-  min-height: 24px;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.1rem;
   padding: 0.18rem 0.25rem;
-  border-radius: 6px;
 }
 
-.packet[tabindex] {
-  cursor: help;
+/* The packet name has the size of the card names around it. */
+.packet-chip {
+  font-size: inherit;
 }
 
-.packet:hover,
-.packet:focus-visible {
-  background: var(--surface-container-high);
-}
-
-.packet:focus-visible {
-  outline: 2px solid var(--primary);
-  outline-offset: 1px;
-}
-
-.packet-tip {
-  display: none;
-  position: absolute;
-  top: 100%;
-  left: 0;
-  z-index: 20;
-  width: max-content;
-  max-width: min(22rem, 80vw);
-  padding: 0.4rem 0.6rem;
-  border: 1px solid var(--outline-variant);
-  border-radius: 8px;
-  background: var(--surface-container-highest);
-  color: var(--on-surface);
+.packet-text {
+  margin: 0;
+  color: var(--on-surface-variant);
   font-size: 0.85rem;
-  box-shadow: 0 6px 18px rgb(0 0 0 / 30%);
-}
-
-.packet:hover .packet-tip,
-.packet:focus .packet-tip {
-  display: block;
-}
-
-/* On a phone a packet can be near the right edge, and a tip as wide as
-   its text goes past the viewport and makes the page wider. The tip is
-   as wide as its packet row, so it stays in the view. */
-@media (width <= 720px) {
-  .packet-tip {
-    right: 0;
-    width: auto;
-    max-width: none;
-    overflow-wrap: anywhere;
-  }
 }
 
 /* The rarity, the number and the type have fixed widths, so the columns

@@ -77,24 +77,14 @@ type Packet struct {
 	Description string
 }
 
-// DeckPackets returns the packets of the deck with the ID, in the order of
-// the dataset: the packets that a person confirmed for the deck, else the
-// packets of the rules (card.PacketsOf). The rules skip the packets without
-// a model, and the titular packets of a deck with 2 other packets. A nil
-// Data has no packets.
-func (d *Data) DeckPackets(id string, deck card.PacketDeck) []Packet {
+// Packets returns the Menagerie packets and the confirmed packet names of
+// the decks, by deck ID. A nil Data has none.
+func (d *Data) Packets() ([]card.Packet, map[string][]string) {
 	if d == nil {
-		return nil
+		return nil, nil
 	}
 
-	var out []Packet
-
-	for _, i := range card.PacketsOf(d.packets, d.confirmed[id], deck) {
-		p := d.packets[i]
-		out = append(out, Packet{Name: p.Name, Description: p.Description})
-	}
-
-	return out
+	return d.packets, d.confirmed
 }
 
 // Label returns the name for people of a data value of a kind, such as
@@ -118,7 +108,12 @@ type Source struct {
 	mu      sync.Mutex
 	data    atomic.Pointer[Data]
 	locales atomic.Pointer[Locales]
+	// onLoad gets each new dataset (OnLoad).
+	onLoad func(*Data)
 }
+
+// OnLoad calls fn with each dataset that Refresh loads. Call it before Run.
+func (s *Source) OnLoad(fn func(*Data)) { s.onLoad = fn }
 
 // NewSource returns a source of the pointer URL. An empty URL gives a
 // source without data.
@@ -185,7 +180,12 @@ func (s *Source) Refresh(ctx context.Context) error {
 		ds.Version = latest.Version
 	}
 
-	s.data.Store(NewData(&ds))
+	d := NewData(&ds)
+	s.data.Store(d)
+
+	if s.onLoad != nil {
+		s.onLoad(d)
+	}
 	s.log.Info("dataset loaded", "version", ds.Version, "cards", len(ds.Cards),
 		"packets", len(ds.Packets))
 

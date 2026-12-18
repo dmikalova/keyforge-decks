@@ -25,8 +25,16 @@ import (
 	_ "embed"
 	"strings"
 
+	"github.com/dmikalova/keyforge-data/card"
 	"github.com/dmikalova/keyforge-data/deckindex"
 )
+
+// Packets are Menagerie packets for the packet: field of the fixture index.
+// The fixture has no Menagerie decks, so no deck has them.
+var Packets = []card.Packet{
+	{Name: "Capture Chaos", Description: "All your opponent's Aember will captured."},
+	{Name: "Leader: Saurus Rex", Description: "A fearless house leader makes an appearance!"},
+}
 
 //go:embed testdata/decks.kfdi.zst
 var snapshot []byte
@@ -40,7 +48,14 @@ var edgeList string
 // Index loads a new copy of the fixture index. Each call returns its own
 // copy, so a test can apply delta rows to it.
 func Index() (*deckindex.Index, error) {
-	return deckindex.Load(bytes.NewReader(snapshot))
+	x, err := deckindex.Load(bytes.NewReader(snapshot))
+	if err != nil {
+		return nil, err
+	}
+
+	x.SetPackets(Packets, nil)
+
+	return x, nil
 }
 
 // EdgeIndex loads a new copy of the edge index.

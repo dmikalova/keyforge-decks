@@ -133,6 +133,8 @@ func TestAddCardViews(t *testing.T) {
 	}
 }
 
+// TestPacketList checks that each packet name is a chip that searches its
+// decks, with the description under it.
 func TestPacketList(t *testing.T) {
 	html := render(t, packetList([]cards.Packet{
 		{Name: "Clocks", Description: "Geistoid Clocks have appeared."},
@@ -140,17 +142,17 @@ func TestPacketList(t *testing.T) {
 	}))
 
 	for _, want := range []string{
-		`<li class="packet" tabindex="0" aria-describedby="packet-0"><span class="title">Clocks</span>`,
-		`<span class="packet-tip" id="packet-0" role="tooltip">Geistoid Clocks have appeared.</span>`,
-		`<li class="packet"><span class="title">Leader</span>`,
+		`<li class="packet"><a class="chip packet-chip" href="/?q=packet%3A%22Clocks%22"`,
+		`>Clocks</a><p class="packet-text">Geistoid Clocks have appeared.</p></li>`,
+		`<li class="packet"><a class="chip packet-chip" href="/?q=packet%3A%22Leader%22"`,
 	} {
 		if !strings.Contains(html, want) {
 			t.Errorf("no %s in %s", want, html)
 		}
 	}
 
-	if strings.Count(html, "packet-tip") != 1 {
-		t.Errorf("a packet without a description has a tip: %s", html)
+	if strings.Count(html, "packet-text") != 1 {
+		t.Errorf("a packet without a description has a text: %s", html)
 	}
 }
 
@@ -166,8 +168,8 @@ func TestPreviewPackets(t *testing.T) {
 	html := render(t, preview(d))
 	for _, want := range []string{
 		`<div class="preview-extra preview-packets"><h3><span>Packets</span></h3>`,
-		`<li class="packet" tabindex="0" aria-describedby="packet-abc-0">`,
-		`<span class="packet-tip" id="packet-abc-0" role="tooltip">Geistoid Clocks have appeared.</span>`,
+		`<li class="packet"><a class="tile-term" href="/?q=packet%3A%22Clocks%22" data-term="packet:&#34;Clocks&#34;"`,
+		`>Clocks</a><p class="packet-text">Geistoid Clocks have appeared.</p></li>`,
 	} {
 		if !strings.Contains(html, want) {
 			t.Errorf("no %s in %s", want, html)

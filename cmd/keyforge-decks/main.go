@@ -153,6 +153,10 @@ func run() error {
 		log.Warn("no DATASET_URL: the packets and the related cards are off")
 	}
 
+	// The index finds the packets of the Menagerie decks for packet: and
+	// the deck pages, and again with each new dataset.
+	ds.OnLoad(func(d *cards.Data) { x.SetPackets(d.Packets()) })
+
 	go ds.Run(ctx, cards.DefaultInterval)
 
 	// The card views and the deck pages show the published rulings that

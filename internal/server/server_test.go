@@ -983,38 +983,6 @@ func TestMissingDeckRetriesDatabase(t *testing.T) {
 	}
 }
 
-func TestPacketDeck(t *testing.T) {
-	e := newEnv(t, Options{})
-
-	d, ok := e.x.Deck(e.firstDeck(""))
-	if !ok || len(d.Cards) == 0 {
-		t.Fatal("no deck")
-	}
-
-	pd := packetDeck(d, nil)
-
-	for _, c := range d.Cards {
-		token := c.Print.NonDeck || c.Card.HasFlag("tokencreature")
-		if token && pd.Token != c.Card.Title {
-			t.Errorf("token %q, want %q", pd.Token, c.Card.Title)
-		}
-
-		if !token && !pd.Cards[c.Card.Title] {
-			t.Errorf("the deck has no %q", c.Card.Title)
-		}
-
-		for _, tr := range c.Card.Traits {
-			if !token && pd.Traits[tr] == 0 {
-				t.Errorf("no trait %q", tr)
-			}
-		}
-	}
-
-	if pd.Cards["No Such Card"] {
-		t.Error("the deck has a card that it does not have")
-	}
-}
-
 // TestUpperDeck checks that the upper case deck URL of a QR code goes to
 // the deck page.
 func TestUpperDeck(t *testing.T) {

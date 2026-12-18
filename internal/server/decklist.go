@@ -374,7 +374,7 @@ func decklistOld(w http.ResponseWriter, r *http.Request) {
 // Menagerie packets.
 func (s *Server) decklist(x *deckindex.Index, dv *deckindex.View) decklist.Deck {
 	v := web.NewDeckView(web.Chrome{}, dv, x.HouseName)
-	v.Packets = deckPackets(dv, s.cards.Data())
+	v.Packets = deckPackets(x, dv.ID)
 
 	return v.Decklist()
 }

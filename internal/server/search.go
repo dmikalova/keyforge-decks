@@ -269,14 +269,13 @@ func (s *Server) previews(
 ) []web.DeckView {
 	x := s.index()
 	c := web.Chrome{Feedback: s.feedback.Enabled(), Complete: s.completions(), Lang: lg}
-	ds := s.cards.Data()
 	out := make([]web.DeckView, 0, len(decks))
 	matches := s.cardMatches(ctx, q, decks)
 
 	for _, d := range decks {
 		if v, ok := x.Deck(d.ID); ok {
 			dv := web.NewDeckView(c, v, x.HouseName)
-			dv.Packets = deckPackets(v, ds)
+			dv.Packets = deckPackets(x, v.ID)
 			dv.AddCardViewURLs()
 			dv.MarkMatches(q, matches[d.ID])
 			out = append(out, dv)

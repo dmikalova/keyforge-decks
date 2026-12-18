@@ -266,30 +266,23 @@ templ cardRow(c CardRow) {
 templ packetList(ps []cards.Packet) {
 	<h2>Menagerie packets</h2>
 	<ul class="cards packets">
-		for i, p := range ps {
-			@packetItem(packetTipID("", i), p)
+		for _, p := range ps {
+			<li class="packet">
+				<a class="chip packet-chip" href={ templ.SafeURL(SearchURL(PacketTerm(p.Name))) } title={ "The decks with the packet " + p.Name }>
+					{ p.Name }
+				</a>
+				@packetText(p)
+			</li>
 		}
 	</ul>
 }
 
-// packetItem is one packet of a list. tip is the element ID of its
-// description. A hover or a focus shows the description.
-templ packetItem(tip string, p cards.Packet) {
+// packetText is the description of a packet from its reference card, under
+// its name, as the gallery card view shows it.
+templ packetText(p cards.Packet) {
 	if p.Description != "" {
-		<li class="packet" tabindex="0" aria-describedby={ tip }>
-			@packetName(p)
-			<span class="packet-tip" id={ tip } role="tooltip">{ p.Description }</span>
-		</li>
-	} else {
-		<li class="packet">
-			@packetName(p)
-		</li>
+		<p class="packet-text">{ p.Description }</p>
 	}
-}
-
-// packetName is the name of a packet.
-templ packetName(p cards.Packet) {
-	<span class="title">{ p.Name }</span>
 }
 
 // cardMarks are the markers of a card copy: maverick, legacy, unique, and the bonus

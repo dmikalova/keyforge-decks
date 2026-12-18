@@ -151,8 +151,13 @@ templ preview(d DeckView) {
 						<div class="preview-extra preview-packets">
 							<h3><span>Packets</span></h3>
 							<ul class="cards compact">
-								for i, p := range d.Packets {
-									@packetItem(packetTipID(d.ID, i), p)
+								for _, p := range d.Packets {
+									<li class="packet">
+										@tileTerm(PacketTerm(p.Name), "Add the packet to the search") {
+											{ p.Name }
+										}
+										@packetText(p)
+									</li>
 								}
 							</ul>
 						</div>

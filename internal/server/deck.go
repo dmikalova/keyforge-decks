@@ -7,7 +7,6 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/dmikalova/keyforge-data/card"
 	"github.com/dmikalova/keyforge-data/deckdb"
 	"github.com/dmikalova/keyforge-data/deckindex"
 	"github.com/dmikalova/mklv-ui/layout"
@@ -33,48 +32,16 @@ const (
 	lastRetry  = 60
 )
 
-// menagerie is the slug of the set whose decks have packets.
-const menagerie = "menagerie"
+// deckPackets returns the Menagerie packets of a deck from the index
+// (deckindex.Index.SetPackets), so the pages show what packet: finds.
+func deckPackets(x *deckindex.Index, id string) []cards.Packet {
+	var out []cards.Packet
 
-// packetDeck is the part of a deck that the packet models read: the titles,
-// the houses and the traits of the cards, and the title of the token
-// creature. A packet with a house counts only the cards in that house. A token
-// copy is a copy outside the 36 cards or a token creature card, as in the
-// packet analysis of keyforge-data (kfdata packets). The traits come from
-// the dataset when it has the card.
-func packetDeck(d *deckindex.View, ds *cards.Data) card.PacketDeck {
-	var pd card.PacketDeck
-
-	for _, c := range d.Cards {
-		if c.Card == nil {
-			continue
-		}
-
-		if c.Print.NonDeck || c.Card.HasFlag("tokencreature") {
-			pd.Token = c.Card.Title
-
-			continue
-		}
-
-		traits := c.Card.Traits
-		if dc := ds.Card(c.Card.ID); dc != nil {
-			traits = dc.Traits
-		}
-
-		pd.AddIn(c.Card.Title, c.Print.DeckHouse, traits)
+	for _, p := range x.DeckPackets(id) {
+		out = append(out, cards.Packet{Name: p.Name, Description: p.Description})
 	}
 
-	return pd
-}
-
-// deckPackets returns the Menagerie packets of a deck. A deck of another
-// set has no packets.
-func deckPackets(d *deckindex.View, ds *cards.Data) []cards.Packet {
-	if d.Set.Slug != menagerie {
-		return nil
-	}
-
-	return ds.DeckPackets(d.ID, packetDeck(d, ds))
+	return out
 }
 
 // deckID returns the canonical deck ID of the path, and false for a path
@@ -141,7 +108,7 @@ func (s *Server) deckPageOf(w http.ResponseWriter, r *http.Request, slug string)
 	ds := s.cards.Data()
 
 	v := web.NewDeckView(s.chrome(w, r), d, x.HouseName)
-	v.Packets = deckPackets(d, ds)
+	v.Packets = deckPackets(x, d.ID)
 	v.Linked = r.URL.Query().Get("card")
 
 	if q := r.URL.Query().Get("q"); q != "" {

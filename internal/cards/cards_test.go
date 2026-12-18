@@ -26,73 +26,24 @@ func packet(name, confidence string) card.Packet {
 	}
 }
 
-func TestDeckPackets(t *testing.T) {
+// TestPackets checks that Packets gives the packets and the confirmed
+// names of the dataset, and nothing for a nil Data.
+func TestPackets(t *testing.T) {
 	t.Parallel()
 
-	none := packet("Unknown", ConfidenceNone)
-	d := NewData(&card.Dataset{Packets: []card.Packet{
-		packet("Clocks", "high"),
-		{Name: "No model", Confidence: ConfidenceNone},
-		none,
-		packet("Leader", card.PacketLow),
-	}})
-	d.packets[0].Description = "Clocks appear."
+	d := NewData(&card.Dataset{
+		Packets:          []card.Packet{packet("Clocks", "high")},
+		ConfirmedPackets: map[string][]string{"deck": {"Clocks"}},
+	})
 
-	deck := func(titles ...string) card.PacketDeck {
-		pd := card.PacketDeck{Token: "Ticker"}
-		for _, t := range titles {
-			pd.Add(t, nil)
-		}
-
-		return pd
-	}
-
-	got := d.DeckPackets("", deck("Clock", "Gear"))
-	if len(got) != 2 || got[0] != (Packet{Name: "Clocks", Description: "Clocks appear."}) ||
-		got[1] != (Packet{Name: "Leader"}) {
-		t.Errorf("packets = %+v", got)
-	}
-
-	if got := d.DeckPackets("", card.PacketDeck{}); len(got) != 0 {
-		t.Errorf("packets of a deck without the cards = %+v", got)
-	}
-
-	// A confirmed deck gets its confirmed packets, not the rules.
-	d.confirmed = map[string][]string{"abc": {"Leader"}}
-	if got := d.DeckPackets(
-		"abc",
-		deck("Clock", "Gear"),
-	); len(got) != 1 ||
-		got[0].Name != "Leader" {
-		t.Errorf("packets of a confirmed deck = %+v", got)
+	ps, confirmed := d.Packets()
+	if len(ps) != 1 || ps[0].Name != "Clocks" || confirmed["deck"][0] != "Clocks" {
+		t.Errorf("Packets = %+v, %v", ps, confirmed)
 	}
 
 	var nilData *Data
-	if nilData.DeckPackets("", deck("Clock")) != nil || nilData.Card("x") != nil {
-		t.Error("a nil Data has data")
-	}
-}
-
-// TestDeckPacketsTwice checks that a deck with a Leader in each of 2 houses
-// shows the Leader packet twice.
-func TestDeckPacketsTwice(t *testing.T) {
-	t.Parallel()
-
-	d := NewData(&card.Dataset{Packets: []card.Packet{{
-		Name: "Leader", Confidence: "high", Titular: true, MinScore: 1, Fill: 0.75, Max: 2,
-		Cards: []card.PacketCard{
-			{Title: "Eldest Bear", Weight: 0.75},
-			{Title: "Lord Invidius", Weight: 0.75},
-		},
-	}}})
-
-	var deck card.PacketDeck
-	deck.AddIn("Eldest Bear", "untamed", nil)
-	deck.AddIn("Lord Invidius", "dis", nil)
-
-	got := d.DeckPackets("", deck)
-	if len(got) != 2 || got[0].Name != "Leader" || got[1].Name != "Leader" {
-		t.Errorf("packets = %+v", got)
+	if ps, confirmed := nilData.Packets(); ps != nil || confirmed != nil {
+		t.Errorf("nil Packets = %+v, %v", ps, confirmed)
 	}
 }
 
@@ -122,6 +73,14 @@ func TestSourceRefresh(t *testing.T) {
 		t.Fatal("data before the load")
 	}
 
+	var loads atomic.Int32
+
+	s.OnLoad(func(d *Data) {
+		if ps, _ := d.Packets(); len(ps) == 1 {
+			loads.Add(1)
+		}
+	})
+
 	for range 2 {
 		if err := s.Refresh(context.Background()); err != nil {
 			t.Fatal(err)
@@ -130,6 +89,10 @@ func TestSourceRefresh(t *testing.T) {
 
 	if gets.Load() != 1 {
 		t.Errorf("the dataset was read %d times", gets.Load())
+	}
+
+	if loads.Load() != 1 {
+		t.Errorf("OnLoad got %d datasets, want 1", loads.Load())
 	}
 
 	if c := s.Data().Card("troll-brobnar"); c == nil || c.Title != "Troll" {

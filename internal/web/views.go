@@ -269,6 +269,12 @@ func SearchCanonical(q string) string {
 	return Canonical("/", url.Values{"q": {q}})
 }
 
+// PacketTerm is the search term of the decks with a Menagerie packet:
+// packet:"Capture Chaos".
+func PacketTerm(name string) string {
+	return deckindex.FieldPacket + `:"` + name + `"`
+}
+
 // SearchURL returns the path of the search page of a query.
 func SearchURL(q string) string {
 	if q == "" {

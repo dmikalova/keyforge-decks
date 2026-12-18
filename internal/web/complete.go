@@ -26,6 +26,7 @@ var completeDocs = map[string]string{
 	"set":      "Set",
 	"house":    "House",
 	"accolade": "Accolade name, or a count: accolade>=2",
+	"packet":   "Menagerie packet",
 	"card":     `Card query: card("library access")`,
 	"pod":      "One house of the deck: pod(power>=40)",
 	"type":     "Cards of a type: type:creature>=20",

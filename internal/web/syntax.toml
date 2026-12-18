@@ -127,6 +127,14 @@ order one deck at a time, so some decks do not match yet.
 """
 
 [[field]]
+name = "packet"
+examples = ['packet:"capture chaos"', "packet:leader"]
+notes = """
+Matches on a Menagerie packet. A group name, such as Leader, matches each
+packet of the group.
+"""
+
+[[field]]
 name = "accolade"
 alias = "acc"
 examples = ["accolade:contender", "acc>=2"]
