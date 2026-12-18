@@ -261,8 +261,8 @@ templ cardRow(c CardRow) {
 	</li>
 }
 
-// packetList is the Menagerie packets of a deck, under the token creature.
-// A hover or a focus on a packet shows its description.
+// packetList is the Menagerie packets of a deck, under the token creature:
+// each name searches its decks, with its description under it.
 templ packetList(ps []cards.Packet) {
 	<h2>Menagerie packets</h2>
 	<ul class="cards packets">

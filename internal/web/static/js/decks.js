@@ -132,19 +132,25 @@
 
 // On a phone a card name of a deck preview can wrap to a second line. A
 // preview with a wrapped name gets the two-line class, so all its rows are
-// 2 lines tall. The check runs again after new results and a resize.
+// 2 lines tall. A preview where the icons leave a name less than about 5
+// letters gets the stacked class: each row has its icons on a line and its
+// name under them. The check runs again after new results and a resize.
 (() => {
   const phone = matchMedia("(width <= 720px)");
+  const minName = 5;
+  const em = (t) => Number.parseFloat(getComputedStyle(t).fontSize) || 12;
   const wrapped = (t) => {
     const lh = Number.parseFloat(getComputedStyle(t).lineHeight) || 16;
     return t.scrollHeight > lh * 1.5;
   };
+  const squished = (t) => t.clientWidth < em(t) * minName;
   const mark = () => {
     for (const p of document.querySelectorAll(".preview")) {
-      p.classList.remove("two-line");
+      p.classList.remove("two-line", "stacked");
       if (!phone.matches) continue;
-      const two = [...p.querySelectorAll(".card-row .title")].some(wrapped);
-      p.classList.toggle("two-line", two);
+      const titles = [...p.querySelectorAll(".card-row .title")];
+      p.classList.toggle("stacked", titles.some(squished));
+      p.classList.toggle("two-line", titles.some(wrapped));
     }
   };
   let queued = false;

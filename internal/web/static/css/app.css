@@ -1629,6 +1629,40 @@ button.site-link {
   .preview.two-line .card-row .title {
     min-height: 2.4em;
   }
+
+  /* A stacked preview (decks.js) has the icons of each row on one line:
+     the rarity, the type and the marks. The name goes under them, in the
+     full width of the column. */
+  .preview.stacked .cards.compact .card-row {
+    grid-template-columns: auto auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      "rarity type . marks"
+      "title title title title";
+    row-gap: 0;
+    padding-block: 0.15rem;
+  }
+
+  .preview.stacked .cards.compact .rarity {
+    display: grid;
+    grid-area: rarity;
+  }
+
+  .preview.stacked .cards.compact .type {
+    display: grid;
+    grid-area: type;
+  }
+
+  .preview.stacked .cards.compact .num {
+    display: none;
+  }
+
+  .preview.stacked .cards.compact .title {
+    grid-area: title;
+  }
+
+  .preview.stacked .cards.compact .marks {
+    grid-area: marks;
+  }
 }
 
 .cards.compact .num {
