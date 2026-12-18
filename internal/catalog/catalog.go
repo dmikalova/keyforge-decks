@@ -61,23 +61,24 @@ func Read(r io.Reader) (*deckindex.Index, error) {
 	return x, nil
 }
 
-// LoadStore reads the current snapshot of a gs:// manifest URL.
-func LoadStore(ctx context.Context, url string) (*deckindex.Index, deckstore.Manifest, error) {
+// LoadStore reads the current snapshot of a gs:// manifest URL. The stats
+// split its time into the download wait and the decode.
+func LoadStore(ctx context.Context, url string) (*deckindex.Index, deckstore.LoadStats, error) {
 	st, err := deckstore.Open(ctx, url)
 	if err != nil {
-		return nil, deckstore.Manifest{}, fmt.Errorf("open the deck index store: %w", err)
+		return nil, deckstore.LoadStats{}, fmt.Errorf("open the deck index store: %w", err)
 	}
 
-	x, m, err := st.Load(ctx)
+	x, _, stats, err := st.LoadTimed(ctx)
 	if errors.Is(err, os.ErrNotExist) {
-		return nil, m, fmt.Errorf("%w: %s (run kfdata build-index first)", ErrNoSnapshot, url)
+		return nil, stats, fmt.Errorf("%w: %s (run kfdata build-index first)", ErrNoSnapshot, url)
 	}
 
 	if err != nil {
-		return nil, m, fmt.Errorf("load the deck index from %s: %w", url, err)
+		return nil, stats, fmt.Errorf("load the deck index from %s: %w", url, err)
 	}
 
-	return x, m, nil
+	return x, stats, nil
 }
 
 // Catalog is the index and its live updates. It is safe for concurrent use.
@@ -224,15 +225,21 @@ func (c *Catalog) applyAll() (int, error) {
 	from := c.x.DeltaSeq()
 	applied := 0
 
+	var readMS, applyMS int64
+
 	for {
+		t := c.now()
 		rows, err := c.delta.DeltaAfter(ctx, c.x.DeltaSeq(), deltaBatch)
+		readMS += c.now().Sub(t).Milliseconds()
 		if err != nil {
 			c.log.Error("apply the deck delta", "error", err, "seq", c.x.DeltaSeq())
 
 			return applied, fmt.Errorf("read the deck delta: %w", err)
 		}
 
+		t = c.now()
 		applied += c.x.Apply(rows)
+		applyMS += c.now().Sub(t).Milliseconds()
 
 		if len(rows) < deltaBatch {
 			break
@@ -242,7 +249,7 @@ func (c *Catalog) applyAll() (int, error) {
 	if seq := c.x.DeltaSeq(); seq != from {
 		c.log.Info("deck delta applied",
 			"rows", applied, "from", from, "seq", seq, "decks", c.x.Header().Decks,
-			"ms", c.now().Sub(start).Milliseconds())
+			"ms", c.now().Sub(start).Milliseconds(), "read_ms", readMS, "apply_ms", applyMS)
 	}
 
 	return applied, nil

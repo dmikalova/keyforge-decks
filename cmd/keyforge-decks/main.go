@@ -21,6 +21,7 @@ import (
 
 	"github.com/dmikalova/keyforge-data/deckdb"
 	"github.com/dmikalova/keyforge-data/deckindex"
+	"github.com/dmikalova/keyforge-data/deckstore"
 	"github.com/dmikalova/keyforge-data/rulingsfeed"
 	"github.com/dmikalova/keyforge-ui/decklist"
 	"github.com/dmikalova/mklv-ui/feedback"
@@ -255,9 +256,10 @@ func loadIndex(ctx context.Context, cfg config.Config, log *slog.Logger) (*decki
 	start := time.Now()
 
 	var (
-		x   *deckindex.Index
-		err error
-		src string
+		x     *deckindex.Index
+		err   error
+		src   string
+		stats deckstore.LoadStats
 	)
 
 	switch {
@@ -266,7 +268,7 @@ func loadIndex(ctx context.Context, cfg config.Config, log *slog.Logger) (*decki
 		x, err = catalog.LoadFile(cfg.IndexFile)
 	case cfg.IndexURL != "":
 		src = cfg.IndexURL
-		x, _, err = catalog.LoadStore(ctx, cfg.IndexURL)
+		x, stats, err = catalog.LoadStore(ctx, cfg.IndexURL)
 	default:
 		src = "fixture"
 
@@ -283,7 +285,8 @@ func loadIndex(ctx context.Context, cfg config.Config, log *slog.Logger) (*decki
 	h := x.Header()
 	log.Info("deck index loaded",
 		"source", src, "version", h.Version, "decks", h.Decks, "seq", h.DeltaSeq,
-		"built", h.Built, "ms", time.Since(start).Milliseconds())
+		"built", h.Built, "ms", time.Since(start).Milliseconds(),
+		"wait_ms", stats.Wait.Milliseconds())
 
 	return x, nil
 }
