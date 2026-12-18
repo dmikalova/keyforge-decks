@@ -192,6 +192,12 @@ func (s *Server) searchPage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if mq, ok := s.meQuery(r.Context(), q); ok && !notFound {
+		http.Redirect(w, r, web.SearchURL(mq), http.StatusSeeOther)
+
+		return
+	}
+
 	if path, ok := s.userPath(r.Context(), q); ok && !notFound {
 		http.Redirect(w, r, path, http.StatusSeeOther)
 

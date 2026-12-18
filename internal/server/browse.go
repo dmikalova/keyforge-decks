@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"net/http"
+	"regexp"
 	"strings"
 
 	"github.com/dmikalova/keyforge-data/deckindex"
@@ -324,6 +325,36 @@ func (s *Server) browsePage(w http.ResponseWriter, r *http.Request, st *browseSe
 	}
 
 	s.render(w, r, http.StatusOK, web.BrowsePage(v))
+}
+
+// userMe is a user:me term, with the text before it and after it.
+var userMe = regexp.MustCompile(`(?i)(^|[\s(])(-?)user:me($|[\s)])`)
+
+// meQuery returns a query with user:me as user:<name> of the signed-in
+// person, so that its link shows the same decks to other people. Only a
+// person who shares their decks gets it: for others, user:<name> is empty.
+func (s *Server) meQuery(ctx context.Context, src string) (string, bool) {
+	u := person(ctx)
+	if !s.trackOn() || u == nil || u.Username == "" || !userMe.MatchString(src) {
+		return "", false
+	}
+
+	ctx, cancel := context.WithTimeout(ctx, trackTimeout)
+	defer cancel()
+
+	id, _, ok, err := s.track.store.Shared(ctx, u.Username)
+	if err != nil || !ok || id != u.ID {
+		return "", false
+	}
+
+	// The match takes the space after a term, so a term right after it
+	// needs a second pass.
+	out := src
+	for userMe.MatchString(out) {
+		out = userMe.ReplaceAllString(out, "${1}${2}user:"+u.Username+"${3}")
+	}
+
+	return out, true
 }
 
 // userPath returns the profile page of a query that is only user:<name>,
