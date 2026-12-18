@@ -243,6 +243,10 @@ func (c *checker) noSideScroll(label string) {
 	c.expect(label+": no horizontal scroll", a <= b, got)
 }
 
+// batchSize is the number of decks of the page and of each batch: the
+// BatchSize of internal/web, which this module does not import.
+const batchSize = 6
+
 // search checks the search page: the deck previews, no banner, the
 // infinite scroll, the live search, the sidebar controls, the preview
 // peek, and a parse error.
@@ -250,8 +254,8 @@ func (c *checker) search() {
 	c.open("/")
 
 	decks := c.count("#decks .preview")
-	c.expect("search page previews", decks == 12, strconv.Itoa(decks))
-	c.expect("preview cards", c.count("#decks .preview .card-row") >= 12*36,
+	c.expect("search page previews", decks == batchSize, strconv.Itoa(decks))
+	c.expect("preview cards", c.count("#decks .preview .card-row") >= batchSize*36,
 		strconv.Itoa(c.count("#decks .preview .card-row")))
 	c.expect("no banner", c.count(".banner") == 0, strconv.Itoa(c.count(".banner")))
 	c.expect("sidebar sets and houses", c.count(".mk-facet a[data-term]") > 10,
@@ -275,7 +279,7 @@ func (c *checker) search() {
 	c.wait(1500 * time.Millisecond)
 
 	more := c.count("#decks .preview")
-	c.expect("infinite scroll", more == 24, strconv.Itoa(more))
+	c.expect("infinite scroll", more == 2*batchSize, strconv.Itoa(more))
 
 	c.open("/")
 	c.must(chromedp.Run(c.ctx,

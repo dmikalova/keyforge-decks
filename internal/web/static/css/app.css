@@ -228,23 +228,11 @@ main {
   align-items: start;
 }
 
-/* A results page has thousands of elements. The browser skips the style,
-   layout and paint of a tile off the screen until it scrolls near. The size
-   is a typical tile height; auto keeps the real height after the first
-   render, so the scroll bar stays still. */
 .preview {
   background: var(--surface-container);
   border-radius: var(--radius);
   padding: 0.6rem 0.7rem 0.7rem;
   min-width: 0;
-  content-visibility: auto;
-  contain-intrinsic-size: auto 1100px;
-}
-
-@media (width > 720px) {
-  .preview {
-    contain-intrinsic-size: auto 700px;
-  }
 }
 
 .preview-head {

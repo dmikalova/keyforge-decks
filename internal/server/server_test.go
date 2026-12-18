@@ -193,7 +193,7 @@ func TestSearchPage(t *testing.T) {
 	}
 
 	body := w.Body.String()
-	if n := strings.Count(body, `class="preview"`); n != 12 {
+	if n := strings.Count(body, `class="preview"`); n != web.BatchSize {
 		t.Errorf("%d rows", n)
 	}
 
@@ -334,14 +334,16 @@ func TestSearchRedirects(t *testing.T) {
 func TestBatch(t *testing.T) {
 	e := newEnv(t, Options{})
 
-	body := e.get("/batch?q=&offset=12").Body.String()
-	if n := strings.Count(body, `class="preview"`); n != 12 {
+	b := web.BatchSize
+	body := e.get("/batch?q=&offset=" + strconv.Itoa(b)).Body.String()
+	if n := strings.Count(body, `class="preview"`); n != b {
 		t.Errorf("%d rows", n)
 	}
 
-	expectContains(t, "batch", body, "selector #decks", "mode append", "offset=24")
+	expectContains(t, "batch", body, "selector #decks", "mode append", "offset="+strconv.Itoa(2*b))
 
-	body = e.get("/batch?q=&offset=1990").Body.String()
+	// The fixture has 2000 decks, so this batch is the last one.
+	body = e.get("/batch?q=&offset=" + strconv.Itoa(2000-b)).Body.String()
 	if strings.Contains(body, "offset=2000") ||
 		!strings.Contains(body, `<div id="sentinel"></div>`) {
 		t.Errorf("last batch has a next batch: %s", body)

@@ -21,8 +21,9 @@ import (
 )
 
 // BatchSize is the number of decks that the page and each batch show. Each
-// deck shows its whole list, so a batch stays small.
-const BatchSize = 12
+// deck shows its whole list, about 600 elements, so a batch stays small: the
+// first page must style and lay out fast on a phone.
+const BatchSize = 6
 
 // The links out of the site.
 const (
