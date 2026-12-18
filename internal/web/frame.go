@@ -11,9 +11,6 @@ import (
 type Meta struct {
 	Title       string
 	Description string
-	// NoDescription leaves out the description, also the site description: a
-	// chat app then shows only the title and the image of a link.
-	NoDescription bool
 	// Canonical is the absolute canonical URL of the page, from Canonical.
 	// og:url uses the same value. An error page has none.
 	Canonical string
@@ -34,17 +31,16 @@ type Meta struct {
 // user types (the search page).
 func frame(m Meta, c Chrome, q string, live bool) layout.Page {
 	p := layout.Page{
-		FullTitle:     m.Title,
-		Description:   m.Description,
-		NoDescription: m.NoDescription,
-		Path:          strings.TrimPrefix(m.Canonical, Origin),
-		NoIndex:       m.NoIndex,
-		OG:            ogOf(m.OG, m.OGType),
-		Body:          templ.Attributes{"data-signals": SignalsJSON(q)},
-		Head:          jsonLD(append([]map[string]any{webSite()}, m.LD...)),
-		Middle:        searchBar(q, live, c.Complete.Query),
-		Wide:          true,
-		Reader:        c.Reader,
+		FullTitle:   m.Title,
+		Description: m.Description,
+		Path:        strings.TrimPrefix(m.Canonical, Origin),
+		NoIndex:     m.NoIndex,
+		OG:          ogOf(m.OG, m.OGType),
+		Body:        templ.Attributes{"data-signals": SignalsJSON(q)},
+		Head:        jsonLD(append([]map[string]any{webSite()}, m.LD...)),
+		Middle:      searchBar(q, live, c.Complete.Query),
+		Wide:        true,
+		Reader:      c.Reader,
 	}
 
 	// The skip link of the search page jumps to the results.
@@ -109,13 +105,34 @@ func deckMeta(v DeckView) Meta {
 	}
 
 	return Meta{
-		Title:         v.Name,
-		NoDescription: true,
-		Canonical:     Canonical(v.URL(), nil),
-		OGType:        "article",
-		LD:            []map[string]any{breadcrumbs(v)},
-		OG:            og,
+		Title:       v.Name,
+		Description: deckDescription(v),
+		Canonical:   Canonical(v.URL(), nil),
+		OGType:      "article",
+		LD:          []map[string]any{breadcrumbs(v)},
+		OG:          og,
 	}
+}
+
+// deckDescription is the description of a deck page: its set and its three
+// houses.
+func deckDescription(v DeckView) string {
+	var houses []string
+	for _, h := range v.Houses {
+		if !h.Extra {
+			houses = append(houses, h.Name)
+		}
+	}
+
+	d := "A KeyForge deck"
+	if v.Set.Name != "" {
+		d += " from " + v.Set.Name
+	}
+	if len(houses) > 0 {
+		d += ": " + strings.Join(houses, ", ")
+	}
+
+	return d + "."
 }
 
 // The card images of the bucket are 300 × 420 WebP.

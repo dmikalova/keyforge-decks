@@ -13,6 +13,8 @@ import (
 	"testing"
 
 	"github.com/dmikalova/keyforge-data/deckdb"
+
+	"github.com/dmikalova/keyforge-decks/internal/web"
 )
 
 var (
@@ -249,14 +251,14 @@ func TestDeckPageMeta(t *testing.T) {
 		t.Errorf("the h1 is not the deck name %q", d.Name)
 	}
 
-	// The link preview is the name and the image: no description, and no
-	// alt text, which Discord shows over the image.
-	for _, tag := range []string{
-		`name="description"`, `og:description`, `twitter:description`, `og:image:alt`,
-	} {
-		if strings.Contains(body, tag) {
-			t.Errorf("the deck page has %s", tag)
-		}
+	want := "A KeyForge deck from " + html.EscapeString(web.NewSet(d.Set).Name)
+	if m := descRe.FindStringSubmatch(body); m == nil || !strings.HasPrefix(m[1], want) {
+		t.Errorf("deck page description %v, want the prefix %q", m, want)
+	}
+
+	// Discord shows alt text over the preview image.
+	if strings.Contains(body, `og:image:alt`) {
+		t.Error("the deck page has og:image:alt")
 	}
 }
 

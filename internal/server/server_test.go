@@ -1083,3 +1083,14 @@ func TestCardView(t *testing.T) {
 		}
 	}
 }
+
+// TestPageCache checks that a page asks the browser to check again each
+// time, and that no shared cache keeps it.
+func TestPageCache(t *testing.T) {
+	e := newEnv(t, Options{})
+	for _, path := range []string{"/", e.deckPath(e.firstDeck(""))} {
+		if got := e.get(path).Header().Get("Cache-Control"); got != htmlCache {
+			t.Errorf("GET %s: Cache-Control %q, want %q", path, got, htmlCache)
+		}
+	}
+}

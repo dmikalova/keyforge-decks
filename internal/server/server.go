@@ -401,12 +401,20 @@ func (s *Server) applyDelta(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) render(w http.ResponseWriter, r *http.Request, status int, c templ.Component) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	if w.Header().Get("Cache-Control") == "" {
+		w.Header().Set("Cache-Control", htmlCache)
+	}
 	w.WriteHeader(status)
 
 	if err := c.Render(r.Context(), w); err != nil {
 		s.log.Error("render a page", "error", err, "path", r.URL.Path)
 	}
 }
+
+// htmlCache is the Cache-Control of a page. A page shows the reader's own
+// marks and the newest decks, so the browser asks again each time and no
+// shared cache keeps it.
+const htmlCache = "private, no-cache"
 
 // labEnhance serves the lab page of the enhanced card composer.
 func (s *Server) labEnhance(w http.ResponseWriter, r *http.Request) {

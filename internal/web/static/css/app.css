@@ -318,13 +318,13 @@ main {
   text-decoration: none;
 }
 
-/* The tap target is 24px tall; the negative margin keeps the row height. */
+/* The tap target is 24px tall. The rows do not overlap: a target that
+   another one covers fails the target size check. */
 .pstat-term {
   display: flex;
   flex: 1 1 0;
   overflow: hidden;
   min-height: 24px;
-  margin-block: -2.5px;
 }
 
 @media (hover: hover) {
