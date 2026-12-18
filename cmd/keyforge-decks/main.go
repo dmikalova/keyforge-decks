@@ -71,6 +71,7 @@ func run() error {
 
 	log := slog.New(slog.NewJSONHandler(os.Stdout, nil))
 	slog.SetDefault(log)
+	setMemoryLimit(log, os.ReadFile)
 
 	cfg, err := config.Load(*secretsPath)
 	if err != nil {

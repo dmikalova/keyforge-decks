@@ -353,11 +353,20 @@ func (s *Server) syntaxHelp(w http.ResponseWriter, r *http.Request) {
 	s.render(w, r, http.StatusOK, web.SyntaxHelp())
 }
 
+// healthApplyWait bounds the wait of a health check for its delta apply.
+const healthApplyWait = 5 * time.Second
+
 // health reports the index. The mklv warming service pings it every 10
-// minutes, so each ping also starts a delta apply (ADR 0009). It never
-// waits for the database.
-func (s *Server) health(w http.ResponseWriter, _ *http.Request) {
-	s.cat.Kick(0)
+// minutes, so each ping also applies the deck delta (ADR 0009). It waits for
+// the apply, at most healthApplyWait: Cloud Run gives an instance CPU only
+// while a request is open, and an apply after the answer took 10 to 30 s
+// with the index locked. A slow database or an error does not fail the
+// check.
+func (s *Server) health(w http.ResponseWriter, r *http.Request) {
+	ctx, cancel := context.WithTimeout(r.Context(), healthApplyWait)
+	defer cancel()
+
+	_, _ = s.cat.Apply(ctx)
 
 	h := s.index().Header()
 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")

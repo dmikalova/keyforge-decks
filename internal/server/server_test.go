@@ -701,6 +701,11 @@ func TestHealthAndApply(t *testing.T) {
 
 	expectContains(t, "apply", w.Body.String(), "applied 1 rows", "decks=2001")
 
+	// A health check applies the new rows before it answers, while Cloud
+	// Run still gives the instance CPU.
+	e.delta.add(deltaRow(e, "00000000-0000-4000-8000-0000000000aa", time.Now()))
+	expectContains(t, "health apply", e.get("/health").Body.String(), "ok decks=2002")
+
 	e.delta.err = errors.New("no table")
 	if w := e.get("/admin/apply-delta"); w.Code != http.StatusBadGateway {
 		t.Errorf("apply error: %d", w.Code)
