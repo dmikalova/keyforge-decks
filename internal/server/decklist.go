@@ -40,10 +40,6 @@ const (
 	cacheShort = "public, max-age=3600"
 )
 
-// HomeDeck is the deck whose deck list image is the link preview of the
-// home page.
-const HomeDeck = "70dd0a22-4966-4a3b-92cd-a5d150e74958"
-
 // images draws the deck list images, keeps the recent ones, and lets one
 // draw of an image serve every request that waits for it.
 type images struct {
@@ -111,8 +107,22 @@ func newImages(
 
 // get returns the WebP of d, from the cache or drawn.
 func (m *images) get(ctx context.Context, d decklist.Deck) ([]byte, error) {
-	key := d.ID + "/" + m.version(d)
+	return m.load(ctx, d.ID+"/"+m.version(d), func(ctx context.Context) ([]byte, error) {
+		if m.remote != nil {
+			return m.drawRemote(ctx, d)
+		}
 
+		return m.drawHere(ctx, d)
+	})
+}
+
+// load returns the image of key from the cache, or from draw. One draw of
+// a key serves every caller that waits for it.
+func (m *images) load(
+	ctx context.Context,
+	key string,
+	draw func(context.Context) ([]byte, error),
+) ([]byte, error) {
 	if b, ok := m.cached(key); ok {
 		return b, nil
 	}
@@ -120,14 +130,7 @@ func (m *images) get(ctx context.Context, d decklist.Deck) ([]byte, error) {
 	v, err, _ := m.group.Do(key, func() (any, error) {
 		// The draw does not stop when the first caller goes away: the
 		// other callers and the cache still want it.
-		ctx = context.WithoutCancel(ctx)
-
-		draw := m.drawHere
-		if m.remote != nil {
-			draw = m.drawRemote
-		}
-
-		b, err := draw(ctx, d)
+		b, err := draw(context.WithoutCancel(ctx))
 		if err != nil {
 			return nil, err
 		}
@@ -147,6 +150,14 @@ func (m *images) get(ctx context.Context, d decklist.Deck) ([]byte, error) {
 
 // drawHere draws the image in this process, in a slot.
 func (m *images) drawHere(ctx context.Context, d decklist.Deck) ([]byte, error) {
+	return m.inSlot(ctx, func(ctx context.Context) ([]byte, error) { return m.draw(ctx, d) })
+}
+
+// inSlot runs draw in a render slot, within renderTimeout.
+func (m *images) inSlot(
+	ctx context.Context,
+	draw func(context.Context) ([]byte, error),
+) ([]byte, error) {
 	ctx, cancel := context.WithTimeout(ctx, renderTimeout)
 	defer cancel()
 
@@ -156,7 +167,7 @@ func (m *images) drawHere(ctx context.Context, d decklist.Deck) ([]byte, error) 
 
 	defer m.slots.Release(1)
 
-	return m.draw(ctx, d)
+	return draw(ctx)
 }
 
 // drawRemote draws the image in the render service.
@@ -252,12 +263,37 @@ func (m *images) put(key string, b []byte) {
 	}
 }
 
-// decklistImage serves the deck list image of a deck: a WebP at the link
-// preview size (decklist.OG). The link preview, the deck page and the
-// download use it. The image at its current
-// version stays in caches for a year. Any other version, or none, redirects
-// to the current version.
-func (s *Server) decklistImage() http.HandlerFunc {
+// imageKind is one kind of deck image: the deck list or the pile.
+type imageKind struct {
+	name    string
+	version func(*images, decklist.Deck) string
+	get     func(*images, context.Context, decklist.Deck) ([]byte, error)
+	url     func(id, version string) string
+}
+
+var (
+	decklistKind = imageKind{
+		name:    "deck list",
+		version: (*images).version,
+		get:     (*images).get,
+		url: func(id, ver string) string {
+			return web.DecklistURL(id, ver, web.DecklistWebP)
+		},
+	}
+	pileKind = imageKind{
+		name:    "pile",
+		version: (*images).pileVersion,
+		get:     (*images).pile,
+		url:     web.PileURL,
+	}
+)
+
+// deckImage serves an image of a deck: a WebP at the link preview size
+// (decklist.OG). The deck list image is the link preview of a deck, the
+// popover and the download. The pile image is the link preview of the home
+// page. The image at its current version stays in caches for a year. Any
+// other version, or none, redirects to the current version.
+func (s *Server) deckImage(kind imageKind) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		id, ok := deckID(r)
 		if !ok || id != r.PathValue("id") {
@@ -276,21 +312,21 @@ func (s *Server) decklistImage() http.HandlerFunc {
 		}
 
 		d := s.decklist(x, dv)
-		ver := s.images.version(d)
+		ver := kind.version(s.images, d)
 
 		// A link without the current version (an old link preview, a
 		// GitHub page) goes to the current version. The redirect needs no
 		// draw, and the caches keep the image at that address for a year.
 		if r.URL.Query().Get("v") != ver {
 			w.Header().Set("Cache-Control", cacheShort)
-			http.Redirect(w, r, web.DecklistURL(id, ver, web.DecklistWebP), http.StatusFound)
+			http.Redirect(w, r, kind.url(id, ver), http.StatusFound)
 
 			return
 		}
 
-		b, err := s.images.get(r.Context(), d)
+		b, err := kind.get(s.images, r.Context(), d)
 		if err != nil {
-			s.log.Error("draw a deck list image", "error", err, "deck", id)
+			s.log.Error("draw a deck image", "error", err, "kind", kind.name, "deck", id)
 			w.Header().Set("Cache-Control", "no-store")
 			http.Error(w, "the image is not available now", http.StatusServiceUnavailable)
 
@@ -305,35 +341,44 @@ func (s *Server) decklistImage() http.HandlerFunc {
 	}
 }
 
-// homeOG returns the link preview of the home page: the deck list image of
-// HomeDeck, or nil for the Decks preview if the index does not have it.
-func (s *Server) homeOG() *layout.OG {
-	x := s.index()
-
-	dv, ok := x.Deck(HomeDeck)
-	if !ok {
-		return nil
+// homeDeck returns what the deck list image of the newest deck of res
+// shows, or false if res has no deck.
+func (s *Server) homeDeck(res *deckindex.Result) (decklist.Deck, bool) {
+	if res == nil || len(res.Decks) == 0 {
+		return decklist.Deck{}, false
 	}
 
-	d := s.decklist(x, dv)
+	x := s.index()
 
-	return web.DecklistOG(d.ID, s.images.version(d))
+	dv, ok := x.Deck(res.Decks[0].ID)
+	if !ok {
+		return decklist.Deck{}, false
+	}
+
+	return s.decklist(x, dv), true
 }
 
-// searchOG returns the link preview of a search page: the home deck list
-// image on the home page, and the Decks preview on a query.
-func (s *Server) searchOG(q string) *layout.OG {
+// searchOG returns the link preview of a search page. The home page shows
+// the pile image of its first deck, the newest deck. A query page shows the
+// Decks preview.
+func (s *Server) searchOG(q string, res *deckindex.Result) *layout.OG {
 	if q != "" {
 		return nil
 	}
 
-	return s.homeOG()
+	d, ok := s.homeDeck(res)
+	if !ok {
+		return nil
+	}
+
+	return web.PileOG(d.ID, s.images.pileVersion(d))
 }
 
 // WarmImages gets the icons of the deck list images, so the image versions
-// cover the icon set. Then it draws the deck list image of the home deck,
-// the most visited deck. Run it once at the start, in the background. Until
-// it ends, the versions cover the deck and the layout only.
+// cover the icon set. Then it draws the pile image of the newest deck, the
+// link preview of the home page. Run it once at the start, in the
+// background. Until it ends, the versions cover the deck and the layout
+// only.
 func (s *Server) WarmImages(ctx context.Context) {
 	ctx, cancel := context.WithTimeout(ctx, time.Minute)
 	defer cancel()
@@ -342,21 +387,25 @@ func (s *Server) WarmImages(ctx context.Context) {
 		s.log.Warn("get the deck list icons", "error", err)
 	}
 
-	x := s.index()
+	res, err := s.index().Search(ctx, "", 0, 1)
+	if err != nil {
+		s.log.Warn("find the newest deck", "error", err)
 
-	dv, ok := x.Deck(HomeDeck)
+		return
+	}
+
+	d, ok := s.homeDeck(res)
 	if !ok {
 		return
 	}
 
-	d := s.decklist(x, dv)
 	start := s.now()
 
-	if _, err := s.images.get(ctx, d); err != nil {
-		s.log.Warn("draw the home deck list", "error", err)
+	if _, err := s.images.pile(ctx, d); err != nil {
+		s.log.Warn("draw the home pile", "error", err)
 	}
 
-	s.log.Info("drew the home deck list", "ms", s.now().Sub(start).Milliseconds())
+	s.log.Info("drew the home pile", "ms", s.now().Sub(start).Milliseconds())
 }
 
 // decklistOld sends an old PNG or JPEG path of a deck list image to the

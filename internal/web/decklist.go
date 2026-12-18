@@ -114,6 +114,23 @@ func DecklistOG(id, version string) *layout.OG {
 	}
 }
 
+// PileURL is the path of the pile image of a deck at a version: its deck
+// list on blank deck lists.
+func PileURL(id, version string) string {
+	return "/d/" + id + "/pile.webp?v=" + version
+}
+
+// PileOG returns the link preview of the home page: the pile image of a
+// deck. It has no og:image:alt, as DecklistOG.
+func PileOG(id, version string) *layout.OG {
+	return &layout.OG{
+		Image:       Origin + PileURL(id, version),
+		ImageType:   DecklistType,
+		ImageWidth:  decklist.OG.W,
+		ImageHeight: decklist.OG.H,
+	}
+}
+
 // IconSlugs returns the house and set slugs that have an icon, for
 // decklist.IconPaths.
 func IconSlugs() (houses, sets []string) {

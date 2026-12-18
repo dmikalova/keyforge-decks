@@ -211,3 +211,53 @@ func TestDecklistOldRedirect(t *testing.T) {
 		}
 	}
 }
+
+var pileRef = regexp.MustCompile(`/d/[0-9a-f-]+/pile\.webp\?v=p1-[0-9a-f]+`)
+
+// TestPileImage checks the link preview of the home page: the pile image of
+// the newest deck, a WebP at the link preview size that stays in caches
+// for long at its version. A query page has the Decks preview.
+func TestPileImage(t *testing.T) {
+	e := newEnv(t, Options{Icons: (&fakeIcons{}).get})
+	id := e.firstDeck("")
+
+	body := e.get("/").Body.String()
+
+	ref := pileRef.FindString(body)
+	if !strings.Contains(
+		body,
+		`<meta property="og:image" content="https://decks.keyforge.cards`+ref+`"`,
+	) ||
+		!strings.HasPrefix(ref, "/d/"+id+"/") {
+		t.Fatalf("the home og:image is not the pile of %s: %q", id, ref)
+	}
+
+	if pileRef.MatchString(e.get("/?q=house:dis").Body.String()) {
+		t.Error("a query page has the pile image")
+	}
+
+	rec := e.get(ref)
+	if rec.Code != http.StatusOK ||
+		!strings.Contains(rec.Header().Get("Cache-Control"), "immutable") {
+		t.Fatalf(
+			"%s: status %d, Cache-Control %q",
+			ref,
+			rec.Code,
+			rec.Header().Get("Cache-Control"),
+		)
+	}
+
+	img, err := webp.Decode(bytes.NewReader(rec.Body.Bytes()))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if b := img.Bounds(); b.Dx() != decklist.OG.W || b.Dy() != decklist.OG.H {
+		t.Errorf("size %v", b)
+	}
+
+	old := e.get("/d/" + id + "/pile.webp?v=old")
+	if old.Code != http.StatusFound || old.Header().Get("Location") != ref {
+		t.Errorf("old version: status %d, Location %q", old.Code, old.Header().Get("Location"))
+	}
+}

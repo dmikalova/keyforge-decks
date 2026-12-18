@@ -219,7 +219,7 @@ func (s *Server) searchPage(w http.ResponseWriter, r *http.Request) {
 		Chrome:  c,
 		Query:   shown,
 		Results: s.results(r.Context(), q, res, err, c.Lang),
-		OG:      s.searchOG(q),
+		OG:      s.searchOG(q, res),
 	}))
 }
 
