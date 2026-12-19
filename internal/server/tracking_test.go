@@ -353,7 +353,8 @@ func TestOwnPrivacy(t *testing.T) {
 	}
 
 	// The live search writes user:me as the name when the query is
-	// committed, and keeps the words while the person types.
+	// committed. While the person types, the bar keeps the words and the
+	// URL gets the name.
 	live := func(op, q string) string {
 		sig := url.QueryEscape(`{"q":` + quoteJSON(q) + `}`)
 
@@ -369,8 +370,9 @@ func TestOwnPrivacy(t *testing.T) {
 		t.Errorf("a committed user:me keeps its words:\n%s", got)
 	}
 
-	if got := live("type", "user:me"); !strings.Contains(got, url.QueryEscape("user:me")) {
-		t.Errorf("a typed user:me changed:\n%s", got)
+	if got := live("type", "user:me"); strings.Contains(got, `"q":`) ||
+		!strings.Contains(got, `"url":"`+web.SearchURL("user:ada")+`"`) {
+		t.Errorf("a typed user:me changed the bar or kept user:me in the URL:\n%s", got)
 	}
 
 	// The Mine chip stands for user:ada too: it is on, and it removes it.

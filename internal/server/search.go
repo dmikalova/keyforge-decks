@@ -475,9 +475,18 @@ func (s *Server) live(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// The URL gets user:me as the user name while the person types too. A
+	// late type request must not put user:me back after Enter wrote the name.
+	link := q
+	if keep {
+		if mq, ok := s.meQuery(ctx, q); ok {
+			link = mq
+		}
+	}
+
 	update, _ := json.Marshal(map[string]any{
-		"url":   web.SearchURL(q),
-		"title": web.PageTitle(q),
+		"url":   web.SearchURL(link),
+		"title": web.PageTitle(link),
 		"push":  !keep,
 	})
 	s.send(sse.ExecuteScript("window.kfdecks && kfdecks.update("+string(update)+")"), "the URL")
