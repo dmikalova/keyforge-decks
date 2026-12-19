@@ -243,9 +243,13 @@ func (c *checker) noSideScroll(label string) {
 	c.expect(label+": no horizontal scroll", a <= b, got)
 }
 
-// batchSize is the number of decks of the page and of each batch: the
-// BatchSize of internal/web, which this module does not import.
-const batchSize = 6
+// firstPage is the number of decks of a page, and batchSize the number of
+// each batch of the infinite scroll. They mirror FirstPageSize and BatchSize
+// of internal/web, which this module does not import.
+const (
+	firstPage = 3
+	batchSize = 12
+)
 
 // search checks the search page: the deck previews, no banner, the
 // infinite scroll, the live search, the sidebar controls, the preview
@@ -254,8 +258,8 @@ func (c *checker) search() {
 	c.open("/")
 
 	decks := c.count("#decks .preview")
-	c.expect("search page previews", decks == batchSize, strconv.Itoa(decks))
-	c.expect("preview cards", c.count("#decks .preview .card-row") >= batchSize*36,
+	c.expect("search page previews", decks == firstPage, strconv.Itoa(decks))
+	c.expect("preview cards", c.count("#decks .preview .card-row") >= firstPage*36,
 		strconv.Itoa(c.count("#decks .preview .card-row")))
 	c.expect("no banner", c.count(".banner") == 0, strconv.Itoa(c.count(".banner")))
 	c.expect("sidebar sets and houses", c.count(".mk-facet a[data-term]") > 10,
@@ -279,7 +283,21 @@ func (c *checker) search() {
 	c.wait(1500 * time.Millisecond)
 
 	more := c.count("#decks .preview")
-	c.expect("infinite scroll", more == 2*batchSize, strconv.Itoa(more))
+	c.expect("infinite scroll", more == firstPage+batchSize, strconv.Itoa(more))
+
+	// When the first page does not fill the screen, the sentinel is on the
+	// screen at the start, and the first batch loads without a scroll.
+	c.must(chromedp.Run(c.ctx, emulation.SetDeviceMetricsOverride(c.w.w, 4000, 2, c.w.mobile)))
+	c.open("/")
+	c.waitFor(
+		"a tall screen loads the first batch without a scroll",
+		`document.querySelectorAll('#decks .preview').length === `+strconv.Itoa(
+			firstPage+batchSize,
+		),
+	)
+	c.expect("a tall screen does not scroll", c.eval(`String(window.scrollY)`) == "0",
+		c.eval(`String(window.scrollY)`))
+	c.must(chromedp.Run(c.ctx, emulation.SetDeviceMetricsOverride(c.w.w, c.w.h, 2, c.w.mobile)))
 
 	c.open("/")
 	c.must(chromedp.Run(c.ctx,

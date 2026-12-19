@@ -55,7 +55,7 @@ func TestBrowsePages(t *testing.T) {
 
 		body := w.Body.String()
 
-		res, err := e.x.Search(context.Background(), c.query, 0, web.BatchSize)
+		res, err := e.x.Search(context.Background(), c.query, 0, web.FirstPageSize)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -118,6 +118,13 @@ func TestBrowsePages(t *testing.T) {
 		`"item":"https://decks.keyforge.cards/set/windsofexchange","name":"Winds of Exchange decks"`,
 	)
 	expectContains(t, "combined page", combined, `class="browse-head mk-sr"`)
+
+	// The server HTML has the first page of 3 decks. The infinite scroll loads
+	// the rest.
+	mars := e.get("/house/mars").Body.String()
+	if n := strings.Count(mars, `<h2 class="preview-name"><a href="/d/`); n != 3 {
+		t.Errorf("/house/mars: %d deck links, want 3", n)
+	}
 }
 
 // commaInt writes a count with thousands commas, as the pages do.

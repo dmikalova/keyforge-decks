@@ -326,7 +326,7 @@ func (s *Server) browsePage(w http.ResponseWriter, r *http.Request, st *browseSe
 	}
 
 	q := browseQuery(s.index(), st, h)
-	res, err := s.search(r.Context(), q, 0, web.BatchSize)
+	res, err := s.search(r.Context(), q, 0, web.FirstPageSize)
 
 	v.Query = q
 	v.Results = s.results(r.Context(), q, res, err, v.Lang)

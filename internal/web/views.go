@@ -20,10 +20,14 @@ import (
 	"github.com/dmikalova/keyforge-decks/internal/cards"
 )
 
-// BatchSize is the number of decks that the page and each batch show. Each
-// deck shows its whole list, about 600 elements, so a batch stays small: the
-// first page must style and lay out fast on a phone.
-const BatchSize = 6
+// FirstPageSize is the number of decks of a page: the search page, a browse
+// page and a profile. Each deck shows its whole list, about 600 elements, so
+// the first page is small: it must paint fast on a phone.
+const FirstPageSize = 3
+
+// BatchSize is the number of decks of each batch of the infinite scroll. The
+// first batch starts at FirstPageSize.
+const BatchSize = 12
 
 // The links out of the site.
 const (
