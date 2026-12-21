@@ -40,6 +40,7 @@ type Data struct {
 	packets []card.Packet
 	// confirmed are the confirmed packet names of decks, by deck ID.
 	confirmed map[string][]string
+	cards     []card.Card
 	byID      map[string]*card.Card
 	labels    map[string]map[string]string
 }
@@ -50,6 +51,7 @@ func NewData(ds *card.Dataset) *Data {
 		version:   ds.Version,
 		packets:   ds.Packets,
 		confirmed: ds.ConfirmedPackets,
+		cards:     ds.Cards,
 		byID:      make(map[string]*card.Card, len(ds.Cards)),
 		labels:    ds.Labels,
 	}
@@ -59,6 +61,15 @@ func NewData(ds *card.Dataset) *Data {
 	}
 
 	return d
+}
+
+// Cards returns every card of the dataset. A nil Data has no cards.
+func (d *Data) Cards() []card.Card {
+	if d == nil {
+		return nil
+	}
+
+	return d.cards
 }
 
 // Card returns the card of a gallery card ID, or nil. A nil Data has no

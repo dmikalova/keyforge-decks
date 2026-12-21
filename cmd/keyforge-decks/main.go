@@ -155,8 +155,15 @@ func run() error {
 	}
 
 	// The index finds the packets of the Menagerie decks for packet: and
-	// the deck pages, and again with each new dataset.
-	ds.OnLoad(func(d *cards.Data) { x.SetPackets(d.Packets()) })
+	// the deck pages, and again with each new dataset. Each new dataset
+	// also brings its card data, such as a new architect, into the index.
+	ds.OnLoad(func(d *cards.Data) {
+		x.SetPackets(d.Packets())
+
+		if n := x.RefreshCards(d.Cards()); n > 0 {
+			log.Info("index cards refreshed", "cards", n)
+		}
+	})
 
 	go ds.Run(ctx, cards.DefaultInterval)
 

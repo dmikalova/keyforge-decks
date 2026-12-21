@@ -131,3 +131,17 @@ func TestLabels(t *testing.T) {
 		t.Error("a nil Data has labels")
 	}
 }
+
+// TestCards checks that the data gives every card of its dataset, for the
+// card refresh of the deck index.
+func TestCards(t *testing.T) {
+	d := NewData(&card.Dataset{Cards: []card.Card{{ID: "a"}, {ID: "b"}}})
+	if got := d.Cards(); len(got) != 2 || got[1].ID != "b" {
+		t.Errorf("Cards() = %v", got)
+	}
+
+	var none *Data
+	if got := none.Cards(); got != nil {
+		t.Errorf("nil Cards() = %v", got)
+	}
+}
