@@ -409,7 +409,7 @@ notes = "A card in more than one set."
 
 [[flag]]
 examples = ["card(is:architect)"]
-notes = "An Architects of the Crucible card: a card that a backer helped to make."
+notes = "A card featuring a community member."
 
 [[flag]]
 examples = ["card(is:errata)"]
