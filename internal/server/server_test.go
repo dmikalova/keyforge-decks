@@ -265,11 +265,20 @@ func TestSearchExamplesPage(t *testing.T) {
 		t.Error("the page still says Query syntax")
 	}
 
-	// The search page has the quick examples for a first visit.
-	expectContains(t, "search page", e.get("/").Body.String(),
-		`<dialog id="intro"`,
-		`data-intro-key="kfdecks.intro"`,
-	)
+	// The search page has the quick examples for a first visit. The dialog is
+	// open in the HTML, so it paints with the page, also without JavaScript.
+	// Its close button is a dialog form, and the script right after it
+	// closes it for a reader who has seen it.
+	for _, path := range []string{"/", "/?q=" + url.QueryEscape("house:mars set:woe sort:name")} {
+		body := e.get(path).Body.String()
+		expectContains(t, path, body,
+			`<dialog id="intro"`,
+			`data-mk-beside open>`,
+			`<form method="dialog"><button type="submit"`,
+			`</dialog><script>`,
+			`data-intro-key="kfdecks.intro"`,
+		)
+	}
 }
 
 func TestSearchQuery(t *testing.T) {

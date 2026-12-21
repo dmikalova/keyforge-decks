@@ -112,6 +112,7 @@ func run(base, out string, w width) bool {
 		c.must(chromedp.Run(ctx, emulation.SetTouchEmulationEnabled(true)))
 	}
 
+	c.intro()
 	c.search()
 	c.complete()
 	c.deck()
