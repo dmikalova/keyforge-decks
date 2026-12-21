@@ -542,6 +542,13 @@ func deckCard(
 		)
 	}
 
+	for _, co := range c.Counters {
+		k.Counters = append(
+			k.Counters,
+			cardview.Value{Value: titleWords(co), Term: cardTerm("counter", co)},
+		)
+	}
+
 	k.Prints, k.Print = prints(full, cp.Printing, setByID)
 	if k.Print >= 0 {
 		ms := mentions(full.Mentions)

@@ -165,6 +165,14 @@ examples = ["trait:knight>=4", "tr:giant"]
 notes = "Counts the cards with a trait."
 
 [[field]]
+name = "counter"
+examples = ["counter:time>=3", "counter:"]
+notes = """
+Counts the cards that name a counter type, such as doom or time. A bare
+counter: matches a deck with any counter type.
+"""
+
+[[field]]
 name = "bonus"
 alias = "b"
 examples = ["bonus:draw>=3", "b:house>=4", "bonus>=10"]
@@ -267,6 +275,10 @@ examples = ["card(tr:mutant ar>=1)"]
 notes = "Matches on a trait."
 
 [[card]]
+examples = ["card(counter:time t:creature)"]
+notes = "Matches on a counter type."
+
+[[card]]
 examples = ["card(number:1)"]
 notes = "Matches on the card number."
 
@@ -350,6 +362,10 @@ notes = "Counts the cards with a keyword."
 [[pod]]
 examples = ["pod(trait:martian>=4)"]
 notes = "Counts the cards with a trait."
+
+[[pod]]
+examples = ["pod(counter:time>=2)"]
+notes = "Counts the cards with a counter type."
 
 [[pod]]
 examples = ["pod(card(ab:fight)>=5)"]
