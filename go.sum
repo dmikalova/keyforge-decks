@@ -58,8 +58,8 @@ github.com/davecgh/go-spew v1.1.1/go.mod h1:J7Y8YcW2NihsgmVo/mv3lAwl/skON4iLHjSs
 github.com/dlclark/regexp2 v1.11.5 h1:Q/sSnsKerHeCkc/jSTNq1oCm7KiVgUMZRDUoRu0JQZQ=
 github.com/dlclark/regexp2/v2 v2.11.0 h1:z5uRPHav+eTVpoffDSuUP2KPS4f1ONZaPDK73S8HA0w=
 github.com/dlclark/regexp2/v2 v2.11.0/go.mod h1:avUrQvPaLz2DrFNHJF0taWAFFX2C1GMSSoeiqFjcBmU=
-github.com/dmikalova/keyforge-data v1.263.0 h1:DDdQ3RAoLUR+g71E2ew1kVCbGJZHwhKOiBG2K1ULmwk=
-github.com/dmikalova/keyforge-data v1.263.0/go.mod h1:/10997LEqdtfeJibZrOY8LkDj9aYFWu8wEv4qot3dQo=
+github.com/dmikalova/keyforge-data v1.264.0 h1:ao88xXK3lgVqRb/2u6rHXHRZDbF5jjQ3W5OLiA3NPeY=
+github.com/dmikalova/keyforge-data v1.264.0/go.mod h1:/10997LEqdtfeJibZrOY8LkDj9aYFWu8wEv4qot3dQo=
 github.com/dmikalova/keyforge-ui v0.91.1 h1:N4el8O1e8BrKg2pkRCXXXjeKoUrKQLg43ekKc5RmnRg=
 github.com/dmikalova/keyforge-ui v0.91.1/go.mod h1:3lCG0a3drxY9fwFQCRA5x54oywYYWwKMpi39cx+bLls=
 github.com/dmikalova/login v1.57.1 h1:mCnfWddL1GCm0TKSBg3B94KsxRnYB9dsvKZQ8rfsmQk=
