@@ -405,8 +405,32 @@ func (c *checker) deck() {
 			c.text("#refresh"))
 	}
 
+	c.anchorClearsTitle()
 	c.cardLink()
 	c.decklistPop()
+}
+
+// anchorClearsTitle jumps to an anchor of the deck page by its hash, as a
+// "same as" link does, and checks that its top is below the sticky deck
+// name. A spacer gives the page room to scroll the anchor to the top.
+func (c *checker) anchorClearsTitle() {
+	got := c.eval(`(() => {
+		const el = [...document.querySelectorAll('.deck [id]')].find((e) => e.offsetParent);
+		if (!el) return 'no anchor';
+		const pad = document.createElement('div');
+		pad.style.height = '200vh';
+		document.querySelector('.deck').append(pad);
+		document.documentElement.style.scrollBehavior = 'auto';
+		location.hash = el.id;
+		const title = document.querySelector('.deck > h1').getBoundingClientRect();
+		const top = el.getBoundingClientRect().top;
+		pad.remove();
+		return (top >= title.bottom - 1 ? 'clear' : 'under') + ' #' + el.id + ' ' + top + ' ' + title.bottom;
+	})()`)
+	c.expect("an anchor clears the deck name", strings.HasPrefix(got, "clear"), got)
+	c.eval(
+		`history.replaceState(null, '', location.pathname + location.search); scrollTo(0, 0); ''`,
+	)
 }
 
 // decklistPop opens the deck list image and checks that the blank deck

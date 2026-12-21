@@ -774,6 +774,12 @@ main {
   word-break: break-word;
 }
 
+/* An anchor clears the header and the sticky deck name (decks.js sets
+   --deck-title). */
+.deck :target {
+  scroll-margin-top: calc(var(--mk-top, 0px) + var(--deck-title, 3rem) + 1rem);
+}
+
 .deck-meta {
   display: flex;
   flex-wrap: wrap;

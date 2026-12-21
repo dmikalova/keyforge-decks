@@ -361,4 +361,14 @@
     q.dispatchEvent(new Event("input", { bubbles: true }));
     q.form?.requestSubmit();
   });
+
+  // An anchor on a deck page must clear the sticky deck name, whose height
+  // changes when the name wraps.
+  const deckTitle = document.querySelector(".deck > h1");
+  if (deckTitle) {
+    const root = document.documentElement;
+    new ResizeObserver(() => {
+      root.style.setProperty("--deck-title", `${deckTitle.offsetHeight}px`);
+    }).observe(deckTitle);
+  }
 })();
