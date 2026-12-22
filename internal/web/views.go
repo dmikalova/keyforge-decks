@@ -1021,7 +1021,7 @@ var extraGroups = []extraGroup{
 	{"archonpower", "Archon Power", Icon{}},
 	{"thetide", "The Tide", Icon{}},
 	{"token", "Token creature", Icon{}},
-	{houseOther, houseOtherLabel, Icon{URL: iconBase + "house/other.svg", Label: houseOtherLabel}},
+	{houseOther, houseOtherLabel, Icon{URL: kfui.Icon("house/other.svg"), Label: houseOtherLabel}},
 }
 
 // extraKey returns the extra group of a card outside the deck's houses.

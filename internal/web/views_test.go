@@ -123,7 +123,7 @@ func TestBonus(t *testing.T) {
 	}
 
 	// The +1 power icon of Draconian Measures has its own bonus icon.
-	if b := NewBonus("power", name); b.Icon.URL != iconBase+"bonus/power.svg" {
+	if b := NewBonus("power", name); b.Icon.URL != kfui.Icon("bonus/power.svg") {
 		t.Errorf("power bonus = %+v", b)
 	}
 }
@@ -146,8 +146,8 @@ func TestBonusIconsOrder(t *testing.T) {
 
 func TestIcons(t *testing.T) {
 	token := CardRow{Rarity: "Token Creature", Type: "Creature"}
-	if fromCardview(token.iconRow().LeadIcon()).URL != iconBase+"type/tokencreature.svg" ||
-		token.TypeIcon().URL != iconBase+"type/creature.svg" {
+	if fromCardview(token.iconRow().LeadIcon()).URL != kfui.Icon("type/tokencreature.svg") ||
+		token.TypeIcon().URL != kfui.Icon("type/creature.svg") {
 		t.Error("token row icons")
 	}
 
@@ -262,7 +262,7 @@ func TestCardRowRarity(t *testing.T) {
 	p := card.Printing{Rarity: "Special", Number: "S01"}
 
 	row := NewCardRow(deckindex.Copy{Card: &beast, Printing: &p}, name)
-	if row.Rarity != "Skybeast" || !strings.HasSuffix(row.RarityIcon.URL, "rarity/skybeast.svg") {
+	if row.Rarity != "Skybeast" || row.RarityIcon.URL != kfui.Icon("rarity/skybeast.svg") {
 		t.Errorf("skybeast row = %q %+v", row.Rarity, row.RarityIcon)
 	}
 
@@ -312,7 +312,7 @@ func TestKeywordStats(t *testing.T) {
 			Value: 4,
 			Query: "keyword:elusive>=4",
 			Field: "keyword:elusive",
-			Icon:  Icon{URL: kfui.IconBase + "keyword/elusive.svg", Mask: true},
+			Icon:  Icon{URL: kfui.Icon("keyword/elusive.svg"), Mask: true},
 		},
 		{
 			Key:   "assault",
@@ -320,7 +320,7 @@ func TestKeywordStats(t *testing.T) {
 			Value: 2,
 			Query: "keyword:assault>=2",
 			Field: "keyword:assault",
-			Icon:  Icon{URL: kfui.IconBase + "keyword/assault.svg", Mask: true},
+			Icon:  Icon{URL: kfui.Icon("keyword/assault.svg"), Mask: true},
 		},
 		{
 			Key:   "taunt",
@@ -328,7 +328,7 @@ func TestKeywordStats(t *testing.T) {
 			Value: 2,
 			Query: "keyword:taunt>=2",
 			Field: "keyword:taunt",
-			Icon:  Icon{URL: kfui.IconBase + "keyword/taunt.svg", Mask: true},
+			Icon:  Icon{URL: kfui.Icon("keyword/taunt.svg"), Mask: true},
 		},
 	}
 
@@ -677,12 +677,12 @@ func TestCardRowTypeIcon(t *testing.T) {
 	t.Parallel()
 
 	prophecy := CardRow{Type: "Reference", house: "prophecy"}
-	if got := prophecy.TypeIcon(); !strings.HasSuffix(got.URL, "type/prophecy.svg") {
+	if got := prophecy.TypeIcon(); got.URL != kfui.Icon("type/prophecy.svg") {
 		t.Errorf("prophecy row icon %q", got.URL)
 	}
 
 	creature := CardRow{Type: "Creature", house: "brobnar"}
-	if got := creature.TypeIcon(); !strings.HasSuffix(got.URL, "type/creature.svg") {
+	if got := creature.TypeIcon(); got.URL != kfui.Icon("type/creature.svg") {
 		t.Errorf("creature row icon %q", got.URL)
 	}
 }

@@ -26,12 +26,12 @@ func maskIcon(path, label string) Icon {
 		return Icon{}
 	}
 
-	return Icon{URL: iconBase + path, Mask: true, Label: label}
+	return Icon{URL: kfui.Icon(path), Mask: true, Label: label}
 }
 
 // SiteIconURL returns the URL of the icon of another site: "keyforging"
 // or "decksofkeyforge".
-func SiteIconURL(site string) string { return iconBase + "site/" + site + ".webp" }
+func SiteIconURL(site string) string { return kfui.Icon("site/" + site + ".webp") }
 
 // fullColor are the stat icons that keep their own colors: the æmber pip
 // and the power and armor badges.
@@ -43,7 +43,7 @@ var fullColor = map[string]bool{
 // power and armor icons, else a mask in the muted color.
 func statIcon(path, label string) Icon {
 	if fullColor[path] {
-		return Icon{URL: iconBase + path, Label: label}
+		return Icon{URL: kfui.Icon(path), Label: label}
 	}
 
 	return maskIcon(path, label)
