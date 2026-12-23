@@ -307,7 +307,7 @@ func deckRulings(cs []CardRulings) templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 23, "<section class=\"deck-rulings\" aria-labelledby=\"rulings-head\" data-mk-peek-group=\"document\"><details><summary><h2 id=\"rulings-head\">Rulings in this deck</h2><span class=\"deck-rulings-count\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 23, "<section class=\"deck-rulings\" aria-labelledby=\"rulings-head\" data-mk-peek-group=\"document\"><details class=\"mk-fold\"><summary><h2 id=\"rulings-head\">Rulings in this deck</h2><span class=\"deck-rulings-count\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

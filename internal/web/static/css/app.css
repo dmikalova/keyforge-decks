@@ -974,28 +974,6 @@ button.site-link {
   margin-top: 1.5rem;
 }
 
-.deck-rulings summary {
-  display: flex;
-  gap: 0.5rem;
-  align-items: baseline;
-  cursor: pointer;
-  list-style: none;
-}
-
-.deck-rulings summary::-webkit-details-marker {
-  display: none;
-}
-
-.deck-rulings summary::before {
-  content: "▸";
-  color: var(--on-surface-variant);
-  transition: transform 0.15s;
-}
-
-.deck-rulings details[open] summary::before {
-  transform: rotate(90deg);
-}
-
 .deck-rulings-count {
   color: var(--on-surface-variant);
   font-size: 0.9rem;
