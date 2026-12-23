@@ -4,7 +4,6 @@ import (
 	"strings"
 
 	"github.com/a-h/templ"
-	"github.com/dmikalova/mklv-ui/icons"
 	"github.com/dmikalova/mklv-ui/layout"
 )
 
@@ -70,7 +69,7 @@ func myDecksAction(r *layout.Reader) layout.Action {
 	return layout.Action{
 		ItemID:   "my-decks",
 		Label:    "My Decks",
-		Icon:     icons.Person(),
+		Icon:     decklistIcon(),
 		Href:     MyDecksURL,
 		Attrs:    attrs,
 		MenuOnly: true,
