@@ -1,6 +1,7 @@
 package web
 
 import (
+	"github.com/dmikalova/keyforge-ui/cardview"
 	"github.com/dmikalova/mklv-ui/icons"
 	"github.com/dmikalova/mklv-ui/layout"
 )
@@ -86,4 +87,10 @@ templ refreshIcon() {
 		<path d="M4 13a8 8 0 0 0 14.3 4.9L20 16"></path>
 		<path d="M20 21v-5h-5"></path>
 	</svg>
+}
+
+// decklistIcon is the deck list icon of the deck page, the icon of My
+// Decks. The mk-icon class gives it the size of the other menu icons.
+templ decklistIcon() {
+	@cardview.DecklistIcon(templ.Attributes{"class": "mk-icon"})
 }

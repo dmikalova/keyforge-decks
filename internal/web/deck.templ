@@ -85,7 +85,7 @@ templ DeckPage(v DeckView) {
 // the official FFG rulings and the community commentary of each card.
 templ deckRulings(cs []CardRulings) {
 	<section class="deck-rulings" aria-labelledby="rulings-head" data-mk-peek-group="document">
-		<details>
+		<details class="mk-fold">
 			<summary>
 				<h2 id="rulings-head">Rulings in this deck</h2>
 				<span class="deck-rulings-count">{ strconv.Itoa(rulingCount(cs)) }</span>

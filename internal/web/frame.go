@@ -41,6 +41,7 @@ func frame(m Meta, c Chrome, q string, live bool) layout.Page {
 		Middle:      searchBar(q, live, c.Complete.Query),
 		Wide:        true,
 		Reader:      c.Reader,
+		Actions:     []layout.Action{myDecksAction(c.Reader)},
 	}
 
 	// The skip link of the search page jumps to the results.
@@ -51,6 +52,28 @@ func frame(m Meta, c Chrome, q string, live bool) layout.Page {
 	c.Lang.localize(&p)
 
 	return p
+}
+
+// MyDecksURL is the search of the decks of the signed-in reader.
+const MyDecksURL = "/?q=user%3Ame"
+
+// myDecksAction is the My Decks item of the menu. Only a signed-in reader
+// sees it: the server hides it for any other reader, and account-cache.js
+// shows it when the sign-in state changes in the browser.
+func myDecksAction(r *layout.Reader) layout.Action {
+	attrs := templ.Attributes{"data-mk-signed-in": true}
+	if r == nil || !r.SignedIn {
+		attrs["hidden"] = true
+	}
+
+	return layout.Action{
+		ItemID:   "my-decks",
+		Label:    "My Decks",
+		Icon:     decklistIcon(),
+		Href:     MyDecksURL,
+		Attrs:    attrs,
+		MenuOnly: true,
+	}
 }
 
 // webSite is the structured data of the site: a WebSite with a

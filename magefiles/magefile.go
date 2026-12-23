@@ -32,7 +32,21 @@ import (
 const templDir = "internal/web"
 
 func init() {
-	ci.ExtraBuilds = append(ci.ExtraBuilds, templCurrent)
+	ci.ExtraBuilds = append(ci.ExtraBuilds, templCurrent, assetRefsCurrent)
+}
+
+// assetRefsCurrent fails when a file has a bucket address of an icon or art
+// file that the keyforge-ui manifest gives another hashed name. Fix it with
+// `go run github.com/dmikalova/keyforge-ui/cmd/assetrefs internal cmd`.
+func assetRefsCurrent(context.Context) error {
+	return sh.RunV(
+		"go",
+		"run",
+		"github.com/dmikalova/keyforge-ui/cmd/assetrefs",
+		"-check",
+		"internal",
+		"cmd",
+	)
 }
 
 // Templ regenerates the Go code for the .templ files, then runs ci:fix so the

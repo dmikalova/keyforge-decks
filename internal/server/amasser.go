@@ -38,6 +38,7 @@ func (s *Server) amasserRoutes(mux *http.ServeMux) {
 	mux.Handle("POST /api/amasser/unmine", api(s.amasserMarks(false)))
 	mux.Handle("GET /api/amasser/notes", api(s.amasserNotes))
 	mux.Handle("POST /api/amasser/notes", api(s.amasserSetNotes))
+	mux.Handle("POST /api/amasser/accolades", api(s.amasserAccolades))
 }
 
 type amasserSettingsBody struct {

@@ -6,13 +6,8 @@ import (
 	"strings"
 
 	"github.com/a-h/templ"
+	kfui "github.com/dmikalova/keyforge-ui"
 )
-
-// iconBase is where keyforge-data publishes the shared icons (its ADR 0010).
-// The page draws an SVG icon as a CSS mask straight from the bucket: a mask
-// image from another origin needs CORS, and the public bucket allows GET from
-// any origin. The card gallery does the same.
-const iconBase = "https://storage.googleapis.com/mklv-keyforge-cards-public/images/icons/"
 
 // Icon is one icon image. An SVG icon draws with currentColor, so the page
 // shows it as a CSS mask in the text color. A webp icon has its own colors.
@@ -67,7 +62,7 @@ func HouseIcon(slug, label string) Icon {
 		return Icon{}
 	}
 
-	return Icon{URL: iconBase + "house-circle/" + slug + ".webp", Label: label}
+	return Icon{URL: kfui.Icon("house-circle/" + slug + ".webp"), Label: label}
 }
 
 // SetIcon returns the icon of a set slug, or the zero Icon.
@@ -76,7 +71,7 @@ func SetIcon(slug, label string) Icon {
 		return Icon{}
 	}
 
-	return Icon{URL: iconBase + "set/" + slug + ".svg", Mask: true, Label: label}
+	return Icon{URL: kfui.Icon("set/" + slug + ".svg"), Mask: true, Label: label}
 }
 
 // Bonus is one bonus icon of a card copy, with the icon that keyforge-data
@@ -112,7 +107,7 @@ func NewBonus(kind string, houseName func(string) string) Bonus {
 	if label, ok := bonusLabels[k]; ok {
 		return Bonus{
 			Kind: k, Label: label, Key: bonusKey(k),
-			Icon: Icon{URL: iconBase + "bonus/" + k + ".svg", Label: label},
+			Icon: Icon{URL: kfui.Icon("bonus/" + k + ".svg"), Label: label},
 		}
 	}
 
@@ -163,5 +158,5 @@ func boolRank(b bool) int {
 // MarkIcon returns the mark icon of a special copy, "maverick" or "legacy",
 // as a mask in the text color.
 func MarkIcon(kind, label string) Icon {
-	return Icon{URL: iconBase + "mark/" + kind + ".svg", Mask: true, Label: label}
+	return Icon{URL: kfui.Icon("mark/" + kind + ".svg"), Mask: true, Label: label}
 }

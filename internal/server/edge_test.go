@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	kfui "github.com/dmikalova/keyforge-ui"
 	"github.com/dmikalova/keyforge-ui/decklist"
 	"golang.org/x/image/font/opentype"
 	"golang.org/x/image/webp"
@@ -21,7 +22,7 @@ import (
 var edgeMarks = map[string][]string{
 	"legacy maverick; most mavericks": {`mark-icon maverick`, `mark-icon legacy`},
 	"most legacy":                     {`mark-icon legacy`},
-	"most anomalies":                  {`rarity/anomaly.svg`},
+	"most anomalies":                  {kfui.Icon("rarity/anomaly.svg")},
 	"token creature":                  {`class="house extras"`},
 }
 
