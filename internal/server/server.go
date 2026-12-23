@@ -130,6 +130,8 @@ type Server struct {
 	track *tracker
 	// aliases counts the old query spellings of the searches (aliases.go).
 	aliases aliasCounter
+	// hints is the daily budget of the accolade hints of Amasser (accolades.go).
+	hints hintBudget
 	// accountData checks the calls of the login service (accountdata.go).
 	accountData *idtoken.Verifier
 	devSignIn   http.Handler
