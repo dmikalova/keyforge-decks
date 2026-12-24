@@ -543,6 +543,15 @@ main {
   flex-wrap: wrap;
 }
 
+/* The count of the accolades leads the row, with the trophy. */
+.preview-accolade-count {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 0.2rem;
+  font-weight: 700;
+}
+
 /* Each accolade is its image, two text lines high. The images have no
    fixed shape, so the width follows the image. An accolade without an
    image is the trophy. */
@@ -617,19 +626,6 @@ main {
 
 .preview-detail-name {
   color: var(--muted);
-}
-
-.badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.2rem;
-  padding: 0.05rem 0.45rem;
-  border-radius: 999px;
-  background: var(--tertiary-container);
-  color: var(--on-tertiary-container);
-  font-size: 0.8rem;
-  font-weight: 700;
-  flex: none;
 }
 
 @media (width <= 720px) {

@@ -346,7 +346,7 @@ type DeckView struct {
 	// UnnamedAccolades is the number of accolades whose names the index does
 	// not know. A refresh of the deck fetches them.
 	UnnamedAccolades int
-	// AccoladeCount is the number of accolades, for the badge.
+	// AccoladeCount is the number of accolades, for the accolades row.
 	AccoladeCount int
 	// BonusTotals count the bonus icons of the deck by kind.
 	BonusTotals []BonusCount

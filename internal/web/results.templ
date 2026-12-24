@@ -90,12 +90,6 @@ templ preview(d DeckView) {
 	<article class="preview" data-mk-peek-group="document">
 		<header class="preview-head">
 			<h2 class="preview-name"><a href={ templ.SafeURL(d.URL()) }>{ d.Name }</a></h2>
-			if d.AccoladeCount > 0 {
-				<span class="badge" title={ itoa(d.AccoladeCount) + " " + plural(d.AccoladeCount, "accolade", "accolades") }>
-					@trophyIcon()
-					{ itoa(d.AccoladeCount) }
-				</span>
-			}
 			if d.Mine {
 				<span class="preview-mine" role="img" aria-label="Mine" title="Mine">
 					@starIcon(true)
@@ -325,12 +319,15 @@ templ emptyResults(hint string) {
 // without data is left out.
 templ previewRows(d DeckView) {
 	<div class="preview-rows">
-		if len(d.Accolades) > 0 {
+		if d.AccoladeCount > 0 || len(d.Accolades) > 0 {
 			<p class="preview-row preview-accolades">
-				<span class="preview-row-ico" aria-hidden="true">
-					@trophyIcon()
+				<span class="preview-accolade-count" title={ itoa(d.AccoladeCount) + " " + plural(d.AccoladeCount, "accolade", "accolades") }>
+					<span class="preview-row-ico" aria-hidden="true">
+						@trophyIcon()
+					</span>
+					<span class="mk-sr">Accolades:</span>
+					{ itoa(d.AccoladeCount) }
 				</span>
-				<span class="mk-sr">Accolades:</span>
 				for _, a := range d.Accolades {
 					<a class="accolade-link" href={ templ.SafeURL(AccoladeURL(a.Name)) } title={ "Decks with " + a.Name }>
 						if a.Image != "" {
