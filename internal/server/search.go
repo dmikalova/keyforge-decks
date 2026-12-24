@@ -205,7 +205,7 @@ func (s *Server) searchPage(w http.ResponseWriter, r *http.Request) {
 	}
 
 	c := s.chrome(w, r)
-	res, err := s.search(r.Context(), q, 0, web.BatchSize)
+	res, err := s.search(r.Context(), q, 0, web.FirstPageSize)
 	shown := canonical(x, q)
 
 	if notFound {
@@ -445,7 +445,7 @@ func (s *Server) live(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	res, err := s.search(ctx, q, 0, web.BatchSize)
+	res, err := s.search(ctx, q, 0, web.FirstPageSize)
 
 	// The browser stopped the request of the replaced search, so it gets
 	// no events.

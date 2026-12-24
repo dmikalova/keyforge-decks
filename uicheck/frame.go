@@ -370,7 +370,7 @@ func (c *checker) browse() {
 		c.text(".browse-head .intro"))
 	c.expect("the browse heading is for screen readers only",
 		c.count(".browse-head.mk-sr") == 1, strconv.Itoa(c.count(".browse-head.mk-sr")))
-	c.expect("a house page shows the decks", c.count("#decks .preview") == batchSize,
+	c.expect("a house page shows the decks", c.count("#decks .preview") == firstPage,
 		strconv.Itoa(c.count("#decks .preview")))
 	c.noSideScroll("house page")
 	c.viewShot("browse-house")

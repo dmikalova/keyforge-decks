@@ -718,7 +718,7 @@ func (s *Server) profilePage(w http.ResponseWriter, r *http.Request) {
 		v.Query = "user:" + p.Username
 	}
 
-	res, err := s.search(pctx, v.Query, 0, web.BatchSize)
+	res, err := s.search(pctx, v.Query, 0, web.FirstPageSize)
 	if err != nil {
 		s.log.Warn("list the decks of a profile", "error", err)
 	} else {

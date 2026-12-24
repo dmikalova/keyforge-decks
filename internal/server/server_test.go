@@ -193,9 +193,11 @@ func TestSearchPage(t *testing.T) {
 	}
 
 	body := w.Body.String()
-	if n := strings.Count(body, `class="preview"`); n != web.BatchSize {
-		t.Errorf("%d rows", n)
+	if n := strings.Count(body, `class="preview"`); n != 3 {
+		t.Errorf("%d rows, want 3", n)
 	}
+
+	expectContains(t, "first sentinel", body, "offset=3&#39;)")
 
 	if strings.Contains(body, `class="banner"`) {
 		t.Error("the search page has the banner of the crawl")
@@ -263,11 +265,20 @@ func TestSearchExamplesPage(t *testing.T) {
 		t.Error("the page still says Query syntax")
 	}
 
-	// The search page has the quick examples for a first visit.
-	expectContains(t, "search page", e.get("/").Body.String(),
-		`<dialog id="intro"`,
-		`data-intro-key="kfdecks.intro"`,
-	)
+	// The search page has the quick examples for a first visit. The dialog is
+	// open in the HTML, so it paints with the page, also without JavaScript.
+	// Its close button is a dialog form, and the script right after it
+	// closes it for a reader who has seen it.
+	for _, path := range []string{"/", "/?q=" + url.QueryEscape("house:mars set:woe sort:name")} {
+		body := e.get(path).Body.String()
+		expectContains(t, path, body,
+			`<dialog id="intro"`,
+			`data-mk-beside open>`,
+			`<form method="dialog"><button type="submit"`,
+			`</dialog><script>`,
+			`data-intro-key="kfdecks.intro"`,
+		)
+	}
 }
 
 func TestSearchQuery(t *testing.T) {
@@ -334,16 +345,20 @@ func TestSearchRedirects(t *testing.T) {
 func TestBatch(t *testing.T) {
 	e := newEnv(t, Options{})
 
-	b := web.BatchSize
-	body := e.get("/batch?q=&offset=" + strconv.Itoa(b)).Body.String()
-	if n := strings.Count(body, `class="preview"`); n != b {
-		t.Errorf("%d rows", n)
+	// The page has 3 decks, so the batches start at 3 and have 12 each:
+	// 3, 15, 27, ...
+	body := e.get("/batch?q=&offset=3").Body.String()
+	if n := strings.Count(body, `class="preview"`); n != 12 {
+		t.Errorf("%d rows, want 12", n)
 	}
 
-	expectContains(t, "batch", body, "selector #decks", "mode append", "offset="+strconv.Itoa(2*b))
+	expectContains(t, "batch", body, "selector #decks", "mode append", "offset=15")
+
+	body = e.get("/batch?q=&offset=15").Body.String()
+	expectContains(t, "second batch", body, "offset=27")
 
 	// The fixture has 2000 decks, so this batch is the last one.
-	body = e.get("/batch?q=&offset=" + strconv.Itoa(2000-b)).Body.String()
+	body = e.get("/batch?q=&offset=" + strconv.Itoa(2000-web.BatchSize)).Body.String()
 	if strings.Contains(body, "offset=2000") ||
 		!strings.Contains(body, `<div id="sentinel"></div>`) {
 		t.Errorf("last batch has a next batch: %s", body)
