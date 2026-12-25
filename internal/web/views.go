@@ -348,6 +348,8 @@ type DeckView struct {
 	UnnamedAccolades int
 	// AccoladeCount is the number of accolades, for the accolades row.
 	AccoladeCount int
+	// cardAccolades are the accolade badges that the card overlays draw.
+	cardAccolades []string
 	// BonusTotals count the bonus icons of the deck by kind.
 	BonusTotals []BonusCount
 	Stats       []Stat
@@ -572,6 +574,7 @@ func NewDeckView(c Chrome, d *deckindex.View, houseName func(string) string) Dec
 	}
 
 	sortAccolades(v.Accolades)
+	v.cardAccolades = cardAccolades(v.Accolades, maxCardAccolades)
 
 	return v
 }
@@ -1091,6 +1094,52 @@ func accoladeYear(name string) int {
 	}
 
 	return year
+}
+
+// accoladeTiers rank the accolade kinds by a word of the name, the most
+// competitive first. The first match wins: "World Top Cut" is a World one.
+// A name with none of them, such as a Treasure Deck, ranks last.
+var accoladeTiers = []string{"world", "open", "national", "vault", "regional", "store"}
+
+// maxCardAccolades is the most accolade badges on a card overlay.
+const maxCardAccolades = 3
+
+// accoladeTier is the rank of the kind of an accolade name: lower is more
+// competitive.
+func accoladeTier(name string) int {
+	n := strings.ToLower(name)
+	for i, w := range accoladeTiers {
+		if strings.Contains(n, w) {
+			return i
+		}
+	}
+
+	return len(accoladeTiers)
+}
+
+// cardAccolades are the file names of up to n accolade badges for the card
+// overlays: the most competitive kind first, then the newest year. Only
+// a badge in the public bucket can draw on a canvas.
+func cardAccolades(as []AccoladeView, n int) []string {
+	ranked := slices.Clone(as)
+	slices.SortStableFunc(ranked, func(a, b AccoladeView) int {
+		return cmp.Or(
+			cmp.Compare(accoladeTier(a.Name), accoladeTier(b.Name)),
+			cmp.Compare(accoladeYear(b.Name), accoladeYear(a.Name)),
+		)
+	})
+
+	var out []string
+	for _, a := range ranked {
+		name, ok := strings.CutPrefix(a.Image, kfui.PublicBucket+deckindex.AccoladeFolder)
+		if !ok || a.Name == deckindex.UnknownAccolade || len(out) == n {
+			continue
+		}
+
+		out = append(out, strings.TrimSuffix(name, ".webp"))
+	}
+
+	return out
 }
 
 // sortAccolades orders the accolades by the year in the name: no year

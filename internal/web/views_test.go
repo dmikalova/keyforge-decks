@@ -816,3 +816,35 @@ func TestSortLabel(t *testing.T) {
 		}
 	}
 }
+
+func TestCardAccolades(t *testing.T) {
+	bucket := kfui.PublicBucket + deckindex.AccoladeFolder
+	as := []AccoladeView{
+		{Name: "Archon Store Champion 2026", Image: bucket + "store26.webp"},
+		{Name: "Alliance World Contender 2025", Image: bucket + "world25.webp"},
+		{Name: "Treasure Deck US 2026", Image: bucket + "treasure26.webp"},
+		{Name: "Sealed Open Champion 2026", Image: bucket + "open26.webp"},
+		{Name: "Archon World Top Cut 2026", Image: bucket + "world26.webp"},
+		{Name: "Archon World Champion 2027", Image: "https://example.com/mv-only.png"},
+		{Name: deckindex.UnknownAccolade, Image: bucket + "unknown.webp"},
+	}
+
+	got := cardAccolades(as, 3)
+	if want := []string{"world26", "world25", "open26"}; !slices.Equal(got, want) {
+		t.Errorf("top 3 = %v, want %v", got, want)
+	}
+
+	got = cardAccolades(as, 10)
+	if want := []string{
+		"world26",
+		"world25",
+		"open26",
+		"store26",
+		"treasure26",
+	}; !slices.Equal(
+		got,
+		want,
+	) {
+		t.Errorf("all = %v, want %v", got, want)
+	}
+}

@@ -54,6 +54,8 @@ type Spec struct {
 	Type     string
 	// Redraw draws the printed Æmber from the layers too.
 	Redraw bool
+	// Accolades are the file names of the accolade badges, the best first.
+	Accolades []string
 }
 
 // Compositor draws overlay images. It keeps the layout and the images

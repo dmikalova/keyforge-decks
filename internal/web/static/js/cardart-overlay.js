@@ -27,6 +27,15 @@
     sprites: script?.dataset.sprites || BUCKET + "cardart-overlay/v3/",
     cards: script?.dataset.cards || BUCKET + "cards/",
     gigantic: { scale: 0.69, x: -0.9, y: 3.5 },
+    // accolades places the accolade badges at the right of the art, in
+    // 300 x 420 px: the badge width, the gap, the right edge, and the bottom
+    // of the lowest badge for each frame. The best badge is at the top.
+    accolades: {
+      w: 32,
+      gap: 2,
+      right: 276,
+      bottom: { creature: 205, artifact: 235, upgrade: 375 },
+    },
   };
   // A house without a badge layer draws its circle from the scanned card
   // backs.
@@ -650,7 +659,8 @@
   // our printed Æmber even where the base image has it. logo is the deck
   // house to show at the top left of a maverick card or a card with no
   // house, and was the house logo that the card image shows, or "". type is
-  // the card type, which picks the corner plate under the logo.
+  // the card type, which picks the corner plate under the logo. accolades are
+  // the file names of the accolade badges, the best first.
   async function compose({
     card,
     house = "",
@@ -662,6 +672,7 @@
     logo = "",
     was = "",
     type = "",
+    accolades = [],
   }) {
     const layout = await loadLayout();
     const url = /^(https?:|\/|\.)/.test(card) ? card : config.cards + card;
@@ -731,7 +742,28 @@
       const img = await loadImage(layerURL(layout, mark));
       ctx.drawImage(img, f.x + M.x * f.s, f.y + M.y * f.s, M.w * f.s, M.h * f.s);
     }
+    if (!gigantic && accolades?.length) await drawAccolades(ctx, accolades, v, f);
     return canvas;
+  }
+
+  // drawAccolades stacks the accolade badges at the right of the art. A
+  // badge image that does not load is left out.
+  async function drawAccolades(ctx, names, variant, f) {
+    const A = config.accolades;
+    const imgs = (
+      await Promise.all(
+        names.map((n) =>
+          loadImage(BUCKET + "accolades/" + encodeURIComponent(n) + ".webp").catch(() => null),
+        ),
+      )
+    ).filter(Boolean);
+    const heights = imgs.map((img) => (A.w * img.height) / img.width);
+    const total = heights.reduce((a, h) => a + h, 0) + A.gap * Math.max(0, imgs.length - 1);
+    let y = A.bottom[variant] - total;
+    imgs.forEach((img, i) => {
+      ctx.drawImage(img, f.x + (A.right - A.w) * f.s, f.y + y * f.s, A.w * f.s, heights[i] * f.s);
+      y += heights[i] + A.gap;
+    });
   }
 
   // keepPrinted draws the base image again inside the printed parts of

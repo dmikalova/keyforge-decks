@@ -389,10 +389,16 @@ func (j *job) compose(cv *canvas, s Spec) error {
 	}
 
 	if maverick && was != "" && !s.Gigantic {
-		return j.maverickMark(cv, s.Type)
+		if err := j.maverickMark(cv, s.Type); err != nil {
+			return err
+		}
 	}
 
-	return nil
+	if s.Gigantic {
+		return nil
+	}
+
+	return j.accolades(cv, s.Accolades, s.Type)
 }
 
 // maverickMark draws the maverick marker of a printed maverick card: a

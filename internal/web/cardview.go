@@ -46,16 +46,19 @@ type CardTemplate struct {
 // card type of a logo swap: it picks the corner plate under the logo.
 // Redraw draws the printed Æmber from the layers: the anomaly frame prints
 // it in a grey holder that leaves a gap above the first bonus icon.
+// Accolades are the file names of the accolade badges of the deck, the
+// best first. Type is set with them: the frame places the badges.
 type OverlaySpec struct {
-	Card     string   `json:"card"`
-	House    string   `json:"house"`
-	Amber    int      `json:"amber"`
-	Icons    []string `json:"icons,omitempty"`
-	Gigantic bool     `json:"gigantic,omitempty"`
-	Logo     string   `json:"logo,omitempty"`
-	Was      string   `json:"was,omitempty"`
-	Type     string   `json:"type,omitempty"`
-	Redraw   bool     `json:"redraw,omitempty"`
+	Card      string   `json:"card"`
+	House     string   `json:"house"`
+	Amber     int      `json:"amber"`
+	Icons     []string `json:"icons,omitempty"`
+	Gigantic  bool     `json:"gigantic,omitempty"`
+	Logo      string   `json:"logo,omitempty"`
+	Was       string   `json:"was,omitempty"`
+	Type      string   `json:"type,omitempty"`
+	Redraw    bool     `json:"redraw,omitempty"`
+	Accolades []string `json:"accolades,omitempty"`
 }
 
 // overlayIDPrefix starts the element ID of the image of an enhanced card
@@ -86,13 +89,18 @@ func (t CardTemplate) Options() cardview.Options {
 }
 
 // overlaySpec is the overlay image of a card row, or nil for a copy with
-// no image, or with no bonus icons and the house logo of its deck house.
-func overlaySpec(row CardRow) *OverlaySpec {
+// no image, or with no bonus icons, the house logo of its deck house and
+// no accolades. A gigantic card shows no accolades: its image is two halves.
+func overlaySpec(row CardRow, accolades []string) *OverlaySpec {
+	if c := row.copy.Card; c != nil && c.HasFlag("gigantic") {
+		accolades = nil
+	}
+
 	was := imageHouse(row.copy)
 	logo := logoHouse(row.house)
 	// An Ironyx Rebels print in an Ironyx Rebels pod already shows its logo.
 	swap := logo != "" && was != row.house && logoHouse(was) != logo
-	if row.Image == "" || (len(row.bonus) == 0 && !swap) {
+	if row.Image == "" || (len(row.bonus) == 0 && !swap && len(accolades) == 0) {
 		return nil
 	}
 
@@ -103,6 +111,9 @@ func overlaySpec(row CardRow) *OverlaySpec {
 	}
 	if swap {
 		s.Logo, s.Was, s.Type = logo, was, row.copy.Card.Type
+	}
+	if len(accolades) > 0 {
+		s.Accolades, s.Type = accolades, row.copy.Card.Type
 	}
 	for _, b := range row.bonus {
 		// The index names the Æmber icon aember; cardart-overlay.js names it amber.
@@ -300,7 +311,7 @@ func (v *DeckView) AddCardViews(cd CardData) {
 				Link:    row.Link,
 				Image:   row.Image,
 				Card:    k,
-				Overlay: overlaySpec(*row),
+				Overlay: overlaySpec(*row, v.cardAccolades),
 			})
 
 			// Two views of one card, such as two houses, list its rulings

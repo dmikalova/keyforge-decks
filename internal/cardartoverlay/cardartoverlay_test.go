@@ -220,3 +220,45 @@ func TestComposeErrors(t *testing.T) {
 		t.Errorf("missing circle: %v", err)
 	}
 }
+
+func TestComposeAccolades(t *testing.T) {
+	// The test badge is a 48 x 48 disc, so one badge is 32 x 32 at the
+	// right of the creature art, above y 205, at scale 2.
+	badge := image.Rect(488, 346, 552, 410)
+	cases := []struct {
+		name string
+		spec cardartoverlay.Spec
+		want bool
+	}{
+		{
+			name: "creature",
+			spec: cardartoverlay.Spec{Type: "creature", Accolades: []string{"a"}},
+			want: true,
+		},
+		{
+			name: "missing badge",
+			spec: cardartoverlay.Spec{Type: "creature", Accolades: []string{"missing"}},
+		},
+		{name: "upgrade", spec: cardartoverlay.Spec{Type: "upgrade", Accolades: []string{"a"}}},
+		{
+			name: "gigantic",
+			spec: cardartoverlay.Spec{Type: "creature", Gigantic: true, Accolades: []string{"a"}},
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			c, _ := compositor()
+			tc.spec.Card = cardURL
+
+			m, err := c.Compose(context.Background(), tc.spec, 2)
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			if n := changed(t, m, badge); (n > 0) != tc.want {
+				t.Errorf("%d badge pixels changed", n)
+			}
+		})
+	}
+}

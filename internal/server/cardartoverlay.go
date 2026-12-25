@@ -132,6 +132,7 @@ func (s *Server) overlayImage(w http.ResponseWriter, r *http.Request) {
 	spec := cardartoverlay.Spec{
 		Card: e.Card, House: e.House, Amber: e.Amber, Icons: e.Icons,
 		Gigantic: e.Gigantic, Logo: e.Logo, Was: e.Was, Type: e.Type, Redraw: e.Redraw,
+		Accolades: e.Accolades,
 	}
 
 	b, err := s.overlay.get(r.Context(), e.ImageID(), spec)
