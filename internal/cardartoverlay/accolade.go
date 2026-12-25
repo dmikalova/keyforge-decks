@@ -8,14 +8,15 @@ import (
 
 // accoladeBox places the accolade badges at the right of the art, as
 // config.accolades of cardart-overlay.js does, in 300 x 420 px: the badge
-// width, the gap, the right edge, and the bottom of the lowest badge for
-// each frame. The best badge is at the top. A gigantic card shows one
-// large art over the whole image.
+// width, the gap, the right edge, and for each frame the top of the first
+// badge and the bottom of the art. The best badge is at the top. A
+// gigantic card shows one large art over the whole image.
 var accoladeBox = struct {
 	w, gap, right float64
-	bottom        map[string]float64
+	top, bottom   map[string]float64
 }{
 	w: 40, gap: 2, right: 268,
+	top:    map[string]float64{"creature": 55, "artifact": 85, "upgrade": 225, "gigantic": 75},
 	bottom: map[string]float64{"creature": 205, "artifact": 235, "upgrade": 375, "gigantic": 225},
 }
 
@@ -24,9 +25,17 @@ func AccoladeURL(name string) string {
 	return Bucket + "accolades/" + url.PathEscape(name) + ".webp"
 }
 
-// accolades stacks the accolade badges at the right of the art. A badge
-// that the bucket does not have is left out, as in the browser.
-func (j *job) accolades(cv *canvas, names []string, typ string, gigantic bool) error {
+// accolades stacks the accolade badges at the right of the art, from the
+// top. A badge that the bucket does not have is left out, as in the
+// browser. The badges start below a maverick marker (markBottom) where
+// they fit above the art bottom.
+func (j *job) accolades(
+	cv *canvas,
+	names []string,
+	typ string,
+	gigantic bool,
+	markBottom float64,
+) error {
 	imgs := make([]image.Image, 0, len(names))
 	heights := make([]float64, 0, len(names))
 	total := 0.0
@@ -59,7 +68,10 @@ func (j *job) accolades(cv *canvas, names []string, typ string, gigantic bool) e
 	}
 
 	x := accoladeBox.right - accoladeBox.w
-	y := accoladeBox.bottom[frameKey] - total
+	y := max(
+		accoladeBox.top[frameKey],
+		min(markBottom+accoladeBox.gap, accoladeBox.bottom[frameKey]-total),
+	)
 
 	for i, img := range imgs {
 		cv.draw(img, f.x+x*f.s, f.y+y*f.s, accoladeBox.w*f.s, heights[i]*f.s)

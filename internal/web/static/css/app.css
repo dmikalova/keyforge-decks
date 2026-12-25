@@ -543,8 +543,10 @@ main {
   flex-wrap: wrap;
 }
 
-/* The count of the accolades leads the row, with the trophy. */
+/* The count of the accolades leads the row, with the trophy, and a gap
+   sets it apart from the accolade images. */
 .preview-accolade-count {
+  margin-inline-end: 0.5rem;
   display: inline-flex;
   flex: none;
   align-items: center;

@@ -223,10 +223,12 @@ func TestComposeErrors(t *testing.T) {
 
 func TestComposeAccolades(t *testing.T) {
 	// The test badge is a 48 x 48 disc, so one badge is 40 x 40 at scale 1,
-	// right of the art: x 228 to 268, above y 205 (creature) or y 225
-	// (gigantic). The boxes are at scale 2, inside the badge.
-	creature := image.Rect(464, 338, 528, 402)
-	gigantic := image.Rect(464, 378, 528, 442)
+	// right of the art: x 228 to 268, from y 55 (creature) or y 75
+	// (gigantic), or from y 98 below the creature maverick marker. The boxes
+	// are at scale 2, inside the badge.
+	creature := image.Rect(464, 118, 528, 182)
+	gigantic := image.Rect(464, 158, 528, 222)
+	belowMark := image.Rect(464, 204, 528, 268)
 	cases := []struct {
 		name string
 		spec cardartoverlay.Spec
@@ -243,6 +245,14 @@ func TestComposeAccolades(t *testing.T) {
 			name: "missing badge",
 			spec: cardartoverlay.Spec{Type: "creature", Accolades: []string{"missing"}},
 			box:  creature,
+		},
+		{
+			name: "below the maverick marker",
+			spec: cardartoverlay.Spec{
+				Type: "creature", Logo: "dis", Was: "brobnar", Accolades: []string{"a"},
+			},
+			box:  belowMark,
+			want: true,
 		},
 		{
 			name: "upgrade",

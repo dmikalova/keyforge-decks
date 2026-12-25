@@ -388,25 +388,31 @@ func (j *job) compose(cv *canvas, s Spec) error {
 		}
 	}
 
+	markBottom := 0.0
+
 	if maverick && was != "" && !s.Gigantic {
-		if err := j.maverickMark(cv, s.Type); err != nil {
+		b, err := j.maverickMark(cv, s.Type)
+		if err != nil {
 			return err
 		}
+
+		markBottom = b
 	}
 
-	return j.accolades(cv, s.Accolades, s.Type, s.Gigantic)
+	return j.accolades(cv, s.Accolades, s.Type, s.Gigantic, markBottom)
 }
 
 // maverickMark draws the maverick marker of a printed maverick card: a
 // plate at the top right of a creature, and a marker of its own on an
-// artifact or an upgrade.
-func (j *job) maverickMark(cv *canvas, typ string) error {
+// artifact or an upgrade. It returns the bottom of the marker in 300 x 420
+// px, or 0 with no marker.
+func (j *job) maverickMark(cv *canvas, typ string) (float64, error) {
 	v := plateVariant(typ)
 
 	m, ok := j.l.Mavericks[v]
 	if !ok {
 		if v != "creature" || j.l.Maverick == nil {
-			return nil
+			return 0, nil
 		}
 
 		m = *j.l.Maverick
@@ -418,18 +424,18 @@ func (j *job) maverickMark(cv *canvas, typ string) error {
 	}
 
 	if !j.l.Has(mark) {
-		return nil
+		return 0, nil
 	}
 
 	img, err := j.layer(mark)
 	if err != nil {
-		return err
+		return 0, err
 	}
 
 	f := j.f
 	cv.draw(img, f.x+m.X*f.s, f.y+m.Y*f.s, m.W*f.s, m.H*f.s)
 
-	return nil
+	return m.Y + m.H, nil
 }
 
 func clonePix(m *image.RGBA) *image.RGBA {

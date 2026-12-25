@@ -28,13 +28,15 @@
     cards: script?.dataset.cards || BUCKET + "cards/",
     gigantic: { scale: 0.69, x: -0.9, y: 3.5 },
     // accolades places the accolade badges at the right of the art, in
-    // 300 x 420 px: the badge width, the gap, the right edge, and the bottom
-    // of the lowest badge for each frame. The best badge is at the top. A
-    // gigantic card shows one large art over the whole image.
+    // 300 x 420 px: the badge width, the gap, the right edge, and for each
+    // frame the top of the first badge and the bottom of the art. The best
+    // badge is at the top. A gigantic card shows one large art over the
+    // whole image.
     accolades: {
       w: 40,
       gap: 2,
       right: 268,
+      top: { creature: 55, artifact: 85, upgrade: 225, gigantic: 75 },
       bottom: { creature: 205, artifact: 235, upgrade: 375, gigantic: 225 },
     },
   };
@@ -739,20 +741,24 @@
     const v = plateVariant(type);
     const M = layout.mavericks?.[v] ?? (v === "creature" ? layout.maverick : null);
     const mark = v === "creature" ? "maverick" : "maverick-" + v;
+    let markBottom = 0;
     if (maverick && slug(was) && !gigantic && M && layout.has.has(mark)) {
       const img = await loadImage(layerURL(layout, mark));
       ctx.drawImage(img, f.x + M.x * f.s, f.y + M.y * f.s, M.w * f.s, M.h * f.s);
+      markBottom = M.y + M.h;
     }
     if (accolades?.length) {
       const whole = { s: scale, x: 0, y: 0 };
-      await drawAccolades(ctx, accolades, gigantic ? "gigantic" : v, gigantic ? whole : f);
+      const frame = gigantic ? "gigantic" : v;
+      await drawAccolades(ctx, accolades, frame, gigantic ? whole : f, markBottom);
     }
     return canvas;
   }
 
-  // drawAccolades stacks the accolade badges at the right of the art. A
-  // badge image that does not load is left out.
-  async function drawAccolades(ctx, names, variant, f) {
+  // drawAccolades stacks the accolade badges at the right of the art, from
+  // the top. A badge image that does not load is left out. The badges start
+  // below a maverick marker (markBottom) where they fit above the art bottom.
+  async function drawAccolades(ctx, names, variant, f, markBottom) {
     const A = config.accolades;
     const imgs = (
       await Promise.all(
@@ -763,7 +769,7 @@
     ).filter(Boolean);
     const heights = imgs.map((img) => (A.w * img.height) / img.width);
     const total = heights.reduce((a, h) => a + h, 0) + A.gap * Math.max(0, imgs.length - 1);
-    let y = A.bottom[variant] - total;
+    let y = Math.max(A.top[variant], Math.min(markBottom + A.gap, A.bottom[variant] - total));
     imgs.forEach((img, i) => {
       ctx.drawImage(img, f.x + (A.right - A.w) * f.s, f.y + y * f.s, A.w * f.s, heights[i] * f.s);
       y += heights[i] + A.gap;
