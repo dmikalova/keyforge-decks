@@ -1,4 +1,4 @@
-package enhanced
+package cardartoverlay
 
 import (
 	"image"

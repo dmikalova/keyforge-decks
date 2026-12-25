@@ -1,12 +1,12 @@
 package web
 
-// LabEnhancePage is the lab page of the enhanced card composer. It is not
+// LabOverlayPage is the lab page of the card art overlay composer. It is not
 // for visitors: it has a noindex, robots.txt disallows /lab/, and the
-// sitemap leaves it out. enhance-lab.js fills it in the browser.
-templ LabEnhancePage(c Chrome) {
-	@page(Meta{Title: "Enhanced card lab · " + siteTitle, Description: "The lab page of the enhanced card composer.", Canonical: Canonical(LabEnhancePath, nil), NoIndex: true}, c, "", false) {
+// sitemap leaves it out. cardart-overlay-lab.js fills it in the browser.
+templ LabOverlayPage(c Chrome) {
+	@page(Meta{Title: "Card art overlay lab · " + siteTitle, Description: "The lab page of the card art overlay composer.", Canonical: Canonical(LabOverlayPath, nil), NoIndex: true}, c, "", false) {
 		<main class="enh-lab">
-			<h1>Enhanced card lab</h1>
+			<h1>Card art overlay lab</h1>
 			<p>
 				The browser draws each image: the Master Vault card image, then the generated
 				layers of each place: the enhancement plates, the bonus icons, the house badges
@@ -29,6 +29,6 @@ templ LabEnhancePage(c Chrome) {
 			</label>
 			<section id="enh-compare"></section>
 		</main>
-		<script src={ Asset("js/enhance-lab.js") } defer></script>
+		<script src={ Asset("js/cardart-overlay-lab.js") } defer></script>
 	}
 }

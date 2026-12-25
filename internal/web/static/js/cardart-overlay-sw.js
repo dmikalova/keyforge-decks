@@ -1,10 +1,10 @@
-// enhance-sw.js is the service worker part of the enhanced images. sw.js
-// loads enhance.js, then this file. The worker answers each
-// /enhanced/<spec>.png request with the image that enhance.js draws, so an
-// enhanced image opens in a new tab, reloads and works as a bookmark.
+// cardart-overlay-sw.js is the service worker part of the overlay images. sw.js
+// loads cardart-overlay.js, then this file. The worker answers each
+// /cardart-overlay/<spec>.png request with the image that cardart-overlay.js draws, so an
+// overlay image opens in a new tab, reloads and works as a bookmark.
 (() => {
-  const E = self.KFEnhance;
-  const PREFIX = "/enhanced/";
+  const E = self.KFCardartOverlay;
+  const PREFIX = "/cardart-overlay/";
   // The images that the worker drew, by URL, while it runs.
   const drawn = new Map();
 
@@ -35,7 +35,7 @@
 
   self.addEventListener("install", (e) => {
     self.skipWaiting();
-    // Send only the enhanced images to the worker where the browser can:
+    // Send only the overlay images to the worker where the browser can:
     // every other request goes to the network with no worker start.
     if (e.addRoutes) {
       e.waitUntil(

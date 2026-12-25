@@ -1,21 +1,21 @@
-// enhance-view.js shows the enhanced image of an enhanced card copy in its
+// cardart-overlay-view.js shows the overlay image of an enhanced card copy in its
 // card view, on a deck page and in the peek of a deck preview. The server
-// gives the image of such a view an ID of kfenh- and the spec of the copy
+// gives the image of such a view an ID of kfcao- and the spec of the copy
 // as base64 JSON. The card views are templates or fragments that the peek
 // clones, so the script watches for such an image to come into the page,
 // then draws it once and keeps the image.
 //
 // The script installs the service worker (sw.js). When the worker controls
-// the page, the image is its /enhanced/<spec>.png URL, so it opens in a new
+// the page, the image is its /cardart-overlay/<spec>.png URL, so it opens in a new
 // tab and works as a link. Before that, the image is a PNG blob.
 //
 // On a deck page the script draws the image of each card view template
 // while the browser is idle, and puts it in the template, so a hover shows
-// the enhanced image at once. A page with only previews loads the layers.
+// the overlay image at once. A page with only previews loads the layers.
 (() => {
-  const E = window.KFEnhance;
+  const E = window.KFCardartOverlay;
   if (!E) return;
-  const PREFIX = "kfenh-";
+  const PREFIX = "kfcao-";
   const SEL = `img[id^="${PREFIX}"]`;
   const urls = new Map();
   const sw = navigator.serviceWorker;
@@ -47,12 +47,12 @@
     return img.decode().then(() => url);
   };
 
-  // imageURL draws the enhanced image of an image ID, once: the worker URL
+  // imageURL draws the overlay image of an image ID, once: the worker URL
   // when the worker controls the page, else a PNG blob.
   const imageURL = (id) => {
     if (!urls.has(id)) {
       const url = sw?.controller
-        ? decoded("/enhanced/" + id.slice(PREFIX.length) + ".png").catch(() =>
+        ? decoded("/cardart-overlay/" + id.slice(PREFIX.length) + ".png").catch(() =>
             blobURL(id).then(decoded),
           )
         : blobURL(id).then(decoded);
@@ -63,15 +63,15 @@
   };
 
   const upgrade = (img) => {
-    if (img.dataset.enhanced) return;
-    img.dataset.enhanced = "1";
+    if (img.dataset.overlay) return;
+    img.dataset.overlay = "1";
     imageURL(img.id)
       .then((url) => {
         img.src = url;
       })
       .catch((err) => {
         // Keep the plain card image.
-        console.warn("enhanced image", err);
+        console.warn("overlay image", err);
       });
   };
 
@@ -85,7 +85,7 @@
     [...document.querySelectorAll("template")].flatMap((t) => [...t.content.querySelectorAll(SEL)]);
 
   // ahead draws the images of the templates one at a time while the
-  // browser is idle. A clone of a template then has the enhanced image.
+  // browser is idle. A clone of a template then has the overlay image.
   const ahead = (imgs) => {
     const idle = window.requestIdleCallback || ((f) => setTimeout(f, 50));
     const next = () => {
@@ -94,7 +94,7 @@
       imageURL(img.id)
         .then((url) => {
           img.src = url;
-          img.dataset.enhanced = "1";
+          img.dataset.overlay = "1";
         })
         .catch(() => {})
         .finally(() => idle(next));

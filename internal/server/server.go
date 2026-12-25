@@ -30,9 +30,9 @@ import (
 	"github.com/dmikalova/project-standards/web/compress"
 	"golang.org/x/image/font/opentype"
 
+	"github.com/dmikalova/keyforge-decks/internal/cardartoverlay"
 	"github.com/dmikalova/keyforge-decks/internal/cards"
 	"github.com/dmikalova/keyforge-decks/internal/catalog"
-	"github.com/dmikalova/keyforge-decks/internal/enhanced"
 	"github.com/dmikalova/keyforge-decks/internal/refresh"
 	"github.com/dmikalova/keyforge-decks/internal/tracking"
 	"github.com/dmikalova/keyforge-decks/internal/web"
@@ -98,9 +98,9 @@ type Options struct {
 	// the browser checks. Nil turns the route off. It also lets the
 	// changes come from a localhost origin.
 	DevSignIn http.Handler
-	// Enhance draws the enhanced card images of the link previews. Nil
+	// Overlay draws the overlay images of the link previews. Nil
 	// loads the layers from the public bucket.
-	Enhance *enhanced.Compositor
+	Overlay *cardartoverlay.Compositor
 }
 
 // Rulings gives the newest index of the published rulings. A nil index has
@@ -135,12 +135,12 @@ type Server struct {
 	// accountData checks the calls of the login service (accountdata.go).
 	accountData *idtoken.Verifier
 	devSignIn   http.Handler
-	// enhanced draws the enhanced card images (enhanced.go).
-	enhanced *enhancedImages
-	log      *slog.Logger
-	now      func() time.Time
-	seed     func() uint64
-	slots    chan struct{}
+	// overlay draws the overlay images (cardartoverlay.go).
+	overlay *overlayImages
+	log     *slog.Logger
+	now     func() time.Time
+	seed    func() uint64
+	slots   chan struct{}
 	// replace lets a newer search bar search of a page stop the older one
 	// (replace.go).
 	replace *replacer
@@ -181,7 +181,7 @@ func New(o Options) *Server {
 		seed:        o.Seed,
 		timeout:     o.Timeout,
 		replace:     newReplacer(),
-		enhanced:    newEnhancedImages(o.Enhance),
+		overlay:     newOverlayImages(o.Overlay),
 	}
 
 	if s.log == nil {
@@ -228,7 +228,7 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("GET /results", s.withUser(s.live))
 	mux.Handle("GET /batch", s.withUser(s.batch))
 	mux.Handle("GET /syntax", s.withUser(s.syntaxPage))
-	mux.HandleFunc("GET "+web.LabEnhancePath, s.labEnhance)
+	mux.HandleFunc("GET "+web.LabOverlayPath, s.labOverlay)
 	// The Help dialog loads the search examples from here.
 	mux.HandleFunc("GET /syntax/content", s.syntaxHelp)
 	mux.HandleFunc("GET "+web.NamesPath, s.cardNames)
@@ -241,7 +241,9 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /d/{id}/retry", s.retryDeck)
 	mux.HandleFunc("GET /d/{id}/status", s.status)
 	mux.HandleFunc("GET /d/{id}/card/{view}", s.cardView)
-	mux.HandleFunc("GET /d/{id}/card/{view}/enhanced.webp", s.enhancedImage)
+	mux.HandleFunc("GET /d/{id}/card/{view}/cardart-overlay.webp", s.overlayImage)
+	// Keep the old preview URL: chat apps keep link previews for a long time.
+	mux.HandleFunc("GET /d/{id}/card/{view}/enhanced.webp", s.overlayImage)
 	mux.HandleFunc("GET /d/{id}/decklist.webp", s.deckImage(decklistKind))
 	mux.HandleFunc("GET "+web.SearchOGPath, s.searchOGImage)
 	// The Decks tile of the landing page: the deck list that the seed picks.
@@ -270,7 +272,8 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("GET "+sitemap.PartPattern, sm)
 	mux.Handle("GET /static/", web.StaticHandler())
 	mux.Handle("GET /sw.js", web.ServiceWorker())
-	mux.Handle("GET "+web.EnhancedPath, web.EnhancedHandler())
+	mux.Handle("GET "+web.OverlayPath, web.OverlayHandler())
+	mux.Handle("GET "+web.LegacyOverlayPath, web.OverlayHandler())
 
 	mux.HandleFunc("GET /api/search", s.apiSearch)
 	mux.HandleFunc("GET /api/complete", s.apiComplete)
@@ -418,9 +421,9 @@ func (s *Server) render(w http.ResponseWriter, r *http.Request, status int, c te
 // shared cache keeps it.
 const htmlCache = "private, no-cache"
 
-// labEnhance serves the lab page of the enhanced card composer.
-func (s *Server) labEnhance(w http.ResponseWriter, r *http.Request) {
-	s.render(w, r, http.StatusOK, web.LabEnhancePage(s.chrome(w, r)))
+// labOverlay serves the lab page of the card art overlay composer.
+func (s *Server) labOverlay(w http.ResponseWriter, r *http.Request) {
+	s.render(w, r, http.StatusOK, web.LabOverlayPage(s.chrome(w, r)))
 }
 
 // upperDeck sends the upper case deck URL of a QR code (/D/<ID>) to the deck

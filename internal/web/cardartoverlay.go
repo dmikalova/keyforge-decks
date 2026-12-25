@@ -5,48 +5,53 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"path"
 	"strings"
 
 	"github.com/dmikalova/keyforge-data/card"
 )
 
-// EnhancedPath is the prefix of the URL of an enhanced card image:
-// /enhanced/<spec>.png, with the spec as in the image ID. The service worker
+// OverlayPath is the prefix of the URL of an overlay image:
+// /cardart-overlay/<spec>.png, with the spec as in the image ID. The service worker
 // (sw.js) draws the image in the browser. A browser without it gets the
-// enhanced page, which draws the image and installs the worker.
-const EnhancedPath = "/enhanced/"
+// overlay page, which draws the image and installs the worker.
+const OverlayPath = "/cardart-overlay/"
 
-// URL is the enhanced image URL of the spec.
-func (s EnhanceSpec) URL() string {
-	return EnhancedPath + strings.TrimPrefix(s.ImageID(), enhanceIDPrefix) + ".png"
+// LegacyOverlayPath is the old prefix of OverlayPath. Keep it: bookmarks
+// and shared links still use it.
+const LegacyOverlayPath = "/enhanced/"
+
+// URL is the overlay image URL of the spec.
+func (s OverlaySpec) URL() string {
+	return OverlayPath + strings.TrimPrefix(s.ImageID(), overlayIDPrefix) + ".png"
 }
 
-// parseEnhanced reads the spec of an enhanced image name: base64 JSON and
+// parseOverlay reads the spec of an overlay image name: base64 JSON and
 // .png. The card must be an image of the card bucket.
-func parseEnhanced(name string) (EnhanceSpec, error) {
+func parseOverlay(name string) (OverlaySpec, error) {
 	b, err := base64.RawURLEncoding.DecodeString(strings.TrimSuffix(name, ".png"))
 	if err != nil {
-		return EnhanceSpec{}, err
+		return OverlaySpec{}, err
 	}
 
-	var s EnhanceSpec
+	var s OverlaySpec
 	if err := json.Unmarshal(b, &s); err != nil {
-		return EnhanceSpec{}, err
+		return OverlaySpec{}, err
 	}
 
 	if !strings.HasPrefix(s.Card, card.ImageBase) {
-		return EnhanceSpec{}, fmt.Errorf("enhanced: card %q is not a card image", s.Card)
+		return OverlaySpec{}, fmt.Errorf("cardart-overlay: card %q is not a card image", s.Card)
 	}
 
 	return s, nil
 }
 
-// EnhancedHandler answers an enhanced image URL that no service worker
+// OverlayHandler answers an overlay image URL that no service worker
 // took: a page that draws the image for a browser, else a redirect to the
 // plain card image, for a link preview.
-func EnhancedHandler() http.Handler {
+func OverlayHandler() http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		s, err := parseEnhanced(strings.TrimPrefix(r.URL.Path, EnhancedPath))
+		s, err := parseOverlay(path.Base(r.URL.Path))
 		if err != nil {
 			http.NotFound(w, r)
 
@@ -62,11 +67,11 @@ func EnhancedHandler() http.Handler {
 		}
 
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
-		_ = enhancedPage(s).Render(r.Context(), w)
+		_ = overlayPage(s).Render(r.Context(), w)
 	})
 }
 
-// ServiceWorker serves /sw.js: it loads enhance.js and enhance-sw.js at
+// ServiceWorker serves /sw.js: it loads cardart-overlay.js and cardart-overlay-sw.js at
 // their versioned URLs, so a new build of either changes the worker.
 func ServiceWorker() http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
@@ -75,8 +80,8 @@ func ServiceWorker() http.Handler {
 		_, _ = fmt.Fprintf(
 			w,
 			"importScripts(%q, %q);\n",
-			Asset("js/enhance.js"),
-			Asset("js/enhance-sw.js"),
+			Asset("js/cardart-overlay.js"),
+			Asset("js/cardart-overlay-sw.js"),
 		)
 	})
 }

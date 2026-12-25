@@ -1,10 +1,10 @@
-// Package enhanced draws the enhanced image of a card copy on the server:
+// Package cardartoverlay draws the overlay image of a card copy on the server:
 // the Master Vault card image with the generated layers of the bonus icons,
 // the house badges, the printed Æmber and the house logo of a maverick. It
-// is a port of static/js/enhance.js of the site, which draws the same image
+// is a port of static/js/cardart-overlay.js of the site, which draws the same image
 // in the browser. A link preview of a card view needs it, because a link
 // preview runs no script.
-package enhanced
+package cardartoverlay
 
 import (
 	"bytes"
@@ -38,7 +38,7 @@ const (
 // not have.
 var ErrNotFound = errors.New("not found")
 
-// Spec is what the image of a copy is drawn from (web.EnhanceSpec): the
+// Spec is what the image of a copy is drawn from (web.OverlaySpec): the
 // card image URL, the house of the copy, the printed Æmber, the bonus icons
 // in the Master Vault order, whether the card is gigantic, and for a logo
 // swap the deck house (Logo), the house of the image (Was) and the card
@@ -56,7 +56,7 @@ type Spec struct {
 	Redraw bool
 }
 
-// Compositor draws enhanced images. It keeps the layout and the images
+// Compositor draws overlay images. It keeps the layout and the images
 // that it loads. It is safe for concurrent use.
 type Compositor struct {
 	client  *http.Client
@@ -70,7 +70,7 @@ type Compositor struct {
 }
 
 // New returns a compositor that loads the layers of the folder sprites
-// (Bucket + "enhance/v3/") with client.
+// (Bucket + "cardart-overlay/v3/") with client.
 func New(client *http.Client, sprites string) *Compositor {
 	if client == nil {
 		client = &http.Client{Timeout: 20 * time.Second}
@@ -79,7 +79,7 @@ func New(client *http.Client, sprites string) *Compositor {
 	return &Compositor{
 		client:  client,
 		sprites: sprites,
-		circles: Bucket + "enhance/v2/circle/",
+		circles: Bucket + "cardart-overlay/v2/circle/",
 		images:  map[string]image.Image{},
 	}
 }

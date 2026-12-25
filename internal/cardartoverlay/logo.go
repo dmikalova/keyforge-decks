@@ -1,4 +1,4 @@
-package enhanced
+package cardartoverlay
 
 import "math"
 
@@ -146,7 +146,7 @@ func borderTone(px, border, bits []uint8, n int) [3]float64 {
 }
 
 // coverLogo swaps the house logo of the card (was) for the logo of the
-// deck house, as enhance.js coverLogo does. The publish step drew the empty
+// deck house, as cardart-overlay.js coverLogo does. The publish step drew the empty
 // plate of the swap (swap-<key>) and the class of each pixel
 // (swapmask-<key>), so only the fill that needs the card is left:
 //  1. fill the deleted border from the border of a houseless print, toned

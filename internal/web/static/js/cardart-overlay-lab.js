@@ -1,11 +1,11 @@
-// enhance-lab.js fills the lab page of the enhanced card composer: the
+// cardart-overlay-lab.js fills the lab page of the card art overlay composer: the
 // combinations that matter, and each scanned enhanced card, generated. The
 // list of the scanned cards is in the v2 layout of scan-sprites.
 // The scan strips stay local: the user can choose them to compare.
 (function () {
   "use strict";
 
-  const E = window.KFEnhance;
+  const E = window.KFCardartOverlay;
   const HOUSES = [
     "brobnar",
     "dis",
@@ -28,7 +28,7 @@
   ];
   const KINDS = ["amber", "capture", "damage", "draw", "discard", "power"];
   const CATALOG =
-    "https://storage.googleapis.com/mklv-keyforge-cards-public/images/enhance/v2/layout.json";
+    "https://storage.googleapis.com/mklv-keyforge-cards-public/images/cardart-overlay/v2/layout.json";
 
   function el(tag, attrs, ...kids) {
     const n = document.createElement(tag);

@@ -1,6 +1,6 @@
-// Package enhancedtest is a bucket for the tests of the enhanced images: a
+// Package cardartoverlaytest is a bucket for the tests of the overlay images: a
 // layout and plain images, with no network.
-package enhancedtest
+package cardartoverlaytest
 
 import (
 	"bytes"

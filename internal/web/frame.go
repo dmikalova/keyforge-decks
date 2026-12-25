@@ -117,13 +117,13 @@ func deckMeta(v DeckView) Meta {
 		og.ImageWidth = CardImageWidth
 		og.ImageHeight = CardImageHeight
 
-		// An enhanced copy previews its enhanced image: the bonus icons
+		// An enhanced copy previews its overlay image: the bonus icons
 		// and the house logo of the deck.
-		if c.Enhance != nil {
-			og.Image = Origin + EnhancedURL(v.ID, c.ID)
-			og.ImageType = EnhancedType
-			og.ImageWidth = EnhancedWidth
-			og.ImageHeight = EnhancedHeight
+		if c.Overlay != nil {
+			og.Image = Origin + OverlayURL(v.ID, c.ID)
+			og.ImageType = OverlayType
+			og.ImageWidth = OverlayWidth
+			og.ImageHeight = OverlayHeight
 		}
 	}
 
@@ -165,8 +165,8 @@ const (
 	CardImageHeight = 420
 )
 
-// LabEnhancePath is the path of the lab page of the enhanced card composer.
-const LabEnhancePath = "/lab/enhance"
+// LabOverlayPath is the path of the lab page of the card art overlay composer.
+const LabOverlayPath = "/lab/cardart-overlay"
 
 // ResultsID is the id of the results of the search page: the target of
 // the skip link at the top of the page.

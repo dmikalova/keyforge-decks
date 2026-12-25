@@ -1,4 +1,4 @@
-package enhanced_test
+package cardartoverlay_test
 
 import (
 	"context"
@@ -7,16 +7,16 @@ import (
 	"image/color"
 	"testing"
 
-	"github.com/dmikalova/keyforge-decks/internal/enhanced"
-	"github.com/dmikalova/keyforge-decks/internal/enhanced/enhancedtest"
+	"github.com/dmikalova/keyforge-decks/internal/cardartoverlay"
+	"github.com/dmikalova/keyforge-decks/internal/cardartoverlay/cardartoverlaytest"
 )
 
-const cardURL = enhanced.Bucket + "cards/woe/001.webp?v=1"
+const cardURL = cardartoverlay.Bucket + "cards/woe/001.webp?v=1"
 
-func compositor() (*enhanced.Compositor, *enhancedtest.Transport) {
-	c, t := enhancedtest.Client()
+func compositor() (*cardartoverlay.Compositor, *cardartoverlaytest.Transport) {
+	c, t := cardartoverlaytest.Client()
 
-	return enhanced.New(c, enhanced.Bucket+"enhance/v3/"), t
+	return cardartoverlay.New(c, cardartoverlay.Bucket+"cardart-overlay/v3/"), t
 }
 
 // changed counts the pixels of the box that differ from a plain card.
@@ -25,7 +25,7 @@ func changed(t *testing.T, m *image.RGBA, r image.Rectangle) int {
 
 	plain, _ := compositor()
 
-	base, err := plain.Compose(context.Background(), enhanced.Spec{Card: cardURL}, 2)
+	base, err := plain.Compose(context.Background(), cardartoverlay.Spec{Card: cardURL}, 2)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -58,24 +58,31 @@ func TestCompose(t *testing.T) {
 	logo := image.Rect(0, 0, 190, 85)
 	cases := []struct {
 		name   string
-		spec   enhanced.Spec
+		spec   cardartoverlay.Spec
 		column bool
 		logo   bool
 	}{
 		{
-			name:   "icons",
-			spec:   enhanced.Spec{House: "brobnar", Icons: []string{"draw", "damage", "amber"}},
+			name: "icons",
+			spec: cardartoverlay.Spec{
+				House: "brobnar",
+				Icons: []string{"draw", "damage", "amber"},
+			},
 			column: true,
 		},
-		{name: "printed only", spec: enhanced.Spec{House: "brobnar", Amber: 2}},
+		{name: "printed only", spec: cardartoverlay.Spec{House: "brobnar", Amber: 2}},
 		{
-			name:   "house icon moves the printed Æmber",
-			spec:   enhanced.Spec{House: "brobnar", Amber: 2, Icons: []string{"brobnar", "elders"}},
+			name: "house icon moves the printed Æmber",
+			spec: cardartoverlay.Spec{
+				House: "brobnar",
+				Amber: 2,
+				Icons: []string{"brobnar", "elders"},
+			},
 			column: true,
 		},
 		{
 			name: "upgrade logo swap under printed Æmber",
-			spec: enhanced.Spec{
+			spec: cardartoverlay.Spec{
 				House: "staralliance", Amber: 1, Icons: []string{"draw", "damage"},
 				Logo: "brobnar", Was: "staralliance", Type: "upgrade",
 			},
@@ -83,7 +90,7 @@ func TestCompose(t *testing.T) {
 		},
 		{
 			name: "creature logo swap",
-			spec: enhanced.Spec{
+			spec: cardartoverlay.Spec{
 				House: "staralliance",
 				Logo:  "Brobnar",
 				Was:   "Star Alliance",
@@ -93,17 +100,22 @@ func TestCompose(t *testing.T) {
 		},
 		{
 			name: "artifact logo swap",
-			spec: enhanced.Spec{House: "brobnar", Logo: "dis", Was: "brobnar", Type: "artifact"},
+			spec: cardartoverlay.Spec{
+				House: "brobnar",
+				Logo:  "dis",
+				Was:   "brobnar",
+				Type:  "artifact",
+			},
 			logo: true,
 		},
 		{
 			name: "houseless card gets the deck house logo",
-			spec: enhanced.Spec{Logo: "brobnar", Type: "creature"},
+			spec: cardartoverlay.Spec{Logo: "brobnar", Type: "creature"},
 			logo: true,
 		},
 		{
 			name: "gigantic",
-			spec: enhanced.Spec{
+			spec: cardartoverlay.Spec{
 				House:    "brobnar",
 				Gigantic: true,
 				Icons:    []string{"amber", "draw", "draw"},
@@ -112,7 +124,7 @@ func TestCompose(t *testing.T) {
 		},
 		{
 			name: "no fitted logo keeps the print",
-			spec: enhanced.Spec{Logo: "mars", Was: "dis", Type: "creature"},
+			spec: cardartoverlay.Spec{Logo: "mars", Was: "dis", Type: "creature"},
 		},
 	}
 
@@ -143,7 +155,7 @@ func TestCompose(t *testing.T) {
 
 func TestComposeCaches(t *testing.T) {
 	c, tr := compositor()
-	spec := enhanced.Spec{Card: cardURL, Icons: []string{"draw"}}
+	spec := cardartoverlay.Spec{Card: cardURL, Icons: []string{"draw"}}
 
 	if _, err := c.Compose(context.Background(), spec, 1); err != nil {
 		t.Fatal(err)
@@ -164,7 +176,7 @@ func TestComposeErrors(t *testing.T) {
 
 	if _, err := c.Compose(
 		context.Background(),
-		enhanced.Spec{Card: "https://example.com/a.webp"},
+		cardartoverlay.Spec{Card: "https://example.com/a.webp"},
 		2,
 	); err == nil {
 		t.Error("a card image outside the bucket draws")
@@ -172,30 +184,30 @@ func TestComposeErrors(t *testing.T) {
 
 	_, err := c.Compose(
 		context.Background(),
-		enhanced.Spec{Card: enhanced.Bucket + "cards/missing.webp"},
+		cardartoverlay.Spec{Card: cardartoverlay.Bucket + "cards/missing.webp"},
 		2,
 	)
-	if !errors.Is(err, enhanced.ErrNotFound) {
+	if !errors.Is(err, cardartoverlay.ErrNotFound) {
 		t.Errorf("missing card: %v", err)
 	}
 
-	cl, _ := enhancedtest.Client()
-	bad := enhanced.New(cl, enhanced.Bucket+"missing/")
+	cl, _ := cardartoverlaytest.Client()
+	bad := cardartoverlay.New(cl, cardartoverlay.Bucket+"missing/")
 
 	if _, err := bad.Compose(
 		context.Background(),
-		enhanced.Spec{Card: cardURL},
+		cardartoverlay.Spec{Card: cardURL},
 		2,
 	); !errors.Is(
 		err,
-		enhanced.ErrNotFound,
+		cardartoverlay.ErrNotFound,
 	) {
 		t.Errorf("missing layout: %v", err)
 	}
 
-	gone := enhanced.New(cl, enhanced.Bucket+"enhance/v3/").
-		WithCircles(enhanced.Bucket + "missing/")
-	spec := enhanced.Spec{Card: cardURL, Icons: []string{"elders"}}
+	gone := cardartoverlay.New(cl, cardartoverlay.Bucket+"cardart-overlay/v3/").
+		WithCircles(cardartoverlay.Bucket + "missing/")
+	spec := cardartoverlay.Spec{Card: cardURL, Icons: []string{"elders"}}
 
 	if _, err := gone.Compose(
 		context.Background(),
@@ -203,7 +215,7 @@ func TestComposeErrors(t *testing.T) {
 		2,
 	); !errors.Is(
 		err,
-		enhanced.ErrNotFound,
+		cardartoverlay.ErrNotFound,
 	) {
 		t.Errorf("missing circle: %v", err)
 	}

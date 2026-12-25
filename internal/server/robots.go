@@ -17,7 +17,7 @@ const sitemapURL = web.Origin + sitemap.Path
 // sitemap line of this host. The lab pages are not for search engines.
 func robotsHandler() http.Handler {
 	return robots.Handler(
-		robots.Extra("Disallow: /lab/", "Disallow: /enhanced/"),
+		robots.Extra("Disallow: /lab/", "Disallow: /cardart-overlay/", "Disallow: /enhanced/"),
 		robots.Sitemap(sitemapURL),
 	)
 }

@@ -186,22 +186,29 @@ func TestRobots(t *testing.T) {
 		"Content-Signal: search=yes, ai-train=no, ai-input=no",
 		"Disallow: /*?",
 		"Disallow: /lab/",
+		"Disallow: /cardart-overlay/",
 		"Disallow: /enhanced/",
 	)
 }
 
-// TestLabEnhancePage checks the enhanced card lab: it serves, with a noindex
+// TestLabOverlayPage checks the card art overlay lab: it serves, with a noindex
 // in the head and the robots tag, and the sitemap leaves it out.
-func TestLabEnhancePage(t *testing.T) {
+func TestLabOverlayPage(t *testing.T) {
 	e := newEnv(t, Options{})
 
-	w := e.get("/lab/enhance")
+	w := e.get("/lab/cardart-overlay")
 	if w.Code != http.StatusOK {
 		t.Fatalf("status %d", w.Code)
 	}
 
-	expectContains(t, "lab page", w.Body.String(),
-		`<meta name="robots" content="noindex`, "js/enhance.js", "js/enhance-lab.js")
+	expectContains(
+		t,
+		"lab page",
+		w.Body.String(),
+		`<meta name="robots" content="noindex`,
+		"js/cardart-overlay.js",
+		"js/cardart-overlay-lab.js",
+	)
 
 	if got := w.Header().Get("X-Robots-Tag"); !strings.Contains(got, "noindex") {
 		t.Errorf("X-Robots-Tag %q", got)

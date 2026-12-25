@@ -10,24 +10,24 @@ import (
 	"golang.org/x/sync/semaphore"
 	"golang.org/x/sync/singleflight"
 
-	"github.com/dmikalova/keyforge-decks/internal/enhanced"
+	"github.com/dmikalova/keyforge-decks/internal/cardartoverlay"
 	"github.com/dmikalova/keyforge-decks/internal/web"
 )
 
 const (
-	// enhancedSlots is the number of enhanced images that draw at once.
-	enhancedSlots = 2
-	// enhancedCache is the most enhanced images that the site keeps.
-	enhancedCache = 64
-	// enhancedScale is the size of an enhanced image over 300 x 420, as
-	// web.EnhancedWidth and web.EnhancedHeight give it.
-	enhancedScale = 2
+	// overlaySlots is the number of overlay images that draw at once.
+	overlaySlots = 2
+	// overlayCache is the most overlay images that the site keeps.
+	overlayCache = 64
+	// overlayScale is the size of an overlay image over 300 x 420, as
+	// web.OverlayWidth and web.OverlayHeight give it.
+	overlayScale = 2
 )
 
-// enhancedImages draws the enhanced card images of the link previews and
+// overlayImages draws the overlay images of the link previews and
 // keeps the newest ones.
-type enhancedImages struct {
-	comp  *enhanced.Compositor
+type overlayImages struct {
+	comp  *cardartoverlay.Compositor
 	slots *semaphore.Weighted
 	group singleflight.Group
 
@@ -35,20 +35,24 @@ type enhancedImages struct {
 	cache map[string][]byte
 }
 
-func newEnhancedImages(c *enhanced.Compositor) *enhancedImages {
+func newOverlayImages(c *cardartoverlay.Compositor) *overlayImages {
 	if c == nil {
-		c = enhanced.New(nil, enhanced.Bucket+"enhance/v3/")
+		c = cardartoverlay.New(nil, cardartoverlay.Bucket+"cardart-overlay/v3/")
 	}
 
-	return &enhancedImages{
+	return &overlayImages{
 		comp:  c,
-		slots: semaphore.NewWeighted(enhancedSlots),
+		slots: semaphore.NewWeighted(overlaySlots),
 		cache: map[string][]byte{},
 	}
 }
 
 // get returns the WebP of the spec, drawn once.
-func (e *enhancedImages) get(ctx context.Context, key string, spec enhanced.Spec) ([]byte, error) {
+func (e *overlayImages) get(
+	ctx context.Context,
+	key string,
+	spec cardartoverlay.Spec,
+) ([]byte, error) {
 	e.mu.Lock()
 	b, ok := e.cache[key]
 	e.mu.Unlock()
@@ -63,7 +67,7 @@ func (e *enhancedImages) get(ctx context.Context, key string, spec enhanced.Spec
 		}
 		defer e.slots.Release(1)
 
-		img, err := e.comp.Compose(ctx, spec, enhancedScale)
+		img, err := e.comp.Compose(ctx, spec, overlayScale)
 		if err != nil {
 			return nil, err
 		}
@@ -74,7 +78,7 @@ func (e *enhancedImages) get(ctx context.Context, key string, spec enhanced.Spec
 		}
 
 		e.mu.Lock()
-		if len(e.cache) >= enhancedCache {
+		if len(e.cache) >= overlayCache {
 			e.cache = map[string][]byte{}
 		}
 
@@ -84,20 +88,20 @@ func (e *enhancedImages) get(ctx context.Context, key string, spec enhanced.Spec
 		return b, nil
 	})
 	if err != nil {
-		return nil, fmt.Errorf("enhanced image: %w", err)
+		return nil, fmt.Errorf("overlay image: %w", err)
 	}
 
 	b, ok = v.([]byte)
 	if !ok {
-		return nil, errors.New("enhanced image: no bytes")
+		return nil, errors.New("overlay image: no bytes")
 	}
 
 	return b, nil
 }
 
-// enhancedImage serves the enhanced image of a card view of a deck
-// (web.EnhancedURL), for the link preview of a card link.
-func (s *Server) enhancedImage(w http.ResponseWriter, r *http.Request) {
+// overlayImage serves the overlay image of a card view of a deck
+// (web.OverlayURL), for the link preview of a card link.
+func (s *Server) overlayImage(w http.ResponseWriter, r *http.Request) {
 	id, ok := deckID(r)
 	if !ok {
 		http.NotFound(w, r)
@@ -118,33 +122,33 @@ func (s *Server) enhancedImage(w http.ResponseWriter, r *http.Request) {
 	v.AddCardViews(web.CardData{HouseName: x.HouseName, Sets: x.Sets()})
 
 	t, ok := v.CardTemplate(r.PathValue("view"))
-	if !ok || t.Enhance == nil {
+	if !ok || t.Overlay == nil {
 		http.NotFound(w, r)
 
 		return
 	}
 
-	e := t.Enhance
-	spec := enhanced.Spec{
+	e := t.Overlay
+	spec := cardartoverlay.Spec{
 		Card: e.Card, House: e.House, Amber: e.Amber, Icons: e.Icons,
 		Gigantic: e.Gigantic, Logo: e.Logo, Was: e.Was, Type: e.Type, Redraw: e.Redraw,
 	}
 
-	b, err := s.enhanced.get(r.Context(), e.ImageID(), spec)
+	b, err := s.overlay.get(r.Context(), e.ImageID(), spec)
 	if err != nil {
-		if errors.Is(err, enhanced.ErrNotFound) {
+		if errors.Is(err, cardartoverlay.ErrNotFound) {
 			http.NotFound(w, r)
 
 			return
 		}
 
-		s.log.Warn("enhanced image", "deck", id, "err", err)
+		s.log.Warn("overlay image", "deck", id, "err", err)
 		http.Error(w, "The image cannot be drawn now.", http.StatusServiceUnavailable)
 
 		return
 	}
 
-	w.Header().Set("Content-Type", web.EnhancedType)
+	w.Header().Set("Content-Type", web.OverlayType)
 	w.Header().Set("Cache-Control", cardViewAge)
 	_, _ = w.Write(b)
 }

@@ -237,11 +237,11 @@ func TestEnhancedCards(t *testing.T) {
 	v.AddCardViews(CardData{HouseName: titleWords})
 
 	// An enhanced copy has its own view, with its own image.
-	if len(v.CardViews) != 2 || v.CardViews[0].Enhance != nil {
+	if len(v.CardViews) != 2 || v.CardViews[0].Overlay != nil {
 		t.Fatalf("views %+v", v.CardViews)
 	}
 
-	s := v.CardViews[1].Enhance
+	s := v.CardViews[1].Overlay
 	if s.House != "brobnar" || s.Amber != 1 ||
 		strings.Join(s.Icons, ",") != "untamed,amber,capture" ||
 		!strings.HasSuffix(s.Card, "cota/100.webp") {
@@ -250,7 +250,7 @@ func TestEnhancedCards(t *testing.T) {
 
 	// The image ID carries the spec, so a peek of a deck preview has it.
 	id := s.ImageID()
-	b, err := base64.RawURLEncoding.DecodeString(strings.TrimPrefix(id, enhanceIDPrefix))
+	b, err := base64.RawURLEncoding.DecodeString(strings.TrimPrefix(id, overlayIDPrefix))
 	if err != nil || !bytes.Contains(b, []byte(`"icons":["untamed","amber","capture"]`)) {
 		t.Fatalf("image ID %s: %s %v", id, b, err)
 	}
@@ -271,12 +271,12 @@ func TestEnhancedCards(t *testing.T) {
 	}
 
 	troll.Flags = []string{"gigantic"}
-	if g := enhanceSpec(NewCardRow(enhanced, titleWords)); !g.Gigantic {
+	if g := overlaySpec(NewCardRow(enhanced, titleWords)); !g.Gigantic {
 		t.Errorf("gigantic card: %+v", g)
 	}
 }
 
-func TestEnhanceLogo(t *testing.T) {
+func TestOverlayLogo(t *testing.T) {
 	troll := &card.Card{
 		ID: "troll-brobnar", Title: "Troll", House: "brobnar", Type: "creature",
 		Printings: []card.Printing{
@@ -288,19 +288,19 @@ func TestEnhanceLogo(t *testing.T) {
 		Card: troll, Printing: &troll.Printings[0],
 		Print: deckindex.Print{DeckHouse: "brobnar"},
 	}
-	if s := enhanceSpec(NewCardRow(same, titleWords)); s != nil {
+	if s := overlaySpec(NewCardRow(same, titleWords)); s != nil {
 		t.Errorf("same house: %+v", s)
 	}
 
 	maverick := same
 	maverick.Print = deckindex.Print{DeckHouse: "dis", Maverick: true}
-	if s := enhanceSpec(NewCardRow(maverick, titleWords)); s == nil ||
+	if s := overlaySpec(NewCardRow(maverick, titleWords)); s == nil ||
 		s.Logo != "dis" || s.Was != "brobnar" || s.Type != "creature" || len(s.Icons) != 0 {
 		t.Errorf("maverick: %+v", s)
 	}
-	// enhance.js reads icons as a list: a copy with no bonus icons leaves
+	// cardart-overlay.js reads icons as a list: a copy with no bonus icons leaves
 	// the field out, not null.
-	if b, err := json.Marshal(enhanceSpec(NewCardRow(maverick, titleWords))); err != nil ||
+	if b, err := json.Marshal(overlaySpec(NewCardRow(maverick, titleWords))); err != nil ||
 		bytes.Contains(b, []byte(`"icons"`)) {
 		t.Errorf("maverick JSON: %s", b)
 	}
@@ -308,7 +308,7 @@ func TestEnhanceLogo(t *testing.T) {
 	// A houseless printing shows no logo to cover.
 	houseless := same
 	houseless.Printing = &troll.Printings[1]
-	if s := enhanceSpec(NewCardRow(houseless, titleWords)); s == nil ||
+	if s := overlaySpec(NewCardRow(houseless, titleWords)); s == nil ||
 		s.Logo != "brobnar" || s.Was != "" {
 		t.Errorf("houseless: %+v", s)
 	}
@@ -317,7 +317,7 @@ func TestEnhanceLogo(t *testing.T) {
 	// Elders pod gets it, and a Mars print in an Elders pod needs no swap.
 	elders := houseless
 	elders.Print = deckindex.Print{DeckHouse: "elders"}
-	if s := enhanceSpec(NewCardRow(elders, titleWords)); s == nil ||
+	if s := overlaySpec(NewCardRow(elders, titleWords)); s == nil ||
 		s.Logo != "mars" || s.Was != "" || s.House != "elders" {
 		t.Errorf("houseless in elders: %+v", s)
 	}
@@ -330,7 +330,7 @@ func TestEnhanceLogo(t *testing.T) {
 		Card: marsCard, Printing: &marsCard.Printings[0],
 		Print: deckindex.Print{DeckHouse: "ironyxrebels"},
 	}
-	if s := enhanceSpec(NewCardRow(rebel, titleWords)); s != nil {
+	if s := overlaySpec(NewCardRow(rebel, titleWords)); s != nil {
 		t.Errorf("mars print in ironyx rebels: %+v", s)
 	}
 
@@ -343,12 +343,12 @@ func TestEnhanceLogo(t *testing.T) {
 		Card: ironyxCard, Printing: &ironyxCard.Printings[0],
 		Print: deckindex.Print{DeckHouse: "ironyxrebels"},
 	}
-	if s := enhanceSpec(NewCardRow(own, titleWords)); s != nil {
+	if s := overlaySpec(NewCardRow(own, titleWords)); s != nil {
 		t.Errorf("ironyx print in ironyx rebels: %+v", s)
 	}
 }
 
-func TestEnhanceAnomaly(t *testing.T) {
+func TestOverlayAnomaly(t *testing.T) {
 	ecto := &card.Card{
 		ID: "ectocharge-geistoid", Title: "Ecto-Charge", House: "geistoid", Type: "action",
 		Aember: 1,
@@ -365,7 +365,7 @@ func TestEnhanceAnomaly(t *testing.T) {
 		Print: deckindex.Print{DeckHouse: "staralliance"},
 	}
 	anomaly.Bonus = []string{"draw"}
-	if s := enhanceSpec(NewCardRow(anomaly, titleWords)); s == nil || !s.Redraw ||
+	if s := overlaySpec(NewCardRow(anomaly, titleWords)); s == nil || !s.Redraw ||
 		s.Logo != "staralliance" || s.Was != "" {
 		t.Errorf("anomaly: %+v", s)
 	}
@@ -374,7 +374,7 @@ func TestEnhanceAnomaly(t *testing.T) {
 	house := anomaly
 	house.Printing = &ecto.Printings[0]
 	house.Print.DeckHouse = "geistoid"
-	if s := enhanceSpec(NewCardRow(house, titleWords)); s == nil || s.Redraw {
+	if s := overlaySpec(NewCardRow(house, titleWords)); s == nil || s.Redraw {
 		t.Errorf("house printing: %+v", s)
 	}
 }

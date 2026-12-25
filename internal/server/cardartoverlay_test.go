@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/dmikalova/keyforge-decks/internal/enhanced"
-	"github.com/dmikalova/keyforge-decks/internal/enhanced/enhancedtest"
+	"github.com/dmikalova/keyforge-decks/internal/cardartoverlay"
+	"github.com/dmikalova/keyforge-decks/internal/cardartoverlay/cardartoverlaytest"
 	"github.com/dmikalova/keyforge-decks/internal/web"
 )
 
@@ -17,7 +17,7 @@ import (
 func enhancedRow(t *testing.T, e *env) (path, view, link string) {
 	t.Helper()
 
-	tmpl := regexp.MustCompile(`<template id="(card-\d+)">(?:[^<]|<[^/]|</[^t])*?id="kfenh-`)
+	tmpl := regexp.MustCompile(`<template id="(card-\d+)">(?:[^<]|<[^/]|</[^t])*?id="kfcao-`)
 
 	for _, q := range []string{"is:maverick", "bonus:draw", "bonus:capture", ""} {
 		id := e.firstDeck(q)
@@ -46,16 +46,19 @@ func enhancedRow(t *testing.T, e *env) (path, view, link string) {
 	return "", "", ""
 }
 
-func TestEnhancedImage(t *testing.T) {
-	client, tr := enhancedtest.Client()
-	e := newEnv(t, Options{Enhance: enhanced.New(client, enhanced.Bucket+"enhance/v3/")})
+func TestOverlayImage(t *testing.T) {
+	client, tr := cardartoverlaytest.Client()
+	e := newEnv(
+		t,
+		Options{Overlay: cardartoverlay.New(client, cardartoverlay.Bucket+"cardart-overlay/v3/")},
+	)
 
 	path, view, link := enhancedRow(t, e)
 	id := strings.Split(path, "/")[2]
-	img := web.EnhancedURL(id, view)
+	img := web.OverlayURL(id, view)
 
 	page := e.get(path + "?card=" + link).Body.String()
-	expectContains(t, "enhanced link", page,
+	expectContains(t, "overlay link", page,
 		`<meta property="og:image" content="`+web.Origin+img+`"`,
 		`<meta property="og:image:width" content="600"`,
 		`<meta property="og:image:type" content="image/webp"`,
@@ -67,15 +70,20 @@ func TestEnhancedImage(t *testing.T) {
 		t.Fatalf("image: status %d, type %q", w.Code, w.Header().Get("Content-Type"))
 	}
 
+	legacy := strings.TrimSuffix(img, "cardart-overlay.webp") + "enhanced.webp"
+	if w := e.get(legacy); w.Code != http.StatusOK {
+		t.Errorf("legacy image: status %d", w.Code)
+	}
+
 	n := tr.Requests.Load()
 	if again := e.get(img); again.Code != http.StatusOK || tr.Requests.Load() != n {
 		t.Errorf("second image: status %d, %d requests then %d", again.Code, n, tr.Requests.Load())
 	}
 
 	for _, bad := range []string{
-		web.EnhancedURL(id, "card-999"),
-		web.EnhancedURL("00000000-0000-0000-0000-000000000000", view),
-		"/d/not-an-id/card/card-0/enhanced.webp",
+		web.OverlayURL(id, "card-999"),
+		web.OverlayURL("00000000-0000-0000-0000-000000000000", view),
+		"/d/not-an-id/card/card-0/cardart-overlay.webp",
 	} {
 		if w := e.get(bad); w.Code != http.StatusNotFound {
 			t.Errorf("%s: status %d", bad, w.Code)
@@ -83,14 +91,14 @@ func TestEnhancedImage(t *testing.T) {
 	}
 }
 
-func TestEnhancedImageNoLayers(t *testing.T) {
-	client, _ := enhancedtest.Client()
-	e := newEnv(t, Options{Enhance: enhanced.New(client, enhanced.Bucket+"missing/")})
+func TestOverlayImageNoLayers(t *testing.T) {
+	client, _ := cardartoverlaytest.Client()
+	e := newEnv(t, Options{Overlay: cardartoverlay.New(client, cardartoverlay.Bucket+"missing/")})
 
 	path, view, _ := enhancedRow(t, e)
 
 	if w := e.get(
-		web.EnhancedURL(strings.Split(path, "/")[2], view),
+		web.OverlayURL(strings.Split(path, "/")[2], view),
 	); w.Code != http.StatusNotFound {
 		t.Errorf("status %d", w.Code)
 	}

@@ -33,11 +33,11 @@ type CardTemplate struct {
 	// Image is the URL of the card image of the view, for a link preview.
 	Image string
 	Card  cardview.Card
-	// Enhance is the enhanced image of an enhanced copy, or nil.
-	Enhance *EnhanceSpec
+	// Overlay is the overlay image of an enhanced copy, or nil.
+	Overlay *OverlaySpec
 }
 
-// EnhanceSpec is what enhance.js draws the enhanced image of a copy from:
+// OverlaySpec is what cardart-overlay.js draws the overlay image of a copy from:
 // the card image URL, the house of the copy, the printed Æmber, and the
 // bonus icons in the Master Vault order (house slugs and icon kinds).
 // Gigantic marks a gigantic card, whose image shows a smaller frame. Logo
@@ -46,7 +46,7 @@ type CardTemplate struct {
 // card type of a logo swap: it picks the corner plate under the logo.
 // Redraw draws the printed Æmber from the layers: the anomaly frame prints
 // it in a grey holder that leaves a gap above the first bonus icon.
-type EnhanceSpec struct {
+type OverlaySpec struct {
 	Card     string   `json:"card"`
 	House    string   `json:"house"`
 	Amber    int      `json:"amber"`
@@ -58,26 +58,26 @@ type EnhanceSpec struct {
 	Redraw   bool     `json:"redraw,omitempty"`
 }
 
-// enhanceIDPrefix starts the element ID of the image of an enhanced card
-// view. The rest of the ID is the spec, as base64 JSON, so enhance-view.js
+// overlayIDPrefix starts the element ID of the image of an enhanced card
+// view. The rest of the ID is the spec, as base64 JSON, so cardart-overlay-view.js
 // can draw the image in a deck page and in the peek of a deck preview.
-const enhanceIDPrefix = "kfenh-"
+const overlayIDPrefix = "kfcao-"
 
 // ImageID is the element ID of the image of an enhanced card view.
-func (s EnhanceSpec) ImageID() string {
+func (s OverlaySpec) ImageID() string {
 	b, err := json.Marshal(s)
 	if err != nil {
 		return ""
 	}
 
-	return enhanceIDPrefix + base64.RawURLEncoding.EncodeToString(b)
+	return overlayIDPrefix + base64.RawURLEncoding.EncodeToString(b)
 }
 
 // Options are the card view options of the template.
 func (t CardTemplate) Options() cardview.Options {
 	o := cardview.Standard()
-	if t.Enhance != nil {
-		o.ImageID = t.Enhance.ImageID()
+	if t.Overlay != nil {
+		o.ImageID = t.Overlay.ImageID()
 	}
 
 	o.Value = termLink
@@ -85,9 +85,9 @@ func (t CardTemplate) Options() cardview.Options {
 	return o
 }
 
-// enhanceSpec is the enhanced image of a card row, or nil for a copy with
+// overlaySpec is the overlay image of a card row, or nil for a copy with
 // no image, or with no bonus icons and the house logo of its deck house.
-func enhanceSpec(row CardRow) *EnhanceSpec {
+func overlaySpec(row CardRow) *OverlaySpec {
 	was := imageHouse(row.copy)
 	logo := logoHouse(row.house)
 	// An Ironyx Rebels print in an Ironyx Rebels pod already shows its logo.
@@ -96,7 +96,7 @@ func enhanceSpec(row CardRow) *EnhanceSpec {
 		return nil
 	}
 
-	s := &EnhanceSpec{
+	s := &OverlaySpec{
 		Card: row.Image, House: row.house, Amber: row.copy.Card.Aember,
 		Gigantic: row.copy.Card.HasFlag("gigantic"),
 		Redraw:   len(row.bonus) > 0 && anomalyFrame(row.copy),
@@ -105,7 +105,7 @@ func enhanceSpec(row CardRow) *EnhanceSpec {
 		s.Logo, s.Was, s.Type = logo, was, row.copy.Card.Type
 	}
 	for _, b := range row.bonus {
-		// The index names the Æmber icon aember; enhance.js names it amber.
+		// The index names the Æmber icon aember; cardart-overlay.js names it amber.
 		if b == "aember" {
 			b = "amber"
 		}
@@ -300,7 +300,7 @@ func (v *DeckView) AddCardViews(cd CardData) {
 				Link:    row.Link,
 				Image:   row.Image,
 				Card:    k,
-				Enhance: enhanceSpec(*row),
+				Overlay: overlaySpec(*row),
 			})
 
 			// Two views of one card, such as two houses, list its rulings
@@ -409,17 +409,17 @@ func (v DeckView) CardTemplate(id string) (CardTemplate, bool) {
 	return CardTemplate{}, false
 }
 
-// EnhancedURL is the path of the enhanced image of the card view id of a
+// OverlayURL is the path of the overlay image of the card view id of a
 // deck, drawn on the server for a link preview.
-func EnhancedURL(deckID, id string) string {
-	return "/d/" + deckID + "/card/" + id + "/enhanced.webp"
+func OverlayURL(deckID, id string) string {
+	return "/d/" + deckID + "/card/" + id + "/cardart-overlay.webp"
 }
 
-// The enhanced images of the server are WebP at twice the card size.
+// The overlay images of the server are WebP at twice the card size.
 const (
-	EnhancedType   = "image/webp"
-	EnhancedWidth  = 600
-	EnhancedHeight = 840
+	OverlayType   = "image/webp"
+	OverlayWidth  = 600
+	OverlayHeight = 840
 )
 
 // CardView returns the card view id of the deck page (AddCardViews), as an

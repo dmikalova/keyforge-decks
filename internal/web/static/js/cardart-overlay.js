@@ -1,9 +1,9 @@
-// enhance.js draws an enhanced card in the browser. It draws the Master
+// cardart-overlay.js draws the overlay of a card in the browser. It draws the Master
 // Vault card image, then the generated layers of each place of the column:
 // the enhancement plates, the bonus icons, the house badges and the printed
 // Æmber ribbons.
 //
-// keyforge-data (kfdata enhance publish) makes the layers and a layout with
+// keyforge-data (kfdata cardart-overlay publish) makes the layers and a layout with
 // the box of each place. The layers have their fit and the Master Vault
 // tone already. The bucket sends CORS headers, and the images load with
 // crossOrigin, so the canvas can export a PNG.
@@ -16,7 +16,7 @@
 // folder (data-cards). The review page of keyforge-data uses a local run.
 //
 // The service worker (sw.js) loads this file too: it draws the image of an
-// /enhanced/ URL with no page. So the code uses no DOM outside toImage.
+// /cardart-overlay/ URL with no page. So the code uses no DOM outside toImage.
 (function () {
   "use strict";
 
@@ -24,13 +24,13 @@
   const inPage = typeof document !== "undefined";
   const script = inPage ? document.currentScript : null;
   const config = {
-    sprites: script?.dataset.sprites || BUCKET + "enhance/v3/",
+    sprites: script?.dataset.sprites || BUCKET + "cardart-overlay/v3/",
     cards: script?.dataset.cards || BUCKET + "cards/",
     gigantic: { scale: 0.69, x: -0.9, y: 3.5 },
   };
   // A house without a badge layer draws its circle from the scanned card
   // backs.
-  const CIRCLE = BUCKET + "enhance/v2/circle/";
+  const CIRCLE = BUCKET + "cardart-overlay/v2/circle/";
   const KINDS = new Set(["amber", "capture", "damage", "draw", "discard", "power"]);
   // HOUSE_OF is the house whose ribbon and badge a faction prints with:
   // Elders is a Mars faction and shows the Mars logo.
@@ -820,7 +820,7 @@
     return { fig, img, blob };
   }
 
-  (inPage ? window : self).KFEnhance = {
+  (inPage ? window : self).KFCardartOverlay = {
     compose,
     column,
     configure,

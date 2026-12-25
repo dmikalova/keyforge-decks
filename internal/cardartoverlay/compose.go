@@ -1,4 +1,4 @@
-package enhanced
+package cardartoverlay
 
 import (
 	"context"
@@ -281,7 +281,7 @@ func (j *job) keepPrinted(ctx *canvas, col []place, n int, base *image.RGBA) err
 	return nil
 }
 
-// Compose draws the enhanced image of s at scale (the canvas size over
+// Compose draws the overlay image of s at scale (the canvas size over
 // 300 x 420).
 func (c *Compositor) Compose(ctx context.Context, s Spec, scale float64) (*image.RGBA, error) {
 	l, err := c.loadLayout(ctx)

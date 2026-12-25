@@ -9,10 +9,10 @@ import (
 	"github.com/chromedp/chromedp"
 )
 
-// lab checks the enhanced card lab: it is not for search engines, the
+// lab checks the card art overlay lab: it is not for search engines, the
 // composed images draw, and the canvas exports a PNG (no tainted canvas).
 func (c *checker) lab() {
-	c.open("/lab/enhance")
+	c.open("/lab/cardart-overlay")
 
 	robots := c.eval(`document.querySelector('meta[name="robots"]')?.content ?? ''`)
 	c.expect(
