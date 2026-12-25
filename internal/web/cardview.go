@@ -90,12 +90,8 @@ func (t CardTemplate) Options() cardview.Options {
 
 // overlaySpec is the overlay image of a card row, or nil for a copy with
 // no image, or with no bonus icons, the house logo of its deck house and
-// no accolades. A gigantic card shows no accolades: its image is two halves.
+// no accolades.
 func overlaySpec(row CardRow, accolades []string) *OverlaySpec {
-	if c := row.copy.Card; c != nil && c.HasFlag("gigantic") {
-		accolades = nil
-	}
-
 	was := imageHouse(row.copy)
 	logo := logoHouse(row.house)
 	// An Ironyx Rebels print in an Ironyx Rebels pod already shows its logo.

@@ -394,11 +394,7 @@ func (j *job) compose(cv *canvas, s Spec) error {
 		}
 	}
 
-	if s.Gigantic {
-		return nil
-	}
-
-	return j.accolades(cv, s.Accolades, s.Type)
+	return j.accolades(cv, s.Accolades, s.Type, s.Gigantic)
 }
 
 // maverickMark draws the maverick marker of a printed maverick card: a

@@ -47,14 +47,22 @@
     return img.decode().then(() => url);
   };
 
+  // fromWorker is the worker URL of an image ID, if the worker draws it. An
+  // old worker sends the request to the server, which answers an image
+  // request with the plain card: that is not an overlay image.
+  const fromWorker = (id) => {
+    const url = "/cardart-overlay/" + id.slice(PREFIX.length) + ".png";
+    return fetch(url, { redirect: "manual" }).then((r) =>
+      r.ok && r.headers.get("X-KF-Overlay") ? decoded(url) : Promise.reject(new Error("no worker")),
+    );
+  };
+
   // imageURL draws the overlay image of an image ID, once: the worker URL
-  // when the worker controls the page, else a PNG blob.
+  // when the worker controls the page and draws it, else a PNG blob.
   const imageURL = (id) => {
     if (!urls.has(id)) {
       const url = sw?.controller
-        ? decoded("/cardart-overlay/" + id.slice(PREFIX.length) + ".png").catch(() =>
-            blobURL(id).then(decoded),
-          )
+        ? fromWorker(id).catch(() => blobURL(id).then(decoded))
         : blobURL(id).then(decoded);
       urls.set(id, url);
       url.catch(() => urls.delete(id));

@@ -60,7 +60,11 @@
       draw(url.href).then(
         (blob) =>
           new Response(blob, {
-            headers: { "Content-Type": "image/png", "Cache-Control": "no-store" },
+            headers: {
+              "Content-Type": "image/png",
+              "Cache-Control": "no-store",
+              "X-KF-Overlay": "1",
+            },
           }),
         // The server page draws the image in the page instead.
         () => fetch(e.request),

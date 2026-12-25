@@ -222,27 +222,38 @@ func TestComposeErrors(t *testing.T) {
 }
 
 func TestComposeAccolades(t *testing.T) {
-	// The test badge is a 48 x 48 disc, so one badge is 32 x 32 at the
-	// right of the creature art, above y 205, at scale 2.
-	badge := image.Rect(488, 346, 552, 410)
+	// The test badge is a 48 x 48 disc, so one badge is 40 x 40 at scale 1,
+	// right of the art: x 228 to 268, above y 205 (creature) or y 225
+	// (gigantic). The boxes are at scale 2, inside the badge.
+	creature := image.Rect(464, 338, 528, 402)
+	gigantic := image.Rect(464, 378, 528, 442)
 	cases := []struct {
 		name string
 		spec cardartoverlay.Spec
+		box  image.Rectangle
 		want bool
 	}{
 		{
 			name: "creature",
 			spec: cardartoverlay.Spec{Type: "creature", Accolades: []string{"a"}},
+			box:  creature,
 			want: true,
 		},
 		{
 			name: "missing badge",
 			spec: cardartoverlay.Spec{Type: "creature", Accolades: []string{"missing"}},
+			box:  creature,
 		},
-		{name: "upgrade", spec: cardartoverlay.Spec{Type: "upgrade", Accolades: []string{"a"}}},
+		{
+			name: "upgrade",
+			spec: cardartoverlay.Spec{Type: "upgrade", Accolades: []string{"a"}},
+			box:  creature,
+		},
 		{
 			name: "gigantic",
 			spec: cardartoverlay.Spec{Type: "creature", Gigantic: true, Accolades: []string{"a"}},
+			box:  gigantic,
+			want: true,
 		},
 	}
 
@@ -256,7 +267,7 @@ func TestComposeAccolades(t *testing.T) {
 				t.Fatal(err)
 			}
 
-			if n := changed(t, m, badge); (n > 0) != tc.want {
+			if n := changed(t, m, tc.box); (n > 0) != tc.want {
 				t.Errorf("%d badge pixels changed", n)
 			}
 		})

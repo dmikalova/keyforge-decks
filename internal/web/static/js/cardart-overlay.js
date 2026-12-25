@@ -29,12 +29,13 @@
     gigantic: { scale: 0.69, x: -0.9, y: 3.5 },
     // accolades places the accolade badges at the right of the art, in
     // 300 x 420 px: the badge width, the gap, the right edge, and the bottom
-    // of the lowest badge for each frame. The best badge is at the top.
+    // of the lowest badge for each frame. The best badge is at the top. A
+    // gigantic card shows one large art over the whole image.
     accolades: {
-      w: 32,
+      w: 40,
       gap: 2,
-      right: 276,
-      bottom: { creature: 205, artifact: 235, upgrade: 375 },
+      right: 268,
+      bottom: { creature: 205, artifact: 235, upgrade: 375, gigantic: 225 },
     },
   };
   // A house without a badge layer draws its circle from the scanned card
@@ -742,7 +743,10 @@
       const img = await loadImage(layerURL(layout, mark));
       ctx.drawImage(img, f.x + M.x * f.s, f.y + M.y * f.s, M.w * f.s, M.h * f.s);
     }
-    if (!gigantic && accolades?.length) await drawAccolades(ctx, accolades, v, f);
+    if (accolades?.length) {
+      const whole = { s: scale, x: 0, y: 0 };
+      await drawAccolades(ctx, accolades, gigantic ? "gigantic" : v, gigantic ? whole : f);
+    }
     return canvas;
   }
 
