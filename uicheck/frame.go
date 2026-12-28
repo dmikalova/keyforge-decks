@@ -352,6 +352,23 @@ func (c *checker) statsRight() {
 	}); return bad.length + ' of ' + document.querySelectorAll('#decks .preview').length })()`,
 	)
 	c.expect("the preview stats are after the houses", strings.HasPrefix(got, "0 of "), got)
+
+	if c.w.mobile {
+		return
+	}
+
+	got = c.eval(
+		`(() => { const bad = [...document.querySelectorAll('.preview-stats')].filter(s => {
+		const [a, b] = [...s.children].map(e => e.getBoundingClientRect());
+		return b && s.classList.contains('split') !== (a.right <= b.left + 1);
+	}); return bad.length + ' of ' + document.querySelectorAll('.preview-stats').length })()`,
+	)
+	c.expect("long preview stats are in two columns", strings.HasPrefix(got, "0 of "), got)
+
+	narrow := c.eval(`(() => { const r = document.querySelector('.preview-house .num');
+		return r && r.getBoundingClientRect().width > 0 ? 'shown' : 'hidden' })()`)
+	c.expect("the card numbers show beside the stats", narrow == "shown", narrow)
+	c.viewShot("stats-columns")
 }
 
 // browse checks a browse page: the one h1 and the count line for screen

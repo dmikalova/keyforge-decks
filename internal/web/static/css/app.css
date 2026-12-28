@@ -455,11 +455,45 @@ main {
   gap: 0.1rem;
 }
 
-/* A line between the groups: the stats, the enhanced cards, the
+.pstat-col {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-width: 0;
+}
+
+/* A line between the groups: the stats, the bonus icons, the abilities, the
    keywords. */
-.pstat-group + .pstat-group {
+.pstat-group + .pstat-group,
+.pstat-col + .pstat-col {
   padding-top: 0.25rem;
   border-top: 1px solid var(--line);
+}
+
+/* Stats that are longer than the cards take two columns, if the houses keep
+   the width that shows the card numbers. The previews are wider here, so the
+   houses are as wide as beside one column. */
+@media (width >= 1180px) {
+  .previews {
+    max-width: 60rem;
+  }
+
+  .preview-body:has(> .preview-stats.split) {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) 14.5rem;
+  }
+
+  .preview-stats.split {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    gap: 0.5rem;
+  }
+
+  .preview-stats.split .pstat-col + .pstat-col {
+    padding: 0 0 0 0.5rem;
+    border-top: none;
+    border-left: 1px solid var(--line);
+  }
 }
 
 /* Each row is the icon, the name and the count, as on the deck page. The
@@ -947,7 +981,7 @@ button.site-link {
    notes and tags of the reader, each in a column. A narrow screen stacks
    them. */
 /* The deck page is three columns of one third, as the houses: Stats,
-   Bonus icons and Keywords, then Abilities, Accolades and the notes. */
+   Bonus icons and Abilities, then Keywords, Accolades and the notes. */
 .deck-info {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(max(280px, calc((100% - 2rem) / 3)), 1fr));

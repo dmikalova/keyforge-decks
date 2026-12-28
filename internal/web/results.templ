@@ -205,37 +205,44 @@ templ pstatLabel(label, split string) {
 
 // previewStats are the counts of a deck preview in four groups: the
 // stats, the bonus icons with the number of enhancement icons last, the
-// keywords, and the abilities. Each row is the icon, the name and the count, as on the
-// deck page and in the sidebar.
+// abilities, and the keywords. Each row is the icon, the name and the count,
+// as on the deck page and in the sidebar. The last two groups go in a second
+// column when the stats are longer than the cards (SplitStats).
 templ previewStats(d DeckView) {
-	<div class="preview-stats">
-		<dl class="pstat-group">
-			for _, s := range d.MainStats() {
-				@pstat(s.Label, s.Value, "", s.Query) {
-					@icon(s.Icon)
+	<div class={ "preview-stats", templ.KV("split", d.SplitStats()) }>
+		<div class="pstat-col">
+			<dl class="pstat-group">
+				for _, s := range d.MainStats() {
+					@pstat(s.Label, s.Value, "", s.Query) {
+						@icon(s.Icon)
+					}
 				}
-			}
-		</dl>
-		@bonusIcons(d)
-		if len(d.Keywords) > 0 {
-			<dl class="pstat-group pstat-keywords">
-				for _, k := range d.Keywords {
-					@pstat(k.Label, k.Value, "", k.Query) {
-						if k.Icon.URL != "" {
-							@icon(k.Icon)
+			</dl>
+			@bonusIcons(d)
+		</div>
+		if len(d.Abilities) > 0 || len(d.Keywords) > 0 {
+			<div class="pstat-col">
+				if len(d.Abilities) > 0 {
+					<dl class="pstat-group pstat-abilities">
+						for _, a := range d.Abilities {
+							@pstat(a.Label, a.Value, "", a.Query) {
+								@icon(a.Icon)
+							}
 						}
-					}
+					</dl>
 				}
-			</dl>
-		}
-		if len(d.Abilities) > 0 {
-			<dl class="pstat-group pstat-abilities">
-				for _, a := range d.Abilities {
-					@pstat(a.Label, a.Value, "", a.Query) {
-						@icon(a.Icon)
-					}
+				if len(d.Keywords) > 0 {
+					<dl class="pstat-group pstat-keywords">
+						for _, k := range d.Keywords {
+							@pstat(k.Label, k.Value, "", k.Query) {
+								if k.Icon.URL != "" {
+									@icon(k.Icon)
+								}
+							}
+						}
+					</dl>
 				}
-			</dl>
+			</div>
 		}
 	</div>
 }

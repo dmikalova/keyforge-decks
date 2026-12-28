@@ -222,12 +222,12 @@ func DeckPage(v DeckView) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			if len(v.Keywords) > 0 {
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 17, "<section class=\"stat-list\" aria-labelledby=\"keywords-head\"><h2 id=\"keywords-head\">Keywords</h2>")
+			if len(v.Abilities) > 0 {
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 17, "<section class=\"stat-list\" aria-labelledby=\"abilities-head\"><h2 id=\"abilities-head\">Abilities</h2>")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = statRows(v.Keywords).Render(ctx, templ_7745c5c3_Buffer)
+				templ_7745c5c3_Err = statRows(v.Abilities).Render(ctx, templ_7745c5c3_Buffer)
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -236,12 +236,12 @@ func DeckPage(v DeckView) templ.Component {
 					return templ_7745c5c3_Err
 				}
 			}
-			if len(v.Abilities) > 0 {
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 19, "<section class=\"stat-list\" aria-labelledby=\"abilities-head\"><h2 id=\"abilities-head\">Abilities</h2>")
+			if len(v.Keywords) > 0 {
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 19, "<section class=\"stat-list\" aria-labelledby=\"keywords-head\"><h2 id=\"keywords-head\">Keywords</h2>")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = statRows(v.Abilities).Render(ctx, templ_7745c5c3_Buffer)
+				templ_7745c5c3_Err = statRows(v.Keywords).Render(ctx, templ_7745c5c3_Buffer)
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}

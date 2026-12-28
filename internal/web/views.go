@@ -1341,6 +1341,57 @@ func (v DeckView) EnhancementIcons() int {
 	return n
 }
 
+// The heights of the parts of a deck preview, in card rows. A row of the
+// stats is as tall as a card row.
+const (
+	previewHeadRows  = 2.3 // The set and the house names.
+	previewExtraRows = 1.3 // The heading of the cards outside the houses.
+	previewLineRows  = 1.5 // A row of accolades, tags, details or a note.
+	previewGroupRows = 0.3 // The line between two groups of stats.
+)
+
+// SplitStats reports whether the stats of a deck preview are longer than its
+// cards in one column. The server picks the layout, so a tile does not move
+// after it shows.
+func (v DeckView) SplitStats() bool {
+	stats := float64(len(v.MainStats())+len(v.BonusRows())+len(v.Abilities)+len(v.Keywords)) +
+		3*previewGroupRows
+	if v.EnhancementIcons() > 0 {
+		stats++
+	}
+
+	return stats > v.previewCardRows()
+}
+
+// previewCardRows is the height of a deck preview without its stats.
+func (v DeckView) previewCardRows() float64 {
+	cards, extra := 0, max(len(v.Packets), len(v.Twins))
+
+	for _, h := range v.Houses {
+		if h.Extra {
+			extra = max(extra, len(h.Cards))
+		} else {
+			cards = max(cards, len(h.Cards))
+		}
+	}
+
+	rows := previewHeadRows + float64(cards)
+	if extra > 0 {
+		rows += previewExtraRows + float64(extra)
+	}
+
+	for _, on := range []bool{
+		v.AccoladeCount > 0 || len(v.Accolades) > 0, len(v.MyTags) > 0,
+		len(v.MyDetails) > 0, v.MyNote != "",
+	} {
+		if on {
+			rows += previewLineRows
+		}
+	}
+
+	return rows
+}
+
 // Detail is the value of a detail (a custom field) of the reader on a deck.
 // Key is the search key, Label the name that the reader gave.
 type Detail struct {
