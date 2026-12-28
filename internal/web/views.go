@@ -16,6 +16,7 @@ import (
 	kfui "github.com/dmikalova/keyforge-ui"
 	"github.com/dmikalova/keyforge-ui/cardview"
 	"github.com/dmikalova/mklv-ui/layout"
+	"github.com/dmikalova/mklv-ui/lazylink"
 
 	"github.com/dmikalova/keyforge-decks/internal/cards"
 )
@@ -952,6 +953,16 @@ func (v DeckView) URL() string {
 	}
 
 	return DeckURL(v.ID, v.Name) + "?q=" + url.QueryEscape(v.Query)
+}
+
+// queryLink puts the query in the deck link when the reader uses it. The
+// href in the HTML has no query, so a crawler finds one URL for each deck.
+func (v DeckView) queryLink() templ.Attributes {
+	if v.Query == "" {
+		return nil
+	}
+
+	return lazylink.Attrs(v.URL())
 }
 
 // MarkMatches marks the card rows of the slots (deckindex.CardMatches)

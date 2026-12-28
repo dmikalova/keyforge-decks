@@ -117,6 +117,7 @@ func run(base, out string, w width) bool {
 	c.complete()
 	c.deck()
 	c.matchMarks()
+	c.newTabs()
 	c.dialogCovers()
 	c.missing()
 

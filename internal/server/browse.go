@@ -156,7 +156,7 @@ func (s *Server) browsePath(src string) (string, bool) {
 
 // browseLink returns the browse page of a query for a link, as browsePath
 // does, but only a page for an index: a thin page of a house in a set gets
-// the search link with its nofollow.
+// the lazy search link.
 func (s *Server) browseLink(src string) (string, bool) {
 	b, ok := s.browseOf(src)
 

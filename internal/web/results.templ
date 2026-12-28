@@ -1,6 +1,9 @@
 package web
 
-import "github.com/dmikalova/mklv-ui/facets"
+import (
+	"github.com/dmikalova/mklv-ui/facets"
+	"github.com/dmikalova/mklv-ui/lazylink"
+)
 
 // SearchPage is the query page: the sidebar of query controls, and the deck
 // previews with the infinite scroll.
@@ -89,7 +92,7 @@ templ Previews(decks []DeckView) {
 templ preview(d DeckView) {
 	<article class="preview" data-mk-peek-group="document">
 		<header class="preview-head">
-			<h2 class="preview-name"><a href={ templ.SafeURL(d.URL()) }>{ d.Name }</a></h2>
+			<h2 class="preview-name"><a href={ templ.SafeURL(DeckURL(d.ID, d.Name)) } { d.queryLink()... }>{ d.Name }</a></h2>
 			if d.Mine {
 				<span class="preview-mine" role="img" aria-label="Mine" title="Mine">
 					@starIcon(true)
@@ -290,7 +293,7 @@ templ compactRow(c CardRow) {
 templ Sentinel(next string) {
 	if next != "" {
 		<div id="sentinel" class="sentinel" data-on-intersect__once={ "@get('" + next + "')" }>
-			<a href={ templ.SafeURL(next) } rel="nofollow" class="more">Loading more decks…</a>
+			<a { lazylink.Attrs(next)... } class="more">Loading more decks…</a>
 		</div>
 	} else {
 		<div id="sentinel"></div>

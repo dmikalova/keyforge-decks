@@ -5,6 +5,8 @@ import (
 	"net/url"
 	"strings"
 	"testing"
+
+	"github.com/dmikalova/mklv-ui/lazylink"
 )
 
 // TestCardMatchMarks checks that the search tiles and the deck page mark
@@ -17,8 +19,13 @@ func TestCardMatchMarks(t *testing.T) {
 	search := e.get("/?q=" + url.QueryEscape(q)).Body.String()
 	expectContains(t, "search page", search,
 		`class="card-row match"`,
-		e.deckPath(id)+"?q=",
+		`href="`+e.deckPath(id)+`" data-mk-href="`+
+			lazylink.Encode(e.deckPath(id)+"?q="+url.QueryEscape(q))+`"`,
 	)
+
+	if strings.Contains(search, e.deckPath(id)+"?q=") {
+		t.Error("the HTML has a deck URL for each query")
+	}
 
 	deck := e.get(e.deckPath(id) + "?q=" + url.QueryEscape(q)).Body.String()
 	// The search bar keeps the query, so the reviewer can go back to it.

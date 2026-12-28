@@ -18,7 +18,7 @@ func (c *checker) matchMarks() {
 	c.viewShot("match-search")
 
 	searched := c.eval(`document.querySelector("#q").value`)
-	href := c.eval(`document.querySelector(".preview-name a").getAttribute("href")`)
+	href := c.pointedHref(".preview-name a")
 	c.open(href)
 	n = c.count(".decklist .card-row.match")
 	c.expect("deck page marks the matching cards", n > 0, href+" "+strconv.Itoa(n))

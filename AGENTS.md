@@ -109,7 +109,12 @@ stub in `accountStubs` for a new live URL of a page.
 - **A thin page is not for an index.** A page of a house in a set with
   `thinDecks` (100) decks or fewer serves with a noindex and keeps its
   canonical, as a search page does. The sitemap leaves it out, and the
-  sidebar links to its search page with a nofollow.
+  sidebar links to its search page with a lazy link.
+- **No link in the HTML goes to a combination of filters.** Crawlers skip
+  robots.txt and nofollow, and walk each combination. Use `lazylink` of
+  mklv-ui for a link that adds a term to the query, and for a deck link with
+  `?q=`. Its href shows when the reader points at it, so a middle click and a
+  Cmd-click open a new tab. A link to a search of one term can have an href.
 - **The sitemap has `/`, `/syntax` and the browse pages that are not thin
   only.** Do not add the deck pages. Do not add a `lastmod`, because the pages have no content
   date. robots.txt is the mklv-ui policy with the `Sitemap:` line.

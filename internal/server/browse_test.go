@@ -12,6 +12,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/dmikalova/mklv-ui/lazylink"
+
 	"github.com/dmikalova/keyforge-decks/internal/web"
 )
 
@@ -192,8 +194,8 @@ func TestBrowseNotFound(t *testing.T) {
 
 // TestBrowseLinks checks the links that let a crawler find the browse
 // pages: the sidebar of the home page and of a browse page, and the set and
-// the houses of a deck page. A sidebar link to another query keeps its
-// nofollow, and a query page keeps its noindex.
+// the houses of a deck page. A sidebar link to another query is a lazy
+// link, and a query page keeps its noindex.
 func TestBrowseLinks(t *testing.T) {
 	e := newEnv(t, Options{})
 
@@ -207,7 +209,7 @@ func TestBrowseLinks(t *testing.T) {
 		`href="/set/windsofexchange/house/mars" role="button"`,
 		// Removing the house leads to the home page.
 		`href="/" role="button"`,
-		`href="/?q=house%3Amars+and+house%3Abrobnar" rel="nofollow"`,
+		`data-mk-href="`+lazylink.Encode("/?q=house%3Amars+and+house%3Abrobnar")+`"`,
 	)
 
 	id := e.firstDeck("house:mars set:woe")
@@ -250,7 +252,7 @@ func TestBrowsePathOf(t *testing.T) {
 // TestThinBrowsePage checks a page of a house in a set with thinDecks decks
 // or fewer: it serves, with a noindex in the head and the robots tag, and
 // its canonical. The sitemap leaves it out, and the sidebar links to the
-// search page with a nofollow.
+// search page with a lazy link.
 func TestThinBrowsePage(t *testing.T) {
 	e := newEnv(t, Options{})
 
@@ -281,7 +283,7 @@ func TestThinBrowsePage(t *testing.T) {
 		t,
 		"set page",
 		set,
-		`href="/?q=set%3Adarktidings+and+house%3Alogos" rel="nofollow"`,
+		`data-mk-href="`+lazylink.Encode("/?q=set%3Adarktidings+and+house%3Alogos")+`"`,
 	)
 
 	if strings.Contains(set, `href="`+thin+`"`) {
