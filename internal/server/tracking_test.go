@@ -80,6 +80,7 @@ func (e *trackEnv) as(
 
 	r := httptest.NewRequest(method, target, strings.NewReader(body))
 	r.Header.Set("X-Forwarded-For", "203.0.113.9")
+	r.AddCookie(&http.Cookie{Name: gateCookie, Value: "1"})
 
 	if p != nil {
 		r.AddCookie(&http.Cookie{Name: client.CookieName, Value: e.token(*p)})

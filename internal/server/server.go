@@ -290,7 +290,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /", s.notFound)
 
 	h := httpx.Headers(
-		httpx.TrimSlash(s.kick(mux)),
+		httpx.TrimSlash(gate(s.kick(mux))),
 		httpx.WithFunc("X-Robots-Tag", func(r *http.Request) string {
 			return robots.Tag(r, noIndex...)
 		}),

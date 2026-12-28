@@ -79,6 +79,11 @@ stub in `accountStubs` for a new live URL of a page.
   drops all other params (`utm_*`, `fbclid`, `theme`). Do not use the request
   host. A deck page is its own canonical. A search page keeps its noindex. A
   404 page has no canonical. `og:url` has the same value.
+- **A query page needs the script cookie.** `gate.go` answers `/?q=` and a
+  deck page with `?q=` with a small page that sets `kf_decks_js` and loads the
+  URL again, because a crawler with thousands of IPs used all the CPU. A
+  signed-in person, a link preview bot and every other route pass. Do not put
+  a route that a server or a bot reads behind it.
 - **The deck path is the ID and the slug.** `web.DeckURL(id, name)` gives
   `/d/{id}/{slug}`, and every link to a deck uses it. The ID is the key, and
   `web.Slug` makes the slug from the name. A path without the slug, with
