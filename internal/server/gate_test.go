@@ -92,7 +92,7 @@ func TestGateRedirectPage(t *testing.T) {
 		t.Fatalf("status %d, want 200", w.Code)
 	}
 
-	if cc := w.Header().Get("Cache-Control"); cc != "public, max-age=3600" {
+	if cc := w.Header().Get("Cache-Control"); cc != "public, max-age=3600, s-maxage=86400" {
 		t.Errorf("Cache-Control %q, want a public one", cc)
 	}
 

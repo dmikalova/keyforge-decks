@@ -103,6 +103,6 @@ var gateRedirectPage []byte
 // gateRedirect serves gateRedirectPage.
 func gateRedirect(w http.ResponseWriter, _ *http.Request) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	w.Header().Set("Cache-Control", "public, max-age=3600")
+	w.Header().Set("Cache-Control", "public, max-age=3600, s-maxage=86400")
 	_, _ = w.Write(gateRedirectPage)
 }
