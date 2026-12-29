@@ -90,3 +90,19 @@ func queryPage(path string) bool {
 
 	return slug != "status" && !strings.Contains(slug, "/") && !strings.HasPrefix(slug, "decklist.")
 }
+
+// gateRedirectPath is where the Cloudflare edge sends a request that gated
+// would stop, with the URL of the request after a "#". The fragment never
+// reaches the server, so the page is the same for everybody and the edge
+// keeps it (infrastructure ADR 0015). It sets gateCookie and goes back.
+const gateRedirectPath = "/_gate"
+
+//go:embed gate_redirect.html
+var gateRedirectPage []byte
+
+// gateRedirect serves gateRedirectPage.
+func gateRedirect(w http.ResponseWriter, _ *http.Request) {
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.Header().Set("Cache-Control", "public, max-age=3600, s-maxage=86400")
+	_, _ = w.Write(gateRedirectPage)
+}
