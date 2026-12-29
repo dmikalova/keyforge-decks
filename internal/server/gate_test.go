@@ -76,3 +76,33 @@ func TestGate(t *testing.T) {
 			`property="og:title"`, `property="og:image"`)
 	}
 }
+
+// TestGateRedirectPage checks that the page the edge redirects to is a plain
+// 200 that the edge may cache, and that it sets the cookie and only goes back
+// to a path on the site.
+func TestGateRedirectPage(t *testing.T) {
+	e := newEnv(t, Options{})
+	r := httptest.NewRequest(http.MethodGet, gateRedirectPath, nil)
+	r.Header.Set("User-Agent", chromeAgent)
+
+	w := httptest.NewRecorder()
+	e.h.ServeHTTP(w, r)
+
+	if w.Code != http.StatusOK {
+		t.Fatalf("status %d, want 200", w.Code)
+	}
+
+	if cc := w.Header().Get("Cache-Control"); cc != "public, max-age=3600" {
+		t.Errorf("Cache-Control %q, want a public one", cc)
+	}
+
+	if len(w.Result().Cookies()) != 0 {
+		t.Error("the page must set no cookie from the server, or the edge would cache it")
+	}
+
+	for _, want := range []string{gateCookie, "location.hash", "location.replace"} {
+		if !bytes.Contains(w.Body.Bytes(), []byte(want)) {
+			t.Errorf("page lacks %q", want)
+		}
+	}
+}

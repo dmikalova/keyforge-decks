@@ -275,6 +275,7 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("GET "+web.OverlayPath, web.OverlayHandler())
 	mux.Handle("GET "+web.LegacyOverlayPath, web.OverlayHandler())
 
+	mux.HandleFunc("GET "+gateRedirectPath, gateRedirect)
 	mux.HandleFunc("GET /api/search", s.apiSearch)
 	mux.HandleFunc("GET /api/complete", s.apiComplete)
 
