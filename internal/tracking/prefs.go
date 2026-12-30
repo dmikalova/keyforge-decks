@@ -25,6 +25,10 @@ var ErrNoPref = errors.New("not a field of the deck page")
 // from a request never goes into a statement.
 func prefColumn(name string) (string, bool) {
 	switch name {
+	case PrefMine:
+		return "mine", true
+	case PrefDetails:
+		return "details", true
 	case PrefNotes:
 		return "notes", true
 	case PrefTags:
@@ -40,33 +44,43 @@ func prefColumn(name string) (string, bool) {
 
 // The built-in fields of a deck page that a person can show or hide.
 const (
+	PrefMine     = "mine"
 	PrefNotes    = "notes"
-	PrefTags     = "tags"
 	PrefRecord   = "record"
 	PrefLocation = "location"
+	PrefTags     = "tags"
+	PrefDetails  = "details"
 )
 
 // ViewPrefs is which built-in fields the deck page of a person shows, and
 // the name of the Location field. The zero value is not the default: use
 // DefaultPrefs.
 type ViewPrefs struct {
+	Mine          bool // the Mine button and the star of a tile
 	Notes         bool
-	Tags          bool
 	Record        bool // wins, losses and rate
 	Location      bool
+	Tags          bool
+	Details       bool // the custom details
 	LocationLabel string
 }
 
-// DefaultPrefs shows the notes and the tags, and hides the record and the
-// location.
+// DefaultPrefs shows the Mine button, the notes, the tags and the details,
+// and hides the record and the location.
 func DefaultPrefs() ViewPrefs {
-	return ViewPrefs{Notes: true, Tags: true, LocationLabel: DefaultLocationLabel}
+	return ViewPrefs{
+		Mine: true, Notes: true, Tags: true, Details: true, LocationLabel: DefaultLocationLabel,
+	}
 }
 
 // Set returns p with the built-in field name shown or hidden. It returns
 // false for a name that is not a built-in field.
 func (p ViewPrefs) Set(name string, show bool) (ViewPrefs, bool) {
 	switch name {
+	case PrefMine:
+		p.Mine = show
+	case PrefDetails:
+		p.Details = show
 	case PrefNotes:
 		p.Notes = show
 	case PrefTags:
@@ -85,6 +99,10 @@ func (p ViewPrefs) Set(name string, show bool) (ViewPrefs, bool) {
 // Shown reports whether the built-in field name is shown.
 func (p ViewPrefs) Shown(name string) bool {
 	switch name {
+	case PrefMine:
+		return p.Mine
+	case PrefDetails:
+		return p.Details
 	case PrefNotes:
 		return p.Notes
 	case PrefTags:
@@ -130,8 +148,8 @@ const LocationStatusKey = "location.status"
 
 func exportPrefs(v ViewPrefs) *ExportPrefs {
 	return &ExportPrefs{
-		Notes: v.Notes, Tags: v.Tags, Record: v.Record, Location: v.Location,
-		LocationLabel: v.LocationLabel,
+		Mine: v.Mine, Notes: v.Notes, Tags: v.Tags, Details: v.Details, Record: v.Record,
+		Location: v.Location, LocationLabel: v.LocationLabel,
 	}
 }
 
@@ -143,8 +161,10 @@ func hasField(mp *memPerson, key string) bool {
 
 // ExportPrefs is the deck page settings of a person.
 type ExportPrefs struct {
+	Mine          bool   `json:"mine"`
 	Notes         bool   `json:"notes"`
 	Tags          bool   `json:"tags"`
+	Details       bool   `json:"details"`
 	Record        bool   `json:"record"`
 	Location      bool   `json:"location"`
 	LocationLabel string `json:"location_label"`

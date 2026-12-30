@@ -1034,7 +1034,8 @@ func (s *Server) addMarks(ctx context.Context, views []web.DeckView) {
 
 	for i := range views {
 		if m, ok := marks[views[i].ID]; ok {
-			views[i].Mine = m.Mine
+			// A field that the reader hides is not on the tile either.
+			views[i].Mine = m.Mine && prefs.Mine
 
 			// A field that the reader hides is not on the tile either.
 			if prefs.Tags {
@@ -1054,6 +1055,10 @@ func (s *Server) addMarks(ctx context.Context, views []web.DeckView) {
 		views[i].MyPlaceLabel = prefs.LocationLabel
 
 		for _, f := range details[views[i].ID] {
+			if !prefs.Details {
+				break
+			}
+
 			views[i].MyDetails = append(views[i].MyDetails,
 				web.Detail{Key: f.Name, Label: f.Label, Value: f.String()})
 		}

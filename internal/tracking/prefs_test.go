@@ -27,9 +27,42 @@ func TestPrefs(t *testing.T) {
 				t.Fatalf("default = %+v %v", got, err)
 			}
 
-			if !got.Notes || !got.Tags || got.Record || got.Location ||
+			if !got.Mine || !got.Notes || !got.Tags || !got.Details || got.Record || got.Location ||
 				got.LocationLabel != "Location" {
-				t.Errorf("the defaults are notes and tags shown, the rest hidden: %+v", got)
+				t.Errorf(
+					"the defaults are mine, notes, tags and details shown, the rest hidden: %+v",
+					got,
+				)
+			}
+
+			// Each switch writes its own column: the others stay.
+			must(t, s.SetPref(ctx, bob, tracking.PrefMine, false))
+			must(t, s.SetPref(ctx, bob, tracking.PrefDetails, false))
+			must(t, s.SetLocationLabel(ctx, bob, "Shelf"))
+			must(t, s.SetPref(ctx, bob, tracking.PrefRecord, true))
+
+			if b, _ := s.Prefs(ctx, bob.ID); b != (tracking.ViewPrefs{
+				Notes: true, Tags: true, Record: true, LocationLabel: "Shelf",
+			}) {
+				t.Errorf("bob = %+v", b)
+			}
+
+			must(t, s.SetPref(ctx, bob, tracking.PrefMine, true))
+
+			if b, _ := s.Prefs(ctx, bob.ID); !b.Mine || b.Details || b.LocationLabel != "Shelf" {
+				t.Errorf("bob after mine on = %+v", b)
+			}
+
+			bex, err := s.Export(ctx, bob.ID)
+			if err != nil || bex.Prefs == nil || !bex.Prefs.Mine || bex.Prefs.Details ||
+				!bex.Prefs.Record || bex.Prefs.LocationLabel != "Shelf" {
+				t.Errorf("bob export prefs = %+v %v", bex.Prefs, err)
+			}
+
+			must(t, s.Delete(ctx, bob.ID))
+
+			if b, _ := s.Prefs(ctx, bob.ID); b != tracking.DefaultPrefs() {
+				t.Errorf("bob after the delete = %+v", b)
 			}
 
 			must(t, s.SetPref(ctx, ada, tracking.PrefLocation, true))
@@ -43,10 +76,6 @@ func TestPrefs(t *testing.T) {
 
 			if err := s.SetPref(ctx, ada, "nope", true); !errors.Is(err, tracking.ErrNoPref) {
 				t.Errorf("an unknown field: %v", err)
-			}
-
-			if other, _ := s.Prefs(ctx, bob.ID); other != tracking.DefaultPrefs() {
-				t.Errorf("bob has the prefs of ada: %+v", other)
 			}
 
 			must(t, s.SetLocationLabel(ctx, ada, "   "))

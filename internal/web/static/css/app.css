@@ -1813,6 +1813,23 @@ button.site-link {
   gap: 0.5rem;
 }
 
+/* The switches of a section of the dialog, one on each line, with a hint
+   under a switch that does nothing yet. */
+.own-prefs {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+}
+
+.own-pref {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
 /* The details of the reader on a deck, one on each line. Each field has
    its name on its border (mk-float) and takes the whole line. */
 .field-list {

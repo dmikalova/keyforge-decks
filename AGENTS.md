@@ -217,10 +217,13 @@ stub in `accountStubs` for a new live URL of a page.
   checks the sizes: `tracking.MaxNote`, `MaxTagLen`, `MaxDeckTags`,
   `MaxTags`, `MaxMine`, `MaxFields`, `MaxFieldText`, `MaxCopies` and `MaxCopyHistory`.
 - **The deck page has built-in fields that the person can hide.** `view_prefs`
-  (`tracking.ViewPrefs`) holds an eye for the notes and the tags (shown by
-  default), the wins, losses and rate, and the Location field (hidden by
-  default), and the name of the Location field. The dialog of the tags and
-  details changes them (`op=pref`, `op=locationlabel` of `/d/{id}/manage`). A
+  (`tracking.ViewPrefs`) holds a switch for the Mine button and its star, the
+  notes, the tags and the details (shown by default), the wins, losses and
+  rate, and the Location field (hidden by default), and the name of the
+  Location field. The dialog of the tags and details has a section for My
+  decks, Tags and Details, with a switch in each (`op=pref`, `op=locationlabel`
+  of `/d/{id}/manage`; each switch writes its own column). The win rate has no
+  view yet, so its switch shows nothing and says so. A
   hidden field is not in the HTML of the deck page or of a tile. The note box
   binds in `decks.js` at load, so showing it again reloads the page.
 - **A mark keeps its source.** The Mine button writes `site`. A sync from

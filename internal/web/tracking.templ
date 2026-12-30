@@ -110,12 +110,12 @@ templ OwnLocation(v OwnView) {
 templ OwnChips(v OwnView) {
 	<div id="own-chips" class="own-chips">
 		<div class="own-top">
-			if v.Mine {
+			if v.Mine && v.Prefs.Mine {
 				<button type="button" class="own-chip own-mine" aria-pressed="true" title="Remove this deck from your decks" data-on:click={ v.action("unmark") }>
 					@starIcon(true)
 					Mine
 				</button>
-			} else {
+			} else if v.Prefs.Mine {
 				<button type="button" class="own-chip own-mine" aria-pressed="false" title="Mark this deck as yours" data-on:click={ v.action("mark") }>
 					@starIcon(false)
 					Mine
@@ -150,7 +150,7 @@ templ OwnChips(v OwnView) {
 // replaces them.
 templ OwnFields(v OwnView) {
 	<div id="own-fields" class="own-fields">
-		if len(v.Fields) > 0 {
+		if v.Prefs.Details && len(v.Fields) > 0 {
 			<ul class="field-list" aria-label="Your details">
 				for _, f := range v.Fields {
 					<li class="mk-float">
@@ -191,12 +191,14 @@ templ OwnManage(v OwnView) {
 			}
 		</p>
 		<section aria-labelledby="own-manage-show">
-			<h3 id="own-manage-show">On the deck page</h3>
-			<ul class="mk-list" aria-label="Fields on the deck page">
-				@prefRow(v, "notes", "Notes", v.Prefs.Notes)
-				@prefRow(v, "tags", "Tags", v.Prefs.Tags)
-				// The wins, losses and rate toggle comes with its view (plan task 3c).
-				@prefRow(v, "location", v.Prefs.LocationLabel, v.Prefs.Location)
+			<h3 id="own-manage-show">My decks</h3>
+			<ul class="own-prefs" aria-label="My decks on the deck page and the tiles">
+				@prefSwitch(v, "mine", "Show mine", v.Prefs.Mine, "")
+				@prefSwitch(v, "notes", "Show notes", v.Prefs.Notes, "")
+				// The wins, losses and rate come with the sync of the extension:
+				// the toggle is saved, and nothing shows for it yet.
+				@prefSwitch(v, "record", "Show win rate", v.Prefs.Record, "Nothing to show yet: the wins and losses come with the sync.")
+				@prefSwitch(v, "location", "Show location", v.Prefs.Location, "")
 			</ul>
 			<div class="mk-float">
 				<input id="own-location-label" type="text" maxlength={ itoa(MaxLocationLabel) } placeholder=" " value={ v.Prefs.LocationLabel } autocomplete="off" data-on:change={ v.locationLabelAction() }/>
@@ -205,6 +207,9 @@ templ OwnManage(v OwnView) {
 		</section>
 		<section aria-labelledby="own-manage-tags">
 			<h3 id="own-manage-tags">Tags</h3>
+			<ul class="own-prefs" aria-label="Tags on the deck page and the tiles">
+				@prefSwitch(v, "tags", "Show tags", v.Prefs.Tags, "")
+			</ul>
 			if len(v.AllTags) > 0 {
 				<ul class="tag-edit-list" aria-label="Your tags">
 					for _, t := range v.AllTags {
@@ -222,6 +227,9 @@ templ OwnManage(v OwnView) {
 		</section>
 		<section aria-labelledby="own-manage-fields">
 			<h3 id="own-manage-fields">Details</h3>
+			<ul class="own-prefs" aria-label="Details on the deck page and the tiles">
+				@prefSwitch(v, "details", "Show details", v.Prefs.Details, "")
+			</ul>
 			if len(v.Fields) > 0 {
 				<ul class="mk-list" aria-label="Your details">
 					for _, f := range v.Fields {
@@ -309,6 +317,21 @@ templ fieldAdd(id, add string) {
 	</div>
 }
 
+// prefSwitch is a switch of the dialog: one built-in field of the deck page
+// and of the tiles, shown or hidden. A hint says what the switch does not do
+// yet.
+templ prefSwitch(v OwnView, name, label string, on bool, hint string) {
+	<li class="own-pref">
+		<label class="mk-switch">
+			<input type="checkbox" role="switch" name={ name } checked?={ on } data-on:change={ v.prefSwitchAction(name) }/>
+			<span>{ label }</span>
+		</label>
+		if hint != "" {
+			<span class="mk-list-note">{ hint }</span>
+		}
+	</li>
+}
+
 // starIcon marks the Mine button: full for a deck of the reader.
 templ starIcon(full bool) {
 	<svg class="star" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" stroke="currentColor" stroke-width="2" stroke-linejoin="round" fill={ starFill(full) }>
@@ -332,30 +355,3 @@ templ ProfilePage(v ProfileView) {
 	}
 }
 
-// prefRow is one built-in field with an eye button that shows or hides it
-// on the deck page.
-templ prefRow(v OwnView, name, label string, on bool) {
-	<li>
-		<span class="mk-list-main">{ label }</span>
-		if on {
-			<button type="button" class="mk-icon-btn mk-small" aria-pressed="true" aria-label={ "Hide " + label + " on the deck page" } title={ "Hide " + label } data-on:click={ v.prefAction(name, false) }>
-				@fieldEyeIcon(true)
-			</button>
-		} else {
-			<button type="button" class="mk-icon-btn mk-small" aria-pressed="false" aria-label={ "Show " + label + " on the deck page" } title={ "Show " + label } data-on:click={ v.prefAction(name, true) }>
-				@fieldEyeIcon(false)
-			</button>
-		}
-	</li>
-}
-
-// fieldEyeIcon is an open eye for a shown field, and a crossed eye for a hidden one.
-templ fieldEyeIcon(open bool) {
-	<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-		<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"></path>
-		<circle cx="12" cy="12" r="3"></circle>
-		if !open {
-			<path d="M4 4l16 16"></path>
-		}
-	</svg>
-}

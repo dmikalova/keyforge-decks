@@ -49,11 +49,21 @@ func TestBuiltInFieldToggles(t *testing.T) {
 	expectContains(t, "defaults", got, `id="own-note"`, `id="own-location"`)
 	notContains(t, "defaults", got, `own-location-name`)
 
-	// The dialog lists the fields with an eye button each.
+	// The dialog has a section for My decks, Tags and Details, with a switch for
+	// each field. The defaults: mine, notes, tags and details on.
 	expectContains(t, "dialog", got,
-		"On the deck page", `aria-label="Hide Notes on the deck page"`,
-		`aria-label="Show Location on the deck page"`,
-		`id="own-location-label"`)
+		">My decks</h3>", ">Tags</h3>", ">Details</h3>",
+		"Show mine", "Show notes", "Show win rate", "Show location", "Show tags", "Show details",
+		"Nothing to show yet", `id="own-location-label"`)
+	notContains(t, "no eye rows", got, "On the deck page")
+
+	for _, on := range []string{"mine", "notes", "tags", "details"} {
+		expectContains(t, on+" on", got, `name="`+on+`" checked`)
+	}
+
+	for _, off := range []string{"record", "location"} {
+		notContains(t, off+" off", got, `name="`+off+`" checked`)
+	}
 
 	// Show the location: it lists the copies as "B215 · claimed" and "D312 · clone".
 	e.copy(
@@ -119,6 +129,64 @@ func TestBuiltInFieldToggles(t *testing.T) {
 	); w.Code == http.StatusOK {
 		t.Errorf("a signed-out change: %d", w.Code)
 	}
+}
+
+// TestMineAndDetailsSwitches checks that a hidden Mine button and hidden
+// details are not on the deck page or on a tile, and that the other fields
+// and the other person are not touched.
+func TestMineAndDetailsSwitches(t *testing.T) {
+	e := newTrackEnv(t)
+	id := e.firstDeck("")
+	page := func(p *tracking.Person) string {
+		return e.as(p, http.MethodGet, e.deckPath(id), "").Body.String()
+	}
+
+	e.acct(&ada, `{"op":"addfield","field":"wins","kind":"number"}`)
+	e.as(&ada, http.MethodPost, "/d/"+id+"/field?name=wins&value=3", `{}`)
+	e.change(&ada, id, "op=mark", `{}`)
+
+	got := page(&ada)
+	expectContains(t, "defaults", got, `class="own-chip own-mine"`, `id="own-field-wins"`)
+	expectContains(
+		t,
+		"tile",
+		e.search(&ada, "is:mine"),
+		`class="preview-mine"`,
+		`class="preview-row preview-details"`,
+	)
+
+	// Hide Mine: no button and no star, the gear stays to open the dialog.
+	body := e.manage(&ada, id, "op=pref&name=mine&show=0")
+	notContains(t, "mine hidden", body, `class="own-chip own-mine"`)
+	expectContains(t, "gear", body, "own-gear")
+	notContains(t, "mine hidden page", page(&ada), `class="own-chip own-mine"`)
+	notContains(t, "star", e.search(&ada, "is:mine"), `class="preview-mine"`)
+	expectContains(t, "details stay", page(&ada), `id="own-field-wins"`)
+
+	// is:mine still searches the mark.
+	expectContains(t, "search", e.search(&ada, "is:mine"), "<strong>1</strong> deck")
+
+	// Hide the details: not on the page, not on the tile, still in the dialog.
+	e.manage(&ada, id, "op=pref&name=details&show=0")
+	got = page(&ada)
+	notContains(t, "details hidden", got, `id="own-field-wins"`)
+	expectContains(t, "details in the dialog", got, "my.wins")
+	notContains(
+		t,
+		"tile details",
+		e.search(&ada, "my.wins>=1"),
+		`class="preview-row preview-details"`,
+	)
+	expectContains(t, "details search", e.search(&ada, "my.wins>=1"), "<strong>1</strong> deck")
+
+	// Show both again.
+	e.manage(&ada, id, "op=pref&name=mine&show=1")
+	e.manage(&ada, id, "op=pref&name=details&show=1")
+	expectContains(t, "back", page(&ada), `class="own-chip own-mine"`, `id="own-field-wins"`)
+
+	// The other person is not touched.
+	e.manage(&ada, id, "op=pref&name=mine&show=0")
+	expectContains(t, "bob", page(&bob), `class="own-chip own-mine"`)
 }
 
 func TestLocationTerms(t *testing.T) {

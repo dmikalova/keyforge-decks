@@ -579,7 +579,8 @@ table "deck_copy_history" {
 
 // Which built-in fields of the deck page a person shows, and the name that
 // the person gave the Location field. A person without a row has the
-// defaults: notes and tags shown, the record and the location hidden.
+// defaults: the Mine button, the notes, the tags and the details shown, the
+// record and the location hidden.
 table "view_prefs" {
   schema = schema.keyforge_decks
 
@@ -588,7 +589,19 @@ table "view_prefs" {
     null = false
   }
 
+  column "mine" {
+    type    = boolean
+    null    = false
+    default = true
+  }
+
   column "notes" {
+    type    = boolean
+    null    = false
+    default = true
+  }
+
+  column "details" {
     type    = boolean
     null    = false
     default = true

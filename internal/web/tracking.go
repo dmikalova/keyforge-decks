@@ -52,8 +52,8 @@ type FieldCount struct {
 // Prefs are the built-in fields of the deck page that the reader shows, and
 // the name of the Location field.
 type Prefs struct {
-	Notes, Tags, Record, Location bool
-	LocationLabel                 string
+	Mine, Notes, Tags, Details, Record, Location bool
+	LocationLabel                                string
 }
 
 // LocationView is a copy of the reader on a deck: "B215", with its status
@@ -405,14 +405,10 @@ func fieldKind(number bool) string {
 	return "Text"
 }
 
-// prefAction shows or hides a built-in field of the deck page.
-func (v OwnView) prefAction(name string, show bool) string {
-	on := "0"
-	if show {
-		on = "1"
-	}
-
-	return "@post('" + v.manageBase() + "op=pref&name=" + name + "&show=" + on + "')"
+// prefSwitchAction shows or hides a built-in field of the deck page, as the
+// switch says.
+func (v OwnView) prefSwitchAction(name string) string {
+	return "@post('" + v.manageBase() + "op=pref&name=" + name + "&show=' + (evt.target.checked ? 1 : 0) + '')"
 }
 
 // locationLabelAction saves the name that the reader typed for the Location field.

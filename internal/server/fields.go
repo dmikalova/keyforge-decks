@@ -61,6 +61,7 @@ func (s *Server) fieldChange(w http.ResponseWriter, r *http.Request) {
 
 	rctx, cancel := context.WithTimeout(ctx, trackTimeout)
 	v.Fields = s.deckFields(rctx, u.ID, id)
+	v.Prefs, _ = s.deckPrefs(rctx, u.ID, id)
 
 	cancel()
 
@@ -259,8 +260,8 @@ func (s *Server) deckPrefs(
 	}
 
 	v := web.Prefs{
-		Notes: p.Notes, Tags: p.Tags, Record: p.Record, Location: p.Location,
-		LocationLabel: p.LocationLabel,
+		Mine: p.Mine, Notes: p.Notes, Tags: p.Tags, Details: p.Details, Record: p.Record,
+		Location: p.Location, LocationLabel: p.LocationLabel,
 	}
 
 	if !p.Location {

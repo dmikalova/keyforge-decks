@@ -32,13 +32,13 @@ func (s *Postgres) Prefs(ctx context.Context, userID string) (ViewPrefs, error) 
 
 // readPrefs reads the deck page settings of a person in tx.
 func readPrefs(ctx context.Context, tx pgx.Tx, userID string) (ViewPrefs, error) {
-	const q = `SELECT notes, tags, record, location, location_label
+	const q = `SELECT mine, notes, tags, details, record, location, location_label
 		FROM keyforge_decks.view_prefs WHERE user_id = $1::uuid`
 
 	var v ViewPrefs
 
 	err := tx.QueryRow(ctx, q, userID).
-		Scan(&v.Notes, &v.Tags, &v.Record, &v.Location, &v.LocationLabel)
+		Scan(&v.Mine, &v.Notes, &v.Tags, &v.Details, &v.Record, &v.Location, &v.LocationLabel)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return DefaultPrefs(), nil
 	}
