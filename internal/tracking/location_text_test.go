@@ -6,7 +6,6 @@ import (
 	"slices"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/google/uuid"
 
@@ -47,10 +46,11 @@ func TestLocationFields(t *testing.T) {
 			)
 			must(t, s.SetCopy(ctx, ada, tracking.Copy{
 				ID: c1, DeckID: d1, Slot: "D312", Status: "clone", Clone: true,
+				History: []tracking.CopyRow{{At: 1000, Slot: "D312", Status: "clone"}},
 			}))
-			time.Sleep(5 * time.Millisecond)
 			must(t, s.SetCopy(ctx, ada, tracking.Copy{
 				ID: c2, DeckID: d1, Slot: "E7", Status: "clone", Clone: true,
+				History: []tracking.CopyRow{{At: 2000, Slot: "E7", Status: "clone"}},
 			}))
 			must(
 				t,
@@ -170,7 +170,11 @@ func TestLocationFields(t *testing.T) {
 
 			// The export has the manual texts.
 			ex, err := s.Export(ctx, ada.ID)
-			if err != nil || len(ex.LocationTexts) != 2 || ex.LocationTexts[1].Body != "Drawer" {
+			if err != nil || len(ex.LocationTexts) != 2 ||
+				!slices.ContainsFunc(
+					ex.LocationTexts,
+					func(e tracking.ExportLocationText) bool { return e.DeckID == d2 && e.Body == "Drawer" },
+				) {
 				t.Errorf("export = %+v %v", ex.LocationTexts, err)
 			}
 
