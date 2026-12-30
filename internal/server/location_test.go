@@ -98,14 +98,19 @@ func TestBuiltInFieldToggles(t *testing.T) {
 	)
 	expectContains(t, "location persists", page(&ada), `value="A100, B215"`, `value="D312"`)
 
-	// A text that the reader types shows, and the clone box stays as it was.
+	// A text that the reader types is saved, and nothing comes back: the box can
+	// still have the reader typing in it. The clone box stays as it was.
 	body = e.as(
 		&ada,
 		http.MethodPost,
 		"/d/"+id+"/field?name=location&value=Shelf+2",
 		`{}`,
 	).Body.String()
-	expectContains(t, "typed", body, `value="Shelf 2"`, `value="D312"`)
+	if body != "" {
+		t.Errorf("a saved text sends something back: %q", body)
+	}
+
+	expectContains(t, "typed clone", page(&ada), `value="D312"`)
 	expectContains(t, "typed persists", page(&ada), `value="Shelf 2"`)
 
 	// Rename the field: the page and the dialog use the new name.
