@@ -82,11 +82,11 @@ person who searches.
 A deck with the mark of a person. A person who shares shows their claimed
 decks to others.
 
+**Tag**:
 A private word of a person on a deck, shown in the case that the person typed
 last (a space inside becomes a dash). Two tags that differ only by case are
 one tag. `tag:<tag>` finds the decks with it, in any case. Only the person
 sees it.
-decks with it. Only the person sees it.
 
 **Note**:
 A private text of a person on a deck. `note:<text>` finds the decks with the
