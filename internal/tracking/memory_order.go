@@ -48,3 +48,10 @@ func (m *Memory) SetListOrder(_ context.Context, p Person, kind string, keys []s
 
 	return nil
 }
+
+// moveOrderKey keeps the place of a renamed item in the order of its list.
+func (mp *memPerson) moveOrderKey(kind, from, to string) {
+	if keys := mp.orders[kind]; keys != nil && from != to {
+		mp.orders[kind] = renameKey(keys, from, to)
+	}
+}

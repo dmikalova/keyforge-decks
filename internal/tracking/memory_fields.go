@@ -107,6 +107,7 @@ func (m *Memory) RenameField(_ context.Context, userID, name, to string) error {
 	delete(mp.fields, from)
 	f.Name, f.Label = key, label
 	mp.fields[key] = f
+	mp.moveOrderKey(OrderField, from, key)
 
 	if vs := mp.values[from]; vs != nil && key != from {
 		for d, v := range vs {

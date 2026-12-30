@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 )
 
 // ListOrder returns the keys of a list in the order of the person, or nil.
@@ -48,4 +49,17 @@ func (s *Postgres) SetListOrder(ctx context.Context, p Person, kind string, keys
 
 		return wrap("keep the list order", err)
 	})
+}
+
+// moveOrderKey keeps the place of a renamed item in the order of its list.
+func moveOrderKey(ctx context.Context, db interface {
+	Exec(context.Context, string, ...any) (pgconn.CommandTag, error)
+}, userID, kind, from, to string,
+) error {
+	const q = `
+		UPDATE keyforge_decks.list_orders SET keys = array_replace(keys, $3, $4)
+		WHERE user_id = $1::uuid AND kind = $2 AND $3 = ANY (keys)`
+	_, err := db.Exec(ctx, q, userID, kind, from, to)
+
+	return wrap("keep the place of the renamed item", err)
 }

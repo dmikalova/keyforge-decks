@@ -136,6 +136,12 @@ func (s *Postgres) RenameField(ctx context.Context, userID, name, to string) err
 		return ErrNoField
 	}
 
+	if from != n {
+		if err := moveOrderKey(ctx, s.pool, userID, OrderField, from, n); err != nil {
+			return err
+		}
+	}
+
 	return nil
 }
 

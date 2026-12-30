@@ -76,3 +76,17 @@ func InOrder[T any](items []T, keys []string, key func(T) string) []T {
 
 	return out
 }
+
+// renameKey returns keys with the key from replaced by to. It is for a rename
+// that changes the key of an item, so the item keeps its place.
+func renameKey(keys []string, from, to string) []string {
+	out := slices.Clone(keys)
+
+	for i, k := range out {
+		if k == from {
+			out[i] = to
+		}
+	}
+
+	return slices.Compact(out)
+}

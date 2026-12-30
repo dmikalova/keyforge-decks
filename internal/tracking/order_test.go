@@ -137,3 +137,46 @@ func TestListOrder(t *testing.T) {
 		})
 	}
 }
+
+// TestRenameKeepsOrder checks that a renamed tag or detail keeps its place.
+func TestRenameKeepsOrder(t *testing.T) {
+	for kind, s := range stores(t) {
+		t.Run(kind, func(t *testing.T) {
+			ctx := context.Background()
+			ada := person("Ada")
+			deck := "0b1c2d3e-0000-4000-8000-000000000001"
+
+			must(t, s.AddTag(ctx, ada, deck, "alpha"))
+			must(t, s.AddTag(ctx, ada, deck, "beta"))
+			must(t, s.SetListOrder(ctx, ada, tracking.OrderTag, []string{"beta", "alpha"}))
+			must(t, s.RenameTag(ctx, ada.ID, "beta", "zeta"))
+
+			if got, _ := s.ListOrder(
+				ctx,
+				ada.ID,
+				tracking.OrderTag,
+			); !slices.Equal(
+				got,
+				[]string{"zeta", "alpha"},
+			) {
+				t.Errorf("tags = %v", got)
+			}
+
+			must(t, s.AddField(ctx, ada, "Apple", tracking.KindText))
+			must(t, s.AddField(ctx, ada, "Pear", tracking.KindText))
+			must(t, s.SetListOrder(ctx, ada, tracking.OrderField, []string{"pear", "apple"}))
+			must(t, s.RenameField(ctx, ada.ID, "pear", "Zucchini"))
+
+			if got, _ := s.ListOrder(
+				ctx,
+				ada.ID,
+				tracking.OrderField,
+			); !slices.Equal(
+				got,
+				[]string{"zucchini", "apple"},
+			) {
+				t.Errorf("fields = %v", got)
+			}
+		})
+	}
+}

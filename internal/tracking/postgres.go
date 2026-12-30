@@ -772,6 +772,10 @@ func (s *Postgres) RenameTag(ctx context.Context, userID, tag, to string) error 
 		if _, err := tx.Exec(ctx, drop, userID, from); err != nil {
 			return wrap("remove the old tag", err)
 		}
+
+		if err := moveOrderKey(ctx, tx, userID, OrderTag, from, t); err != nil {
+			return err
+		}
 	}
 
 	const relabel = `UPDATE keyforge_decks.tags SET label = $3

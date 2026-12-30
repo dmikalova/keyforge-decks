@@ -550,6 +550,8 @@ func (m *Memory) RenameTag(_ context.Context, userID, tag, to string) error {
 		return nil
 	}
 
+	mp.moveOrderKey(OrderTag, from, t)
+
 	for deck, have := range mp.tags {
 		if !hasTag(have, from) {
 			continue
