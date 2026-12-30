@@ -21,10 +21,22 @@ type Export struct {
 	FieldValues []ExportFieldValue `json:"field_values"`
 	// AmasserSettings is the settings of the Amasser extension, or null.
 	AmasserSettings json.RawMessage `json:"amasser_settings"`
+	// LocationTexts are the texts that the person typed in location fields.
+	LocationTexts []ExportLocationText `json:"location_texts"`
 	// Copies are the places of the decks that the person scanned.
 	Copies []ExportCopy `json:"copies"`
 	// Prefs are the deck page settings, or null for the defaults.
 	Prefs *ExportPrefs `json:"prefs"`
+}
+
+// ExportLocationText is a text that the person typed in a location field of
+// a deck. Base is the text that the copies gave then.
+type ExportLocationText struct {
+	DeckID    string    `json:"deck_id"`
+	Field     string    `json:"field"`
+	Body      string    `json:"body"`
+	Base      string    `json:"base"`
+	UpdatedAt time.Time `json:"updated_at"`
 }
 
 // ExportCopy is a copy of a deck in a place of the person. The hash is the
@@ -102,11 +114,12 @@ type ExportFieldValue struct {
 // not null.
 func emptyExport() Export {
 	return Export{
-		Marks:       []ExportMark{},
-		Notes:       []ExportNote{},
-		Tags:        []ExportTag{},
-		Fields:      []ExportField{},
-		FieldValues: []ExportFieldValue{},
-		Copies:      []ExportCopy{},
+		Marks:         []ExportMark{},
+		Notes:         []ExportNote{},
+		Tags:          []ExportTag{},
+		Fields:        []ExportField{},
+		FieldValues:   []ExportFieldValue{},
+		Copies:        []ExportCopy{},
+		LocationTexts: []ExportLocationText{},
 	}
 }

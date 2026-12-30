@@ -56,7 +56,7 @@ func (m *Memory) AddField(_ context.Context, p Person, name, kind string) error 
 	}
 
 	// A new detail cannot take my.location from the built-in field.
-	if key == LocationKey {
+	if IsLocationKey(key) {
 		return ErrFieldLocation
 	}
 
@@ -83,7 +83,7 @@ func (m *Memory) RenameField(_ context.Context, userID, name, to string) error {
 	from := fieldKey(name)
 
 	// Check the name before the lookup, as Postgres does.
-	if key == LocationKey && from != LocationKey {
+	if IsLocationKey(key) && from != key {
 		return ErrFieldLocation
 	}
 

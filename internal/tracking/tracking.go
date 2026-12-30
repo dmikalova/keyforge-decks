@@ -211,11 +211,19 @@ type Store interface {
 	// SetLocationLabel gives the Location field a name. An empty name is the
 	// default. It writes that setting only.
 	SetLocationLabel(ctx context.Context, p Person, label string) error
-	// DecksCopies returns the copies of a person with a slot on a list of
-	// decks, by deck.
-	DecksCopies(ctx context.Context, userID string, deckIDs []string) (map[string][]Copy, error)
-	// DeckCopies returns the copies of a person on a deck that have a slot.
-	DeckCopies(ctx context.Context, userID, deckID string) ([]Copy, error)
+	// Locations returns the location fields of a person on a list of decks,
+	// by deck: the field Location first, then a field for each clone. The text
+	// is the text the person typed while the copies stay as they were, else
+	// the slots of the copies. Each deck is in the map.
+	Locations(
+		ctx context.Context,
+		userID string,
+		deckIDs []string,
+	) (map[string][]LocationText, error)
+	// SetLocationText keeps the text that a person typed in a location field
+	// of a deck. An empty text, or the text that the copies give, goes back
+	// to the copies. ErrNoField is for a key that the deck does not have.
+	SetLocationText(ctx context.Context, p Person, deckID, key, text string) error
 	// Export returns all the data of a person.
 	Export(ctx context.Context, userID string) (Export, error)
 	// Delete removes all the data of a person.

@@ -46,8 +46,8 @@ func TestBuiltInFieldToggles(t *testing.T) {
 
 	// The defaults: notes shown, location and the record hidden.
 	got := page(&ada)
-	expectContains(t, "defaults", got, `id="own-note"`, `id="own-location"`)
-	notContains(t, "defaults", got, `own-location-name`)
+	expectContains(t, "defaults", got, `id="own-note"`, `id="own-fields"`)
+	notContains(t, "defaults", got, `own-field-location`)
 
 	// The dialog has a section for My decks, Tags and Details, with a switch for
 	// each field. The defaults: mine, notes, tags and details on.
@@ -65,7 +65,7 @@ func TestBuiltInFieldToggles(t *testing.T) {
 		notContains(t, off+" off", got, `name="`+off+`" checked`)
 	}
 
-	// Show the location: it lists the copies as "B215 · claimed" and "D312 · clone".
+	// Show the location: a text box for the main copy and one for each clone.
 	e.copy(
 		ada,
 		tracking.Copy{ID: strings.Repeat("a", 64), DeckID: id, Slot: "B215", Status: "claimed"},
@@ -79,14 +79,32 @@ func TestBuiltInFieldToggles(t *testing.T) {
 	)
 
 	body := e.manage(&ada, id, "op=pref&name=location&show=1")
-	expectContains(t, "location on", body, "A100", "B215 · claimed", "D312 · clone", "Location")
-	notContains(t, "owned has no status", body, "A100 · owned")
-	expectContains(t, "location persists", page(&ada), "B215 · claimed", `own-location-name`)
+	expectContains(
+		t,
+		"location on",
+		body,
+		`id="own-field-location"`,
+		`value="A100, B215"`,
+		`id="own-field-location_clone_1"`,
+		`value="D312"`,
+		`title="Location (clone 1)"`,
+	)
+	expectContains(t, "location persists", page(&ada), `value="A100, B215"`, `value="D312"`)
+
+	// A text that the reader types shows, and the clone box stays as it was.
+	body = e.as(
+		&ada,
+		http.MethodPost,
+		"/d/"+id+"/field?name=location&value=Shelf+2",
+		`{}`,
+	).Body.String()
+	expectContains(t, "typed", body, `value="Shelf 2"`, `value="D312"`)
+	expectContains(t, "typed persists", page(&ada), `value="Shelf 2"`)
 
 	// Rename the field: the page and the dialog use the new name.
 	body = e.manage(&ada, id, "op=locationlabel&to=Box")
-	expectContains(t, "renamed", body, `own-location-name">Box<`)
-	expectContains(t, "renamed page", page(&ada), `aria-label="Box"`)
+	expectContains(t, "renamed", body, `title="Box"`, `title="Box (clone 1)"`)
+	expectContains(t, "renamed page", page(&ada), `title="Box (clone 1)"`)
 
 	// Hide the notes: the box is gone from the page, and the note stays.
 	e.manage(&ada, id, "op=pref&name=notes&show=0")
@@ -118,7 +136,7 @@ func TestBuiltInFieldToggles(t *testing.T) {
 	// Another person has the defaults, and sees nothing of ada's copies.
 	other := page(&bob)
 	expectContains(t, "bob defaults", other, `id="own-note"`)
-	notContains(t, "bob", other, "B215", "own-location-name")
+	notContains(t, "bob", other, "B215", "own-field-location")
 
 	// A reader who is not signed in cannot change the settings.
 	if w := e.as(
@@ -331,13 +349,13 @@ func TestLocationOnTiles(t *testing.T) {
 	})
 
 	// Hidden by default: the tile has no slot.
-	notContains(t, "hidden", e.search(&ada, "my.location="+"B215"), "preview-places", "D312")
+	notContains(t, "hidden", e.search(&ada, "my.location="+"B215"), "Location:", "D312")
 
 	e.manage(&ada, id, "op=pref&name=location&show=1")
 	e.manage(&ada, id, "op=locationlabel&to=Box")
 
 	got := e.search(&ada, "my.location=B215")
-	expectContains(t, "tile", got, "preview-places", "Box:", "B215", "D312 · clone")
+	expectContains(t, "tile", got, "Box:", "B215", "Box (clone 1):", "D312")
 
 	// Hiding the tags and the notes takes them off the tile too.
 	e.change(&ada, id, "op=tag&tag=combo", `{}`)
@@ -351,5 +369,54 @@ func TestLocationOnTiles(t *testing.T) {
 	)
 
 	// Bob's tile has no slot of ada's.
-	notContains(t, "bob", e.search(&bob, "my.location=B215"), "preview-places", "Box:")
+	notContains(t, "bob", e.search(&bob, "my.location=B215"), "Box:", "D312")
+}
+
+func TestLocationFieldSearch(t *testing.T) {
+	e := newTrackEnv(t)
+	id := e.firstDeck("")
+
+	e.copy(
+		ada,
+		tracking.Copy{ID: strings.Repeat("a", 64), DeckID: id, Slot: "C123", Status: "owned"},
+	)
+	e.copy(ada, tracking.Copy{
+		ID: strings.Repeat("b", 64), DeckID: id, Slot: "D312", Status: "clone", Clone: true,
+	})
+	e.manage(&ada, id, "op=pref&name=location&show=1")
+
+	// The derived text, a clone field by its name, and a typed text.
+	for q, want := range map[string]string{
+		"my.location=C123":          "<strong>1</strong> deck",
+		"my.location_clone_1=D312":  "<strong>1</strong> deck",
+		"my.location_clone_1:D":     "<strong>1</strong> deck",
+		"my.location_clone_1=C123":  "<strong>0</strong> decks",
+		"my.location_clone_2:":      "<strong>0</strong> decks",
+		"my.location.status=clone":  "<strong>1</strong> deck",
+		"my.location_clone_1!=D312": "<strong>1,999</strong> decks",
+	} {
+		expectContains(t, q, e.search(&ada, q), want)
+	}
+
+	e.as(&ada, http.MethodPost, "/d/"+id+"/field?name=location&value=Shelf+2", `{}`)
+
+	for q, want := range map[string]string{
+		"my.location=C123":         "<strong>0</strong> decks",
+		`my.location="Shelf 2"`:    "<strong>1</strong> deck",
+		"my.location:shel":         "<strong>1</strong> deck",
+		"my.location_clone_1=D312": "<strong>1</strong> deck",
+	} {
+		expectContains(t, q, e.search(&ada, q), want)
+	}
+
+	// Another person has no such field.
+	if got := e.search(
+		&bob,
+		"my.location_clone_1:",
+	); !strings.Contains(
+		got,
+		"<strong>0</strong> decks",
+	) {
+		t.Errorf("bob: %s", got)
+	}
 }

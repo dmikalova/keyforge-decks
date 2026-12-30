@@ -17,7 +17,11 @@ import (
 
 // deckFields reads the custom fields of a person with their values on a
 // deck. A failed read shows no fields.
-func (s *Server) deckFields(ctx context.Context, userID, deckID string) []web.FieldView {
+func (s *Server) deckFields(
+	ctx context.Context,
+	userID, deckID string,
+	location bool,
+) []web.FieldView {
 	fields, err := s.track.store.DeckFields(ctx, userID, deckID)
 	if err != nil {
 		s.log.Warn("read the deck fields", "error", err)
@@ -28,7 +32,11 @@ func (s *Server) deckFields(ctx context.Context, userID, deckID string) []web.Fi
 	fields = tracking.InOrder(fields, s.listOrder(ctx, userID, tracking.OrderField),
 		func(f tracking.FieldValue) string { return f.Name })
 
-	out := make([]web.FieldView, 0, len(fields))
+	out := make([]web.FieldView, 0, len(fields)+1)
+
+	if location {
+		out = append(out, s.locationFields(ctx, userID, deckID, fields)...)
+	}
 	for _, f := range fields {
 		out = append(out, web.FieldView{
 			Name: f.Name, Label: f.Label, Number: f.Kind == tracking.KindNumber, Value: f.String(),
@@ -36,6 +44,64 @@ func (s *Server) deckFields(ctx context.Context, userID, deckID string) []web.Fi
 	}
 
 	return out
+}
+
+// locationFields returns the location fields of a deck: Location, and a field
+// for each clone. A detail that the person made with the name location keeps
+// that name, so the built-in Location field does not show then.
+func (s *Server) locationFields(
+	ctx context.Context,
+	userID, deckID string,
+	custom []tracking.FieldValue,
+) []web.FieldView {
+	prefs, err := s.track.store.Prefs(ctx, userID)
+	if err != nil {
+		s.log.Warn("read the deck page settings", "error", err)
+
+		prefs = tracking.DefaultPrefs()
+	}
+
+	byDeck, err := s.track.store.Locations(ctx, userID, []string{deckID})
+	if err != nil {
+		s.log.Warn("read the deck locations", "error", err)
+
+		return nil
+	}
+
+	legacy := slices.ContainsFunc(custom, func(f tracking.FieldValue) bool {
+		return f.Name == tracking.LocationKey
+	})
+
+	var out []web.FieldView
+
+	for _, l := range byDeck[deckID] {
+		if legacy && l.Key == tracking.LocationKey {
+			continue
+		}
+
+		out = append(out, web.FieldView{
+			Name:     l.Key,
+			Label:    locationLabel(prefs.LocationLabel, l.Key),
+			Value:    l.Text,
+			Location: true,
+		})
+	}
+
+	return out
+}
+
+// locationLabel is the name of a location field: the name that the person
+// gave the Location field, and "<name> (clone 2)" for the field of a clone.
+func locationLabel(label, key string) string {
+	label = cmp.Or(label, "Location")
+
+	if key == tracking.LocationKey {
+		return label
+	}
+
+	n := strconv.Itoa(tracking.CloneNumber(key))
+
+	return label + " (clone " + n + ")"
 }
 
 // fieldChange sets a custom field of the reader on a deck: value= sets the
@@ -64,8 +130,8 @@ func (s *Server) fieldChange(w http.ResponseWriter, r *http.Request) {
 	v := web.OwnView{DeckID: id, User: true}
 
 	rctx, cancel := context.WithTimeout(ctx, trackTimeout)
-	v.Fields = s.deckFields(rctx, u.ID, id)
-	v.Prefs, _ = s.deckPrefs(rctx, u.ID, id)
+	v.Prefs = s.deckPrefs(rctx, u.ID)
+	v.Fields = s.deckFields(rctx, u.ID, id, v.Prefs.Location)
 
 	cancel()
 
@@ -115,6 +181,21 @@ func (s *Server) setField(
 		}
 
 		value = strconv.Itoa(fields[i].Num + n)
+	}
+
+	if tracking.IsLocationKey(name) {
+		// A detail that the person made with the name location keeps it.
+		fields, err := st.DeckFields(ctx, userID, deckID)
+		if err != nil {
+			return err
+		}
+
+		if !slices.ContainsFunc(
+			fields,
+			func(f tracking.FieldValue) bool { return f.Name == name },
+		) {
+			return st.SetLocationText(ctx, p, deckID, name, value)
+		}
 	}
 
 	return st.SetFieldValue(ctx, p, deckID, name, value)
@@ -167,7 +248,6 @@ func (s *Server) manageChange(w http.ResponseWriter, r *http.Request) {
 	s.send(sse.PatchElementTempl(web.OwnChips(v)), "the chips")
 	s.send(sse.PatchElementTempl(web.OwnFields(v)), "the fields")
 	s.send(sse.PatchElementTempl(web.OwnManage(v)), "the dialog")
-	s.send(sse.PatchElementTempl(web.OwnLocation(v)), "the location")
 
 	// The note box binds in decks.js when the page loads, so the note is never
 	// patched while it shows: only hiding removes it, and showing it again
@@ -252,12 +332,9 @@ func (s *Server) applyManage(
 	return "", nil
 }
 
-// deckPrefs reads the deck page settings of a person and, when the Location
-// field is shown, their copies of a deck. A failed read gives the defaults.
-func (s *Server) deckPrefs(
-	ctx context.Context,
-	userID, deckID string,
-) (web.Prefs, []web.LocationView) {
+// deckPrefs reads the deck page settings of a person. A failed read gives the
+// defaults.
+func (s *Server) deckPrefs(ctx context.Context, userID string) web.Prefs {
 	p, err := s.track.store.Prefs(ctx, userID)
 	if err != nil {
 		s.log.Warn("read the deck page settings", "error", err)
@@ -265,26 +342,8 @@ func (s *Server) deckPrefs(
 		p = tracking.DefaultPrefs()
 	}
 
-	v := web.Prefs{
+	return web.Prefs{
 		Mine: p.Mine, Notes: p.Notes, Tags: p.Tags, Details: p.Details, Record: p.Record,
 		Location: p.Location, LocationLabel: p.LocationLabel,
 	}
-
-	if !p.Location {
-		return v, nil
-	}
-
-	copies, err := s.track.store.DeckCopies(ctx, userID, deckID)
-	if err != nil {
-		s.log.Warn("read the copies of a deck", "error", err)
-
-		return v, nil
-	}
-
-	out := make([]web.LocationView, 0, len(copies))
-	for _, c := range copies {
-		out = append(out, web.LocationView{Slot: c.Slot, Status: c.Status, Clone: c.Clone})
-	}
-
-	return v, out
 }

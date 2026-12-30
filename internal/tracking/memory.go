@@ -40,6 +40,8 @@ type memPerson struct {
 	prefs    *ViewPrefs
 	// copies maps a copy ID to the copy of the person.
 	copies map[string]Copy
+	// locTexts maps a deck and a location key to the text that the person typed.
+	locTexts map[string]map[string]LocOverride
 	// taken is the taken positions of each box, kept by the copy writes.
 	taken Taken
 	// fields maps the key of a custom field to the field, and values maps
@@ -58,13 +60,14 @@ func (m *Memory) person(p Person) *memPerson {
 	mp := m.people[p.ID]
 	if mp == nil {
 		mp = &memPerson{
-			mine:    map[string]int{},
-			sources: map[string]string{},
-			notes:   map[string]string{},
-			tags:    map[string][]string{},
-			fields:  map[string]Field{},
-			values:  map[string]map[string]FieldValue{},
-			copies:  map[string]Copy{},
+			mine:     map[string]int{},
+			sources:  map[string]string{},
+			notes:    map[string]string{},
+			tags:     map[string][]string{},
+			fields:   map[string]Field{},
+			values:   map[string]map[string]FieldValue{},
+			copies:   map[string]Copy{},
+			locTexts: map[string]map[string]LocOverride{},
 		}
 		m.people[p.ID] = mp
 	}
@@ -492,6 +495,8 @@ func (m *Memory) Export(_ context.Context, userID string) (Export, error) {
 		out.Prefs = exportPrefs(*mp.prefs)
 	}
 
+	out.LocationTexts = memExportLocationTexts(mp)
+
 	for _, id := range slices.Sorted(maps.Keys(mp.copies)) {
 		c := mp.copies[id]
 		ec := ExportCopy{
@@ -885,8 +890,8 @@ func matchCustom(mp *memPerson, t deckindex.UserTerm) []string {
 		}
 
 		return MatchCopyStatus(mp.copies, string(t.Op), t.Value)
-	case name == LocationKey && !t.Count && !hasField(mp, name):
-		return MatchLocation(mp.copies, string(t.Op), t.Value)
+	case IsLocationKey(name) && !t.Count && !hasField(mp, name):
+		return MatchLocationTexts(locationsOf(mp, nil), name, string(t.Op), t.Value)
 	}
 
 	var out []string

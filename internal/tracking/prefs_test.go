@@ -287,36 +287,6 @@ func TestLocationStatusSearch(t *testing.T) {
 	}
 }
 
-func TestDeckCopies(t *testing.T) {
-	for kind, s := range stores(t) {
-		t.Run(kind, func(t *testing.T) {
-			ctx := context.Background()
-			ada, bob := person("Ada"), person("Bob")
-			d1 := uuid.NewString()
-
-			must(t, s.SetCopy(ctx, ada, tracking.Copy{
-				ID: newHash(), DeckID: d1, Slot: "D312", Status: "clone", Clone: true,
-			}))
-			must(t, s.SetCopy(ctx, ada, tracking.Copy{
-				ID: newHash(), DeckID: d1, Slot: "B215", Status: "claimed",
-			}))
-			must(t, s.SetCopy(ctx, ada, tracking.Copy{ID: newHash(), DeckID: d1, Status: "owned"}))
-			must(t, s.SetCopy(ctx, bob, tracking.Copy{
-				ID: newHash(), DeckID: d1, Slot: "A100", Status: "owned",
-			}))
-
-			got, err := s.DeckCopies(ctx, ada.ID, d1)
-			if err != nil || len(got) != 2 || got[0].Slot != "B215" || got[1].Slot != "D312" {
-				t.Errorf("copies = %+v %v, want B215 then the clone D312", got, err)
-			}
-
-			if got, _ := s.DeckCopies(ctx, person("Cy").ID, d1); len(got) != 0 {
-				t.Errorf("a stranger: %v", got)
-			}
-		})
-	}
-}
-
 func TestPrefsConcurrent(t *testing.T) {
 	for kind, s := range stores(t) {
 		t.Run(kind, func(t *testing.T) {

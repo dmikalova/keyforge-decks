@@ -69,10 +69,16 @@ stub in `accountStubs` for a new live URL of a page.
   deck of the copy with that hash, or 404. There is no hash table shared by
   all people. The site never gets a scan code, and the code cannot be made
   from the hash. Only the person reads the copies, they are in the data
-  export and go with the account. The search reads them as `my.location=B215`
-  (the slot), `my.location:B2` (a box, or a column with `B`) and `my.location:`
-  (any slot), in `tracking.MatchLocation`; a detail that the person named
-  `location` first keeps that key. `my.location.status` is always the
+  export and go with the account. The Location field of a deck is a text
+  detail, made by `tracking.DeckLocations` from the copies: the slots of the
+  copies that are not clones (key `location`), and one field for each clone
+  (`location_clone_1`, `location_clone_2`, by the time of its first history row).
+  A text that the person types is in `location_texts` with the text that the
+  copies gave then (its base), and it wins while the copies still give that
+  base (`Store.Locations`, `Store.SetLocationText`). The search reads the
+  effective text as `my.location=B215`, `my.location:B2` and `my.location_clone_1:D`
+  (`tracking.MatchLocationTexts`; `my.location` also matches the clones); a
+  detail that the person named `location` first keeps that key. `my.location.status` is always the
   status of a copy, even then (`tracking.MatchCopyStatus`): `=` a copy with
   that status, `:` a status that contains the value, `!=` every deck without
   a copy of that status, decks without copies too (the index complements it).
@@ -208,7 +214,7 @@ stub in `accountStubs` for a new live URL of a page.
   `my.<key>`. The store keeps the name in `label` and the key in `name`.
 - **`!=` of a private term is the complement of `=`.** The index complements the
   answer of the store (`negate`), so the store answers a `!=` as it answers `=`
-  (`fieldMatch`, `matchField`, `MatchLocation`, `MatchCopyStatus`). A deck
+  (`fieldMatch`, `matchField`, `MatchLocationTexts`, `MatchCopyStatus`). A deck
   without a value or a copy matches `!=` too.
 - **Notes, tags and details are private.** Only their owner sees them. The owner badge
   and the profile page (`/u/<user name>`) show the claimed decks of a person
@@ -234,8 +240,9 @@ stub in `accountStubs` for a new live URL of a page.
 - **The deck page has built-in fields that the person can hide.** `view_prefs`
   (`tracking.ViewPrefs`) holds a switch for the Mine button and its star, the
   notes, the tags and the details (shown by default), the wins, losses and
-  rate, and the Location field (hidden by default), and the name of the
-  Location field. The dialog of the tags and details has a section for My
+  rate, and the Location fields (hidden by default: a text box for the main
+  copy and one for each clone, in the details), and the name of the Location
+  field. The dialog of the tags and details has a section for My
   decks, Tags and Details, with a switch in each (`op=pref`, `op=locationlabel`
   of `/d/{id}/manage`; each switch writes its own column). The win rate has no
   view yet, so its switch shows nothing and says so. A

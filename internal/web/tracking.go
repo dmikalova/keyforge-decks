@@ -37,6 +37,9 @@ type FieldView struct {
 	Label string
 	// Number is true for a number field, false for a text field.
 	Number bool
+	// Location is true for a location field (Location, or one of a clone):
+	// the reader hides it with the Location switch and not the Details one.
+	Location bool
 	// Value is the value, or "" for a deck without one.
 	Value string
 }
@@ -56,24 +59,18 @@ type Prefs struct {
 	LocationLabel                                string
 }
 
-// LocationView is a copy of the reader on a deck: "B215", with its status
-// when it is not owned ("B215 · claimed"), and "D312 · clone" for a clone.
-type LocationView struct {
-	Slot   string
-	Status string
-	Clone  bool
-}
+// ShownFields returns the fields that the reader shows: the location fields
+// while the Location switch is on, the other details while the Details one is.
+func (v OwnView) ShownFields() []FieldView {
+	var out []FieldView
 
-// Text returns the copy as one line: "B215 · claimed", "D312 · clone".
-func (l LocationView) Text() string {
-	switch {
-	case l.Clone:
-		return l.Slot + " · clone"
-	case l.Status == "" || l.Status == "owned":
-		return l.Slot
+	for _, f := range v.Fields {
+		if (f.Location && v.Prefs.Location) || (!f.Location && v.Prefs.Details) {
+			out = append(out, f)
+		}
 	}
 
-	return l.Slot + " · " + l.Status
+	return out
 }
 
 // OwnView is the part of a deck page for the deck data of the person who
@@ -82,9 +79,6 @@ func (l LocationView) Text() string {
 type OwnView struct {
 	// Prefs are the built-in fields that the reader shows.
 	Prefs Prefs
-	// Locations are the copies of the reader on the deck, when the Location
-	// field is shown.
-	Locations []LocationView
 
 	DeckID string
 	// User is true for a signed-in reader.
@@ -418,11 +412,6 @@ func (v OwnView) locationLabelAction() string {
 
 // MaxLocationLabel is the most characters of the name of the Location field.
 const MaxLocationLabel = 32
-
-// locationSearch is the search of the decks at a slot of the reader.
-func locationSearch(slot string) string {
-	return SearchURL("my.location=" + slot)
-}
 
 // tagKey is the key of a tag in a list order.
 func tagKey(name string) string { return strings.ToLower(name) }

@@ -94,72 +94,6 @@ func (s *Postgres) SetLocationLabel(ctx context.Context, p Person, label string)
 	})
 }
 
-// DeckCopies returns the copies of a person on a deck that have a slot,
-// the originals first, then the clones, each by slot.
-func (s *Postgres) DeckCopies(ctx context.Context, userID, deckID string) ([]Copy, error) {
-	if err := checkIDs(userID); err != nil {
-		return nil, err
-	}
-
-	if !ValidID(deckID) {
-		return nil, ErrBadCopy
-	}
-
-	const q = `
-		SELECT copy_id, COALESCE(hash, ''), deck_id::text, slot, status, clone
-		FROM keyforge_decks.deck_copies
-		WHERE user_id = $1::uuid AND deck_id = $2::uuid AND slot IS NOT NULL AND slot <> ''
-		ORDER BY clone, slot, copy_id`
-
-	rows, err := s.pool.Query(ctx, q, userID, deckID)
-	if err != nil {
-		return nil, wrap("read the copies of a deck", err)
-	}
-
-	out, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (Copy, error) {
-		var c Copy
-		err := r.Scan(&c.ID, &c.Hash, &c.DeckID, &c.Slot, &c.Status, &c.Clone)
-
-		return c, err
-	})
-
-	return out, wrap("read the copies of a deck", err)
-}
-
-// matchLocation returns the decks where the person has a copy that a
-// location term matches (MatchLocation).
-func (s *Postgres) matchLocation(
-	ctx context.Context,
-	userID, op, want string,
-) ([]string, error) {
-	const q = `SELECT copy_id, deck_id::text, slot FROM keyforge_decks.deck_copies
-		WHERE user_id = $1::uuid AND deck_id IS NOT NULL AND slot IS NOT NULL AND slot <> ''`
-
-	rows, err := s.pool.Query(ctx, q, userID)
-	if err != nil {
-		return nil, wrap("match a location", err)
-	}
-
-	copies := map[string]Copy{}
-
-	for rows.Next() {
-		var c Copy
-		if err := rows.Scan(&c.ID, &c.DeckID, &c.Slot); err != nil {
-			rows.Close()
-
-			return nil, wrap("match a location", err)
-		}
-
-		copies[c.ID] = c
-	}
-
-	if err := rows.Err(); err != nil {
-		return nil, wrap("match a location", err)
-	}
-
-	return MatchLocation(copies, op, want), nil
-}
-
 // matchCopyStatus returns the decks where the copies of the person have a
 // status that a my.location.status term matches (MatchCopyStatus).
 func (s *Postgres) matchCopyStatus(
@@ -203,44 +137,4 @@ func hasPrefs(ctx context.Context, tx pgx.Tx, userID string) (bool, error) {
 		userID).Scan(&has)
 
 	return has, wrap("read the deck page settings", err)
-}
-
-// DecksCopies returns the copies of a person with a slot on a list of decks,
-// by deck, the originals first.
-func (s *Postgres) DecksCopies(
-	ctx context.Context,
-	userID string,
-	deckIDs []string,
-) (map[string][]Copy, error) {
-	if err := checkIDs(userID); err != nil {
-		return nil, err
-	}
-
-	out := map[string][]Copy{}
-	if len(deckIDs) == 0 {
-		return out, nil
-	}
-
-	const q = `
-		SELECT copy_id, COALESCE(hash, ''), deck_id::text, slot, status, clone
-		FROM keyforge_decks.deck_copies
-		WHERE user_id = $1::uuid AND deck_id = ANY($2::uuid[]) AND slot IS NOT NULL AND slot <> ''
-		ORDER BY clone, slot, copy_id`
-
-	rows, err := s.pool.Query(ctx, q, userID, deckIDs)
-	if err != nil {
-		return nil, wrap("read the copies of the decks", err)
-	}
-	defer rows.Close()
-
-	for rows.Next() {
-		var c Copy
-		if err := rows.Scan(&c.ID, &c.Hash, &c.DeckID, &c.Slot, &c.Status, &c.Clone); err != nil {
-			return nil, wrap("read the copies of the decks", err)
-		}
-
-		out[c.DeckID] = append(out[c.DeckID], c)
-	}
-
-	return out, wrap("read the copies of the decks", rows.Err())
 }

@@ -565,7 +565,11 @@ notes = "Matches on a text detail."
 
 [[detail]]
 examples = ["my.location=B215", "my.location:B2"]
-notes = "The slot of a copy that the Amasser extension scanned: a slot, or a box or a column."
+notes = "The Location detail: the slot of a copy that the Amasser extension scanned, or the text that you typed. A slot, or a box or a column."
+
+[[detail]]
+examples = ["my.location_clone_1=D312"]
+notes = "The Location detail of a clone, which has its own text: location_clone_1, location_clone_2 and so on."
 
 [[detail]]
 examples = ["my.location.status=owned", "my.location.status!=clone"]

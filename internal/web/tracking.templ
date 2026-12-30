@@ -46,7 +46,6 @@ templ OwnColumn(v OwnView) {
 			<div class="own-sync" data-sync>
 				@OwnChips(v)
 				@OwnFields(v)
-				@OwnLocation(v)
 			</div>
 			@OwnNote(v)
 			<dialog id="own-manage" class="mk-dialog own-manage" aria-labelledby="own-manage-title" data-sync>
@@ -84,26 +83,6 @@ templ OwnNote(v OwnView) {
 				<span id="own-note-status" class="mk-sr" role="status" aria-live="polite"></span>
 			</div>
 
-		}
-	</div>
-}
-
-// OwnLocation is the Location field of the reader on a deck: the copies of
-// the deck in the boxes of the reader, with the name that the reader gave
-// the field. It is empty while the field is hidden.
-templ OwnLocation(v OwnView) {
-	<div id="own-location" class="own-location">
-		if v.Prefs.Location {
-			<h3 class="own-location-name">{ v.Prefs.LocationLabel }</h3>
-			if len(v.Locations) > 0 {
-				<ul class="chip-row own-locations" aria-label={ v.Prefs.LocationLabel }>
-					for _, l := range v.Locations {
-						<li><a class="own-chip own-slot" href={ templ.SafeURL(locationSearch(l.Slot)) } title={ "Your decks at " + l.Slot }>{ l.Text() }</a></li>
-					}
-				</ul>
-			} else {
-				<p class="muted own-status">Not filed in a box yet.</p>
-			}
 		}
 	</div>
 }
@@ -154,9 +133,9 @@ templ OwnChips(v OwnView) {
 // replaces them.
 templ OwnFields(v OwnView) {
 	<div id="own-fields" class="own-fields">
-		if v.Prefs.Details && len(v.Fields) > 0 {
+		if fields := v.ShownFields(); len(fields) > 0 {
 			<ul class="field-list" aria-label="Your details">
-				for _, f := range v.Fields {
+				for _, f := range fields {
 					<li class="mk-float">
 						if f.Number {
 							<span class="mk-stepper">

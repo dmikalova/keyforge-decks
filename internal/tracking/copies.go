@@ -13,6 +13,8 @@ import (
 const (
 	// MaxCopies is the most copies of one person.
 	MaxCopies = 20000
+	// MaxLocationTexts is the most location texts that one person types.
+	MaxLocationTexts = 20000
 	// MaxCopyHistory is the most history rows that the store keeps for a copy.
 	MaxCopyHistory = 50
 	// MaxSlot is the most characters of a slot.

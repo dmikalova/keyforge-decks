@@ -557,6 +557,59 @@ table "taken_ranges" {
   }
 }
 
+// The text that a person typed in a location field of a deck: field is
+// location or location_clone_N. base is the text that the copies gave then:
+// the text shows only while the copies still give that base
+// (docs/plans/location-and-taken-slots.md).
+table "location_texts" {
+  schema = schema.keyforge_decks
+
+  column "user_id" {
+    type = uuid
+    null = false
+  }
+
+  column "deck_id" {
+    type = uuid
+    null = false
+  }
+
+  column "field" {
+    type = text
+    null = false
+  }
+
+  column "body" {
+    type = text
+    null = false
+  }
+
+  column "base" {
+    type = text
+    null = false
+  }
+
+  column "updated_at" {
+    type    = timestamptz
+    null    = false
+    default = sql("now()")
+  }
+
+  primary_key {
+    columns = [column.user_id, column.deck_id, column.field]
+  }
+
+  foreign_key "location_texts_user_fk" {
+    columns     = [column.user_id]
+    ref_columns = [table.accounts.column.user_id]
+    on_delete   = CASCADE
+  }
+
+  check "location_texts_body" {
+    expr = "char_length(body) BETWEEN 1 AND 32 AND char_length(base) <= 5000 AND char_length(field) BETWEEN 8 AND 40"
+  }
+}
+
 // The history of a copy: each slot and status that it had. The newest row is
 // the current slot. The app keeps the newest 50 rows of a copy.
 table "deck_copy_history" {

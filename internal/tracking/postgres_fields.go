@@ -63,7 +63,7 @@ func (s *Postgres) AddField(ctx context.Context, p Person, name, kind string) er
 
 		// A new detail cannot take my.location from the built-in field. A person
 		// who has that detail keeps it.
-		if n == LocationKey {
+		if IsLocationKey(n) {
 			var has bool
 
 			const h = `SELECT EXISTS (SELECT 1 FROM keyforge_decks.fields
@@ -116,7 +116,7 @@ func (s *Postgres) RenameField(ctx context.Context, userID, name, to string) err
 
 	from := fieldKey(name)
 
-	if n == LocationKey && from != LocationKey {
+	if IsLocationKey(n) && from != n {
 		return ErrFieldLocation
 	}
 

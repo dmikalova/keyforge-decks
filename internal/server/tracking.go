@@ -587,8 +587,8 @@ func (s *Server) ownView(ctx context.Context, id string, wait time.Duration) web
 
 	v.Mine, v.Note, v.Tags = d.Mine, d.Note, d.Tags
 	v.Tags = tracking.InOrder(v.Tags, s.listOrder(ctx, u.ID, tracking.OrderTag), tracking.TagKey)
-	v.Fields = s.deckFields(ctx, u.ID, id)
-	v.Prefs, v.Locations = s.deckPrefs(ctx, u.ID, id)
+	v.Prefs = s.deckPrefs(ctx, u.ID)
+	v.Fields = s.deckFields(ctx, u.ID, id, v.Prefs.Location)
 
 	for _, t := range s.cachedTags(ctx, u.ID) {
 		v.AllTags = append(v.AllTags, t.Name)
@@ -1034,11 +1034,11 @@ func (s *Server) addMarks(ctx context.Context, views []web.DeckView) {
 		prefs = tracking.DefaultPrefs()
 	}
 
-	var places map[string][]tracking.Copy
+	var places map[string][]tracking.LocationText
 
 	if prefs.Location {
-		if places, err = s.track.store.DecksCopies(ctx, u.ID, ids); err != nil {
-			s.log.Warn("read the deck copies", "error", err)
+		if places, err = s.track.store.Locations(ctx, u.ID, ids); err != nil {
+			s.log.Warn("read the deck locations", "error", err)
 		}
 	}
 
@@ -1060,12 +1060,11 @@ func (s *Server) addMarks(ctx context.Context, views []web.DeckView) {
 			}
 		}
 
-		for _, c := range places[views[i].ID] {
-			views[i].MyPlaces = append(views[i].MyPlaces,
-				web.LocationView{Slot: c.Slot, Status: c.Status, Clone: c.Clone}.Text())
-		}
-
-		views[i].MyPlaceLabel = prefs.LocationLabel
+		views[i].MyDetails = tileLocations(
+			places[views[i].ID],
+			details[views[i].ID],
+			prefs.LocationLabel,
+		)
 
 		for _, f := range tracking.InOrder(details[views[i].ID], fieldOrder,
 			func(f tracking.FieldValue) string { return f.Name }) {
@@ -1138,4 +1137,31 @@ func (s *Server) apiAccountChange(w http.ResponseWriter, r *http.Request) {
 	}
 
 	writeJSON(w, status, out)
+}
+
+// tileLocations returns the rows of the location fields of a deck for its tile:
+// the fields that have a text. A detail that the person made with the name
+// location keeps that name, so the built-in field is not on the tile then.
+func tileLocations(
+	places []tracking.LocationText,
+	details []tracking.FieldValue,
+	label string,
+) []web.Detail {
+	legacy := slices.ContainsFunc(details, func(f tracking.FieldValue) bool {
+		return f.Name == tracking.LocationKey
+	})
+
+	var out []web.Detail
+
+	for _, l := range places {
+		if l.Text == "" || (legacy && l.Key == tracking.LocationKey) {
+			continue
+		}
+
+		out = append(out, web.Detail{
+			Key: l.Key, Label: locationLabel(label, l.Key), Value: l.Text,
+		})
+	}
+
+	return out
 }

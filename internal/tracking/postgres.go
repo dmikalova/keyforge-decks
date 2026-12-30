@@ -392,7 +392,7 @@ func (s *Postgres) Match(
 
 		// my.location is the built-in Location field, unless the person made
 		// a detail of that name before: then the detail keeps it.
-		if name == LocationKey {
+		if IsLocationKey(name) {
 			var custom bool
 
 			err := s.pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM keyforge_decks.fields
@@ -407,7 +407,7 @@ func (s *Postgres) Match(
 					return nil, nil
 				}
 
-				return s.matchLocation(ctx, userID, string(t.Op), t.Value)
+				return s.matchLocationTexts(ctx, userID, name, string(t.Op), t.Value)
 			}
 		}
 
@@ -674,6 +674,19 @@ func (s *Postgres) Export(ctx context.Context, userID string) (Export, error) {
 
 			if out.AmasserSettings, err = amasserSettings(ctx, tx, userID); err != nil {
 				return err
+			}
+
+			if out.LocationTexts, err = exportRows(ctx, tx, `
+			SELECT deck_id::text, field, body, base, updated_at
+			FROM keyforge_decks.location_texts
+			WHERE user_id = $1 ORDER BY deck_id, field`, userID,
+				func(r pgx.CollectableRow) (ExportLocationText, error) {
+					var v ExportLocationText
+					err := r.Scan(&v.DeckID, &v.Field, &v.Body, &v.Base, &v.UpdatedAt)
+
+					return v, err
+				}); err != nil {
+				return wrap("export the location texts", err)
 			}
 
 			if out.Copies, err = exportCopies(ctx, tx, userID); err != nil {
