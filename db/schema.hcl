@@ -557,8 +557,9 @@ table "taken_ranges" {
   }
 }
 
-// The text that a person typed in a location field of a deck: field is
-// location or location_clone_N. base is the text that the copies gave then:
+// The text that a person typed in a location field of a deck: field is the
+// owner of the text, location or the ID of the copy of a clone (so the text stays
+// with its copy when the numbers of the clones change). base is the text that the copies gave then:
 // the text shows only while the copies still give that base
 // (docs/plans/location-and-taken-slots.md).
 table "location_texts" {
@@ -606,7 +607,7 @@ table "location_texts" {
   }
 
   check "location_texts_body" {
-    expr = "char_length(body) BETWEEN 1 AND 32 AND char_length(base) <= 5000 AND char_length(field) BETWEEN 8 AND 40"
+    expr = "char_length(body) BETWEEN 1 AND 32 AND char_length(base) <= 5000 AND char_length(field) BETWEEN 1 AND 64"
   }
 }
 

@@ -1,6 +1,7 @@
 package tracking
 
 import (
+	"cmp"
 	"context"
 	"slices"
 )
@@ -99,13 +100,13 @@ func (m *Memory) SetLocationText(_ context.Context, p Person, deckID, key, text 
 		}
 	}
 
-	base, ok := derivedText(copies, key)
+	base, owner, ok := derivedText(copies, key)
 	if !ok {
 		return ErrNoField
 	}
 
 	if text == "" || text == base {
-		delete(mp.locTexts[deckID], key)
+		delete(mp.locTexts[deckID], owner)
 
 		if len(mp.locTexts[deckID]) == 0 {
 			delete(mp.locTexts, deckID)
@@ -122,7 +123,7 @@ func (m *Memory) SetLocationText(_ context.Context, p Person, deckID, key, text 
 		mp.locTexts[deckID] = map[string]LocOverride{}
 	}
 
-	mp.locTexts[deckID][key] = LocOverride{Body: text, Base: base}
+	mp.locTexts[deckID][owner] = LocOverride{Body: text, Base: base}
 
 	return nil
 }
@@ -137,19 +138,20 @@ func countLocTexts(mp *memPerson) int {
 }
 
 // derivedText returns the text that the copies give for a location key, and
-// false for a key that the deck does not have.
-func derivedText(copies []Copy, key string) (string, bool) {
+// the owner that keeps a typed text for it (location, or the ID of the copy
+// of a clone). It is false for a key that the deck does not have.
+func derivedText(copies []Copy, key string) (text, owner string, ok bool) {
 	if !IsLocationKey(key) {
-		return "", false
+		return "", "", false
 	}
 
 	for _, l := range DeckLocations(copies, nil) {
 		if l.Key == key {
-			return l.Text, true
+			return l.Text, cmp.Or(l.CopyID, LocationKey), true
 		}
 	}
 
-	return "", false
+	return "", "", false
 }
 
 // memExportLocationTexts lists the manual location texts for the export.

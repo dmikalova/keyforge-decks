@@ -21,8 +21,8 @@ func TestDeckLocations(t *testing.T) {
 	copies := []Copy{
 		{ID: "b", Slot: "C200"},
 		{ID: "a", Slot: "C123"},
-		{ID: "c", Slot: "D1", Clone: true, History: []CopyRow{{At: 50}, {At: 20}}},
-		{ID: "d", Slot: "E9", Clone: true, History: []CopyRow{{At: 10}}},
+		{ID: "c", Slot: "D1", Clone: true, Created: 50},
+		{ID: "d", Slot: "E9", Clone: true, Created: 10},
 		{ID: "e", Clone: true},
 		{ID: "f", Slot: ""},
 	}
@@ -45,8 +45,8 @@ func TestDeckLocations(t *testing.T) {
 
 	// A manual text wins while the copies give its base.
 	ov := map[string]LocOverride{
-		"location":         {Body: "garage", Base: "C123, C200"},
-		"location_clone_2": {Body: "old", Base: "D0"},
+		"location": {Body: "garage", Base: "C123, C200"},
+		"c":        {Body: "old", Base: "D0"},
 	}
 
 	got = DeckLocations(copies, ov)

@@ -90,6 +90,11 @@ func (m *Memory) SetCopy(_ context.Context, p Person, c Copy) error {
 	}
 
 	c.History = mergeHistory(old.History, c.History)
+	c.Created = old.Created
+
+	if !have {
+		c.Created = int64(m.seq)
+	}
 
 	if old.Box != c.Box || old.Pos != c.Pos {
 		mp.releaseTaken(c.ID, old)
@@ -207,6 +212,9 @@ func (m *Memory) DeleteCopy(_ context.Context, userID, copyID string) error {
 		if old, ok := mp.copies[copyID]; ok {
 			mp.releaseTaken(copyID, old)
 			delete(mp.copies, copyID)
+
+			// The text of a clone goes with its copy.
+			delete(mp.locTexts[old.DeckID], copyID)
 		}
 	}
 

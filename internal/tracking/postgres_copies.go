@@ -230,6 +230,12 @@ func (s *Postgres) DeleteCopy(ctx context.Context, userID, copyID string) error 
 			return wrap("remove the copy", err)
 		}
 
+		// The text of a clone goes with its copy.
+		if _, err := tx.Exec(ctx, `DELETE FROM keyforge_decks.location_texts
+			WHERE user_id = $1::uuid AND field = $2`, userID, copyID); err != nil {
+			return wrap("remove the location text", err)
+		}
+
 		if box != nil && pos != nil {
 			return releasePosition(ctx, tx, userID, copyID, *box, *pos)
 		}

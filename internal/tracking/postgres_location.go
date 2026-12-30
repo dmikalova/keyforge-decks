@@ -21,9 +21,7 @@ func loadLocations(
 
 	crows, err := q.Query(ctx, `
 		SELECT c.copy_id, c.deck_id::text, c.slot, c.clone,
-			COALESCE((SELECT round(extract(epoch FROM min(h.at)) * 1000)::bigint
-				FROM keyforge_decks.deck_copy_history h
-				WHERE h.user_id = c.user_id AND h.copy_id = c.copy_id), 0)
+			round(extract(epoch FROM c.created_at) * 1000000)::bigint
 		FROM keyforge_decks.deck_copies c
 		WHERE c.user_id = $1::uuid AND c.deck_id IS NOT NULL AND c.slot IS NOT NULL
 			AND c.slot <> '' AND ($3 OR c.deck_id = ANY($2::uuid[]))`, userID, deckIDs, all)
@@ -44,7 +42,7 @@ func loadLocations(
 			return nil, wrap("read the copies for the location", err)
 		}
 
-		c.History = []CopyRow{{At: at}}
+		c.Created = at
 		copies[c.DeckID] = append(copies[c.DeckID], c)
 	}
 
@@ -162,14 +160,14 @@ func (s *Postgres) SetLocationText(ctx context.Context, p Person, deckID, key, t
 
 		_ = by
 
-		base, ok := derivedText(copies, key)
+		base, owner, ok := derivedText(copies, key)
 		if !ok {
 			return ErrNoField
 		}
 
 		if text == "" || text == base {
 			_, err := tx.Exec(ctx, `DELETE FROM keyforge_decks.location_texts
-				WHERE user_id = $1::uuid AND deck_id = $2::uuid AND field = $3`, p.ID, deckID, key)
+				WHERE user_id = $1::uuid AND deck_id = $2::uuid AND field = $3`, p.ID, deckID, owner)
 
 			return wrap("remove the location text", err)
 		}
@@ -183,7 +181,7 @@ func (s *Postgres) SetLocationText(ctx context.Context, p Person, deckID, key, t
 			ON CONFLICT (user_id, deck_id, field) DO UPDATE
 			SET body = EXCLUDED.body, base = EXCLUDED.base, updated_at = now()`
 
-		tag, err := tx.Exec(ctx, q, p.ID, deckID, key, text, base, MaxLocationTexts)
+		tag, err := tx.Exec(ctx, q, p.ID, deckID, owner, text, base, MaxLocationTexts)
 		if err != nil {
 			return wrap("keep the location text", err)
 		}
@@ -201,9 +199,7 @@ func (s *Postgres) SetLocationText(ctx context.Context, p Person, deckID, key, t
 func deckCopiesOf(ctx context.Context, tx pgx.Tx, userID, deckID string) ([]Copy, error) {
 	rows, err := tx.Query(ctx, `
 		SELECT c.copy_id, c.slot, c.clone,
-			COALESCE((SELECT round(extract(epoch FROM min(h.at)) * 1000)::bigint
-				FROM keyforge_decks.deck_copy_history h
-				WHERE h.user_id = c.user_id AND h.copy_id = c.copy_id), 0)
+			round(extract(epoch FROM c.created_at) * 1000000)::bigint
 		FROM keyforge_decks.deck_copies c
 		WHERE c.user_id = $1::uuid AND c.deck_id = $2::uuid AND c.slot IS NOT NULL AND c.slot <> ''`,
 		userID, deckID)
@@ -218,7 +214,7 @@ func deckCopiesOf(ctx context.Context, tx pgx.Tx, userID, deckID string) ([]Copy
 		)
 
 		err := r.Scan(&c.ID, &c.Slot, &c.Clone, &at)
-		c.History = []CopyRow{{At: at}}
+		c.Created = at
 
 		return c, err
 	})

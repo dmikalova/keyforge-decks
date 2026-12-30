@@ -54,8 +54,12 @@ type Copy struct {
 	// Box and Pos are the box and the position of the slot that the extension
 	// computed. A copy with a slot and a Box is tracked in the taken slots. An
 	// empty Box is not tracked.
-	Box     string
-	Pos     int
+	Box string
+	Pos int
+	// Created orders the copies by the time that the site first saw them. It
+	// is set by the store, and never trimmed as the history is. A write ignores
+	// the value that the caller gives.
+	Created int64
 	History []CopyRow
 }
 

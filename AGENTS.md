@@ -72,8 +72,10 @@ stub in `accountStubs` for a new live URL of a page.
   export and go with the account. The Location field of a deck is a text
   detail, made by `tracking.DeckLocations` from the copies: the slots of the
   copies that are not clones (key `location`), and one field for each clone
-  (`location_clone_1`, `location_clone_2`, by the time of its first history row).
-  A text that the person types is in `location_texts` with the text that the
+  (`location_clone_1`, `location_clone_2`, by `deck_copies.created_at`, so a trim of the
+  history does not renumber them).
+  A text that the person types is in `location_texts`, kept for `location` or for the
+  copy ID of a clone, with the text that the
   copies gave then (its base), and it wins while the copies still give that
   base (`Store.Locations`, `Store.SetLocationText`). The search reads the
   effective text as `my.location=B215`, `my.location:B2` and `my.location_clone_1:D`
@@ -87,7 +89,8 @@ stub in `accountStubs` for a new live URL of a page.
   as ranges in `taken_ranges`, with no read of all the copies:
   `GET /api/amasser/taken` answers `{"boxes": {"A1": [[0,14],[16,59]]}}`, and
   `POST /api/amasser/taken/rebuild` makes them again from the copies. A copy
-  past a limit (`MaxTakenBoxes`, `MaxTakenRanges`) is saved and not tracked
+  past a limit (`MaxTakenBoxes`, `MaxTakenRanges`) is saved and not tracked (a rebuild
+  never drops a position, so it can pass the limits)
   (docs/plans/location-and-taken-slots.md).
   The KF Cards Discord bot reads `GET /api/search?q=&limit=` (at most 25
   decks, through `Server.searchWith` with no user) and `GET /api/complete`

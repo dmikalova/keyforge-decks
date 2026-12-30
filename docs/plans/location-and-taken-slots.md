@@ -29,14 +29,19 @@ until the copy changes.
 - `location_clone_2`, labeled `<label> (clone 2)`, and so on.
 
 A clone is a copy with the `clone` flag and a slot, on the deck. Clones are
-numbered by the time of their oldest history row, then by copy ID, so a clone
-that moves keeps its number. A deck with no clone has one field only. The keys
+numbered by the time that the site first saw the copy (`deck_copies.created_at`),
+then by copy ID, so a clone keeps its number when it moves or when its history
+is trimmed to the newest 50 rows. A delete of a clone shifts the numbers of the
+clones after it. A deck with no clone has one field only. The keys
 are reserved: a person cannot name a detail `location` or `location_clone_N`
 (`ErrFieldLocation`). The search reads them as `my.location` and
 `my.location_clone_1`. `my.location.status` stays the status of a copy.
 
 **Manual text.** A person edits the text of a location field like any detail.
-The store keeps it in `location_texts` (user, deck, field key, text, **base**).
+The store keeps it in `location_texts` (user, deck, owner, text, **base**). The
+owner is `location` for the main field and the ID of the copy for a clone, so
+the text stays with its copy when the numbers shift; the delete of a copy
+removes its text (the export shows the copy ID in `field`).
 The base is the derived text at the time of the edit. The rule: *the manual
 text wins while the derived text is still the base*. When the copy changes (a
 new slot, a delete, a clone that appears), the derived text is not the base any
@@ -84,6 +89,11 @@ position that would pass a limit is not tracked: the copy is saved, with no box
 and no position, so the table never grows past the limits and the copy never
 fails because of it. The memory of a person is bounded: 500 × 1,000 ranges.
 
+A rebuild never drops a position: the input is bounded (at most `MaxCopies`
+copies, each with a position up to 99,999), so a rebuild can hold more than
+1,000 ranges in a box, for example after deletes split a range past the limit.
+The limits apply to the incremental takes only.
+
 **Routes** (extension token, no CORS, like the other `/api/amasser` routes):
 
 - `GET /api/amasser/taken` answers `{"boxes": {"A1": [[0,14],[16,59]]}}` (boxes
@@ -95,3 +105,10 @@ fails because of it. The memory of a person is bounded: 500 × 1,000 ranges.
 `deck_copies` (with a check that both or none are set), and the new tables
 `taken_ranges` and `location_texts`. Old rows have no box, so they are not
 tracked. The deploy of the schema comes before the deploy of the code.
+
+**Runbook: a rollback.** Older code does not know `box` and `pos`, so while it
+runs, copy writes and deletes do not keep `taken_ranges` and the ranges can go
+stale. After a rollback, and again after the roll-forward, call `POST
+/api/amasser/taken/rebuild` (the extension does it for the person, or the
+person with the token). `location_texts` needs no repair: it is read with the
+copies each time.

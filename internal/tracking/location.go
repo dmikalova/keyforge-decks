@@ -43,34 +43,25 @@ type LocationText struct {
 	Text string
 	// Manual is true when Text is the text that the person typed.
 	Manual bool
+	// CopyID is the copy of a clone field. It is empty for the field location.
+	CopyID string
 	// Parts are the texts that a search matches: each slot of the main copies,
 	// the slot of a clone, or the manual text.
 	Parts []string
 }
 
 // LocOverride is the manual text of a location field. Base is the text that
-// the copies gave when the person typed it.
+// the copies gave when the person typed it. The text of the field location is
+// kept under the owner "location", and the text of a clone under the ID of
+// its copy: it stays with its copy when the numbers of the clones change.
 type LocOverride struct {
 	Body string
 	Base string
 }
 
-// firstAt is the time of the oldest history row of a copy, to number the
-// clones: a clone that moves keeps its number.
-func firstAt(c Copy) int64 {
-	var at int64
-
-	for i, r := range c.History {
-		if i == 0 || r.At < at {
-			at = r.At
-		}
-	}
-
-	return at
-}
-
 // DeckLocations returns the location fields of a deck from its copies, with
-// the manual texts applied. The first field is always location. A copy
+// the manual texts applied (overrides, by owner: location, or a copy ID). The
+// clones are numbered by Created, then by copy ID. The first field is always location. A copy
 // without a slot, or a copy that is not of the deck, is not in it. The rule of
 // a manual text: it wins while the text of the copies is still its Base.
 func DeckLocations(copies []Copy, overrides map[string]LocOverride) []LocationText {
@@ -90,7 +81,7 @@ func DeckLocations(copies []Copy, overrides map[string]LocOverride) []LocationTe
 		return cmp.Or(cmp.Compare(a.Slot, b.Slot), cmp.Compare(a.ID, b.ID))
 	})
 	slices.SortFunc(clones, func(a, b Copy) int {
-		return cmp.Or(cmp.Compare(firstAt(a), firstAt(b)), cmp.Compare(a.ID, b.ID))
+		return cmp.Or(cmp.Compare(a.Created, b.Created), cmp.Compare(a.ID, b.ID))
 	})
 
 	var parts []string
@@ -101,11 +92,13 @@ func DeckLocations(copies []Copy, overrides map[string]LocOverride) []LocationTe
 	out := []LocationText{{Key: LocationKey, Text: strings.Join(parts, ", "), Parts: parts}}
 
 	for i, c := range clones {
-		out = append(out, LocationText{Key: CloneKey(i + 1), Text: c.Slot, Parts: []string{c.Slot}})
+		out = append(out, LocationText{
+			Key: CloneKey(i + 1), Text: c.Slot, CopyID: c.ID, Parts: []string{c.Slot},
+		})
 	}
 
 	for i, l := range out {
-		if o, ok := overrides[l.Key]; ok && o.Base == l.Text {
+		if o, ok := overrides[cmp.Or(l.CopyID, LocationKey)]; ok && o.Base == l.Text {
 			out[i].Text, out[i].Manual, out[i].Parts = o.Body, true, []string{o.Body}
 		}
 	}
