@@ -40,6 +40,14 @@ table "accounts" {
     default = false
   }
 
+  // Unused: the display settings are in the login service (decks.view). The
+  // column stays for one deploy, so the old revision still runs while the new
+  // one takes the traffic. Drop it in the next change.
+  column "view" {
+    type = text
+    null = true
+  }
+
   column "created_at" {
     type    = timestamptz
     null    = false
