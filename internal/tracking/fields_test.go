@@ -324,3 +324,16 @@ func TestMaxFields(t *testing.T) {
 		})
 	}
 }
+
+// TestRenameMissingToLocation runs against each store: a missing field
+// renamed to location is ErrFieldLocation in both, not ErrNoField.
+func TestRenameMissingToLocation(t *testing.T) {
+	for kind, s := range stores(t) {
+		t.Run(kind, func(t *testing.T) {
+			err := s.RenameField(context.Background(), person("Ada").ID, "nothing", "Location")
+			if !errors.Is(err, tracking.ErrFieldLocation) {
+				t.Errorf("RenameField(missing, Location) = %v, want ErrFieldLocation", err)
+			}
+		})
+	}
+}

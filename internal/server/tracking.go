@@ -69,9 +69,11 @@ var errUnknownOp = errors.New("unknown change")
 var errWriteLimit = errors.New("too many changes: wait a minute")
 
 // userTerm finds the value of a tag:, a note: or a custom field term (my.)
-// in a query, for the log lines. The values are private.
+// in a query, for the log lines. The values are private. A field name is
+// any run of characters that is not a space, an operator, a quote or a
+// parenthesis, so a name with a joiner (U+200D) or a flag is redacted too.
 var userTerm = regexp.MustCompile(
-	`(?i)\b(tags?|notes?|my\.[\p{L}\p{N}\p{M}\p{So}\p{Sk}_]+(?:\.status)?)\s*(!=|>=|<=|=|:|<|>)\s*("[^"]*"?|[^\s()]*)`,
+	`(?i)\b(tags?|notes?|my\.[^\s=:!<>,"'()]+)\s*(!=|>=|<=|=|:|<|>)\s*("[^"]*"?|[^\s()]*)`,
 )
 
 // redact returns a query without the values of its private terms.

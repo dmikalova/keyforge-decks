@@ -82,6 +82,11 @@ func (m *Memory) RenameField(_ context.Context, userID, name, to string) error {
 
 	from := fieldKey(name)
 
+	// Check the name before the lookup, as Postgres does.
+	if key == LocationKey && from != LocationKey {
+		return ErrFieldLocation
+	}
+
 	m.mu.Lock()
 	defer m.mu.Unlock()
 
@@ -93,10 +98,6 @@ func (m *Memory) RenameField(_ context.Context, userID, name, to string) error {
 	f, ok := mp.fields[from]
 	if !ok {
 		return ErrNoField
-	}
-
-	if key == LocationKey && from != LocationKey {
-		return ErrFieldLocation
 	}
 
 	if _, taken := mp.fields[key]; taken && key != from {

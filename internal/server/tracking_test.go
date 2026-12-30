@@ -525,13 +525,18 @@ func TestMineSidebar(t *testing.T) {
 
 func TestRedact(t *testing.T) {
 	for in, want := range map[string]string{
-		`tag:combo note:"keep this" h:dis`:            `tag:… note:… h:dis`,
-		`-note:x (tag!=y)`:                            `-note:… (tag!=…)`,
-		`is:mine name:tagger`:                         `is:mine name:tagger`,
-		`my.location:"box 3" my.wins>=3`:              `my.location:… my.wins>=…`,
-		`my.notes:x my.tag:y`:                         `my.notes:… my.tag:…`,
-		`my.location.status=claimed my.location=B215`: `my.location.status=… my.location=…`,
-		`my.café:x my.📦=y`:                            `my.café:… my.📦=…`,
+		`tag:combo note:"keep this" h:dis`:                     `tag:… note:… h:dis`,
+		`-note:x (tag!=y)`:                                     `-note:… (tag!=…)`,
+		`is:mine name:tagger`:                                  `is:mine name:tagger`,
+		`my.location:"box 3" my.wins>=3`:                       `my.location:… my.wins>=…`,
+		`my.notes:x my.tag:y`:                                  `my.notes:… my.tag:…`,
+		`my.location.status=claimed my.location=B215`:          `my.location.status=… my.location=…`,
+		`my.café:x my.📦=y`:                                     `my.café:… my.📦=…`,
+		"my.\U0001F468\u200D\U0001F469\u200D\U0001F467=secret": "my.\U0001F468\u200D\U0001F469\u200D\U0001F467=…",
+		"my.\U0001F3F3\uFE0F\u200D\U0001F308=secret":           "my.\U0001F3F3\uFE0F\u200D\U0001F308=…",
+		`my.café=secret`:                                       `my.café=…`,
+		`my.location.status=lost`:                              `my.location.status=…`,
+		`sas>=80 note:foo "my.x" name:"a b"`:                   `sas>=80 note:… "my.x" name:"a b"`,
 	} {
 		if got := redact(in); got != want {
 			t.Errorf("redact(%q) = %q, want %q", in, got, want)
