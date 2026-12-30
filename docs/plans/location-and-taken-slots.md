@@ -112,3 +112,10 @@ stale. After a rollback, and again after the roll-forward, call `POST
 /api/amasser/taken/rebuild` (the extension does it for the person, or the
 person with the token). `location_texts` needs no repair: it is read with the
 copies each time.
+
+**Runbook: a destructive schema plan.** The deploy guard refuses a plan that
+drops a table, a schema or a column, so it stops the whole deploy, also the
+additive changes in the same plan. Run `mage db:diff`, apply the plan by hand
+with `mage db:apply`, and start the workflow again. The schema of this feature
+(`box`, `pos`, `taken_ranges`, `location_texts`) was applied this way on
+2026-12-30, together with the drop of `accounts.view`.
