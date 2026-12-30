@@ -162,6 +162,51 @@ func TestLocationTerms(t *testing.T) {
 	expectContains(t, "bob", e.search(&bob, "my.location=B215"), "<strong>0</strong> decks")
 }
 
+func TestLocationStatusTerms(t *testing.T) {
+	e := newTrackEnv(t)
+	d1 := e.firstDeck("")
+	d2 := e.firstDeck("sort:name")
+
+	e.copy(
+		ada,
+		tracking.Copy{ID: strings.Repeat("a", 64), DeckID: d1, Slot: "B215", Status: "claimed"},
+	)
+	e.copy(
+		ada,
+		tracking.Copy{ID: strings.Repeat("b", 64), DeckID: d2, Slot: "B215", Status: "owned"},
+	)
+	e.copy(
+		ada,
+		tracking.Copy{
+			ID:     strings.Repeat("c", 64),
+			DeckID: d2,
+			Slot:   "D312",
+			Status: "clone",
+			Clone:  true,
+		},
+	)
+
+	for q, want := range map[string]string{
+		"my.location.status=owned":                  "<strong>1</strong> deck",
+		"my.location.status=CLAIMED":                "<strong>1</strong> deck",
+		"my.location.status:clone":                  "<strong>1</strong> deck",
+		"my.location.status:e":                      "<strong>2</strong> decks",
+		"my.location.status:":                       "<strong>2</strong> decks",
+		"my.location.status!=owned":                 "<strong>1,999</strong> decks",
+		"my.location.status=pending":                "<strong>0</strong> decks",
+		"my.location.status=owned my.location=D312": "<strong>1</strong> deck",
+	} {
+		expectContains(t, q, e.search(&ada, q), want)
+	}
+
+	expectContains(
+		t,
+		"bob",
+		e.search(&bob, "my.location.status=owned"),
+		"<strong>0</strong> decks",
+	)
+}
+
 func TestLocationOnTiles(t *testing.T) {
 	e := newTrackEnv(t)
 	id := e.firstDeck("")

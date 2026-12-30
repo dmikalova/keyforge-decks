@@ -123,6 +123,11 @@ func CheckLabel(label string) (string, error) {
 // LocationKey is the search key of the Location field: my.location.
 const LocationKey = "location"
 
+// LocationStatusKey is the search key of the status of a copy:
+// my.location.status. It is always the copy status, even when the person has
+// a detail named location.
+const LocationStatusKey = "location.status"
+
 func exportPrefs(v ViewPrefs) *ExportPrefs {
 	return &ExportPrefs{
 		Notes: v.Notes, Tags: v.Tags, Record: v.Record, Location: v.Location,

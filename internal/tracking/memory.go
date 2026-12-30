@@ -282,15 +282,7 @@ func (m *Memory) Match(_ context.Context, userID string, t deckindex.UserTerm) (
 			}
 		}
 	default:
-		if name, ok := customName(t); ok && name == LocationKey && !t.Count && !hasField(mp, name) {
-			out = MatchLocation(mp.copies, string(t.Op), t.Value)
-		} else if ok {
-			for d, v := range mp.values[name] {
-				if fieldMatch(v, t) {
-					out = append(out, d)
-				}
-			}
-		}
+		out = matchCustom(mp, t)
 	}
 
 	slices.Sort(out)
@@ -787,4 +779,34 @@ func (m *Memory) AliasUses(day time.Time) map[string]int {
 	defer m.mu.Unlock()
 
 	return maps.Clone(m.aliases[day.UTC().Format(time.DateOnly)])
+}
+
+// matchCustom returns the decks that a my. term matches: the status of a
+// copy, the slot of a copy, or a detail of the person.
+func matchCustom(mp *memPerson, t deckindex.UserTerm) []string {
+	name, ok := customName(t)
+	if !ok {
+		return nil
+	}
+
+	switch {
+	case name == LocationStatusKey:
+		if t.Count {
+			return nil
+		}
+
+		return MatchCopyStatus(mp.copies, string(t.Op), t.Value)
+	case name == LocationKey && !t.Count && !hasField(mp, name):
+		return MatchLocation(mp.copies, string(t.Op), t.Value)
+	}
+
+	var out []string
+
+	for d, v := range mp.values[name] {
+		if fieldMatch(v, t) {
+			out = append(out, d)
+		}
+	}
+
+	return out
 }

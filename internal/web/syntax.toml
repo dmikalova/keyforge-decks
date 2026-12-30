@@ -564,6 +564,14 @@ examples = ['my.location:"box 3"']
 notes = "Matches on a text detail."
 
 [[detail]]
+examples = ["my.location=B215", "my.location:B2"]
+notes = "The slot of a copy that the Amasser extension scanned: a slot, or a box or a column."
+
+[[detail]]
+examples = ["my.location.status=owned", "my.location.status!=clone"]
+notes = "The status of a copy: pending, owned, claimed, invalid, error or clone. != finds each deck without a copy of that status, also a deck without copies."
+
+[[detail]]
 examples = ["my.event:"]
 notes = "The deck has a value for the detail."
 

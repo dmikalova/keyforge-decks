@@ -72,8 +72,10 @@ stub in `accountStubs` for a new live URL of a page.
   export and go with the account. The search reads them as `my.location=B215`
   (the slot), `my.location:B2` (a box, or a column with `B`) and `my.location:`
   (any slot), in `tracking.MatchLocation`; a detail that the person named
-  `location` first keeps that key. `my.location.status` is not there yet: the
-  query grammar of keyforge-data ends a `my.` name at the `.`.
+  `location` first keeps that key. `my.location.status` is always the
+  status of a copy, even then (`tracking.MatchCopyStatus`): `=` a copy with
+  that status, `:` a status that contains the value, `!=` every deck without
+  a copy of that status, decks without copies too (the index complements it).
   The KF Cards Discord bot reads `GET /api/search?q=&limit=` (at most 25
   decks, through `Server.searchWith` with no user) and `GET /api/complete`
   (the fields of the query language) in `api.go`. These are anonymous and

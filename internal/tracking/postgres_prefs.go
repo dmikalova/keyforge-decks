@@ -160,6 +160,40 @@ func (s *Postgres) matchLocation(
 	return MatchLocation(copies, op, want), nil
 }
 
+// matchCopyStatus returns the decks where the copies of the person have a
+// status that a my.location.status term matches (MatchCopyStatus).
+func (s *Postgres) matchCopyStatus(
+	ctx context.Context,
+	userID, op, want string,
+) ([]string, error) {
+	const q = `SELECT copy_id, deck_id::text, status FROM keyforge_decks.deck_copies
+		WHERE user_id = $1::uuid AND deck_id IS NOT NULL`
+
+	rows, err := s.pool.Query(ctx, q, userID)
+	if err != nil {
+		return nil, wrap("match a copy status", err)
+	}
+
+	defer rows.Close()
+
+	copies := map[string]Copy{}
+
+	for rows.Next() {
+		var c Copy
+		if err := rows.Scan(&c.ID, &c.DeckID, &c.Status); err != nil {
+			return nil, wrap("match a copy status", err)
+		}
+
+		copies[c.ID] = c
+	}
+
+	if err := rows.Err(); err != nil {
+		return nil, wrap("match a copy status", err)
+	}
+
+	return MatchCopyStatus(copies, op, want), nil
+}
+
 // hasPrefs reports whether the person has a row of deck page settings.
 func hasPrefs(ctx context.Context, tx pgx.Tx, userID string) (bool, error) {
 	var has bool
