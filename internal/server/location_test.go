@@ -4,7 +4,9 @@ import (
 	"context"
 	"crypto/ed25519"
 	"crypto/rand"
+	"errors"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 
@@ -562,7 +564,51 @@ func TestLocationInTheOrder(t *testing.T) {
 	e.manage(&ada, id, "op=order&kind=field&keys=apple%0Azebra")
 	e.manage(&ada, id, "op=pref&name=location&show=1")
 
-	if p := page(); !at(p, box("apple"), box("location"), box("location_clone_1"), box("zebra")) {
+	if p := page(); !at(p, box("apple"), box("zebra"), box("location"), box("location_clone_1")) {
 		t.Errorf("the hidden Location field lost its place")
+	}
+}
+
+// failingOrder is a store whose read of the list order fails.
+type failingOrder struct {
+	tracking.Store
+}
+
+func (failingOrder) ListOrder(context.Context, string, string) ([]string, error) {
+	return nil, errors.New("read failed")
+}
+
+// A save of the order while the Location field is hidden stops when the old
+// order cannot be read, so the place of the field is not lost.
+func TestOrderSaveNeedsTheOldOrder(t *testing.T) {
+	pub, priv, err := ed25519.GenerateKey(rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	mem := tracking.NewMemory()
+	auth := client.New(client.Config{Keys: client.StaticKeys{"k1": pub}})
+	e := &trackEnv{
+		env:   newEnv(t, Options{Tracking: failingOrder{mem}, Auth: auth}),
+		store: mem, priv: priv,
+	}
+	id := e.firstDeck("")
+
+	must := func(err error) {
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	must(mem.SetListOrder(t.Context(), ada, tracking.OrderField, []string{"a", "location", "b"}))
+
+	body := e.manage(&ada, id, "op=order&kind=field&keys=b%0Aa")
+	notContains(t, "failed read", body, "Order saved.")
+	expectContains(t, "failed read", body, "did not save")
+
+	got, err := mem.ListOrder(t.Context(), ada.ID, tracking.OrderField)
+	must(err)
+
+	if !slices.Equal(got, []string{"a", "location", "b"}) {
+		t.Errorf("the order changed: %v", got)
 	}
 }

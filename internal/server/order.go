@@ -51,13 +51,38 @@ func (s *Server) setOrder(
 	keys []string,
 ) (string, error) {
 	// The list in the dialog has no row for the Location field while the
-	// reader hides it: the field keeps its place in the order.
+	// reader hides it: the field keeps its place in the order. A failed read
+	// of the old order stops the save, or the place would be lost.
 	if kind == tracking.OrderField && !slices.Contains(keys, tracking.LocationKey) {
-		old := s.listOrder(ctx, p.ID, kind)
-		if i := slices.Index(old, tracking.LocationKey); i >= 0 {
-			keys = slices.Insert(slices.Clone(keys), min(i, len(keys)), tracking.LocationKey)
+		old, err := s.track.store.ListOrder(ctx, p.ID, kind)
+		if err != nil {
+			return "", err
 		}
+
+		keys = keepLocation(old, keys)
 	}
 
 	return "Order saved.", s.track.store.SetListOrder(ctx, p, kind, keys)
+}
+
+// keepLocation puts the Location field back in keys, which the dialog sent
+// without it: right after the nearest key before it in the old order that is
+// still in keys, or first when there is none.
+func keepLocation(old, keys []string) []string {
+	i := slices.Index(old, tracking.LocationKey)
+	if i < 0 {
+		return keys
+	}
+
+	at := 0
+
+	for j := i - 1; j >= 0; j-- {
+		if k := slices.Index(keys, old[j]); k >= 0 {
+			at = k + 1
+
+			break
+		}
+	}
+
+	return slices.Insert(slices.Clone(keys), at, tracking.LocationKey)
 }
