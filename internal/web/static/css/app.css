@@ -1672,41 +1672,6 @@ button.site-link {
   .preview.two-line .card-row .title {
     min-height: 2.4em;
   }
-
-  /* A stacked preview (decks.js) has the icons of each row on one line:
-     the rarity, the type and the marks. The name goes under them, in the
-     full width of the column. */
-  .preview.stacked .cards.compact .card-row {
-    display: grid;
-    grid-template-columns: auto auto minmax(0, 1fr) auto;
-    grid-template-areas:
-      "rarity type . marks"
-      "title title title title";
-    row-gap: 0;
-    padding-block: 0.15rem;
-  }
-
-  .preview.stacked .cards.compact .rarity {
-    display: grid;
-    grid-area: rarity;
-  }
-
-  .preview.stacked .cards.compact .type {
-    display: grid;
-    grid-area: type;
-  }
-
-  .preview.stacked .cards.compact .num {
-    display: none;
-  }
-
-  .preview.stacked .cards.compact .title {
-    grid-area: title;
-  }
-
-  .preview.stacked .cards.compact .marks {
-    grid-area: marks;
-  }
 }
 
 .cards.compact .num {
@@ -1716,24 +1681,6 @@ button.site-link {
 .cards.compact .rarity,
 .cards.compact .type {
   width: 1rem;
-}
-
-@container (width < 11.5rem) {
-  .cards.compact .num {
-    display: none;
-  }
-}
-
-@container (width < 9.5rem) {
-  .cards.compact .rarity {
-    display: none;
-  }
-}
-
-@container (width < 7rem) {
-  .cards.compact .type {
-    display: none;
-  }
 }
 
 /* The prophecies of a deck page and a preview keep the Master Vault order.
@@ -2182,11 +2129,95 @@ button.site-link {
   min-height: 28px;
 }
 
-/* A stacked preview on a phone sets its own display for these parts, with a
-   higher specificity than the rules above. */
-.v-no-rarity .preview.stacked .cards.compact .rarity,
-.v-no-type .preview.stacked .cards.compact .type,
-.v-no-num .preview.stacked .cards.compact .num,
-.v-no-marks .preview.stacked .cards.compact .marks {
-  display: none;
+/* A narrow house column squeezes its card rows, on a deck page and in a deck
+   preview. Each house is a container, and a narrow one leaves out the number,
+   then the rarity, then the type, so the name keeps its room. A very narrow
+   one (Houses together on a phone) stacks the row: the icons on one line, the
+   name under them on 2 lines. The sizes are in em of the house, so a compact
+   preview (smaller text) and a deck page change at the same share of the row. */
+.house,
+.preview-house {
+  container-type: inline-size;
+}
+
+.preview-house {
+  font-size: 0.78rem;
+}
+
+@container (width < 14em) {
+  :is(.house, .preview-house) .card-row .num {
+    display: none;
+  }
+}
+
+@container (width < 12em) {
+  :is(.house, .preview-house) .card-row .rarity {
+    display: none;
+  }
+}
+
+@container (width < 9em) {
+  :is(.house, .preview-house) .card-row .type {
+    display: none;
+  }
+}
+
+@container (width < 7em) {
+  :is(.house, .preview-house) .card-row {
+    display: grid;
+    grid-template-columns: auto auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      "rarity type . marks"
+      "title title title title";
+    row-gap: 0;
+    padding-block: 0.15rem;
+  }
+
+  :is(.house, .preview-house) .card-row .rarity {
+    display: grid;
+    grid-area: rarity;
+  }
+
+  :is(.house, .preview-house) .card-row .type {
+    display: grid;
+    grid-area: type;
+  }
+
+  :is(.house, .preview-house) .card-row .marks {
+    grid-area: marks;
+  }
+
+  /* Both lines are there for every row, so the rows stay even. */
+  :is(.house, .preview-house) .card-row .title {
+    display: -webkit-box;
+    grid-area: title;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    min-height: 2.4em;
+    line-height: 1.2;
+    white-space: normal;
+    hyphens: auto;
+    align-content: center;
+  }
+
+  /* The display menu still hides a part in a stacked row. */
+  .v-no-rarity :is(.house, .preview-house) .card-row .rarity,
+  .v-no-type :is(.house, .preview-house) .card-row .type,
+  .v-no-marks :is(.house, .preview-house) .card-row .marks {
+    display: none;
+  }
+}
+
+/* Three houses side by side on a phone leave little room: a smaller frame
+   and heading give the cards the width. */
+@media (width <= 900px) {
+  .v-together .house {
+    padding: 0.4rem;
+  }
+
+  .v-together .house h2 {
+    gap: 0.3rem;
+    font-size: 1rem;
+  }
 }

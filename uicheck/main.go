@@ -117,6 +117,7 @@ func run(base, out string, w width) bool {
 	c.complete()
 	c.deck()
 	c.matchMarks()
+	c.together()
 	c.newTabs()
 	c.scriptCookie()
 	c.dialogCovers()
@@ -290,7 +291,14 @@ func (c *checker) search() {
 
 	// When the first page does not fill the screen, the sentinel is on the
 	// screen at the start, and the first batch loads without a scroll.
-	c.must(chromedp.Run(c.ctx, emulation.SetDeviceMetricsOverride(c.w.w, 4000, 2, c.w.mobile)))
+	// On a phone the houses are one after the other, so a deck is about 2000px
+	// tall: three decks need a taller screen.
+	tall := int64(4000)
+	if c.w.mobile {
+		tall = 9000
+	}
+
+	c.must(chromedp.Run(c.ctx, emulation.SetDeviceMetricsOverride(c.w.w, tall, 2, c.w.mobile)))
 	c.open("/")
 	c.waitFor(
 		"a tall screen loads the first batch without a scroll",

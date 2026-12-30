@@ -247,7 +247,9 @@ templ houseCards(h HouseGroup) {
 	</ul>
 }
 
-// cardRow is one card copy of a deck page. A hover or a keyboard focus
+// cardRow is one card copy of a deck page and of a deck preview of the
+// search page (a narrow column leaves out the number, the rarity, then the
+// type: app.css). A hover or a keyboard focus
 // shows its card view next to it, and a click or a tap opens the view in
 // the dialog. The title links to the gallery without JavaScript.
 templ cardRow(c CardRow) {
@@ -259,6 +261,7 @@ templ cardRow(c CardRow) {
 			data-mk-peek-link={ c.Link }
 		} else {
 			data-mk-peek={ c.Peek }
+			data-mk-peek-open
 			data-mk-peek-img={ c.Image }
 		}
 		data-mk-peek-title={ c.Title }

@@ -119,7 +119,7 @@ templ preview(d DeckView) {
 						</h3>
 						<ul class="cards compact">
 							for _, c := range h.Cards {
-								@compactRow(c)
+								@cardRow(c)
 							}
 						</ul>
 					</div>
@@ -138,7 +138,7 @@ templ preview(d DeckView) {
 								</h3>
 								<ul class={ "cards", "compact", templ.KV("prophecies", h.Slug == "prophecy") }>
 									for _, c := range h.Cards {
-										@compactRow(c)
+										@cardRow(c)
 									}
 								</ul>
 							</div>
@@ -280,27 +280,6 @@ templ pstat(label string, n int, split, term string) {
 			<dd>{ itoa(n) }</dd>
 		}
 	</div>
-}
-
-// compactRow is one card copy in a deck preview: the rarity, the number,
-// the type, the name, and the markers. A hover shows the card view of the
-// deck page, and a click or a tap opens it in the dialog, as on the deck
-// page. A narrow column leaves out the number, then the rarity, then
-// the type (app.css).
-templ compactRow(c CardRow) {
-	<li class={ "card-row", templ.KV("match", c.Match) } data-mk-peek={ c.Peek } data-mk-peek-open data-mk-peek-img={ c.Image } data-mk-peek-title={ c.Title } data-mk-peek-touch="tap">
-		<span class="rarity">
-			@icon(c.RarityIcon)
-		</span>
-		<span class="num">{ c.Number }</span>
-		<span class="type">
-			@icon(c.TypeIcon())
-		</span>
-		<a class="title" href={ templ.SafeURL(c.GalleryURL) }>{ c.Title }</a>
-		<span class="marks">
-			@cardMarks(c)
-		</span>
-	</li>
 }
 
 // Sentinel asks for the next batch when it comes near the screen. With no
