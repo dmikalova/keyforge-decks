@@ -69,7 +69,11 @@ stub in `accountStubs` for a new live URL of a page.
   deck of the copy with that hash, or 404. There is no hash table shared by
   all people. The site never gets a scan code, and the code cannot be made
   from the hash. Only the person reads the copies, they are in the data
-  export and go with the account, and they are not in the search yet.
+  export and go with the account. The search reads them as `my.location=B215`
+  (the slot), `my.location:B2` (a box, or a column with `B`) and `my.location:`
+  (any slot), in `tracking.MatchLocation`; a detail that the person named
+  `location` first keeps that key. `my.location.status` is not there yet: the
+  query grammar of keyforge-data ends a `my.` name at the `.`.
   The KF Cards Discord bot reads `GET /api/search?q=&limit=` (at most 25
   decks, through `Server.searchWith` with no user) and `GET /api/complete`
   (the fields of the query language) in `api.go`. These are anonymous and
@@ -206,6 +210,13 @@ stub in `accountStubs` for a new live URL of a page.
   login/client, and the write limit of each person (`allow`). The store
   checks the sizes: `tracking.MaxNote`, `MaxTagLen`, `MaxDeckTags`,
   `MaxTags`, `MaxMine`, `MaxFields`, `MaxFieldText`, `MaxCopies` and `MaxCopyHistory`.
+- **The deck page has built-in fields that the person can hide.** `view_prefs`
+  (`tracking.ViewPrefs`) holds an eye for the notes and the tags (shown by
+  default), the wins, losses and rate, and the Location field (hidden by
+  default), and the name of the Location field. The dialog of the tags and
+  details changes them (`op=pref`, `op=locationlabel` of `/d/{id}/manage`). A
+  hidden field is not in the HTML of the deck page or of a tile. The note box
+  binds in `decks.js` at load, so showing it again reloads the page.
 - **A mark keeps its source.** The Mine button writes `site`. A sync from
   Master Vault (the Amasser extension) adds marks with the source `amasser`.
   It removes only marks with the source `amasser`, never a mark of the Mine

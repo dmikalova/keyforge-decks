@@ -1,0 +1,126 @@
+package tracking
+
+import (
+	"errors"
+	"strings"
+	"unicode"
+	"unicode/utf8"
+)
+
+// MaxLocationLabel is the most characters of the name of the Location field.
+const MaxLocationLabel = 32
+
+// DefaultLocationLabel is the name of the Location field until the person
+// renames it.
+const DefaultLocationLabel = "Location"
+
+// ErrBadLabel is a name of the Location field that is empty, long or has a
+// control character.
+var ErrBadLabel = errors.New("the name of the field has 1 to 32 characters")
+
+// The built-in fields of a deck page that a person can show or hide.
+const (
+	PrefNotes    = "notes"
+	PrefTags     = "tags"
+	PrefRecord   = "record"
+	PrefLocation = "location"
+)
+
+// ViewPrefs is which built-in fields the deck page of a person shows, and
+// the name of the Location field. The zero value is not the default: use
+// DefaultPrefs.
+type ViewPrefs struct {
+	Notes         bool
+	Tags          bool
+	Record        bool // wins, losses and rate
+	Location      bool
+	LocationLabel string
+}
+
+// DefaultPrefs shows the notes and the tags, and hides the record and the
+// location.
+func DefaultPrefs() ViewPrefs {
+	return ViewPrefs{Notes: true, Tags: true, LocationLabel: DefaultLocationLabel}
+}
+
+// Set returns p with the built-in field name shown or hidden. It returns
+// false for a name that is not a built-in field.
+func (p ViewPrefs) Set(name string, show bool) (ViewPrefs, bool) {
+	switch name {
+	case PrefNotes:
+		p.Notes = show
+	case PrefTags:
+		p.Tags = show
+	case PrefRecord:
+		p.Record = show
+	case PrefLocation:
+		p.Location = show
+	default:
+		return p, false
+	}
+
+	return p, true
+}
+
+// Shown reports whether the built-in field name is shown.
+func (p ViewPrefs) Shown(name string) bool {
+	switch name {
+	case PrefNotes:
+		return p.Notes
+	case PrefTags:
+		return p.Tags
+	case PrefRecord:
+		return p.Record
+	case PrefLocation:
+		return p.Location
+	}
+
+	return false
+}
+
+// CheckLabel returns the name of the Location field to keep: trimmed, one
+// line, 1 to MaxLocationLabel characters. An empty name goes back to the
+// default.
+func CheckLabel(label string) (string, error) {
+	label = strings.TrimSpace(label)
+	if label == "" {
+		return DefaultLocationLabel, nil
+	}
+
+	if utf8.RuneCountInString(label) > MaxLocationLabel || !utf8.ValidString(label) {
+		return "", ErrBadLabel
+	}
+
+	for _, r := range label {
+		if unicode.IsControl(r) || r == '\u2028' || r == '\u2029' {
+			return "", ErrBadLabel
+		}
+	}
+
+	return label, nil
+}
+
+// LocationKey is the search key of the Location field: my.location.
+const LocationKey = "location"
+
+func exportPrefs(v ViewPrefs) *ExportPrefs {
+	return &ExportPrefs{
+		Notes: v.Notes, Tags: v.Tags, Record: v.Record, Location: v.Location,
+		LocationLabel: v.LocationLabel,
+	}
+}
+
+func hasField(mp *memPerson, key string) bool {
+	_, ok := mp.fields[key]
+
+	return ok
+}
+
+// ExportPrefs is the deck page settings of a person.
+type ExportPrefs struct {
+	Notes         bool   `json:"notes"`
+	Tags          bool   `json:"tags"`
+	Record        bool   `json:"record"`
+	Location      bool   `json:"location"`
+	LocationLabel string `json:"location_label"`
+}

@@ -367,6 +367,14 @@ templ previewRows(d DeckView) {
 				}
 			</p>
 		}
+		if len(d.MyPlaces) > 0 {
+			<p class="preview-row preview-places">
+				<span class="preview-detail-name">{ d.MyPlaceLabel }:</span>
+				for _, p := range d.MyPlaces {
+					<span class="preview-place">{ p }</span>
+				}
+			</p>
+		}
 		if len(d.MyDetails) > 0 {
 			<p class="preview-row preview-details">
 				<span class="mk-sr">Your details:</span>

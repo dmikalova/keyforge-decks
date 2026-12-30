@@ -162,11 +162,61 @@ func (s *Server) manageChange(w http.ResponseWriter, r *http.Request) {
 	s.send(sse.PatchElementTempl(web.OwnChips(v)), "the chips")
 	s.send(sse.PatchElementTempl(web.OwnFields(v)), "the fields")
 	s.send(sse.PatchElementTempl(web.OwnManage(v)), "the dialog")
+	s.send(sse.PatchElementTempl(web.OwnLocation(v)), "the location")
+
+	// The note box binds in decks.js when the page loads, so the note is never
+	// patched while it shows: only hiding removes it, and showing it again
+	// loads the page again.
+	if q := r.URL.Query(); err == nil && q.Get("op") == "pref" &&
+		q.Get("name") == tracking.PrefNotes {
+		if v.Prefs.Notes {
+			s.send(sse.ExecuteScript("location.reload()"), "the reload")
+		} else {
+			s.send(sse.PatchElementTempl(web.OwnNote(v)), "the note")
+		}
+	}
 
 	if err == nil {
 		s.send(sse.MarshalAndPatchSignals(map[string]any{"ownTag": "", "fieldName": ""}),
 			"the dialog signals")
 	}
+}
+
+// setPref shows or hides a built-in field of the deck page.
+func (s *Server) setPref(
+	ctx context.Context,
+	p tracking.Person,
+	name string,
+	show bool,
+) (string, error) {
+	cur, err := s.track.store.Prefs(ctx, p.ID)
+	if err != nil {
+		return "", err
+	}
+
+	next, ok := cur.Set(name, show)
+	if !ok {
+		return "", errUnknownOp
+	}
+
+	return "Saved.", s.track.store.SetPrefs(ctx, p, next)
+}
+
+// setLocationLabel gives the Location field a new name. An empty name goes
+// back to "Location".
+func (s *Server) setLocationLabel(
+	ctx context.Context,
+	p tracking.Person,
+	label string,
+) (string, error) {
+	cur, err := s.track.store.Prefs(ctx, p.ID)
+	if err != nil {
+		return "", err
+	}
+
+	cur.LocationLabel = label
+
+	return "Saved.", s.track.store.SetPrefs(ctx, p, cur)
 }
 
 // applyManage makes one change of the dialog and returns its result.
@@ -203,7 +253,48 @@ func (s *Server) applyManage(
 		return "Detail renamed.", st.RenameField(ctx, userID, q.Get("field"), q.Get("to"))
 	case "delfield":
 		return "Detail deleted.", st.DeleteField(ctx, userID, q.Get("field"))
+	case "pref":
+		return s.setPref(ctx, p, q.Get("name"), q.Get("show") == "1")
+	case "locationlabel":
+		return s.setLocationLabel(ctx, p, q.Get("to"))
 	}
 
 	return "", nil
+}
+
+// deckPrefs reads the deck page settings of a person and, when the Location
+// field is shown, their copies of a deck. A failed read gives the defaults.
+func (s *Server) deckPrefs(
+	ctx context.Context,
+	userID, deckID string,
+) (web.Prefs, []web.LocationView) {
+	p, err := s.track.store.Prefs(ctx, userID)
+	if err != nil {
+		s.log.Warn("read the deck page settings", "error", err)
+
+		p = tracking.DefaultPrefs()
+	}
+
+	v := web.Prefs{
+		Notes: p.Notes, Tags: p.Tags, Record: p.Record, Location: p.Location,
+		LocationLabel: p.LocationLabel,
+	}
+
+	if !p.Location {
+		return v, nil
+	}
+
+	copies, err := s.track.store.DeckCopies(ctx, userID, deckID)
+	if err != nil {
+		s.log.Warn("read the copies of a deck", "error", err)
+
+		return v, nil
+	}
+
+	out := make([]web.LocationView, 0, len(copies))
+	for _, c := range copies {
+		out = append(out, web.LocationView{Slot: c.Slot, Status: c.Status, Clone: c.Clone})
+	}
+
+	return v, out
 }

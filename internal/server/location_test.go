@@ -1,0 +1,201 @@
+package server
+
+import (
+	"net/http"
+	"strings"
+	"testing"
+
+	"github.com/dmikalova/keyforge-decks/internal/tracking"
+)
+
+func (e *trackEnv) manage(p *tracking.Person, id, params string) string {
+	e.t.Helper()
+
+	w := e.as(p, http.MethodPost, "/d/"+id+"/manage?"+params, `{}`)
+	if w.Code != http.StatusOK {
+		e.t.Fatalf("manage %s: %d %s", params, w.Code, w.Body)
+	}
+
+	return w.Body.String()
+}
+
+func (e *trackEnv) copy(p tracking.Person, c tracking.Copy) {
+	e.t.Helper()
+
+	if err := e.store.SetCopy(e.t.Context(), p, c); err != nil {
+		e.t.Fatal(err)
+	}
+}
+
+func notContains(t *testing.T, label, body string, bads ...string) {
+	t.Helper()
+
+	for _, b := range bads {
+		if strings.Contains(body, b) {
+			t.Errorf("%s has %q", label, b)
+		}
+	}
+}
+
+func TestBuiltInFieldToggles(t *testing.T) {
+	e := newTrackEnv(t)
+	id := e.firstDeck("")
+	page := func(p *tracking.Person) string {
+		return e.as(p, http.MethodGet, e.deckPath(id), "").Body.String()
+	}
+
+	// The defaults: notes shown, location and the record hidden.
+	got := page(&ada)
+	expectContains(t, "defaults", got, `id="own-note"`, `id="own-location"`)
+	notContains(t, "defaults", got, `own-location-name`)
+
+	// The dialog lists the fields with an eye button each.
+	expectContains(t, "dialog", got,
+		"On the deck page", `aria-label="Hide Notes on the deck page"`,
+		`aria-label="Show Location on the deck page"`,
+		`aria-label="Show Wins, losses and rate on the deck page"`,
+		`id="own-location-label"`)
+
+	// Show the location: it lists the copies as "B215 · claimed" and "D312 · clone".
+	e.copy(
+		ada,
+		tracking.Copy{ID: strings.Repeat("a", 64), DeckID: id, Slot: "B215", Status: "claimed"},
+	)
+	e.copy(ada, tracking.Copy{
+		ID: strings.Repeat("b", 64), DeckID: id, Slot: "D312", Status: "clone", Clone: true,
+	})
+	e.copy(
+		ada,
+		tracking.Copy{ID: strings.Repeat("c", 64), DeckID: id, Slot: "A100", Status: "owned"},
+	)
+
+	body := e.manage(&ada, id, "op=pref&name=location&show=1")
+	expectContains(t, "location on", body, "A100", "B215 · claimed", "D312 · clone", "Location")
+	notContains(t, "owned has no status", body, "A100 · owned")
+	expectContains(t, "location persists", page(&ada), "B215 · claimed", `own-location-name`)
+
+	// Rename the field: the page and the dialog use the new name.
+	body = e.manage(&ada, id, "op=locationlabel&to=Box")
+	expectContains(t, "renamed", body, `own-location-name">Box<`)
+	expectContains(t, "renamed page", page(&ada), `aria-label="Box"`)
+
+	// Hide the notes: the box is gone from the page, and the note stays.
+	e.manage(&ada, id, "op=pref&name=notes&show=0")
+	notContains(t, "notes hidden", page(&ada), `id="own-note"`, `data-note-url`)
+	expectContains(
+		t,
+		"back on",
+		e.manage(&ada, id, "op=pref&name=notes&show=1"),
+		"location.reload()",
+	)
+
+	// Hide the tags: no tag chips, also with a tag on the deck.
+	e.change(&ada, id, "op=tag&tag=combo", `{}`)
+	expectContains(t, "tag chip", page(&ada), `own-tag`)
+	e.manage(&ada, id, "op=pref&name=tags&show=0")
+	notContains(t, "tags hidden", page(&ada), `class="own-chip own-tag"`)
+
+	// The record has only its toggle: nothing renders for it.
+	e.manage(&ada, id, "op=pref&name=record&show=1")
+	notContains(t, "record", page(&ada), "Wins, losses and rate</h3>")
+
+	// A bad label and an unknown field are refused with a message.
+	expectContains(
+		t,
+		"long label",
+		e.manage(&ada, id, "op=locationlabel&to="+strings.Repeat("x", 40)),
+		"The name of the field has 1 to 32 characters.",
+	)
+
+	// Another person has the defaults, and sees nothing of ada's copies.
+	other := page(&bob)
+	expectContains(t, "bob defaults", other, `id="own-note"`)
+	notContains(t, "bob", other, "B215", "own-location-name")
+
+	// A reader who is not signed in cannot change the settings.
+	if w := e.as(
+		nil,
+		http.MethodPost,
+		"/d/"+id+"/manage?op=pref&name=tags&show=1",
+		`{}`,
+	); w.Code == http.StatusOK {
+		t.Errorf("a signed-out change: %d", w.Code)
+	}
+}
+
+func TestLocationTerms(t *testing.T) {
+	e := newTrackEnv(t)
+	d1 := e.firstDeck("")
+	d2 := e.firstDeck("sort:name")
+
+	e.copy(
+		ada,
+		tracking.Copy{ID: strings.Repeat("a", 64), DeckID: d1, Slot: "B215", Status: "claimed"},
+	)
+	e.copy(
+		ada,
+		tracking.Copy{ID: strings.Repeat("b", 64), DeckID: d2, Slot: "B215", Status: "owned"},
+	)
+	e.copy(
+		ada,
+		tracking.Copy{
+			ID:     strings.Repeat("c", 64),
+			DeckID: d2,
+			Slot:   "D312",
+			Status: "clone",
+			Clone:  true,
+		},
+	)
+
+	for q, want := range map[string]string{
+		"my.location=B215": "<strong>2</strong> decks",
+		"my.location=b215": "<strong>2</strong> decks",
+		"my.location:B2":   "<strong>2</strong> decks",
+		"my.location:B":    "<strong>2</strong> decks",
+		"my.location=D312": "<strong>1</strong> deck",
+		"my.location:D":    "<strong>1</strong> deck",
+		"my.location=A1":   "<strong>0</strong> decks",
+		"my.location:":     "<strong>2</strong> decks",
+	} {
+		expectContains(t, q, e.search(&ada, q), want)
+	}
+
+	// Another person finds nothing, and a reader who is not signed in is asked to sign in.
+	expectContains(t, "bob", e.search(&bob, "my.location=B215"), "<strong>0</strong> decks")
+}
+
+func TestLocationOnTiles(t *testing.T) {
+	e := newTrackEnv(t)
+	id := e.firstDeck("")
+
+	e.copy(
+		ada,
+		tracking.Copy{ID: strings.Repeat("a", 64), DeckID: id, Slot: "B215", Status: "owned"},
+	)
+	e.copy(ada, tracking.Copy{
+		ID: strings.Repeat("b", 64), DeckID: id, Slot: "D312", Status: "clone", Clone: true,
+	})
+
+	// Hidden by default: the tile has no slot.
+	notContains(t, "hidden", e.search(&ada, "my.location="+"B215"), "preview-places", "D312")
+
+	e.manage(&ada, id, "op=pref&name=location&show=1")
+	e.manage(&ada, id, "op=locationlabel&to=Box")
+
+	got := e.search(&ada, "my.location=B215")
+	expectContains(t, "tile", got, "preview-places", "Box:", "B215", "D312 · clone")
+
+	// Hiding the tags and the notes takes them off the tile too.
+	e.change(&ada, id, "op=tag&tag=combo", `{}`)
+	expectContains(t, "tag", e.search(&ada, "my.location=B215"), "Your decks with the tag combo")
+	e.manage(&ada, id, "op=pref&name=tags&show=0")
+	notContains(
+		t,
+		"tags hidden",
+		e.search(&ada, "my.location=B215"),
+		"Your decks with the tag combo",
+	)
+
+	// Bob's tile has no slot of ada's.
+	notContains(t, "bob", e.search(&bob, "my.location=B215"), "preview-places", "Box:")
+}

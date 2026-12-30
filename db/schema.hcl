@@ -565,3 +565,65 @@ table "deck_copy_history" {
     expr = "slot IS NULL OR char_length(slot) BETWEEN 1 AND 32"
   }
 }
+
+// Which built-in fields of the deck page a person shows, and the name that
+// the person gave the Location field. A person without a row has the
+// defaults: notes and tags shown, the record and the location hidden.
+table "view_prefs" {
+  schema = schema.keyforge_decks
+
+  column "user_id" {
+    type = uuid
+    null = false
+  }
+
+  column "notes" {
+    type    = boolean
+    null    = false
+    default = true
+  }
+
+  column "tags" {
+    type    = boolean
+    null    = false
+    default = true
+  }
+
+  column "record" {
+    type    = boolean
+    null    = false
+    default = false
+  }
+
+  column "location" {
+    type    = boolean
+    null    = false
+    default = false
+  }
+
+  column "location_label" {
+    type    = text
+    null    = false
+    default = "Location"
+  }
+
+  column "updated_at" {
+    type    = timestamptz
+    null    = false
+    default = sql("now()")
+  }
+
+  primary_key {
+    columns = [column.user_id]
+  }
+
+  foreign_key "view_prefs_user_fk" {
+    columns     = [column.user_id]
+    ref_columns = [table.accounts.column.user_id]
+    on_delete   = CASCADE
+  }
+
+  check "view_prefs_label" {
+    expr = "char_length(location_label) BETWEEN 1 AND 32"
+  }
+}

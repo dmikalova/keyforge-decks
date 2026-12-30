@@ -23,6 +23,8 @@ type Export struct {
 	AmasserSettings json.RawMessage `json:"amasser_settings"`
 	// Copies are the places of the decks that the person scanned.
 	Copies []ExportCopy `json:"copies"`
+	// Prefs are the deck page settings, or null for the defaults.
+	Prefs *ExportPrefs `json:"prefs"`
 }
 
 // ExportCopy is a copy of a deck in a place of the person. The hash is the

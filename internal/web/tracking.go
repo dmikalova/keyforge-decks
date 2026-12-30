@@ -48,10 +48,43 @@ type FieldCount struct {
 	Decks  int    `json:"decks"`
 }
 
+// Prefs are the built-in fields of the deck page that the reader shows, and
+// the name of the Location field.
+type Prefs struct {
+	Notes, Tags, Record, Location bool
+	LocationLabel                 string
+}
+
+// LocationView is a copy of the reader on a deck: "B215", with its status
+// when it is not owned ("B215 · claimed"), and "D312 · clone" for a clone.
+type LocationView struct {
+	Slot   string
+	Status string
+	Clone  bool
+}
+
+// Text returns the copy as one line: "B215 · claimed", "D312 · clone".
+func (l LocationView) Text() string {
+	switch {
+	case l.Clone:
+		return l.Slot + " · clone"
+	case l.Status == "" || l.Status == "owned":
+		return l.Slot
+	}
+
+	return l.Slot + " · " + l.Status
+}
+
 // OwnView is the part of a deck page for the deck data of the person who
 // reads it: the Mine chip, the tag chips and the note. It also has the owner
 // badge, which every reader sees.
 type OwnView struct {
+	// Prefs are the built-in fields that the reader shows.
+	Prefs Prefs
+	// Locations are the copies of the reader on the deck, when the Location
+	// field is shown.
+	Locations []LocationView
+
 	DeckID string
 	// User is true for a signed-in reader.
 	User bool
@@ -358,4 +391,27 @@ func fieldKind(number bool) string {
 	}
 
 	return "Text"
+}
+
+// prefAction shows or hides a built-in field of the deck page.
+func (v OwnView) prefAction(name string, show bool) string {
+	on := "0"
+	if show {
+		on = "1"
+	}
+
+	return "@post('" + v.manageBase() + "op=pref&name=" + name + "&show=" + on + "')"
+}
+
+// locationLabelAction saves the name that the reader typed for the Location field.
+func (v OwnView) locationLabelAction() string {
+	return "@post('" + v.manageBase() + "op=locationlabel&to=' + encodeURIComponent(evt.target.value) + '')"
+}
+
+// MaxLocationLabel is the most characters of the name of the Location field.
+const MaxLocationLabel = 32
+
+// locationSearch is the search of the decks at a slot of the reader.
+func locationSearch(slot string) string {
+	return SearchURL("my.location=" + slot)
 }

@@ -37,6 +37,7 @@ type memPerson struct {
 	notes    map[string]string
 	tags     map[string][]string
 	settings []byte
+	prefs    *ViewPrefs
 	// copies maps a copy ID to the copy of the person.
 	copies map[string]Copy
 	// fields maps the key of a custom field to the field, and values maps
@@ -281,7 +282,9 @@ func (m *Memory) Match(_ context.Context, userID string, t deckindex.UserTerm) (
 			}
 		}
 	default:
-		if name, ok := customName(t); ok {
+		if name, ok := customName(t); ok && name == LocationKey && !t.Count && !hasField(mp, name) {
+			out = MatchLocation(mp.copies, string(t.Op), t.Value)
+		} else if ok {
 			for d, v := range mp.values[name] {
 				if fieldMatch(v, t) {
 					out = append(out, d)
@@ -424,6 +427,10 @@ func (m *Memory) Export(_ context.Context, userID string) (Export, error) {
 
 	out.FieldValues = append(out.FieldValues, memFieldValues(mp)...)
 	out.AmasserSettings = slices.Clone(mp.settings)
+
+	if mp.prefs != nil {
+		out.Prefs = exportPrefs(*mp.prefs)
+	}
 
 	for _, id := range slices.Sorted(maps.Keys(mp.copies)) {
 		c := mp.copies[id]

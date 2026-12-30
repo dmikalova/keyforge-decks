@@ -386,7 +386,11 @@ type DeckView struct {
 	// MyTags and MyNote are the tags and the note of the signed-in reader,
 	// which a deck preview shows.
 	MyTags []string
-	MyNote string
+	// MyPlaces are the copies of the reader on the deck ("B215", "D312 · clone"), and
+	// MyPlaceLabel the name of the Location field. They are empty while the field is hidden.
+	MyPlaces     []string
+	MyPlaceLabel string
+	MyNote       string
 	// MyDetails are the set details of the signed-in reader on the deck.
 	MyDetails []Detail
 	// Query is the search that marked the matching cards (MarkMatches).
@@ -1381,7 +1385,7 @@ func (v DeckView) previewCardRows() float64 {
 	}
 
 	for _, on := range []bool{
-		v.AccoladeCount > 0 || len(v.Accolades) > 0, len(v.MyTags) > 0,
+		v.AccoladeCount > 0 || len(v.Accolades) > 0, len(v.MyTags) > 0, len(v.MyPlaces) > 0,
 		len(v.MyDetails) > 0, v.MyNote != "",
 	} {
 		if on {
@@ -1401,7 +1405,9 @@ type Detail struct {
 // HasRows reports whether a deck preview has a row of accolades, tags,
 // details or a note.
 func (v DeckView) HasRows() bool {
-	return len(v.Accolades) > 0 || len(v.MyTags) > 0 || len(v.MyDetails) > 0 || v.MyNote != ""
+	return len(v.Accolades) > 0 || len(v.MyTags) > 0 || len(v.MyPlaces) > 0 ||
+		len(v.MyDetails) > 0 ||
+		v.MyNote != ""
 }
 
 // ShareFields returns the fields of the share bars of a deck page that do

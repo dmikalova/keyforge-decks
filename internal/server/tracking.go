@@ -509,7 +509,7 @@ func (s *Server) changeError(err error) string {
 		tracking.ErrTooManyTag, tracking.ErrTooMany, errWriteLimit, tracking.ErrNoUsername,
 		tracking.ErrFieldName, tracking.ErrFieldKind, tracking.ErrFieldExists,
 		tracking.ErrNoField, tracking.ErrTooManyFld, tracking.ErrFieldNumber,
-		tracking.ErrFieldText,
+		tracking.ErrFieldText, tracking.ErrBadLabel,
 	} {
 		if errors.Is(err, known) {
 			return capitalize(known.Error()) + "."
@@ -557,6 +557,7 @@ func (s *Server) ownView(ctx context.Context, id string, wait time.Duration) web
 
 	v.Mine, v.Note, v.Tags = d.Mine, d.Note, d.Tags
 	v.Fields = s.deckFields(ctx, u.ID, id)
+	v.Prefs, v.Locations = s.deckPrefs(ctx, u.ID, id)
 
 	for _, t := range s.cachedTags(ctx, u.ID) {
 		v.AllTags = append(v.AllTags, t.Name)
@@ -992,10 +993,41 @@ func (s *Server) addMarks(ctx context.Context, views []web.DeckView) {
 		s.log.Warn("read the deck details", "error", err)
 	}
 
+	prefs, err := s.track.store.Prefs(ctx, u.ID)
+	if err != nil {
+		s.log.Warn("read the deck page settings", "error", err)
+
+		prefs = tracking.DefaultPrefs()
+	}
+
+	var places map[string][]tracking.Copy
+
+	if prefs.Location {
+		if places, err = s.track.store.DecksCopies(ctx, u.ID, ids); err != nil {
+			s.log.Warn("read the deck copies", "error", err)
+		}
+	}
+
 	for i := range views {
 		if m, ok := marks[views[i].ID]; ok {
-			views[i].MyTags, views[i].MyNote, views[i].Mine = m.Tags, m.Note, m.Mine
+			views[i].Mine = m.Mine
+
+			// A field that the reader hides is not on the tile either.
+			if prefs.Tags {
+				views[i].MyTags = m.Tags
+			}
+
+			if prefs.Notes {
+				views[i].MyNote = m.Note
+			}
 		}
+
+		for _, c := range places[views[i].ID] {
+			views[i].MyPlaces = append(views[i].MyPlaces,
+				web.LocationView{Slot: c.Slot, Status: c.Status, Clone: c.Clone}.Text())
+		}
+
+		views[i].MyPlaceLabel = prefs.LocationLabel
 
 		for _, f := range details[views[i].ID] {
 			views[i].MyDetails = append(views[i].MyDetails,

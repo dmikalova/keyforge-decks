@@ -43,6 +43,26 @@ templ OwnColumn(v OwnView) {
 		if v.SignedIn() {
 			@OwnChips(v)
 			@OwnFields(v)
+			@OwnLocation(v)
+			@OwnNote(v)
+			<dialog id="own-manage" class="mk-dialog own-manage" aria-labelledby="own-manage-title">
+				<div class="mk-dialog-head">
+					<h2 id="own-manage-title">Tags and details</h2>
+					<button type="button" class="mk-icon-btn mk-close" data-mk-close aria-label="Close" title="Close (Esc)">
+						@icons.Close(icons.Size(16))
+					</button>
+				</div>
+				@OwnManage(v)
+			</dialog>
+		}
+	</section>
+}
+
+// OwnNote is the note box of the reader. The wrapper stays when the reader
+// hides the notes, so a change can replace it.
+templ OwnNote(v OwnView) {
+	<div id="own-note-wrap" class="own-note-wrap">
+		if v.Prefs.Notes {
 			<div class="own-note">
 				// decks.js saves the note as the reader types. No answer of the
 				// server writes into the box. The save state is an icon in the
@@ -59,17 +79,29 @@ templ OwnColumn(v OwnView) {
 				</span>
 				<span id="own-note-status" class="mk-sr" role="status" aria-live="polite"></span>
 			</div>
-			<dialog id="own-manage" class="mk-dialog own-manage" aria-labelledby="own-manage-title">
-				<div class="mk-dialog-head">
-					<h2 id="own-manage-title">Tags and details</h2>
-					<button type="button" class="mk-icon-btn mk-close" data-mk-close aria-label="Close" title="Close (Esc)">
-						@icons.Close(icons.Size(16))
-					</button>
-				</div>
-				@OwnManage(v)
-			</dialog>
+
 		}
-	</section>
+	</div>
+}
+
+// OwnLocation is the Location field of the reader on a deck: the copies of
+// the deck in the boxes of the reader, with the name that the reader gave
+// the field. It is empty while the field is hidden.
+templ OwnLocation(v OwnView) {
+	<div id="own-location" class="own-location">
+		if v.Prefs.Location {
+			<h3 class="own-location-name">{ v.Prefs.LocationLabel }</h3>
+			if len(v.Locations) > 0 {
+				<ul class="chip-row own-locations" aria-label={ v.Prefs.LocationLabel }>
+					for _, l := range v.Locations {
+						<li><a class="own-chip own-slot" href={ templ.SafeURL(locationSearch(l.Slot)) } title={ "Your decks at " + l.Slot }>{ l.Text() }</a></li>
+					}
+				</ul>
+			} else {
+				<p class="muted own-status">Not filed in a box yet.</p>
+			}
+		}
+	</div>
 }
 
 // OwnChips are the chips of the reader on a deck: the Mine chip and the
@@ -93,7 +125,7 @@ templ OwnChips(v OwnView) {
 				@icons.Gear()
 			</button>
 		</div>
-		if chips := v.TagChips(); len(chips) > 0 {
+		if chips := v.TagChips(); v.Prefs.Tags && len(chips) > 0 {
 			<ul class="chip-row" aria-label="Your tags">
 				for _, t := range chips {
 					<li>
@@ -158,6 +190,19 @@ templ OwnManage(v OwnView) {
 				{ v.ManageSaved }
 			}
 		</p>
+		<section aria-labelledby="own-manage-show">
+			<h3 id="own-manage-show">On the deck page</h3>
+			<ul class="mk-list" aria-label="Fields on the deck page">
+				@prefRow(v, "notes", "Notes", v.Prefs.Notes)
+				@prefRow(v, "tags", "Tags", v.Prefs.Tags)
+				@prefRow(v, "record", "Wins, losses and rate", v.Prefs.Record)
+				@prefRow(v, "location", v.Prefs.LocationLabel, v.Prefs.Location)
+			</ul>
+			<div class="mk-float">
+				<input id="own-location-label" type="text" maxlength={ itoa(MaxLocationLabel) } placeholder=" " value={ v.Prefs.LocationLabel } autocomplete="off" data-on:change={ v.locationLabelAction() }/>
+				<label for="own-location-label">Name of the location field</label>
+			</div>
+		</section>
 		<section aria-labelledby="own-manage-tags">
 			<h3 id="own-manage-tags">Tags</h3>
 			if len(v.AllTags) > 0 {
@@ -285,4 +330,32 @@ templ ProfilePage(v ProfileView) {
 			@ResultsView(v.Results)
 		</main>
 	}
+}
+
+// prefRow is one built-in field with an eye button that shows or hides it
+// on the deck page.
+templ prefRow(v OwnView, name, label string, on bool) {
+	<li>
+		<span class="mk-list-main">{ label }</span>
+		if on {
+			<button type="button" class="mk-icon-btn mk-small" aria-pressed="true" aria-label={ "Hide " + label + " on the deck page" } title={ "Hide " + label } data-on:click={ v.prefAction(name, false) }>
+				@eyeIcon(true)
+			</button>
+		} else {
+			<button type="button" class="mk-icon-btn mk-small" aria-pressed="false" aria-label={ "Show " + label + " on the deck page" } title={ "Show " + label } data-on:click={ v.prefAction(name, true) }>
+				@eyeIcon(false)
+			</button>
+		}
+	</li>
+}
+
+// eyeIcon is an open eye for a shown field, and a crossed eye for a hidden one.
+templ eyeIcon(open bool) {
+	<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+		<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"></path>
+		<circle cx="12" cy="12" r="3"></circle>
+		if !open {
+			<path d="M4 4l16 16"></path>
+		}
+	</svg>
 }

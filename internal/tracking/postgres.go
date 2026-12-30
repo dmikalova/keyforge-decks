@@ -351,8 +351,25 @@ func (s *Postgres) Match(
 			WHERE user_id = $1 AND strpos(lower(body), lower($2)) > 0`
 		args = append(args, t.Value)
 	default:
-		if _, ok := customName(t); !ok {
+		name, ok := customName(t)
+		if !ok {
 			return nil, nil
+		}
+
+		// my.location is the built-in Location field, unless the person made
+		// a detail of that name before: then the detail keeps it.
+		if name == LocationKey {
+			var custom bool
+
+			err := s.pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM keyforge_decks.fields
+				WHERE user_id = $1::uuid AND name = $2)`, userID, name).Scan(&custom)
+			if err != nil {
+				return nil, wrap("match the decks", err)
+			}
+
+			if !custom {
+				return s.matchLocation(ctx, userID, string(t.Op), t.Value)
+			}
 		}
 
 		if q, args = matchField(userID, t); q == "" {
@@ -622,6 +639,14 @@ func (s *Postgres) Export(ctx context.Context, userID string) (Export, error) {
 
 			if out.Copies, err = exportCopies(ctx, tx, userID); err != nil {
 				return wrap("export the copies", err)
+			}
+
+			if p, err := readPrefs(ctx, tx, userID); err != nil {
+				return err
+			} else if has, err := hasPrefs(ctx, tx, userID); err != nil {
+				return err
+			} else if has {
+				out.Prefs = exportPrefs(p)
 			}
 
 			return nil

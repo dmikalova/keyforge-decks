@@ -187,6 +187,15 @@ type Store interface {
 	SetCopy(ctx context.Context, p Person, c Copy) error
 	// DeleteCopy removes a copy of a person. A copy that is not there is no error.
 	DeleteCopy(ctx context.Context, userID, copyID string) error
+	// Prefs returns the deck page settings of a person, or the default.
+	Prefs(ctx context.Context, userID string) (ViewPrefs, error)
+	// SetPrefs keeps the deck page settings of a person.
+	SetPrefs(ctx context.Context, p Person, v ViewPrefs) error
+	// DecksCopies returns the copies of a person with a slot on a list of
+	// decks, by deck.
+	DecksCopies(ctx context.Context, userID string, deckIDs []string) (map[string][]Copy, error)
+	// DeckCopies returns the copies of a person on a deck that have a slot.
+	DeckCopies(ctx context.Context, userID, deckID string) ([]Copy, error)
 	// Export returns all the data of a person.
 	Export(ctx context.Context, userID string) (Export, error)
 	// Delete removes all the data of a person.
