@@ -41,7 +41,7 @@ func frame(m Meta, c Chrome, q string, live bool) layout.Page {
 		Middle:      searchBar(q, live, c.Complete.Query),
 		Wide:        true,
 		Reader:      c.Reader,
-		Actions:     []layout.Action{myDecksAction(c.Reader)},
+		Actions:     []layout.Action{viewAction(), myDecksAction(c.Reader)},
 	}
 
 	// The skip link of the search page jumps to the results.
@@ -52,6 +52,17 @@ func frame(m Meta, c Chrome, q string, live bool) layout.Page {
 	c.Lang.localize(&p)
 
 	return p
+}
+
+// viewAction is the eye icon of the header: it opens the display menu.
+func viewAction() layout.Action {
+	return layout.Action{
+		ID:    "view-btn",
+		Label: "Display",
+		Title: "Choose what the decks show",
+		Icon:  eyeIcon(),
+		Attrs: templ.Attributes{"popovertarget": "view-menu", "aria-haspopup": "dialog"},
+	}
 }
 
 // MyDecksURL is the search of the decks of the signed-in reader.

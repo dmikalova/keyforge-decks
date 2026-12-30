@@ -40,6 +40,13 @@ table "accounts" {
     default = false
   }
 
+  // The display settings of the person: the tokens of the kf_view cookie,
+  // or NULL for no choice. They follow the person to each device.
+  column "view" {
+    type = text
+    null = true
+  }
+
   column "created_at" {
     type    = timestamptz
     null    = false

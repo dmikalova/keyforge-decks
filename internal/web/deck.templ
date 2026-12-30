@@ -48,22 +48,22 @@ templ DeckPage(v DeckView) {
 				@t.Card.Template(t.ID, t.Options())
 			}
 			<div class="deck-info">
-				<section class="stat-list" aria-labelledby="stats-head">
+				<section class="stat-list c-stats" aria-labelledby="stats-head">
 					<h2 id="stats-head">Stats</h2>
 					@statRows(v.MainStats())
 				</section>
-				<section class="stat-list" aria-labelledby="bonus-head">
+				<section class="stat-list c-bonus" aria-labelledby="bonus-head">
 					<h2 id="bonus-head">Bonus icons</h2>
 					@statRows(v.BonusList())
 				</section>
 				if len(v.Abilities) > 0 {
-					<section class="stat-list" aria-labelledby="abilities-head">
+					<section class="stat-list c-abilities" aria-labelledby="abilities-head">
 						<h2 id="abilities-head">Abilities</h2>
 						@statRows(v.Abilities)
 					</section>
 				}
 				if len(v.Keywords) > 0 {
-					<section class="stat-list" aria-labelledby="keywords-head">
+					<section class="stat-list c-keywords" aria-labelledby="keywords-head">
 						<h2 id="keywords-head">Keywords</h2>
 						@statRows(v.Keywords)
 					</section>

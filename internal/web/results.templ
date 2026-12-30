@@ -109,7 +109,7 @@ templ preview(d DeckView) {
 			for _, h := range d.Houses {
 				if !h.Extra {
 					<div class="preview-house">
-						<h3>
+						<h3 class="mk-hit-clip">
 							@tileTerm("house:" + h.Slug, "Add the house to the search") {
 								if h.Icon.URL != "" {
 									@icon(h.Icon)
@@ -186,7 +186,7 @@ templ preview(d DeckView) {
 // tileTerm is a value of a deck preview that adds its term to the search
 // on a click (decks.js), as the values of a card view do.
 templ tileTerm(term, hint string) {
-	<a class="tile-term" href={ templ.SafeURL(SearchURL(term)) } data-term={ term } title={ hint + ": " + term }>
+	<a class="tile-term mk-hit" href={ templ.SafeURL(SearchURL(term)) } data-term={ term } title={ hint + ": " + term }>
 		{ children... }
 	</a>
 }
@@ -210,37 +210,45 @@ templ pstatLabel(label, split string) {
 // column when the stats are longer than the cards (SplitStats).
 templ previewStats(d DeckView) {
 	<div class={ "preview-stats", templ.KV("split", d.SplitStats()) }>
-		<div class="pstat-col">
-			<dl class="pstat-group">
-				for _, s := range d.MainStats() {
-					@pstat(s.Label, s.Value, "", s.Query) {
-						@icon(s.Icon)
+		<div class="pstat-pair">
+			<div class="pstat-col c-stats">
+				<dl class="pstat-group">
+					for _, s := range d.MainStats() {
+						@pstat(s.Label, s.Value, "", s.Query) {
+							@icon(s.Icon)
+						}
 					}
-				}
-			</dl>
-			@bonusIcons(d)
+				</dl>
+			</div>
+			<div class="pstat-col c-bonus">
+				@bonusIcons(d)
+			</div>
 		</div>
 		if len(d.Abilities) > 0 || len(d.Keywords) > 0 {
-			<div class="pstat-col">
+			<div class="pstat-pair">
 				if len(d.Abilities) > 0 {
-					<dl class="pstat-group pstat-abilities">
-						for _, a := range d.Abilities {
-							@pstat(a.Label, a.Value, "", a.Query) {
-								@icon(a.Icon)
-							}
-						}
-					</dl>
-				}
-				if len(d.Keywords) > 0 {
-					<dl class="pstat-group pstat-keywords">
-						for _, k := range d.Keywords {
-							@pstat(k.Label, k.Value, "", k.Query) {
-								if k.Icon.URL != "" {
-									@icon(k.Icon)
+					<div class="pstat-col c-abilities">
+						<dl class="pstat-group pstat-abilities">
+							for _, a := range d.Abilities {
+								@pstat(a.Label, a.Value, "", a.Query) {
+									@icon(a.Icon)
 								}
 							}
-						}
-					</dl>
+						</dl>
+					</div>
+				}
+				if len(d.Keywords) > 0 {
+					<div class="pstat-col c-keywords">
+						<dl class="pstat-group pstat-keywords">
+							for _, k := range d.Keywords {
+								@pstat(k.Label, k.Value, "", k.Query) {
+									if k.Icon.URL != "" {
+										@icon(k.Icon)
+									}
+								}
+							}
+						</dl>
+					</div>
 				}
 			</div>
 		}

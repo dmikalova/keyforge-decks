@@ -855,6 +855,38 @@ func (s *Postgres) SetDecks(ctx context.Context, p Person, edits []Edit) error {
 	})
 }
 
+// ViewSettings returns the display settings of a person, or "".
+func (s *Postgres) ViewSettings(ctx context.Context, userID string) (string, error) {
+	if err := checkIDs(userID); err != nil {
+		return "", err
+	}
+
+	const q = `SELECT COALESCE(view, '') FROM keyforge_decks.accounts WHERE user_id = $1`
+
+	var out string
+
+	err := s.pool.QueryRow(ctx, q, userID).Scan(&out)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", nil
+	}
+
+	return out, wrap("read the display settings", err)
+}
+
+// SetViewSettings keeps the display settings of a person.
+func (s *Postgres) SetViewSettings(ctx context.Context, p Person, view string) error {
+	if err := checkIDs(p.ID); err != nil {
+		return err
+	}
+
+	return s.write(ctx, p, func(tx pgx.Tx) error {
+		const q = `UPDATE keyforge_decks.accounts SET view = $2 WHERE user_id = $1`
+		_, err := tx.Exec(ctx, q, p.ID, view)
+
+		return wrap("keep the display settings", err)
+	})
+}
+
 // AmasserSettings returns the settings of the Amasser extension of a person.
 func (s *Postgres) AmasserSettings(ctx context.Context, userID string) ([]byte, error) {
 	if err := checkIDs(userID); err != nil {

@@ -202,7 +202,7 @@ func DeckPage(v DeckView) templ.Component {
 					return templ_7745c5c3_Err
 				}
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 14, "<div class=\"deck-info\"><section class=\"stat-list\" aria-labelledby=\"stats-head\"><h2 id=\"stats-head\">Stats</h2>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 14, "<div class=\"deck-info\"><section class=\"stat-list c-stats\" aria-labelledby=\"stats-head\"><h2 id=\"stats-head\">Stats</h2>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -210,7 +210,7 @@ func DeckPage(v DeckView) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 15, "</section><section class=\"stat-list\" aria-labelledby=\"bonus-head\"><h2 id=\"bonus-head\">Bonus icons</h2>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 15, "</section><section class=\"stat-list c-bonus\" aria-labelledby=\"bonus-head\"><h2 id=\"bonus-head\">Bonus icons</h2>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -223,7 +223,7 @@ func DeckPage(v DeckView) templ.Component {
 				return templ_7745c5c3_Err
 			}
 			if len(v.Abilities) > 0 {
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 17, "<section class=\"stat-list\" aria-labelledby=\"abilities-head\"><h2 id=\"abilities-head\">Abilities</h2>")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 17, "<section class=\"stat-list c-abilities\" aria-labelledby=\"abilities-head\"><h2 id=\"abilities-head\">Abilities</h2>")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -237,7 +237,7 @@ func DeckPage(v DeckView) templ.Component {
 				}
 			}
 			if len(v.Keywords) > 0 {
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 19, "<section class=\"stat-list\" aria-labelledby=\"keywords-head\"><h2 id=\"keywords-head\">Keywords</h2>")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 19, "<section class=\"stat-list c-keywords\" aria-labelledby=\"keywords-head\"><h2 id=\"keywords-head\">Keywords</h2>")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}

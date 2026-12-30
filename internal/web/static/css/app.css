@@ -341,7 +341,7 @@ main {
 
 .preview-body {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr)) 7rem;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 0.5rem;
 }
 
@@ -375,7 +375,6 @@ main {
 }
 
 .cards.compact .card-row {
-  grid-template-columns: auto auto auto minmax(0, 1fr) auto;
   padding: 0.05rem 0.15rem;
   font-size: 0.78rem;
 }
@@ -436,17 +435,28 @@ main {
   font-size: 0.7rem;
 }
 
+/* The stats go under the cards: each of the four groups (stats, bonus
+   icons, abilities, keywords) is a column of one width, four across, and
+   two across on a small phone. A group that the reader hides leaves the
+   others the room. Beside the cards, from 1180px, see below. */
 .preview-stats {
   display: flex;
-  flex-direction: column;
-  /* A definite column: with a definite row only, the grid puts the stats
-     in the first column of a deck without extra cards. */
-  grid-column: 4;
-  grid-row: 1 / span 4;
-  gap: 0.25rem;
-  padding-left: 0.5rem;
-  border-left: 1px solid var(--line);
+  flex-wrap: wrap;
+  grid-column: 1 / -1;
+  gap: 0.5rem 0.75rem;
+  padding-top: 0.4rem;
+  border-top: 1px solid var(--line);
   font-size: 0.75rem;
+}
+
+.pstat-pair {
+  display: contents;
+}
+
+@media (width <= 520px) {
+  .preview-stats .pstat-col {
+    flex-basis: calc(50% - 0.5rem);
+  }
 }
 
 .pstat-group {
@@ -457,29 +467,50 @@ main {
 
 .pstat-col {
   display: flex;
+  flex: 1 1 0;
   flex-direction: column;
   gap: 0.25rem;
   min-width: 0;
 }
 
-/* A line between the groups: the stats, the bonus icons, the abilities, the
-   keywords. */
-.pstat-group + .pstat-group,
-.pstat-col + .pstat-col {
-  padding-top: 0.25rem;
-  border-top: 1px solid var(--line);
-}
-
-/* Stats that are longer than the cards take two columns, if the houses keep
-   the width that shows the card numbers. The previews are wider here, so the
-   houses are as wide as beside one column. */
+/* From 1180px the stats are a column beside the houses, or two columns when
+   they are longer than the cards, if the houses keep the width that shows
+   the card numbers. The previews are wider here, so the houses are as wide
+   as beside one column. A line is between the groups. */
 @media (width >= 1180px) {
   .previews {
     max-width: 60rem;
   }
 
+  .preview-body {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) 7rem;
+  }
+
   .preview-body:has(> .preview-stats.split) {
     grid-template-columns: repeat(3, minmax(0, 1fr)) 14.5rem;
+  }
+
+  /* A definite column: with a definite row only, the grid puts the stats
+     in the first column of a deck without extra cards. */
+  .preview-stats {
+    flex-direction: column;
+    flex-wrap: nowrap;
+    grid-column: 4;
+    grid-row: 1 / span 4;
+    gap: 0.25rem;
+    padding: 0 0 0 0.5rem;
+    border-top: none;
+    border-left: 1px solid var(--line);
+  }
+
+  .preview-stats .pstat-col {
+    flex: none;
+  }
+
+  .preview-stats .pstat-col + .pstat-col,
+  .preview-stats .pstat-pair + .pstat-pair > .pstat-col:first-child {
+    padding-top: 0.25rem;
+    border-top: 1px solid var(--line);
   }
 
   .preview-stats.split {
@@ -489,10 +520,21 @@ main {
     gap: 0.5rem;
   }
 
-  .preview-stats.split .pstat-col + .pstat-col {
-    padding: 0 0 0 0.5rem;
-    border-top: none;
+  .preview-stats.split .pstat-pair {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    min-width: 0;
+  }
+
+  .preview-stats.split .pstat-pair + .pstat-pair {
+    padding-left: 0.5rem;
     border-left: 1px solid var(--line);
+  }
+
+  .preview-stats.split .pstat-pair + .pstat-pair > .pstat-col:first-child {
+    padding-top: 0;
+    border-top: none;
   }
 }
 
@@ -669,8 +711,15 @@ main {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .preview-body {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+  /* The houses go one after the other on a phone, as on the deck page,
+     unless the reader keeps the 3 houses side by side (the display menu). */
+  html:not(.v-together) .preview-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  html:not(.v-together) .preview-house,
+  html:not(.v-together) .preview-extras {
+    grid-row: auto;
   }
 
   .preview-extras,
@@ -682,34 +731,6 @@ main {
   .preview-rows {
     grid-column: 1 / -1;
     order: 1;
-  }
-
-  .preview-stats {
-    grid-column: 1 / -1;
-    grid-row: auto;
-    padding: 0.4rem 0 0;
-    border-left: none;
-    border-top: 1px solid var(--line);
-  }
-
-  /* On a phone each group is up to three columns of one width, so the
-     counts still line up. The rows fill each column top to bottom, as
-     they read on a desk. */
-  .pstat-group {
-    display: block;
-    columns: 7rem 3;
-    column-gap: 1rem;
-  }
-
-  .pstat-group .pstat {
-    padding-bottom: 0.1rem;
-    break-inside: avoid;
-  }
-
-  /* The column layout breaks with a negative margin, so a phone row is as
-     tall as its tap target. */
-  .pstat-term {
-    margin-block: 0;
   }
 
   /* A long deck name wraps to a second line before it is cut. */
@@ -1269,9 +1290,10 @@ button.site-link {
 /* A card row looks like its text. A hover shows a border around the whole
    row, as the values of the gallery card view. A focus on the title shows
    the focus outline of mklv-ui around the whole row. */
+/* A flex row: a part that the reader hides (the display menu) or that a
+   narrow column leaves out takes no room, and the name takes the rest. */
 .card-row {
-  display: grid;
-  grid-template-columns: auto auto auto minmax(0, 1fr) auto;
+  display: flex;
   align-items: center;
   gap: 0.3rem;
   padding: 0.18rem 0.25rem;
@@ -1353,6 +1375,8 @@ button.site-link {
 }
 
 .card-row .title {
+  flex: 1 1 0;
+  min-width: 0;
   color: var(--on-surface);
   text-decoration: none;
   overflow: hidden;
@@ -1650,6 +1674,7 @@ button.site-link {
      the rarity, the type and the marks. The name goes under them, in the
      full width of the column. */
   .preview.stacked .cards.compact .card-row {
+    display: grid;
     grid-template-columns: auto auto minmax(0, 1fr) auto;
     grid-template-areas:
       "rarity type . marks"
@@ -1691,30 +1716,18 @@ button.site-link {
 }
 
 @container (width < 11.5rem) {
-  .cards.compact .card-row {
-    grid-template-columns: auto auto minmax(0, 1fr) auto;
-  }
-
   .cards.compact .num {
     display: none;
   }
 }
 
 @container (width < 9.5rem) {
-  .cards.compact .card-row {
-    grid-template-columns: auto minmax(0, 1fr) auto;
-  }
-
   .cards.compact .rarity {
     display: none;
   }
 }
 
 @container (width < 7rem) {
-  .cards.compact .card-row {
-    grid-template-columns: minmax(0, 1fr) auto;
-  }
-
   .cards.compact .type {
     display: none;
   }
@@ -2096,4 +2109,72 @@ button.site-link {
   .cv-term:hover {
     text-decoration: underline;
   }
+}
+
+/* The display settings (view.js, the eye icon): a class v-<token> on the
+   root. A part that the reader hides takes no room: the card rows are flex
+   rows, and the stat columns share the width of the others. */
+.card-row .rarity,
+.card-row .type,
+.card-row .num,
+.card-row .marks {
+  flex: none;
+}
+
+.v-no-rarity .card-row .rarity,
+.v-no-num .card-row .num,
+.v-no-type .card-row .type,
+.v-no-marks .card-row .marks,
+.v-no-stats .c-stats,
+.v-no-bonus .c-bonus,
+.v-no-abilities .c-abilities,
+.v-no-keywords .c-keywords {
+  display: none;
+}
+
+/* The 3 houses of a deck page stay side by side on a phone. */
+@media (width <= 900px) {
+  .v-together .decklist {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.5rem;
+  }
+}
+
+/* The display menu of the eye icon. */
+.view-menu {
+  inset: 3.5rem 0.5rem auto auto;
+  max-width: min(22rem, calc(100vw - 1rem));
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--outline-variant);
+  border-radius: var(--radius);
+  background: var(--surface-container-high);
+  color: var(--on-surface);
+}
+
+.view-menu h2 {
+  margin-bottom: 0.4rem;
+  font-size: 1.1rem;
+}
+
+.view-menu fieldset {
+  margin: 0 0 0.5rem;
+  padding: 0;
+  border: 0;
+}
+
+.view-menu legend {
+  color: var(--on-surface-variant);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.view-menu label {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 28px;
+}
+
+.view-reset {
+  min-height: 28px;
 }

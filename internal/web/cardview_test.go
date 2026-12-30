@@ -168,7 +168,7 @@ func TestPreviewPackets(t *testing.T) {
 	html := render(t, preview(d))
 	for _, want := range []string{
 		`<div class="preview-extra preview-packets"><h3><span>Packets</span></h3>`,
-		`<li class="packet"><a class="tile-term" href="/?q=packet%3A%22Clocks%22" data-term="packet:&#34;Clocks&#34;"`,
+		`<li class="packet"><a class="tile-term mk-hit" href="/?q=packet%3A%22Clocks%22" data-term="packet:&#34;Clocks&#34;"`,
 		`>Clocks</a><p class="packet-text">Geistoid Clocks have appeared.</p></li>`,
 	} {
 		if !strings.Contains(html, want) {

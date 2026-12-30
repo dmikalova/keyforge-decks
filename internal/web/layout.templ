@@ -1,6 +1,8 @@
 package web
 
 import (
+	"strconv"
+
 	"github.com/dmikalova/keyforge-ui/cardview"
 	"github.com/dmikalova/mklv-ui/icons"
 	"github.com/dmikalova/mklv-ui/layout"
@@ -14,9 +16,11 @@ import (
 // the peek of a deck preview, shows the overlay image.
 templ page(m Meta, c Chrome, q string, live bool) {
 	@layout.Shell(c.site(), frame(m, c, q, live)) {
+		<script src={ Asset("js/view.js") }></script>
 		<script src={ Asset("js/cardart-overlay.js") } defer></script>
 		<script src={ Asset("js/cardart-overlay-view.js") } defer></script>
 		{ children... }
+		@viewMenu()
 		<div id="decks-js" hidden></div>
 	}
 }
@@ -87,6 +91,35 @@ templ refreshIcon() {
 		<path d="M4 13a8 8 0 0 0 14.3 4.9L20 16"></path>
 		<path d="M20 21v-5h-5"></path>
 	</svg>
+}
+
+// eyeIcon is the icon of the display menu.
+templ eyeIcon() {
+	<svg class="mk-icon" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+		<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"></path>
+		<circle cx="12" cy="12" r="3"></circle>
+	</svg>
+}
+
+// viewMenu is the display menu of the eye icon: what a deck preview and a
+// deck page show, and how the houses lie on a phone. view.js saves a change
+// at once, and the CSS applies it. A box shows its state from the cookie.
+templ viewMenu() {
+	<div id="view-menu" class="view-menu" popover aria-label="Display">
+		<h2>Display</h2>
+		for _, g := range ViewGroups {
+			<fieldset>
+				<legend>{ g.Label }</legend>
+				for _, o := range g.Options {
+					<label>
+						<input type="checkbox" data-token={ o.Token() } data-off={ strconv.FormatBool(o.Off) } checked?={ o.Off }/>
+						{ o.Label }
+					</label>
+				}
+			</fieldset>
+		}
+		<button type="button" class="view-reset" data-reset>Reset</button>
+	</div>
 }
 
 // decklistIcon is the deck list icon of the deck page, the icon of My

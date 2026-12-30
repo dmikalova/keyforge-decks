@@ -37,6 +37,7 @@ type memPerson struct {
 	notes    map[string]string
 	tags     map[string][]string
 	settings []byte
+	view     string
 	// copies maps a copy ID to the copy of the person.
 	copies map[string]Copy
 	// fields maps the key of a custom field to the field, and values maps
@@ -715,6 +716,36 @@ func (m *Memory) SetDecks(_ context.Context, p Person, edits []Edit) error {
 			mp.tags[e.DeckID] = e.Tags
 		}
 	}
+
+	return nil
+}
+
+// ViewSettings returns the display settings of a person.
+func (m *Memory) ViewSettings(_ context.Context, userID string) (string, error) {
+	if err := checkIDs(userID); err != nil {
+		return "", err
+	}
+
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	if mp := m.people[userID]; mp != nil {
+		return mp.view, nil
+	}
+
+	return "", nil
+}
+
+// SetViewSettings keeps the display settings of a person.
+func (m *Memory) SetViewSettings(_ context.Context, p Person, view string) error {
+	if err := checkIDs(p.ID); err != nil {
+		return err
+	}
+
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	m.person(p).view = view
 
 	return nil
 }
