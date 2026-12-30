@@ -159,17 +159,19 @@ func TestFields(t *testing.T) {
 			}
 
 			matches := map[string][]string{
-				"my.wins>=1":      {d1},
-				"my.wins<3":       {d2},
-				"my.wins:":        {d1, d2},
-				"my.wins:0":       {d2},
-				"my.wins=3":       {d1},
-				"my.wins!=3":      {d2},
+				"my.wins>=1": {d1},
+				"my.wins<3":  {d2},
+				"my.wins:":   {d1, d2},
+				"my.wins:0":  {d2},
+				"my.wins=3":  {d1},
+				// != is the set of =: the index complements it.
+				"my.wins!=3":      {d1},
+				"my.wins!=":       {d1, d2},
 				"my.spot:box":     {d1},
 				"my.spot=box":     nil,
 				`my.spot="BOX 3"`: {d1},
 				"my.spot:":        {d1, d3},
-				"my.spot!=shelf":  {d1},
+				"my.spot!=shelf":  {d3},
 				"my.spot>=1":      nil,
 				"my.nothing:":     nil,
 			}

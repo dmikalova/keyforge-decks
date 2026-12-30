@@ -103,6 +103,46 @@ func TestCustomFields(t *testing.T) {
 	expectContains(t, "deleted", body, "Detail deleted.")
 }
 
+// TestDetailNotEqual checks that != on a detail is the complement of =: the
+// store answers as for =, and the index complements it.
+func TestDetailNotEqual(t *testing.T) {
+	e := newTrackEnv(t)
+	d1 := e.firstDeck("")
+	d2 := e.firstDeck("sort:name")
+
+	e.acct(&ada, `{"op":"addfield","field":"wins","kind":"number"}`)
+	e.acct(&ada, `{"op":"addfield","field":"shelf","kind":"text"}`)
+
+	set := func(deck, params string) {
+		t.Helper()
+
+		w := e.as(&ada, http.MethodPost, "/d/"+deck+"/field?"+params, `{}`)
+		if w.Code != http.StatusOK {
+			t.Fatalf("field %s: %d %s", params, w.Code, w.Body)
+		}
+	}
+
+	set(d1, "name=wins&value=3")
+	set(d2, "name=wins&value=5")
+	set(d1, "name=shelf&value=top")
+
+	for q, want := range map[string]string{
+		"my.wins!=3":                 "<strong>1,999</strong> decks",
+		"-my.wins=3":                 "<strong>1,999</strong> decks",
+		"my.wins!=3 my.wins=3":       "<strong>0</strong> decks",
+		"my.wins!=5 my.wins=3":       "<strong>1</strong> deck",
+		"my.shelf!=top":              "<strong>1,999</strong> decks",
+		"my.shelf!=bottom":           "<strong>2,000</strong> decks",
+		"my.wins!=":                  "<strong>1,998</strong> decks",
+		"my.shelf!=top my.shelf:top": "<strong>0</strong> decks",
+	} {
+		expectContains(t, q, e.search(&ada, q), want)
+	}
+
+	notContains(t, "my.shelf!=top", e.search(&ada, "my.shelf!=top"), d1)
+	expectContains(t, "my.shelf!=bottom", e.search(&ada, "my.shelf!=bottom"), d1)
+}
+
 func TestManageDialog(t *testing.T) {
 	e := newTrackEnv(t)
 	id := e.firstDeck("")

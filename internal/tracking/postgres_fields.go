@@ -285,7 +285,7 @@ func (s *Postgres) SetFieldValue(ctx context.Context, p Person, deckID, name, va
 
 // matchField returns the query and the arguments of a custom field term,
 // or "" for a term that matches no deck. The match is the one of
-// fieldMatch.
+// fieldMatch. A != term is the same as =: the index complements it.
 func matchField(userID string, t deckindex.UserTerm) (string, []any) {
 	name, _ := customName(t)
 	if !deckindex.CustomFieldName(name) {
@@ -311,10 +311,6 @@ func matchField(userID string, t deckindex.UserTerm) (string, []any) {
 
 	want := strings.TrimSpace(t.Value)
 	if want == "" {
-		if t.Op == query.OpNe {
-			return "", nil
-		}
-
 		return base, args
 	}
 
@@ -331,9 +327,6 @@ func matchField(userID string, t deckindex.UserTerm) (string, []any) {
 	case query.OpHas:
 		// strpos has no wildcards, so a % or a _ in the text matches itself.
 		return base + ` AND (strpos(lower(v.body), lower($3)) > 0 OR v.num = $4::integer)`, args
-	case query.OpNe:
-		return base + ` AND (lower(v.body) <> lower($3) OR v.num <> $4::integer
-			OR (v.num IS NOT NULL AND $4::integer IS NULL))`, args
 	default:
 		return base + ` AND (lower(v.body) = lower($3) OR v.num = $4::integer)`, args
 	}

@@ -199,6 +199,10 @@ stub in `accountStubs` for a new live URL of a page.
   text. The key is `deckindex.FieldKey` of the name (lower case, `_` for
   each run of spaces and punctuation), and the search reads it as
   `my.<key>`. The store keeps the name in `label` and the key in `name`.
+- **`!=` of a private term is the complement of `=`.** The index complements the
+  answer of the store (`negate`), so the store answers a `!=` as it answers `=`
+  (`fieldMatch`, `matchField`, `MatchLocation`, `MatchCopyStatus`). A deck
+  without a value or a copy matches `!=` too.
 - **Notes, tags and details are private.** Only their owner sees them. The owner badge
   and the profile page (`/u/<user name>`) show the claimed decks of a person
   who turned the sharing on, never the notes or the tags. Sharing needs the

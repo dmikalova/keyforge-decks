@@ -156,7 +156,9 @@ func parseValue(kind, value string) (num int, text string, ok bool, err error) {
 //   - my.x: (an empty value) matches each deck with a value.
 //   - my.x:text and my.x=text match a text field as "contains" and
 //     "equals", in any case, and a number field as "equals".
-//   - my.x!=v matches a value that is not v.
+//   - my.x!=v matches as my.x=v does, and the index complements it, as for
+//     tag:. So my.x!=v finds each deck without the value v, a deck without
+//     a value too. An empty != is the same as an empty :.
 //   - my.x>=n compares a number field. A text field never matches it.
 func fieldMatch(v FieldValue, t deckindex.UserTerm) bool {
 	if !v.Set {
@@ -169,7 +171,7 @@ func fieldMatch(v FieldValue, t deckindex.UserTerm) bool {
 
 	want := strings.TrimSpace(t.Value)
 	if want == "" {
-		return t.Op != query.OpNe
+		return true
 	}
 
 	var eq bool
@@ -186,10 +188,6 @@ func fieldMatch(v FieldValue, t deckindex.UserTerm) bool {
 		}
 
 		eq = have == w
-	}
-
-	if t.Op == query.OpNe {
-		return !eq
 	}
 
 	return eq
