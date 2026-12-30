@@ -322,6 +322,76 @@
   counter();
 })();
 
+// The save state of the tags, the details and the location, as the note has
+// it: an icon in the corner of the part that the change came from. A part
+// with data-sync has the icon. Datastar sends datastar-fetch events when a
+// request starts and ends; the element that started it can be replaced by
+// the answer, so the part is kept from the start. The icon is the same as the
+// note's: saving, saved (it goes after a moment), or an error.
+(() => {
+  const ICONS =
+    '<svg class="own-icon own-icon-saving" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle></svg>' +
+    '<svg class="own-icon own-icon-saved" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg>' +
+    '<svg class="own-icon own-icon-error" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v6M12 16.5v.5"></path></svg>';
+  const parts = new WeakMap();
+  const open = new WeakMap();
+  const timers = new WeakMap();
+
+  const icon = (part) => {
+    // A dialog has the icon in its head, a part in its corner.
+    const host = part.querySelector(":scope > .mk-dialog-head") || part;
+    let el = host.querySelector(":scope > .own-state");
+    if (!el) {
+      el = document.createElement("span");
+      el.className = "own-state own-sync-state";
+      el.setAttribute("role", "status");
+      el.innerHTML = ICONS;
+      const close = host.querySelector(":scope > button");
+      if (close) close.before(el);
+      else host.append(el);
+    }
+    return el;
+  };
+
+  const show = (part, kind, label = "") => {
+    const el = icon(part);
+    clearTimeout(timers.get(part));
+    el.hidden = !kind;
+    el.dataset.state = kind;
+    el.title = label;
+    el.setAttribute("aria-label", label);
+    if (kind === "saved")
+      timers.set(
+        part,
+        setTimeout(() => show(part, ""), 2000),
+      );
+  };
+
+  document.addEventListener("datastar-fetch", (e) => {
+    const { type, el } = e.detail || {};
+    if (!el) return;
+    if (type === "started") {
+      const part = el.closest?.("[data-sync]");
+      if (!part) return;
+      parts.set(el, part);
+      open.set(part, (open.get(part) || 0) + 1);
+      show(part, "saving", "Saving…");
+      return;
+    }
+    const part = parts.get(el);
+    if (!part) return;
+    if (type === "finished") {
+      parts.delete(el);
+      const n = Math.max((open.get(part) || 1) - 1, 0);
+      open.set(part, n);
+      // A request that failed keeps its error icon.
+      if (n === 0 && icon(part).dataset.state !== "error") show(part, "saved", "Saved");
+    } else if (type === "error" || type === "retries-failed") {
+      show(part, "error", "The change did not save. Try again.");
+    }
+  });
+})();
+
 // A value of a card view (a house, a trait, a keyword) links to the decks
 // with it. On a search page the link adds its term to the query in the
 // search box, so it narrows the search. On a deck page it starts a search.

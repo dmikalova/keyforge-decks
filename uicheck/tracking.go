@@ -341,12 +341,12 @@ func (c *checker) inlineEdit() {
 		`document.querySelector('.tag-edit .row-rename').offsetParent === null`)
 
 	c.jsClick(`.tag-edit button[aria-label^="Delete"]`)
-	c.waitFor("the delete question shows in the chip",
-		`document.querySelector('.tag-edit .row-confirm').offsetParent !== null`)
+	c.waitFor("the delete question shows at the top of the tags",
+		`document.querySelector('.own-manage-body .row-confirm').offsetParent !== null`)
 	c.shot("manage-delete")
-	c.jsClick(`.tag-edit .row-confirm button:last-child`)
+	c.jsClick(`.own-manage-body .row-confirm button:last-child`)
 	c.waitFor("Cancel closes the question",
-		`document.querySelector('.tag-edit .row-confirm').offsetParent === null`)
+		`document.querySelector('.own-manage-body .row-confirm').offsetParent === null`)
 }
 
 // openManage opens the tags and details dialog of the deck page.

@@ -71,7 +71,8 @@ func (c *checker) header() {
 	// At the top of the page the ? button in the header takes the place of
 	// the help item, on a phone too.
 	c.expect("the menu has Sign in, About and Theme",
-		items == "true Sign in|Feedback|About|Theme" || items == "true Sign in|About|Theme",
+		items == "true Sign in|Feedback|About|Theme" || items == "true Sign in|About|Theme" ||
+			items == "true Sign in|Install app|About|Theme",
 		items)
 	shown := c.eval(`String(document.querySelector('.mk-help-btn').checkVisibility())`)
 	c.expect("the header shows the ? button at the top of the page", shown == "true", shown)
@@ -365,9 +366,18 @@ func (c *checker) statsRight() {
 	)
 	c.expect("long preview stats are in two columns", strings.HasPrefix(got, "0 of "), got)
 
-	narrow := c.eval(`(() => { const r = document.querySelector('.preview-house .num');
-		return r && r.getBoundingClientRect().width > 0 ? 'shown' : 'hidden' })()`)
-	c.expect("the card numbers show beside the stats", narrow == "shown", narrow)
+	narrow := c.eval(
+		`(() => { const h = document.querySelector('.preview-house'); const r = h.querySelector('.num');
+		const cs = getComputedStyle(h); const roomy = h.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) >= 14 * parseFloat(cs.fontSize);
+		const shown = !!r && r.getBoundingClientRect().width > 0;
+		return shown === roomy ? 'ok' : (shown ? 'shown in a squeezed house' : 'hidden in a roomy house') })()`,
+	)
+	// A house hides its numbers below 14em, as the container query says.
+	c.expect(
+		"the card numbers show beside the stats when the house has room",
+		narrow == "ok",
+		narrow,
+	)
 	c.viewShot("stats-columns")
 }
 

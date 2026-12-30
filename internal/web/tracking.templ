@@ -41,11 +41,15 @@ templ OwnColumn(v OwnView) {
 			</ul>
 		}
 		if v.SignedIn() {
-			@OwnChips(v)
-			@OwnFields(v)
-			@OwnLocation(v)
+			// decks.js shows the save state of a change of these parts (the
+			// chips, the details, the location) as an icon in the corner.
+			<div class="own-sync" data-sync>
+				@OwnChips(v)
+				@OwnFields(v)
+				@OwnLocation(v)
+			</div>
 			@OwnNote(v)
-			<dialog id="own-manage" class="mk-dialog own-manage" aria-labelledby="own-manage-title">
+			<dialog id="own-manage" class="mk-dialog own-manage" aria-labelledby="own-manage-title" data-sync>
 				<div class="mk-dialog-head">
 					<h2 id="own-manage-title">Tags and details</h2>
 					<button type="button" class="mk-icon-btn mk-close" data-mk-close aria-label="Close" title="Close (Esc)">
@@ -207,6 +211,9 @@ templ OwnManage(v OwnView) {
 		</section>
 		<section aria-labelledby="own-manage-tags">
 			<h3 id="own-manage-tags">Tags</h3>
+			for _, t := range v.AllTags {
+				@rowConfirm(v.tagEdit(t))
+			}
 			<ul class="own-prefs" aria-label="Tags on the deck page and the tiles">
 				@prefSwitch(v, "tags", "Show tags", v.Prefs.Tags, "")
 			</ul>
@@ -227,6 +234,9 @@ templ OwnManage(v OwnView) {
 		</section>
 		<section aria-labelledby="own-manage-fields">
 			<h3 id="own-manage-fields">Details</h3>
+			for _, f := range v.Fields {
+				@rowConfirm(v.fieldEdit(f.Name, f.Label))
+			}
 			<ul class="own-prefs" aria-label="Details on the deck page and the tiles">
 				@prefSwitch(v, "details", "Show details", v.Prefs.Details, "")
 			</ul>
@@ -287,19 +297,25 @@ templ rowButtons(e itemEdit) {
 	</button>
 }
 
-// rowEditViews are the inline rename and the delete question of an item.
-// They are hidden until the reader picks Rename or Delete.
+// rowEditViews is the inline rename of an item. It is hidden until the
+// reader picks Rename.
 templ rowEditViews(e itemEdit) {
 	<span class="row-rename" style="display:none" data-show={ e.editing() }>
 		<input id={ e.InputID() } type="text" aria-label={ "New name of the " + e.What } autocomplete="off" data-bind:row-to data-on:keydown={ e.keys() }/>
 		<button type="button" class="mk-button" data-on:click={ e.save() }>Save</button>
 		<button type="button" class="mk-button" data-on:click="$rowEdit = ''">Cancel</button>
 	</span>
-	<span class="row-confirm" style="display:none" data-show={ e.deleting() }>
+}
+
+// rowConfirm is the delete question of an item. It is at the top of its
+// section, not in the row, so the question does not open in the middle of
+// the list. It is hidden until the reader picks Delete.
+templ rowConfirm(e itemEdit) {
+	<p class="row-confirm" style="display:none" role="alert" data-show={ e.deleting() }>
 		<span>{ e.Question }</span>
 		<button type="button" class="mk-button row-danger" data-on:click={ e.del() }>Delete</button>
 		<button type="button" class="mk-button" data-on:click="$rowDel = ''">Cancel</button>
-	</span>
+	</p>
 }
 
 // fieldAdd is the form row that adds a detail. Text is the default kind.

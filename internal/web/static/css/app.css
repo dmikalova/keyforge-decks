@@ -348,12 +348,12 @@ main {
 .preview-house h3 {
   display: flex;
   align-items: center;
-  gap: 0.3rem;
+  gap: 0.4rem;
   font-family: var(--mk-font-heading);
   font-weight: var(--mk-font-heading-weight, 400);
-  font-size: 0.95rem;
+  font-size: 1.15rem;
   color: var(--primary);
-  margin-bottom: 0.2rem;
+  margin-bottom: 0.3rem;
   white-space: nowrap;
   overflow: hidden;
 }
@@ -372,6 +372,24 @@ main {
 .preview-house {
   grid-row: 2;
   container-type: inline-size;
+  padding: 0.5rem 0.6rem;
+  border-radius: var(--radius);
+  background: var(--surface-container-high);
+}
+
+/* The house color under the heading, as on the deck page. */
+.preview-house[style] > .cards {
+  padding-top: 0.3rem;
+  border-top: 3px solid var(--house);
+}
+
+/* The other columns of a preview are surfaces too. */
+.preview-extras,
+.preview-stats {
+  padding: 0.5rem 0.6rem;
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--surface-container-high);
 }
 
 /* The density of a list of cards: a compact list (a deck preview) sets the
@@ -380,11 +398,11 @@ main {
 .cards.compact {
   --row-pad-y: 0;
   --row-pad-x: 0.15rem;
-  --row-font: 0.78rem;
-  --row-num: 0.7rem;
-  --row-slot: 1rem;
-  --row-badge: 0.95rem;
-  --row-badge-font: 0.6rem;
+  --row-font: 0.9rem;
+  --row-num: 0.75rem;
+  --row-slot: 1.05rem;
+  --row-badge: 1.05rem;
+  --row-badge-font: 0.65rem;
 }
 
 .cards.compact .ico {
@@ -408,8 +426,6 @@ main {
   display: flex;
   flex-wrap: wrap;
   gap: 0.3rem 1rem;
-  padding-top: 0.35rem;
-  border-top: 1px solid var(--line);
 }
 
 .preview-extra {
@@ -444,15 +460,13 @@ main {
 /* The stats go under the cards: each of the four groups (stats, bonus
    icons, abilities, keywords) is a column of one width, four across, and
    two across on a small phone. A group that the reader hides leaves the
-   others the room. Beside the cards, from 1180px, see below. */
+   others the room. Beside the cards, from 1280px, see below. */
 .preview-stats {
   display: flex;
   flex-wrap: wrap;
   grid-column: 1 / -1;
   gap: 0.5rem 0.75rem;
-  padding-top: 0.4rem;
-  border-top: 1px solid var(--line);
-  font-size: 0.75rem;
+  font-size: 0.85rem;
 }
 
 .pstat-pair {
@@ -479,21 +493,21 @@ main {
   min-width: 0;
 }
 
-/* From 1180px the stats are a column beside the houses, or two columns when
+/* From 1280px the stats are a column beside the houses, or two columns when
    they are longer than the cards, if the houses keep the width that shows
    the card numbers. The previews are wider here, so the houses are as wide
    as beside one column. A line is between the groups. */
-@media (width >= 1180px) {
+@media (width >= 1280px) {
   .previews {
-    max-width: 60rem;
+    max-width: 64rem;
   }
 
   .preview-body {
-    grid-template-columns: repeat(3, minmax(0, 1fr)) 7rem;
+    grid-template-columns: repeat(3, minmax(0, 1fr)) 10rem;
   }
 
   .preview-body:has(> .preview-stats.split) {
-    grid-template-columns: repeat(3, minmax(0, 1fr)) 14.5rem;
+    grid-template-columns: repeat(3, minmax(0, 1fr)) 17rem;
   }
 
   /* A definite column: with a definite row only, the grid puts the stats
@@ -504,9 +518,6 @@ main {
     grid-column: 4;
     grid-row: 1 / span 4;
     gap: 0.25rem;
-    padding: 0 0 0 0.5rem;
-    border-top: none;
-    border-left: 1px solid var(--line);
   }
 
   .preview-stats .pstat-col {
@@ -1894,6 +1905,10 @@ button.site-link {
   min-width: 0;
 }
 
+.row-confirm {
+  margin: 0 0 0.4rem;
+}
+
 .row-rename input {
   flex: 1 1 8rem;
   min-width: 0;
@@ -1909,7 +1924,7 @@ button.site-link {
   color: var(--on-error);
 }
 
-.tag-edit:has(.row-rename:not([style*="none"]), .row-confirm:not([style*="none"])) {
+.tag-edit:has(.row-rename:not([style*="none"])) {
   flex: 1 1 100%;
   padding: 0.3rem 0.4rem;
   border-radius: var(--radius);
@@ -1959,6 +1974,24 @@ button.site-link {
   width: 1.05rem;
   height: 1.05rem;
   color: var(--muted);
+}
+
+/* The save state of the tags, the details and the location: in the top
+   corner of the part, or in the head of the dialog. */
+.own-sync {
+  position: relative;
+}
+
+.own-sync > .own-sync-state {
+  top: 0;
+  bottom: auto;
+}
+
+.mk-dialog-head > .own-sync-state {
+  position: static;
+  margin-left: auto;
+  margin-right: 0.5rem;
+  flex: none;
 }
 
 .own-icon {
@@ -2147,7 +2180,7 @@ button.site-link {
 }
 
 .preview-house {
-  font-size: 0.78rem;
+  font-size: 0.9rem;
 }
 
 @container (width < 14em) {

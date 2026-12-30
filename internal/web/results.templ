@@ -108,7 +108,7 @@ templ preview(d DeckView) {
 			</p>
 			for _, h := range d.Houses {
 				if !h.Extra {
-					<div class="preview-house">
+					<div class="preview-house" style={ h.HouseStyle() }>
 						<h3 class="mk-hit-clip">
 							@tileTerm("house:" + h.Slug, "Add the house to the search") {
 								if h.Icon.URL != "" {
