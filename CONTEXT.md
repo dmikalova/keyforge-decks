@@ -88,6 +88,18 @@ last (a space inside becomes a dash). Two tags that differ only by case are
 one tag. `tag:<tag>` finds the decks with it, in any case. Only the person
 sees it.
 
+**Location**:
+A text detail of the deck, with the name that the person gave it (Location by
+default). Its text is the slot of the copy that is not a clone, such as C123.
+Each clone copy has its own field, "Location (clone 1)". The person can edit
+the text, and the edit wins until the copy changes. `my.location` and
+`my.location_clone_1` search it. See docs/plans/location-and-taken-slots.md.
+
+**Taken slots**:
+The positions of a box that hold a copy, as ranges, kept by the copy writes
+from the `box` and `pos` that the extension sends. The extension reads them at
+`GET /api/amasser/taken`.
+
 **Note**:
 A private text of a person on a deck. `note:<text>` finds the decks with the
 text in it. Only the person sees it.
