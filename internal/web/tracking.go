@@ -73,6 +73,35 @@ func (v OwnView) ShownFields() []FieldView {
 	return out
 }
 
+// CustomFields returns the details that the reader made, without the
+// location fields.
+func (v OwnView) CustomFields() []FieldView {
+	var out []FieldView
+
+	for _, f := range v.Fields {
+		if !f.Location {
+			out = append(out, f)
+		}
+	}
+
+	return out
+}
+
+// ManageFields returns the rows of the list of details in the dialog, in the
+// order of the reader: the details and the built-in Location field, without
+// the field of each clone (the clones differ from deck to deck).
+func (v OwnView) ManageFields() []FieldView {
+	var out []FieldView
+
+	for _, f := range v.Fields {
+		if !f.Location || f.Name == "location" {
+			out = append(out, f)
+		}
+	}
+
+	return out
+}
+
 // OwnView is the part of a deck page for the deck data of the person who
 // reads it: the Mine chip, the tag chips and the note. It also has the owner
 // badge, which every reader sees.

@@ -240,6 +240,11 @@ stub in `accountStubs` for a new live URL of a page.
   to `/d/{id}/manage`. Every place that shows the lists applies the order with
   `tracking.InOrder`; an item that is not in the list goes last. The order is
   a view setting, so it is not in the data export.
+  The built-in Location field is in the list `field` under the key `location`
+  (`orderFields`): the dialog has a row for it while the Location switch is on,
+  the field of each clone follows it, and with no place in the order the
+  location fields come first. A list saved while the field is hidden keeps its
+  place (`setOrder`).
 - **The deck page has built-in fields that the person can hide.** `view_prefs`
   (`tracking.ViewPrefs`) holds a switch for the Mine button and its star, the
   notes, the tags and the details (shown by default), the wins, losses and

@@ -1403,6 +1403,8 @@ func (v DeckView) previewCardRows() float64 {
 // Key is the search key, Label the name that the reader gave.
 type Detail struct {
 	Key, Label, Value string
+	// Location is true for a location field (Location, or one of a clone).
+	Location bool
 }
 
 // HasRows reports whether a deck preview has a row of accolades, tags,

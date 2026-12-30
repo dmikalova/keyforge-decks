@@ -16,7 +16,8 @@ import (
 )
 
 // deckFields reads the custom fields of a person with their values on a
-// deck. A failed read shows no fields.
+// deck, and the location fields when location is true, in the order of the
+// person (orderFields). A failed read shows no fields.
 func (s *Server) deckFields(
 	ctx context.Context,
 	userID, deckID string,
@@ -29,21 +30,20 @@ func (s *Server) deckFields(
 		return nil
 	}
 
-	fields = tracking.InOrder(fields, s.listOrder(ctx, userID, tracking.OrderField),
-		func(f tracking.FieldValue) string { return f.Name })
-
 	out := make([]web.FieldView, 0, len(fields)+1)
 
 	if location {
 		out = append(out, s.locationFields(ctx, userID, deckID, fields)...)
 	}
+
 	for _, f := range fields {
 		out = append(out, web.FieldView{
 			Name: f.Name, Label: f.Label, Number: f.Kind == tracking.KindNumber, Value: f.String(),
 		})
 	}
 
-	return out
+	return orderFields(out, s.listOrder(ctx, userID, tracking.OrderField),
+		func(f web.FieldView) (string, bool) { return f.Name, f.Location })
 }
 
 // locationFields returns the location fields of a deck: Location, and a field

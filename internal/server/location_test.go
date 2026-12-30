@@ -485,3 +485,84 @@ func TestLocationCloneKeyOfADetail(t *testing.T) {
 	expectContains(t, "tile", tile, "C123")
 	notContains(t, "tile", tile, "D312")
 }
+
+// The Location field has a place in the order of the details, like a detail;
+// the field of each clone follows it.
+func TestLocationInTheOrder(t *testing.T) {
+	e := newTrackEnv(t)
+	id := e.firstDeck("")
+
+	e.copy(
+		ada,
+		tracking.Copy{ID: strings.Repeat("a", 64), DeckID: id, Slot: "C123", Status: "owned"},
+	)
+	e.copy(ada, tracking.Copy{
+		ID: strings.Repeat("b", 64), DeckID: id, Slot: "D312", Status: "clone", Clone: true,
+	})
+	e.manage(&ada, id, "op=addfield&field=Apple&kind=text")
+	e.manage(&ada, id, "op=addfield&field=Zebra&kind=text")
+	e.manage(&ada, id, "op=pref&name=location&show=1")
+
+	at := func(s string, keys ...string) bool {
+		last := -1
+
+		for _, k := range keys {
+			i := strings.Index(s, k)
+			if i < 0 || i < last {
+				return false
+			}
+
+			last = i
+		}
+
+		return true
+	}
+	page := func() string { return e.as(&ada, http.MethodGet, e.deckPath(id), "").Body.String() }
+	box := func(k string) string { return `id="own-field-` + k + `"` }
+
+	// No order: the location fields come first.
+	if p := page(); !at(p, box("location"), box("location_clone_1"), box("apple"), box("zebra")) {
+		t.Errorf("default order")
+	}
+
+	// The dialog list has a row for the Location field, and none for a clone.
+	if p := page(); !strings.Contains(p, `data-key="location"`) ||
+		strings.Contains(p, `data-key="location_clone_1"`) {
+		t.Errorf("the dialog rows")
+	}
+
+	// A person puts the Location field between two details: the clone follows it.
+	body := e.manage(&ada, id, "op=order&kind=field&keys=zebra%0Alocation%0Aapple")
+	expectContains(t, "order", body, "Order saved.")
+
+	if p := page(); !at(p, box("zebra"), box("location"), box("location_clone_1"), box("apple")) {
+		t.Errorf("the order of the person")
+	}
+
+	// The tile has the same order.
+	e.search(&ada, "my.location=C123")
+	e.as(&ada, http.MethodPost, "/d/"+id+"/field?name=zebra&value=z", `{}`)
+	e.as(&ada, http.MethodPost, "/d/"+id+"/field?name=apple&value=a", `{}`)
+
+	if tile := e.search(
+		&ada,
+		"my.location=C123",
+	); !at(
+		tile,
+		"Zebra:",
+		"Location:",
+		"Location (clone 1):",
+		"Apple:",
+	) {
+		t.Errorf("the order on the tile")
+	}
+
+	// A list saved while the Location field is hidden keeps its place.
+	e.manage(&ada, id, "op=pref&name=location&show=0")
+	e.manage(&ada, id, "op=order&kind=field&keys=apple%0Azebra")
+	e.manage(&ada, id, "op=pref&name=location&show=1")
+
+	if p := page(); !at(p, box("apple"), box("location"), box("location_clone_1"), box("zebra")) {
+		t.Errorf("the hidden Location field lost its place")
+	}
+}

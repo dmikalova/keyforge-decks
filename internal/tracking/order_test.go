@@ -131,7 +131,7 @@ func TestListOrder(t *testing.T) {
 				tracking.OrderField,
 			); len(
 				got,
-			) != tracking.MaxFields {
+			) != tracking.MaxFields+1 {
 				t.Errorf("too many keys kept: %d", len(got))
 			}
 		})

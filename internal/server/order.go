@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"slices"
 
 	"github.com/dmikalova/keyforge-decks/internal/tracking"
 )
@@ -19,6 +20,28 @@ func (s *Server) listOrder(ctx context.Context, userID, kind string) []string {
 	return keys
 }
 
+// orderFields puts the details of a list, the location fields among them, in
+// the order that the person gave. key returns the key of an item and whether
+// it is a location field. The built-in Location field has its place in the
+// order like a detail, under the key location. The field of each clone
+// follows it, in its own order, because the clones of a deck are not the
+// same on each deck. Without a place in the order, the location fields go
+// first.
+func orderFields[T any](items []T, order []string, key func(T) (string, bool)) []T {
+	if len(order) > 0 && !slices.Contains(order, tracking.LocationKey) {
+		order = append([]string{tracking.LocationKey}, order...)
+	}
+
+	return tracking.InOrder(items, order, func(t T) string {
+		k, loc := key(t)
+		if loc {
+			return tracking.LocationKey
+		}
+
+		return k
+	})
+}
+
 // setOrder keeps the order of a list that the reader dragged. keys are the
 // keys of all the items, first to last.
 func (s *Server) setOrder(
@@ -27,5 +50,14 @@ func (s *Server) setOrder(
 	kind string,
 	keys []string,
 ) (string, error) {
+	// The list in the dialog has no row for the Location field while the
+	// reader hides it: the field keeps its place in the order.
+	if kind == tracking.OrderField && !slices.Contains(keys, tracking.LocationKey) {
+		old := s.listOrder(ctx, p.ID, kind)
+		if i := slices.Index(old, tracking.LocationKey); i >= 0 {
+			keys = slices.Insert(slices.Clone(keys), min(i, len(keys)), tracking.LocationKey)
+		}
+	}
+
 	return "Order saved.", s.track.store.SetListOrder(ctx, p, kind, keys)
 }

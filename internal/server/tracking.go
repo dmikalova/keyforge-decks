@@ -1071,8 +1071,7 @@ func (s *Server) addMarks(ctx context.Context, views []web.DeckView) {
 			prefs.LocationLabel,
 		)
 
-		for _, f := range tracking.InOrder(details[views[i].ID], fieldOrder,
-			func(f tracking.FieldValue) string { return f.Name }) {
+		for _, f := range details[views[i].ID] {
 			if !prefs.Details {
 				break
 			}
@@ -1080,6 +1079,9 @@ func (s *Server) addMarks(ctx context.Context, views []web.DeckView) {
 			views[i].MyDetails = append(views[i].MyDetails,
 				web.Detail{Key: f.Name, Label: f.Label, Value: f.String()})
 		}
+
+		views[i].MyDetails = orderFields(views[i].MyDetails, fieldOrder,
+			func(d web.Detail) (string, bool) { return d.Key, d.Location })
 	}
 }
 
@@ -1176,7 +1178,7 @@ func tileLocations(
 		}
 
 		out = append(out, web.Detail{
-			Key: l.Key, Label: locationLabel(label, l.Key), Value: l.Text,
+			Key: l.Key, Label: locationLabel(label, l.Key), Value: l.Text, Location: true,
 		})
 	}
 

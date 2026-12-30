@@ -213,19 +213,29 @@ templ OwnManage(v OwnView) {
 		</section>
 		<section aria-labelledby="own-manage-fields">
 			<h3 id="own-manage-fields">Details</h3>
-			for _, f := range v.Fields {
+			for _, f := range v.CustomFields() {
 				@rowConfirm(v.fieldEdit(f.Name, f.Label))
 			}
 			<ul class="own-prefs" aria-label="Details on the deck page and the tiles">
 				@prefSwitch(v, "details", "Show details", v.Prefs.Details, "")
 			</ul>
-			if len(v.Fields) > 0 {
+			if rows := v.ManageFields(); len(rows) > 0 {
 				<ul class="mk-list" aria-label="Your details" data-reorder data-on:reorder={ v.orderAction("field") }>
-					for _, f := range v.Fields {
+					for _, f := range rows {
 						<li data-key={ f.Name }>
 							@grip(f.Label)
-							@fieldEditRow(v.fieldEdit(f.Name, f.Label), f.Name) {
-								<span class="mk-list-note">{ fieldKind(f.Number) }, <code>{ MyField(f.Name) }</code></span>
+							if f.Location {
+								// The built-in field: it has a place in the order, and the
+								// name is set in the section My decks. Each clone adds a
+								// field next to it.
+								<span class="mk-list-main">
+									<a href={ templ.SafeURL(fieldSearch(f.Name)) } title="Your decks with a location">{ f.Label }</a>
+									<span class="mk-list-note">built in, <code>{ MyField(f.Name) }</code>, a field for each clone</span>
+								</span>
+							} else {
+								@fieldEditRow(v.fieldEdit(f.Name, f.Label), f.Name) {
+									<span class="mk-list-note">{ fieldKind(f.Number) }, <code>{ MyField(f.Name) }</code></span>
+								}
 							}
 						</li>
 					}
