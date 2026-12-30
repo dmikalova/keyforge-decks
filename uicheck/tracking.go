@@ -138,7 +138,7 @@ func (c *checker) customFields(deck string) {
 	c.open(deck)
 	c.openManage()
 
-	for _, f := range [][2]string{{"wins", "number"}, {"Location", "text"}} {
+	for _, f := range [][2]string{{"wins", "number"}, {"Shelf", "text"}} {
 		c.typeInto("#own-new-detail", f[0])
 		c.eval(
 			`(() => { const s = document.querySelector('#own-manage select[aria-label="New detail kind"]'); s.value = '` + f[1] +
@@ -164,16 +164,16 @@ func (c *checker) customFields(deck string) {
 		c.waitFor("the wins field is "+want,
 			`document.getElementById('own-field-wins')?.value === '`+want+`'`)
 	}
-	c.typeInto("#own-field-location", "Shelf 2")
-	c.eval(`document.getElementById('own-field-location').dispatchEvent(` +
+	c.typeInto("#own-field-shelf", "Shelf 2")
+	c.eval(`document.getElementById('own-field-shelf').dispatchEvent(` +
 		`new Event('change', {bubbles: true})); ''`)
-	c.waitFor("the location keeps its value",
-		`document.getElementById('own-field-location')?.getAttribute('value') === 'Shelf 2'`)
+	c.waitFor("the shelf keeps its value",
+		`document.getElementById('own-field-shelf')?.getAttribute('value') === 'Shelf 2'`)
 	c.noSideScroll("deck page with fields")
 	c.eval(`document.getElementById('deck-own').scrollIntoView({block: 'center'}); ''`)
 	c.viewShot("deck-fields")
 
-	c.open("/?q=" + url.QueryEscape(`my.wins>=2 my.location:shelf`))
+	c.open("/?q=" + url.QueryEscape(`my.wins>=2 my.shelf:shelf`))
 	n := c.text("#count")
 	c.expect("my. fields find the deck", strings.HasPrefix(n, "1 deck"), n)
 }
