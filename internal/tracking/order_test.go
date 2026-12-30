@@ -4,6 +4,7 @@ import (
 	"context"
 	"slices"
 	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/dmikalova/keyforge-decks/internal/tracking"
@@ -100,6 +101,21 @@ func TestListOrder(t *testing.T) {
 
 			if err := s.SetListOrder(ctx, ada, "decks", nil); err != tracking.ErrNoOrder {
 				t.Errorf("another list = %v", err)
+			}
+
+			// A key is limited in characters, not bytes: 32 emoji are 128 bytes.
+			long := strings.Repeat("🏠", 32)
+			must(t, s.SetListOrder(ctx, ada, tracking.OrderTag, []string{long}))
+
+			if got, _ := s.ListOrder(
+				ctx,
+				ada.ID,
+				tracking.OrderTag,
+			); !slices.Equal(
+				got,
+				[]string{long},
+			) {
+				t.Errorf("a long key was dropped: %v", got)
 			}
 
 			var many []string

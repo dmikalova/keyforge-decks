@@ -3,6 +3,7 @@ package tracking
 import (
 	"errors"
 	"slices"
+	"unicode/utf8"
 )
 
 const (
@@ -11,7 +12,8 @@ const (
 	OrderTag = "tag"
 	// OrderField is the list of the details of a person, in their own order.
 	OrderField = "field"
-	// maxOrderKey is the most characters of one key of a list order.
+	// maxOrderKey is the most characters of one key of a list order (a tag or
+	// a detail key has at most 32).
 	maxOrderKey = 64
 )
 
@@ -34,7 +36,7 @@ func checkOrder(kind string, keys []string) ([]string, error) {
 	out := make([]string, 0, len(keys))
 
 	for _, k := range keys {
-		if k == "" || len(k) > maxOrderKey || slices.Contains(out, k) {
+		if k == "" || utf8.RuneCountInString(k) > maxOrderKey || slices.Contains(out, k) {
 			continue
 		}
 

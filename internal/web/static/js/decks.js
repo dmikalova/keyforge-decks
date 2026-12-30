@@ -374,14 +374,14 @@
       const part = el.closest?.("[data-sync]");
       if (!part) return;
       const have = parts.get(el);
-      parts.set(el, { part, n: (have?.n || 0) + 1 });
+      parts.set(el, { part, n: (have?.n || 0) + 1, scope: el.closest("[id]")?.id || "" });
       open.set(part, (open.get(part) || 0) + 1);
       show(part, "saving", "Saving…");
       return;
     }
     const have = parts.get(el);
     if (!have) return;
-    const { part } = have;
+    const { part, scope } = have;
     if (type === "finished") {
       // Datastar ends a request that a newer one of the same element replaced
       // too, so each element counts its own open requests.
@@ -394,7 +394,8 @@
       if (n === 0)
         setTimeout(() => {
           if (open.get(part)) return;
-          const bad = part.querySelector(".own-err");
+          // Only the part that the answer patched: another part can keep an old error.
+          const bad = ((scope && document.getElementById(scope)) || part).querySelector(".own-err");
           if (bad) show(part, "error", bad.textContent.trim() || "The change did not save.");
           else if (icon(part).dataset.state !== "error") show(part, "saved", "Saved");
         }, 0);
@@ -465,9 +466,21 @@
   const keys = (list) => items(list).map((li) => li.dataset.key);
   let focusKey = null;
 
+  // send posts the order if it changed, and tells whether it did.
   const send = (list, before) => {
-    if (keys(list).join("\n") === before.join("\n")) return;
+    if (keys(list).join("\n") === before.join("\n")) return false;
     list.dispatchEvent(new CustomEvent("reorder", { detail: { keys: keys(list) } }));
+    return true;
+  };
+
+  // Moves with the keys wait until the keys rest, so a held key is one post.
+  let wait = null;
+  const flush = () => {
+    if (!wait) return;
+    const { list, before, key } = wait;
+    clearTimeout(wait.timer);
+    wait = null;
+    if (send(list, before)) focusKey = key;
   };
 
   let drag = null;
@@ -503,8 +516,8 @@
     const { list, li, before } = drag;
     drag = null;
     li.classList.remove("dragging");
-    focusKey = li.dataset.key;
-    send(list, before);
+    flush();
+    if (send(list, before)) focusKey = li.dataset.key;
   };
   document.addEventListener("pointerup", drop);
   document.addEventListener("pointercancel", drop);
@@ -520,12 +533,13 @@
     const at = all.indexOf(li);
     const to = all[at + step];
     if (!to) return;
-    const before = keys(list);
+    if (wait && wait.list !== list) flush();
+    const before = wait ? wait.before : keys(list);
     if (step < 0) to.before(li);
     else to.after(li);
-    focusKey = li.dataset.key;
     grip.focus();
-    send(list, before);
+    if (wait) clearTimeout(wait.timer);
+    wait = { list, before, key: li.dataset.key, timer: setTimeout(flush, 400) };
   });
 
   document.addEventListener("datastar-fetch", (e) => {
