@@ -148,8 +148,19 @@ func (m *Memory) SetNote(_ context.Context, p Person, deckID, note string) error
 	return nil
 }
 
-// AddTag adds a tag of a person to a deck.
+// AddTag adds a tag that a person typed to a deck. The label that they typed
+// is the label of the tag on all its decks.
 func (m *Memory) AddTag(_ context.Context, p Person, deckID, tag string) error {
+	return m.addTag(p, deckID, tag, true)
+}
+
+// PickTag adds a tag that the person picked from their list to a deck. It
+// keeps the label that the store has for the key.
+func (m *Memory) PickTag(_ context.Context, p Person, deckID, tag string) error {
+	return m.addTag(p, deckID, tag, false)
+}
+
+func (m *Memory) addTag(p Person, deckID, tag string, typed bool) error {
 	if err := checkIDs(p.ID, deckID); err != nil {
 		return err
 	}
@@ -167,8 +178,16 @@ func (m *Memory) AddTag(_ context.Context, p Person, deckID, tag string) error {
 	mp := m.person(p)
 	have := mp.tags[deckID]
 
+	if !typed {
+		if stored, ok := tagLabels(mp)[t]; ok {
+			label = stored
+		}
+	}
+
 	if hasTag(have, t) {
-		relabel(mp, t, label)
+		if typed {
+			relabel(mp, t, label)
+		}
 
 		return nil
 	}
@@ -184,7 +203,10 @@ func (m *Memory) AddTag(_ context.Context, p Person, deckID, tag string) error {
 	have = append(have, label)
 	sortTags(have)
 	mp.tags[deckID] = have
-	relabel(mp, t, label)
+
+	if typed {
+		relabel(mp, t, label)
+	}
 
 	return nil
 }
@@ -754,7 +776,17 @@ func (m *Memory) SetDecks(_ context.Context, p Person, edits []Edit) error {
 		return ErrTooManyTag
 	}
 
+	// The sync is not typing: a tag that the person has keeps its label, and
+	// only a new tag takes the text of the request.
+	stored := tagLabels(mp)
+
 	for _, e := range edits {
+		for i, t := range e.Tags {
+			if l, ok := stored[TagKey(t)]; ok {
+				e.Tags[i] = l
+			}
+		}
+
 		if e.Note == "" {
 			delete(mp.notes, e.DeckID)
 		} else {
@@ -765,13 +797,6 @@ func (m *Memory) SetDecks(_ context.Context, p Person, edits []Edit) error {
 			delete(mp.tags, e.DeckID)
 		} else {
 			mp.tags[e.DeckID] = e.Tags
-		}
-	}
-
-	// The tag of a key has one label on all the decks.
-	for _, e := range edits {
-		for _, t := range e.Tags {
-			relabel(mp, TagKey(t), t)
 		}
 	}
 

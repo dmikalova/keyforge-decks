@@ -554,6 +554,73 @@ func TestTagCase(t *testing.T) {
 	}
 }
 
+// TestTagLabelStays checks that only typing a tag sets its label: a chip
+// pick and the sync of the extension keep the label that the store has.
+func TestTagLabelStays(t *testing.T) {
+	for kind, s := range stores(t) {
+		t.Run(kind, func(t *testing.T) {
+			ctx := context.Background()
+			ada := person("Ada")
+			d1, d2, d3 := uuid.NewString(), uuid.NewString(), uuid.NewString()
+
+			labels := func() []string {
+				t.Helper()
+
+				var out []string
+
+				for _, d := range []string{d1, d2, d3} {
+					got, err := s.Deck(ctx, ada.ID, d)
+					must(t, err)
+
+					out = append(out, strings.Join(got.Tags, ","))
+				}
+
+				return out
+			}
+
+			check := func(what string, want ...string) {
+				t.Helper()
+
+				if got := labels(); !slices.Equal(got, want) {
+					t.Errorf("%s: labels = %q, want %q", what, got, want)
+				}
+			}
+
+			// A chip pick of a stale text keeps the renamed label.
+			must(t, s.AddTag(ctx, ada, d1, "Combo"))
+			must(t, s.RenameTag(ctx, ada.ID, "combo", "COMBO"))
+			must(t, s.PickTag(ctx, ada, d2, "Combo"))
+			check("pick after the rename", "COMBO", "COMBO", "")
+
+			// A pick of a tag that the store does not have takes the text.
+			must(t, s.PickTag(ctx, ada, d3, "New"))
+			check("pick of a new tag", "COMBO", "COMBO", "New")
+
+			// Typing the tag again sets the label.
+			must(t, s.AddTag(ctx, ada, d3, "combo"))
+			check("typed", "combo", "combo", "combo,New")
+
+			// The sync of the extension pushes the lower case key: it does
+			// not relabel, also for a tag on another deck.
+			must(t, s.AddTag(ctx, ada, d1, "Combo"))
+			must(t, s.SetDecks(ctx, ada, []tracking.Edit{
+				{DeckID: d1, Tags: []string{"combo"}},
+				{DeckID: d2, Tags: []string{"combo", "fresh"}},
+				{DeckID: d3, Tags: []string{"NEW"}},
+			}))
+			check("sync", "Combo", "Combo,fresh", "New")
+
+			// A tag that moves to another deck in a sync keeps its label.
+			must(t, s.SetDecks(ctx, ada, []tracking.Edit{
+				{DeckID: d1, Tags: nil},
+				{DeckID: d2, Tags: nil},
+				{DeckID: d3, Tags: []string{"combo"}},
+			}))
+			check("moved", "", "", "Combo")
+		})
+	}
+}
+
 func TestRenameTag(t *testing.T) {
 	for kind, s := range stores(t) {
 		t.Run(kind, func(t *testing.T) {

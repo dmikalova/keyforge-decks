@@ -194,7 +194,9 @@ func (s *Server) amasserNotes(w http.ResponseWriter, r *http.Request) {
 
 	for _, t := range ex.Tags {
 		d := deck(t.DeckID)
-		d.Tags = append(d.Tags, t.Tag)
+		// The extension compares tags as exact strings and lower-cases them, so
+		// it gets the key and not the label.
+		d.Tags = append(d.Tags, tracking.TagKey(t.Tag))
 	}
 
 	writeJSON(w, http.StatusOK, out)

@@ -132,7 +132,7 @@ templ OwnChips(v OwnView) {
 						if t.On {
 							<button type="button" class="own-chip own-tag" aria-pressed="true" title={ "Remove the tag " + t.Name + " from this deck" } data-on:click={ v.action("untag", "tag", t.Name) }>{ t.Name }</button>
 						} else {
-							<button type="button" class="own-chip own-tag" aria-pressed="false" title={ "Add the tag " + t.Name + " to this deck" } data-on:click={ v.action("tag", "tag", t.Name) }>{ t.Name }</button>
+							<button type="button" class="own-chip own-tag" aria-pressed="false" title={ "Add the tag " + t.Name + " to this deck" } data-on:click={ v.action("pick", "tag", t.Name) }>{ t.Name }</button>
 						}
 					</li>
 				}

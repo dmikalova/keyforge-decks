@@ -755,6 +755,51 @@ func TestTagCaseKept(t *testing.T) {
 	notContains(t, "removed", body, "TRADE-box")
 }
 
+// TestTagCaseExtensionRoundTrip checks that the extension, which lower-cases
+// tags, does not change the label of a tag: the export has the key, and a
+// push of the key keeps the label. A chip click of a stale page does not
+// relabel either.
+func TestTagCaseExtensionRoundTrip(t *testing.T) {
+	e := newTrackEnv(t)
+	id := e.firstDeck("")
+
+	e.change(&ada, id, "op=tag", `{"ownTag":"Combo"}`)
+
+	code, body := e.ext(ada, http.MethodGet, "/api/amasser/notes", "")
+	if code != http.StatusOK {
+		t.Fatalf("get: %d %s", code, body)
+	}
+
+	expectContains(t, "export", body, `"tags":["combo"]`)
+	notContains(t, "export", body, "Combo")
+
+	push := `{"decks":[{"id":"` + id + `","note":"","tags":["combo"]}]}`
+	if code, body := e.ext(
+		ada,
+		http.MethodPost,
+		"/api/amasser/notes",
+		push,
+	); code != http.StatusNoContent {
+		t.Fatalf("set: %d %s", code, body)
+	}
+
+	chips := e.as(&ada, http.MethodGet, e.deckPath(id), "").Body.String()
+	expectContains(t, "page", chips, "Remove the tag Combo from this deck")
+	notContains(t, "page", chips, "Remove the tag combo from")
+
+	got := e.as(&ada, http.MethodGet, "/api/account", "").Body.String()
+	expectContains(t, "account", got, `"tags":[{"name":"Combo","decks":1}]`)
+
+	// A chip click of a page that shows the old text does not relabel. The
+	// tag is on another deck too, so the store has its label.
+	e.change(&ada, e.firstDeck("sort:name"), "op=tag", `{"ownTag":"Combo"}`)
+	e.manage(&ada, id, "op=rename&tag=combo&to=COMBO")
+	e.change(&ada, id, "op=untag&tag=Combo", `{}`)
+	body = e.change(&ada, id, "op=pick&tag=Combo", `{}`)
+	expectContains(t, "pick", body, "Remove the tag COMBO from this deck")
+	notContains(t, "pick", body, "Remove the tag Combo from")
+}
+
 func TestEmojiTag(t *testing.T) {
 	e := newTrackEnv(t)
 	id := e.firstDeck("")

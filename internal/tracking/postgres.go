@@ -229,6 +229,16 @@ func (s *Postgres) SetNote(ctx context.Context, p Person, deckID, note string) e
 
 // AddTag adds a tag of a person to a deck.
 func (s *Postgres) AddTag(ctx context.Context, p Person, deckID, tag string) error {
+	return s.addTag(ctx, p, deckID, tag, true)
+}
+
+// PickTag adds a tag that the person picked from their list to a deck. It
+// keeps the label that the store has for the key.
+func (s *Postgres) PickTag(ctx context.Context, p Person, deckID, tag string) error {
+	return s.addTag(ctx, p, deckID, tag, false)
+}
+
+func (s *Postgres) addTag(ctx context.Context, p Person, deckID, tag string, typed bool) error {
 	if err := checkIDs(p.ID, deckID); err != nil {
 		return err
 	}
@@ -242,10 +252,13 @@ func (s *Postgres) AddTag(ctx context.Context, p Person, deckID, tag string) err
 
 	return s.write(ctx, p, func(tx pgx.Tx) error {
 		// The label is the form that the person typed last, on all the decks.
-		const relabel = `UPDATE keyforge_decks.tags SET label = $3
-			WHERE user_id = $1 AND tag = $2 AND label IS DISTINCT FROM $3`
-		if _, err := tx.Exec(ctx, relabel, p.ID, t, label); err != nil {
-			return wrap("relabel the tag", err)
+		// A tag that they picked from their list does not change it.
+		if typed {
+			const relabel = `UPDATE keyforge_decks.tags SET label = $3
+				WHERE user_id = $1 AND tag = $2 AND label IS DISTINCT FROM $3`
+			if _, err := tx.Exec(ctx, relabel, p.ID, t, label); err != nil {
+				return wrap("relabel the tag", err)
+			}
 		}
 
 		const count = `
@@ -276,7 +289,10 @@ func (s *Postgres) AddTag(ctx context.Context, p Person, deckID, tag string) err
 		}
 
 		const q = `
-			INSERT INTO keyforge_decks.tags (user_id, deck_id, tag, label) VALUES ($1, $2, $3, $4)
+			INSERT INTO keyforge_decks.tags (user_id, deck_id, tag, label)
+			VALUES ($1, $2, $3, COALESCE(
+				(SELECT COALESCE(label, tag) FROM keyforge_decks.tags
+					WHERE user_id = $1 AND tag = $3 LIMIT 1), $4))
 			ON CONFLICT DO NOTHING`
 		_, err := tx.Exec(ctx, q, p.ID, deckID, t, label)
 
@@ -877,23 +893,23 @@ func (s *Postgres) SetDecks(ctx context.Context, p Person, edits []Edit) error {
 				ON CONFLICT (user_id, deck_id) DO UPDATE SET body = EXCLUDED.body, updated_at = now()
 				WHERE notes.body <> EXCLUDED.body`,
 				[]any{p.ID, noteIDs, notes}},
+			// The sync is not typing: a tag that the person has keeps its label,
+			// and only a new tag takes the text of the request. The add comes
+			// before the remove, so a tag that moves to another deck keeps it.
+			{"add the tags", `
+				INSERT INTO keyforge_decks.tags (user_id, deck_id, tag, label)
+				SELECT $1, d, tag, COALESCE(
+					(SELECT COALESCE(t.label, t.tag) FROM keyforge_decks.tags t
+						WHERE t.user_id = $1 AND t.tag = x.tag LIMIT 1), x.label)
+				FROM unnest($2::uuid[], $3::text[], $4::text[]) AS x(d, tag, label)
+				ON CONFLICT DO NOTHING`,
+				[]any{p.ID, tagIDs, tagKeys, tags}},
 			{"remove the tags", `
 				DELETE FROM keyforge_decks.tags t
 				WHERE t.user_id = $1 AND t.deck_id = ANY($2::uuid[]) AND NOT EXISTS (
 					SELECT 1 FROM unnest($3::uuid[], $4::text[]) AS x(d, tag)
 					WHERE x.d = t.deck_id AND x.tag = t.tag)`,
 				[]any{p.ID, all, tagIDs, tagKeys}},
-			{"add the tags", `
-				INSERT INTO keyforge_decks.tags (user_id, deck_id, tag, label)
-				SELECT $1, d, tag, label FROM unnest($2::uuid[], $3::text[], $4::text[]) AS x(d, tag, label)
-				ON CONFLICT DO NOTHING`,
-				[]any{p.ID, tagIDs, tagKeys, tags}},
-			// The label of a tag is the same on all the decks of the person.
-			{"relabel the tags", `
-				UPDATE keyforge_decks.tags t SET label = x.label
-				FROM unnest($2::text[], $3::text[]) AS x(tag, label)
-				WHERE t.user_id = $1 AND t.tag = x.tag AND t.label IS DISTINCT FROM x.label`,
-				[]any{p.ID, tagKeys, tags}},
 		}
 
 		for _, st := range steps {

@@ -107,8 +107,12 @@ type Store interface {
 	SetMine(ctx context.Context, p Person, deckID string, mine bool) error
 	// SetNote keeps the note of a person on a deck. An empty note removes it.
 	SetNote(ctx context.Context, p Person, deckID, note string) error
-	// AddTag adds a tag of a person to a deck.
+	// AddTag adds a tag that the person typed to a deck. The typed form is the
+	// label of the tag on all its decks.
 	AddTag(ctx context.Context, p Person, deckID, tag string) error
+	// PickTag adds a tag that the person picked from their list (a chip) to
+	// a deck. Unlike AddTag it keeps the label that the store has for the key.
+	PickTag(ctx context.Context, p Person, deckID, tag string) error
 	// RemoveTag removes a tag of a person from a deck.
 	RemoveTag(ctx context.Context, userID, deckID, tag string) error
 	// RenameTag gives a tag of a person a new name on all its decks. A deck

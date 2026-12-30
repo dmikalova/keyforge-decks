@@ -447,6 +447,9 @@ func (s *Server) applyOwn(ctx context.Context, u *client.User, id, op, tag strin
 		return st.SetMine(ctx, p, id, false)
 	case "tag":
 		return st.AddTag(ctx, p, id, tag)
+	case "pick":
+		// A chip: the tag exists, so its label stays as the store has it.
+		return st.PickTag(ctx, p, id, tag)
 	case "untag":
 		return st.RemoveTag(ctx, u.ID, id, tag)
 	}
