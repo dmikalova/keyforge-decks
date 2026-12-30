@@ -3,15 +3,15 @@ package server
 import (
 	"context"
 	"net/http"
+	"strconv"
 
 	"github.com/dmikalova/keyforge-decks/internal/tracking"
 )
 
 const (
-	// maxCopyRows is the most history rows of one copy write, and maxCopyBody
-	// the largest body of it: a slot, a status and a time on each row.
-	maxCopyRows = 500
-	maxCopyBody = 1<<10 + maxCopyRows*160
+	// maxCopyBody is the largest body of a copy write: about 1,500 history rows.
+	// The store keeps the newest rows of a longer history.
+	maxCopyBody = 256 << 10
 )
 
 // amasserCopyRoutes adds the routes of the scan queue (keyforge-amasser ADR 0001
@@ -94,21 +94,58 @@ func orEmpty(s *string) string {
 	return *s
 }
 
-// amasserCopies answers {"copies": [...]}: the copies of the person only.
+// amasserCopies answers {"copies": [...], "next": "..." or null}: a page of the
+// copies of the person only, in copy ID order. ?after=<copy ID>&limit=<n> picks
+// the page (at most 500). "next" is the copy ID to send as "after" for the next
+// page, or null at the end.
 func (s *Server) amasserCopies(w http.ResponseWriter, r *http.Request) {
 	u, ok := s.apiPerson(w, r)
 	if !ok {
 		return
 	}
 
+	after, limit := r.URL.Query().Get("after"), tracking.MaxCopiesPage
+
+	if v := r.URL.Query().Get("limit"); v != "" {
+		n, err := strconv.Atoi(v)
+		if err != nil || n < 1 {
+			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "bad_limit"})
+
+			return
+		}
+
+		limit = min(n, tracking.MaxCopiesPage)
+	}
+
+	if after != "" && !tracking.ValidCopyID(after) {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": tracking.ErrBadCopy.Error()})
+
+		return
+	}
+
+	if !s.allowRead(u.ID) {
+		w.Header().Set("Retry-After", "60")
+		writeJSON(w, http.StatusTooManyRequests, map[string]string{"error": "too_many"})
+
+		return
+	}
+
 	ctx, cancel := context.WithTimeout(r.Context(), trackTimeout)
 	defer cancel()
 
-	copies, err := s.track.store.Copies(ctx, u.ID)
+	// One more than the page tells whether there is a next page.
+	copies, err := s.track.store.Copies(ctx, u.ID, after, limit+1)
 	if err != nil {
 		s.amasserFail(w, "read the copies", err)
 
 		return
+	}
+
+	var next *string
+
+	if len(copies) > limit {
+		copies = copies[:limit]
+		next = &copies[limit-1].ID
 	}
 
 	out := make([]amasserCopy, 0, len(copies))
@@ -129,7 +166,7 @@ func (s *Server) amasserCopies(w http.ResponseWriter, r *http.Request) {
 		out = append(out, ac)
 	}
 
-	writeJSON(w, http.StatusOK, map[string]any{"copies": out})
+	writeJSON(w, http.StatusOK, map[string]any{"copies": out, "next": next})
 }
 
 // amasserSetCopy keeps the copy of the path for the person. The history is
@@ -146,7 +183,7 @@ func (s *Server) amasserSetCopy(w http.ResponseWriter, r *http.Request) {
 	}
 
 	id := r.PathValue("copyID")
-	if (body.CopyID != "" && body.CopyID != id) || len(body.History) > maxCopyRows {
+	if body.CopyID != "" && body.CopyID != id {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": tracking.ErrBadCopy.Error()})
 
 		return

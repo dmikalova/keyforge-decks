@@ -7,6 +7,7 @@ import (
 )
 
 // DeckOfHash returns the deck of the copy of a person that has a scan code hash.
+// A clone does not answer: its code is not the code of the deck.
 func (m *Memory) DeckOfHash(_ context.Context, userID, hash string) (string, bool, error) {
 	if err := checkIDs(userID); err != nil {
 		return "", false, err
@@ -21,7 +22,7 @@ func (m *Memory) DeckOfHash(_ context.Context, userID, hash string) (string, boo
 
 	if mp := m.people[userID]; mp != nil {
 		for _, id := range slices.Sorted(maps.Keys(mp.copies)) {
-			if c := mp.copies[id]; c.Hash == hash && c.DeckID != "" {
+			if c := mp.copies[id]; c.Hash == hash && c.DeckID != "" && !c.Clone {
 				return c.DeckID, true, nil
 			}
 		}
@@ -30,10 +31,14 @@ func (m *Memory) DeckOfHash(_ context.Context, userID, hash string) (string, boo
 	return "", false, nil
 }
 
-// Copies returns the copies of a person in copy ID order.
-func (m *Memory) Copies(_ context.Context, userID string) ([]Copy, error) {
+// Copies returns a page of the copies of a person in copy ID order.
+func (m *Memory) Copies(_ context.Context, userID, after string, limit int) ([]Copy, error) {
 	if err := checkIDs(userID); err != nil {
 		return nil, err
+	}
+
+	if limit < 1 || (after != "" && !ValidCopyID(after)) {
+		return nil, ErrBadCopy
 	}
 
 	m.mu.Lock()
@@ -47,6 +52,14 @@ func (m *Memory) Copies(_ context.Context, userID string) ([]Copy, error) {
 	out := make([]Copy, 0, len(mp.copies))
 
 	for _, id := range slices.Sorted(maps.Keys(mp.copies)) {
+		if id <= after {
+			continue
+		}
+
+		if len(out) == limit {
+			break
+		}
+
 		c := mp.copies[id]
 		c.History = slices.Clone(c.History)
 		out = append(out, c)

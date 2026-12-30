@@ -61,7 +61,10 @@ stub in `accountStubs` for a new live URL of a page.
   two more groups there (`amasser_copies.go`). `GET /api/amasser/copies` and
   `PUT` and `DELETE /api/amasser/copies/{copyID}` keep the copies of a person
   (a slot in a box, a status, a clone flag, the hash of the scan code and the
-  history) in `deck_copies` and `deck_copy_history`. `GET
+  history) in `deck_copies` and `deck_copy_history`. `GET /api/amasser/copies?after=<copyID>&limit=<n>`
+  answers a page of at most 500 copies and `next` (the copy ID for `after`, or
+  null), with a read limit for each person. A write keeps the newest 50 history
+  rows of a copy. Copy IDs and deck IDs are in lower case. `GET
   /api/amasser/hashes/{hash}` answers from the copies of the caller only: the
   deck of the copy with that hash, or 404. There is no hash table shared by
   all people. The site never gets a scan code, and the code cannot be made

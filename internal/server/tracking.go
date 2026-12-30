@@ -33,6 +33,10 @@ const (
 	// writesPerMinute and writeBurst limit the changes of one person.
 	writesPerMinute = 60
 	writeBurst      = 30
+	// readsPerMinute and readBurst limit the big reads of one person: a page of
+	// the copies that the Amasser extension reads.
+	readsPerMinute = 120
+	readBurst      = 60
 	// maxLimiters is the number of people that the write limits remember.
 	// More people clear the memory.
 	maxLimiters = 10000
@@ -82,6 +86,8 @@ type tracker struct {
 
 	lmu      sync.Mutex
 	limiters map[string]*rate.Limiter
+	// readers are the limiters of the big reads.
+	readers map[string]*rate.Limiter
 
 	tmu  sync.Mutex
 	tags map[string]cachedTags
@@ -102,6 +108,7 @@ func newTracker(store tracking.Store, auth *client.Client, dev bool) *tracker {
 		auth:     auth,
 		writes:   client.CrossOrigin(client.OriginPolicy{Origins: []string{web.Origin}, Dev: dev}),
 		limiters: map[string]*rate.Limiter{},
+		readers:  map[string]*rate.Limiter{},
 		tags:     map[string]cachedTags{},
 	}
 }
@@ -314,19 +321,29 @@ func (s *Server) changed(userID string) {
 
 // allow reports whether a person can make one more change now.
 func (s *Server) allow(userID string) bool {
+	return s.limit(s.track.limiters, userID, writesPerMinute, writeBurst)
+}
+
+// allowRead reports whether a person can make one more big read now.
+func (s *Server) allowRead(userID string) bool {
+	return s.limit(s.track.readers, userID, readsPerMinute, readBurst)
+}
+
+// limit takes one token of the limiter of a person in m.
+func (s *Server) limit(m map[string]*rate.Limiter, userID string, perMinute, burst int) bool {
 	t := s.track
 
 	t.lmu.Lock()
 	defer t.lmu.Unlock()
 
-	l := t.limiters[userID]
+	l := m[userID]
 	if l == nil {
-		if len(t.limiters) >= maxLimiters {
-			clear(t.limiters)
+		if len(m) >= maxLimiters {
+			clear(m)
 		}
 
-		l = rate.NewLimiter(rate.Every(time.Minute/writesPerMinute), writeBurst)
-		t.limiters[userID] = l
+		l = rate.NewLimiter(rate.Every(time.Minute/time.Duration(perMinute)), burst)
+		m[userID] = l
 	}
 
 	return l.AllowN(s.now(), 1)

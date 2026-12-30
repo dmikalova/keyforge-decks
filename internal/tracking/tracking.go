@@ -179,8 +179,9 @@ type Store interface {
 	// DeckOfHash returns the deck of the copy of a person that has a scan code
 	// hash. It reads the copies of that person only.
 	DeckOfHash(ctx context.Context, userID, hash string) (deckID string, ok bool, err error)
-	// Copies returns the copies of a person, in copy ID order.
-	Copies(ctx context.Context, userID string) ([]Copy, error)
+	// Copies returns at most limit copies of a person with a copy ID after the
+	// given one ("" for the first page), in copy ID order.
+	Copies(ctx context.Context, userID, after string, limit int) ([]Copy, error)
 	// SetCopy keeps a copy of a person. It adds the history rows that the
 	// store does not have.
 	SetCopy(ctx context.Context, p Person, c Copy) error

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 
@@ -141,7 +142,7 @@ func TestAmasserCopiesAPI(t *testing.T) {
 		"",
 	); strings.TrimSpace(
 		body,
-	) != `{"copies":[]}` {
+	) != `{"copies":[],"next":null}` {
 		t.Errorf("bob sees %s", body)
 	}
 
@@ -196,12 +197,30 @@ func TestAmasserCopiesRefuse(t *testing.T) {
 		}
 	}
 
-	rows := strings.Repeat(`{"at":1,"status":"owned"},`, maxCopyRows+1)
-	big := `{"status":"owned","history":[` + strings.TrimSuffix(rows, ",") + `]}`
+	// A longer history than the store keeps is not refused: the newest rows stay.
+	rows := strings.Repeat(
+		`{"at":1,"status":"owned"},`,
+		700,
+	) + `{"at":9,"slot":"Z1","status":"owned"}`
+	big := `{"status":"owned","history":[` + rows + `]}`
 
-	if code, _ := e.ext(ada, http.MethodPut, path, big); code != http.StatusBadRequest &&
-		code != http.StatusRequestEntityTooLarge {
-		t.Errorf("too many rows: %d", code)
+	if code, body := e.ext(ada, http.MethodPut, path, big); code != http.StatusNoContent {
+		t.Errorf("many rows: %d %s", code, body)
+	}
+
+	// An upper case deck copy ID is refused with a 400.
+	up := "/api/amasser/copies/deck:" + strings.ToUpper(uuid.NewString())
+	if code, _ := e.ext(
+		ada,
+		http.MethodPut,
+		up,
+		`{"status":"owned"}`,
+	); code != http.StatusBadRequest {
+		t.Errorf("upper case copy ID: %d", code)
+	}
+
+	if code, _ := e.ext(ada, http.MethodDelete, up, ""); code != http.StatusBadRequest {
+		t.Errorf("upper case delete: %d", code)
 	}
 
 	if code, _ := e.ext(
@@ -251,5 +270,90 @@ func TestAmasserCopiesInExport(t *testing.T) {
 	if w.Code != http.StatusOK ||
 		!bytes.Contains(w.Body.Bytes(), []byte(`"copies":[{"copy_id":"`+id+`"`)) {
 		t.Errorf("export: %d %s", w.Code, w.Body)
+	}
+}
+
+func TestAmasserCopiesPaging(t *testing.T) {
+	e := newTrackEnv(t)
+
+	var ids []string
+
+	for range 7 {
+		id := hash64()
+		ids = append(ids, id)
+
+		if code, body := e.ext(ada, http.MethodPut, "/api/amasser/copies/"+id,
+			`{"status":"pending"}`); code != http.StatusNoContent {
+			t.Fatalf("put: %d %s", code, body)
+		}
+	}
+
+	slices.Sort(ids)
+
+	var (
+		got   []string
+		after string
+	)
+
+	for range 10 {
+		target := "/api/amasser/copies?limit=3"
+		if after != "" {
+			target += "&after=" + after
+		}
+
+		code, body := e.ext(ada, http.MethodGet, target, "")
+
+		var page struct {
+			Copies []struct {
+				CopyID string `json:"copyId"`
+			} `json:"copies"`
+			Next *string `json:"next"`
+		}
+		if err := json.Unmarshal([]byte(body), &page); err != nil || code != http.StatusOK {
+			t.Fatalf("page: %d %s", code, body)
+		}
+
+		for _, c := range page.Copies {
+			got = append(got, c.CopyID)
+		}
+
+		if page.Next == nil {
+			break
+		}
+
+		after = *page.Next
+	}
+
+	if !slices.Equal(got, ids) {
+		t.Errorf("pages = %v, want %v", got, ids)
+	}
+
+	for _, q := range []string{"?limit=0", "?limit=x", "?after=nope"} {
+		if code, _ := e.ext(
+			ada,
+			http.MethodGet,
+			"/api/amasser/copies"+q,
+			"",
+		); code != http.StatusBadRequest {
+			t.Errorf("%s: %d", q, code)
+		}
+	}
+
+	// A big limit is a page of at most 500, and the reads have a limit.
+	limited := false
+
+	for range readBurst + 5 {
+		if code, _ := e.ext(
+			ada,
+			http.MethodGet,
+			"/api/amasser/copies?limit=9999",
+			"",
+		); code == http.StatusTooManyRequests {
+			limited = true
+		}
+	}
+
+	if !limited {
+		t.Error("the reads of the copies have no limit")
 	}
 }

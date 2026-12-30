@@ -9,6 +9,7 @@ import (
 )
 
 // DeckOfHash returns the deck of the copy of a person that has a scan code hash.
+// A clone does not answer: its code is not the code of the deck.
 func (s *Postgres) DeckOfHash(ctx context.Context, userID, hash string) (string, bool, error) {
 	if err := checkIDs(userID); err != nil {
 		return "", false, err
@@ -20,7 +21,7 @@ func (s *Postgres) DeckOfHash(ctx context.Context, userID, hash string) (string,
 
 	const q = `
 		SELECT deck_id::text FROM keyforge_decks.deck_copies
-		WHERE user_id = $1::uuid AND hash = $2 AND deck_id IS NOT NULL
+		WHERE user_id = $1::uuid AND hash = $2 AND deck_id IS NOT NULL AND NOT clone
 		ORDER BY copy_id LIMIT 1`
 
 	var deck string
@@ -38,9 +39,13 @@ func (s *Postgres) DeckOfHash(ctx context.Context, userID, hash string) (string,
 }
 
 // Copies returns the copies of a person in copy ID order.
-func (s *Postgres) Copies(ctx context.Context, userID string) ([]Copy, error) {
+func (s *Postgres) Copies(ctx context.Context, userID, after string, limit int) ([]Copy, error) {
 	if err := checkIDs(userID); err != nil {
 		return nil, err
+	}
+
+	if limit < 1 || (after != "" && !ValidCopyID(after)) {
+		return nil, ErrBadCopy
 	}
 
 	out := []Copy{}
@@ -53,7 +58,8 @@ func (s *Postgres) Copies(ctx context.Context, userID string) ([]Copy, error) {
 			rows, err := tx.Query(ctx, `
 				SELECT copy_id, COALESCE(hash, ''), COALESCE(deck_id::text, ''),
 					COALESCE(slot, ''), status, clone
-				FROM keyforge_decks.deck_copies WHERE user_id = $1 ORDER BY copy_id`, userID)
+				FROM keyforge_decks.deck_copies
+				WHERE user_id = $1::uuid AND copy_id > $2 ORDER BY copy_id LIMIT $3`, userID, after, limit)
 			if err != nil {
 				return wrap("read the copies", err)
 			}
@@ -69,15 +75,19 @@ func (s *Postgres) Copies(ctx context.Context, userID string) ([]Copy, error) {
 			}
 
 			byID := make(map[string]int, len(out))
+			ids := make([]string, 0, len(out))
+
 			for i, c := range out {
 				byID[c.ID] = i
+				ids = append(ids, c.ID)
 			}
 
 			hist, err := tx.Query(ctx, `
 				SELECT copy_id, round(extract(epoch FROM at) * 1000)::bigint,
 					COALESCE(slot, ''), status
 				FROM keyforge_decks.deck_copy_history
-				WHERE user_id = $1 ORDER BY copy_id, at, id`, userID)
+				WHERE user_id = $1::uuid AND copy_id = ANY($2::text[])
+				ORDER BY copy_id, at, id`, userID, ids)
 			if err != nil {
 				return wrap("read the copy history", err)
 			}

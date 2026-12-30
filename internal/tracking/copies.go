@@ -67,10 +67,17 @@ func ValidHash(h string) bool {
 	return true
 }
 
+// MaxCopiesPage is the most copies that one read gives.
+const MaxCopiesPage = 500
+
+// validLowerID reports whether id is a deck ID in lower case, the form that
+// both stores keep.
+func validLowerID(id string) bool { return ValidID(id) && id == strings.ToLower(id) }
+
 // ValidCopyID reports whether id is a code hash or "deck:" and a deck ID.
 func ValidCopyID(id string) bool {
 	if rest, ok := strings.CutPrefix(id, deckCopyIDStart); ok {
-		return ValidID(rest)
+		return validLowerID(rest)
 	}
 
 	return ValidHash(id)
@@ -101,7 +108,7 @@ func checkCopy(c Copy) (Copy, error) {
 		return Copy{}, ErrBadCopy
 	}
 
-	if c.DeckID != "" && !ValidID(c.DeckID) {
+	if c.DeckID != "" && !validLowerID(c.DeckID) {
 		return Copy{}, ErrBadID
 	}
 
@@ -121,18 +128,21 @@ func checkCopy(c Copy) (Copy, error) {
 	return c, nil
 }
 
-// mergeHistory returns the rows of a and b in time order without repeats,
-// the newest MaxCopyHistory of them. Two devices can send the same row.
+// mergeHistory returns the rows of a and then b in time order without
+// repeats, the newest MaxCopyHistory of them. Rows of one millisecond stay in
+// the order in which the store got them. Two devices can send the same row.
 func mergeHistory(a, b []CopyRow) []CopyRow {
-	rows := slices.Concat(a, b)
-	slices.SortStableFunc(rows, func(x, y CopyRow) int {
-		return cmp.Or(
-			cmp.Compare(x.At, y.At),
-			cmp.Compare(x.Slot, y.Slot),
-			cmp.Compare(x.Status, y.Status),
-		)
-	})
-	rows = slices.Compact(rows)
+	seen := map[CopyRow]bool{}
+	rows := make([]CopyRow, 0, len(a)+len(b))
+
+	for _, r := range slices.Concat(a, b) {
+		if !seen[r] {
+			seen[r] = true
+			rows = append(rows, r)
+		}
+	}
+
+	slices.SortStableFunc(rows, func(x, y CopyRow) int { return cmp.Compare(x.At, y.At) })
 
 	if len(rows) > MaxCopyHistory {
 		rows = rows[len(rows)-MaxCopyHistory:]
