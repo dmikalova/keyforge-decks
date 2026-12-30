@@ -53,6 +53,20 @@ func (c *checker) tracking() {
 	c.jsClick("#own-manage .mk-close")
 	c.waitFor("the dialog closes", `document.getElementById('own-manage')?.open === false`)
 
+	// Clicks on a chip flip it at once, and the post waits for the last one: an even
+	// number of clicks leaves the tag as it was.
+	const chip = `#deck-own .own-tag[data-tag="uicheck-tag"]`
+	for i := 0; i < 4; i++ {
+		c.jsClick(chip)
+	}
+
+	c.expect("four clicks flip the chip at once and leave it on",
+		c.eval(`document.querySelector('`+chip+`').getAttribute('aria-pressed')`) == "true", "")
+	c.wait(1500 * time.Millisecond)
+	c.open(deck)
+	c.expect("the tag is still on after a load",
+		c.eval(`document.querySelector('`+chip+`').getAttribute('aria-pressed')`) == "true", "")
+
 	c.noteNoClobber()
 	c.noSideScroll("signed-in deck page")
 	c.viewShot("deck-signed-in")

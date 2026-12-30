@@ -594,3 +594,26 @@ func (e itemEdit) kindChanged() string {
 
 	return " || $rowKind !== " + jsString(e.Kind)
 }
+
+// tagToggle posts the state that decks.js sends in the toggle event of a tag
+// chip: the tag on the deck, or off it.
+func (v OwnView) tagToggle(name string) string {
+	return "evt.detail.on ? " + v.action(
+		"pick",
+		"tag",
+		name,
+	) + " : " + v.action(
+		"untag",
+		"tag",
+		name,
+	)
+}
+
+// tagTitle is the title of a tag chip on a deck.
+func tagTitle(name string, on bool) string {
+	if on {
+		return "Remove the tag " + name + " from this deck"
+	}
+
+	return "Add the tag " + name + " to this deck"
+}

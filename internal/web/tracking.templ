@@ -108,25 +108,22 @@ templ OwnChips(v OwnView) {
 					Mine
 				</button>
 			}
+			// The save state of the tags and of Mine, left of the gear, in a place
+			// that stays, so the page does not move.
+			<span class="own-sync-slot"></span>
 			<button type="button" class="mk-icon-btn mk-small own-gear" data-mk-open="own-manage" aria-label="Notes settings" title="Notes settings">
 				@icons.Gear()
 			</button>
-			if chips := v.TagChips(); !v.Prefs.Tags || len(chips) == 0 {
-				<span class="own-sync-slot"></span>
-			}
 		</div>
 		if chips := v.TagChips(); v.Prefs.Tags && len(chips) > 0 {
 			<ul class="chip-row" aria-label="Your tags">
 				for _, t := range chips {
 					<li>
-						if t.On {
-							<button type="button" class="own-chip own-tag" aria-pressed="true" title={ "Remove the tag " + t.Name + " from this deck" } data-on:click={ v.action("untag", "tag", t.Name) }>{ t.Name }</button>
-						} else {
-							<button type="button" class="own-chip own-tag" aria-pressed="false" title={ "Add the tag " + t.Name + " to this deck" } data-on:click={ v.action("pick", "tag", t.Name) }>{ t.Name }</button>
-						}
+						// decks.js flips the chip at once and posts the last state after a
+						// pause, as a toggle event.
+						<button type="button" class="own-chip own-tag" data-tag={ t.Name } aria-pressed={ strconv.FormatBool(t.On) } title={ tagTitle(t.Name, t.On) } data-on:toggle={ v.tagToggle(t.Name) }>{ t.Name }</button>
 					</li>
 				}
-				<li class="own-sync-slot"></li>
 			</ul>
 		}
 		if v.Err != "" {

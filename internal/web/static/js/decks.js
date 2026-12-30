@@ -632,3 +632,62 @@
     true,
   );
 })();
+
+// A tag chip of the deck page flips at once when it is clicked, so many clicks
+// follow the finger. The post waits until the clicks rest (500 ms) and sends
+// the last state, as a toggle event that Datastar posts (data-on:toggle). One
+// post of a tag is open at a time, so the answers cannot arrive in the wrong
+// order. A chip that changes meanwhile (a patch of the chips) is set again.
+(() => {
+  const tags = new Map();
+  const chip = (name) =>
+    [...document.querySelectorAll(".own-tag[data-tag]")].find((b) => b.dataset.tag === name);
+  const show = (b, on) => {
+    b.setAttribute("aria-pressed", String(on));
+    b.title = `${on ? "Remove" : "Add"} the tag ${b.dataset.tag} ${on ? "from" : "to"} this deck`;
+  };
+  const flush = (name) => {
+    const t = tags.get(name);
+    if (!t || t.flying) return;
+    t.timer = 0;
+    const b = chip(name);
+    if (!b || t.on === t.saved) {
+      tags.delete(name);
+      return;
+    }
+    t.flying = true;
+    t.saved = t.on;
+    b.dispatchEvent(new CustomEvent("toggle", { detail: { on: t.on } }));
+  };
+
+  document.addEventListener("click", (e) => {
+    const b = e.target.closest?.(".own-tag[data-tag]");
+    if (!b) return;
+    const name = b.dataset.tag;
+    const on = b.getAttribute("aria-pressed") !== "true";
+    const t = tags.get(name) || { saved: !on, flying: false, timer: 0 };
+    t.on = on;
+    clearTimeout(t.timer);
+    t.timer = setTimeout(() => flush(name), 500);
+    tags.set(name, t);
+    show(b, on);
+  });
+
+  document.addEventListener("datastar-fetch", (e) => {
+    const { type, el } = e.detail || {};
+    if (type !== "finished" || !el?.dataset?.tag) return;
+    const t = tags.get(el.dataset.tag);
+    if (t) {
+      t.flying = false;
+      if (!t.timer) flush(el.dataset.tag);
+    }
+    // The answer of a post sets the chips from the server: a tag that was
+    // clicked since keeps the state of the last click.
+    setTimeout(() => {
+      for (const [name, s] of tags) {
+        const b = chip(name);
+        if (b && (s.timer || s.flying)) show(b, s.on);
+      }
+    }, 0);
+  });
+})();
