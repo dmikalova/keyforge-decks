@@ -1051,6 +1051,8 @@ func (s *Server) addMarks(ctx context.Context, views []web.DeckView) {
 	fieldOrder := s.listOrder(ctx, u.ID, tracking.OrderField)
 
 	for i := range views {
+		views[i].CanMark = prefs.Mine
+
 		if m, ok := marks[views[i].ID]; ok {
 			// A field that the reader hides is not on the tile either.
 			views[i].Mine = m.Mine && prefs.Mine

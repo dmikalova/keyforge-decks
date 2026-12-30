@@ -383,9 +383,11 @@ main {
   border-top: 3px solid var(--house);
 }
 
-/* The other columns of a preview are surfaces too. */
+/* The other columns of a preview are surfaces too: the extra cards, each
+   group of the stats, and each row under the cards. */
 .preview-extras,
-.preview-stats {
+.pstat-col,
+.preview-row {
   padding: 0.5rem 0.6rem;
   border: 0;
   border-radius: var(--radius);
@@ -524,12 +526,6 @@ main {
     flex: none;
   }
 
-  .preview-stats .pstat-col + .pstat-col,
-  .preview-stats .pstat-pair + .pstat-pair > .pstat-col:first-child {
-    padding-top: 0.25rem;
-    border-top: 1px solid var(--line);
-  }
-
   .preview-stats.split {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -542,16 +538,6 @@ main {
     flex-direction: column;
     gap: 0.25rem;
     min-width: 0;
-  }
-
-  .preview-stats.split .pstat-pair + .pstat-pair {
-    padding-left: 0.5rem;
-    border-left: 1px solid var(--line);
-  }
-
-  .preview-stats.split .pstat-pair + .pstat-pair > .pstat-col:first-child {
-    padding-top: 0;
-    border-top: none;
   }
 }
 
@@ -608,9 +594,7 @@ main {
   grid-column: 1 / 4;
   display: flex;
   flex-direction: column;
-  gap: 0.25rem;
-  padding-top: 0.35rem;
-  border-top: 1px solid var(--line);
+  gap: 0.4rem;
   font-size: 0.85rem;
   min-width: 0;
 }
@@ -2363,4 +2347,42 @@ button.site-link {
    when the Mine button is hidden. */
 .own-mine ~ .own-gear {
   margin-left: auto;
+}
+
+/* The deck name of a preview stays under the header while the page scrolls,
+   as the deck page title does. */
+.preview-head {
+  position: sticky;
+  top: var(--mk-top, 0px);
+  z-index: 5;
+  border-radius: var(--radius);
+}
+
+.preview-unmarked {
+  opacity: 0.55;
+}
+
+/* The date and the links of a deck are in the set line, as on the deck page. */
+.preview-links {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin-left: auto;
+}
+
+.preview-links .site-link {
+  width: 1.6rem;
+  height: 1.6rem;
+}
+
+.preview-links .data-date {
+  padding: 0 0.3rem;
+  font-family: var(--mk-font-body, inherit);
+  font-size: 0.8rem;
+}
+
+/* The rarity icon has less presence than the name: 15% smaller, in the same
+   slot, so the columns keep their places. */
+.card-row .rarity > * {
+  transform: scale(0.85);
 }

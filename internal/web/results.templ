@@ -1,6 +1,7 @@
 package web
 
 import (
+	"github.com/dmikalova/keyforge-ui/cardview"
 	"github.com/dmikalova/mklv-ui/facets"
 	"github.com/dmikalova/mklv-ui/lazylink"
 )
@@ -13,6 +14,7 @@ templ SearchPage(v SearchView) {
 			<h1 class="mk-sr">{ PageTitle(v.Query) }</h1>
 			@ResultsView(v.Results)
 		</main>
+		@searchDecklist()
 		@IntroDialog()
 	}
 }
@@ -31,6 +33,7 @@ templ BrowsePage(v BrowseView) {
 			</header>
 			@ResultsView(v.Results)
 		</main>
+		@searchDecklist()
 	}
 }
 
@@ -97,6 +100,10 @@ templ preview(d DeckView) {
 				<span class="preview-mine" role="img" aria-label="Mine" title="Mine">
 					@starIcon(true)
 				</span>
+			} else if d.CanMark {
+				<span class="preview-mine preview-unmarked" role="img" aria-label="Not mine" title="Not marked as yours">
+					@starIcon(false)
+				</span>
 			}
 		</header>
 		<div class="preview-body">
@@ -105,6 +112,18 @@ templ preview(d DeckView) {
 					@icon(d.Set.Icon)
 					<span>{ d.Set.Name }</span>
 				}
+				<span class="deck-links preview-links">
+					@dataDate(d)
+					<button type="button" class="site-link decklist-toggle" popovertarget="decklist" aria-haspopup="dialog" data-decklist={ DecklistURL(d.ID, "", DecklistWebP) } data-deck-name={ d.Name } title="Deck list image" aria-label={ "Deck list image of " + d.Name }>
+						@cardview.DecklistIcon(templ.Attributes{"class": "decklist-icon"})
+					</button>
+					<a class="site-link site-mv" href={ templ.SafeURL(d.MasterVaultURL()) } rel="noopener" title="Master Vault">
+						<img src={ SiteIconURL("keyforging") } alt="Master Vault" width="32" height="32" loading="lazy"/>
+					</a>
+					<a class="site-link site-dok" href={ templ.SafeURL(d.DecksOfKeyForgeURL()) } rel="noopener" title="Decks of KeyForge">
+						<img src={ SiteIconURL("decksofkeyforge") } alt="Decks of KeyForge" width="32" height="32" loading="lazy"/>
+					</a>
+				</span>
 			</p>
 			for _, h := range d.Houses {
 				if !h.Extra {
@@ -366,4 +385,12 @@ templ bonusIcons(d DeckView) {
 			}
 		}
 	</dl>
+}
+
+// searchDecklist is the one popover of the deck list image of the results:
+// the Decklist button of a preview sets the image (decks.js).
+templ searchDecklist() {
+	<div id="decklist" class="decklist-pop" popover role="dialog" aria-modal="true" aria-label="Deck list">
+		<img src="" alt="" width="1200" height="860" loading="lazy" style={ "background-image:url(" + decklistBlank() + ")" }/>
+	</div>
 }

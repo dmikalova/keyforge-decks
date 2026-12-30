@@ -80,8 +80,9 @@ func (c *checker) tracking() {
 	c.shot("mine")
 
 	c.open("/")
-	c.expect("only the Mine deck has the star in a search of all decks",
-		c.count(".preview-mine") == 1, c.text("#count"))
+	c.expect("only the Mine deck has the filled star, and every other deck an empty one",
+		c.count(`.preview-mine[aria-label="Mine"]`) == 1 &&
+			c.count(`.preview-mine[aria-label="Not mine"]`) > 1, c.text("#count"))
 
 	c.open("/?q=" + url.QueryEscape(`tag:uicheck-tag note:"uicheck NOTE"`))
 	n = c.text("#count")

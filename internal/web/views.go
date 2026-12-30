@@ -383,6 +383,9 @@ type DeckView struct {
 	Twins []TwinDeck
 	// Mine is true for a deck that the signed-in reader marked as theirs.
 	Mine bool
+	// CanMark is true when the reader can mark decks as theirs, so a preview
+	// shows an empty star on a deck that is not marked.
+	CanMark bool
 	// MyTags and MyNote are the tags and the note of the signed-in reader,
 	// which a deck preview shows.
 	MyTags []string

@@ -610,3 +610,25 @@
     true,
   );
 })();
+
+// A deck preview has its own Decklist button. The results have one popover
+// for all of them: the button sets the image of its deck, and the popover
+// opens with the popovertarget of the button.
+(() => {
+  document.addEventListener(
+    "click",
+    (e) => {
+      const b = e.target.closest?.(".decklist-toggle[data-decklist]");
+      const img = document.querySelector("#decklist img");
+      if (!b || !img) return;
+      const name = b.dataset.deckName || "";
+      img.alt = name ? `Deck list of ${name}: the cards of each house` : "";
+      img.loading = "eager";
+      img.src = b.dataset.decklist;
+      document
+        .getElementById("decklist")
+        ?.setAttribute("aria-label", name ? `Deck list of ${name}` : "Deck list");
+    },
+    true,
+  );
+})();
