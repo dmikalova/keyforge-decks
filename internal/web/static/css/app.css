@@ -2151,7 +2151,7 @@ button.site-link {
   }
 }
 
-@container (width < 7em) {
+@container (width < 9.5em) {
   :is(.house, .preview-house) .card-row {
     display: grid;
     grid-template-columns: auto auto minmax(0, 1fr) auto;
