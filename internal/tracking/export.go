@@ -21,6 +21,28 @@ type Export struct {
 	FieldValues []ExportFieldValue `json:"field_values"`
 	// AmasserSettings is the settings of the Amasser extension, or null.
 	AmasserSettings json.RawMessage `json:"amasser_settings"`
+	// Copies are the places of the decks that the person scanned.
+	Copies []ExportCopy `json:"copies"`
+}
+
+// ExportCopy is a copy of a deck in a place of the person. The hash is the
+// hash of a scan code. The history has the newest row last.
+type ExportCopy struct {
+	CopyID    string          `json:"copy_id"`
+	Hash      string          `json:"hash,omitempty"`
+	DeckID    string          `json:"deck_id,omitempty"`
+	Slot      string          `json:"slot,omitempty"`
+	Status    string          `json:"status"`
+	Clone     bool            `json:"clone"`
+	History   []ExportCopyRow `json:"history"`
+	UpdatedAt time.Time       `json:"updated_at,omitzero"`
+}
+
+// ExportCopyRow is one entry of the history of a copy.
+type ExportCopyRow struct {
+	At     time.Time `json:"at"`
+	Slot   string    `json:"slot,omitempty"`
+	Status string    `json:"status"`
 }
 
 // ExportAccount is the account row of a person.
@@ -81,5 +103,6 @@ func emptyExport() Export {
 		Tags:        []ExportTag{},
 		Fields:      []ExportField{},
 		FieldValues: []ExportFieldValue{},
+		Copies:      []ExportCopy{},
 	}
 }

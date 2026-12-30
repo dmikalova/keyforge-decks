@@ -176,6 +176,16 @@ type Store interface {
 	// SetFieldValue keeps the value of a custom field of a person on a
 	// deck. An empty value removes it.
 	SetFieldValue(ctx context.Context, p Person, deckID, name, value string) error
+	// DeckOfHash returns the deck of the copy of a person that has a scan code
+	// hash. It reads the copies of that person only.
+	DeckOfHash(ctx context.Context, userID, hash string) (deckID string, ok bool, err error)
+	// Copies returns the copies of a person, in copy ID order.
+	Copies(ctx context.Context, userID string) ([]Copy, error)
+	// SetCopy keeps a copy of a person. It adds the history rows that the
+	// store does not have.
+	SetCopy(ctx context.Context, p Person, c Copy) error
+	// DeleteCopy removes a copy of a person. A copy that is not there is no error.
+	DeleteCopy(ctx context.Context, userID, copyID string) error
 	// Export returns all the data of a person.
 	Export(ctx context.Context, userID string) (Export, error)
 	// Delete removes all the data of a person.

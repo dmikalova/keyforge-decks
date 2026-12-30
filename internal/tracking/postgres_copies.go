@@ -1,0 +1,238 @@
+package tracking
+
+import (
+	"context"
+	"errors"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+)
+
+// DeckOfHash returns the deck of the copy of a person that has a scan code hash.
+func (s *Postgres) DeckOfHash(ctx context.Context, userID, hash string) (string, bool, error) {
+	if err := checkIDs(userID); err != nil {
+		return "", false, err
+	}
+
+	if !ValidHash(hash) {
+		return "", false, ErrBadHash
+	}
+
+	const q = `
+		SELECT deck_id::text FROM keyforge_decks.deck_copies
+		WHERE user_id = $1::uuid AND hash = $2 AND deck_id IS NOT NULL
+		ORDER BY copy_id LIMIT 1`
+
+	var deck string
+
+	err := s.pool.QueryRow(ctx, q, userID, hash).Scan(&deck)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", false, nil
+	}
+
+	if err != nil {
+		return "", false, wrap("read the deck of a hash", err)
+	}
+
+	return deck, true, nil
+}
+
+// Copies returns the copies of a person in copy ID order.
+func (s *Postgres) Copies(ctx context.Context, userID string) ([]Copy, error) {
+	if err := checkIDs(userID); err != nil {
+		return nil, err
+	}
+
+	out := []Copy{}
+
+	err := pgx.BeginTxFunc(
+		ctx,
+		s.pool,
+		pgx.TxOptions{AccessMode: pgx.ReadOnly},
+		func(tx pgx.Tx) error {
+			rows, err := tx.Query(ctx, `
+				SELECT copy_id, COALESCE(hash, ''), COALESCE(deck_id::text, ''),
+					COALESCE(slot, ''), status, clone
+				FROM keyforge_decks.deck_copies WHERE user_id = $1 ORDER BY copy_id`, userID)
+			if err != nil {
+				return wrap("read the copies", err)
+			}
+
+			out, err = pgx.CollectRows(rows, func(r pgx.CollectableRow) (Copy, error) {
+				c := Copy{History: []CopyRow{}}
+				err := r.Scan(&c.ID, &c.Hash, &c.DeckID, &c.Slot, &c.Status, &c.Clone)
+
+				return c, err
+			})
+			if err != nil {
+				return wrap("read the copies", err)
+			}
+
+			byID := make(map[string]int, len(out))
+			for i, c := range out {
+				byID[c.ID] = i
+			}
+
+			hist, err := tx.Query(ctx, `
+				SELECT copy_id, round(extract(epoch FROM at) * 1000)::bigint,
+					COALESCE(slot, ''), status
+				FROM keyforge_decks.deck_copy_history
+				WHERE user_id = $1 ORDER BY copy_id, at, id`, userID)
+			if err != nil {
+				return wrap("read the copy history", err)
+			}
+
+			defer hist.Close()
+
+			for hist.Next() {
+				var (
+					id string
+					r  CopyRow
+				)
+				if err := hist.Scan(&id, &r.At, &r.Slot, &r.Status); err != nil {
+					return wrap("read the copy history", err)
+				}
+
+				if i, ok := byID[id]; ok {
+					out[i].History = append(out[i].History, r)
+				}
+			}
+
+			return wrap("read the copy history", hist.Err())
+		},
+	)
+	if err != nil {
+		return nil, err
+	}
+
+	return out, nil
+}
+
+// SetCopy keeps a copy of a person and adds its new history rows. The check
+// of MaxCopies is not atomic: two writes at once can pass it together.
+func (s *Postgres) SetCopy(ctx context.Context, p Person, c Copy) error {
+	if err := checkIDs(p.ID); err != nil {
+		return err
+	}
+
+	c, err := checkCopy(c)
+	if err != nil {
+		return err
+	}
+
+	return s.write(ctx, p, func(tx pgx.Tx) error {
+		const upsert = `
+			INSERT INTO keyforge_decks.deck_copies
+				(user_id, copy_id, hash, deck_id, slot, status, clone)
+			SELECT $1::uuid, $2, NULLIF($3, ''), NULLIF($4, '')::uuid, NULLIF($5, ''), $6, $7
+			WHERE EXISTS (SELECT 1 FROM keyforge_decks.deck_copies
+					WHERE user_id = $1::uuid AND copy_id = $2)
+				OR (SELECT count(*) FROM keyforge_decks.deck_copies WHERE user_id = $1::uuid) < $8
+			ON CONFLICT (user_id, copy_id) DO UPDATE
+			SET hash = EXCLUDED.hash, deck_id = EXCLUDED.deck_id, slot = EXCLUDED.slot,
+				status = EXCLUDED.status, clone = EXCLUDED.clone, updated_at = now()`
+
+		tag, err := tx.Exec(ctx, upsert, p.ID, c.ID, c.Hash, c.DeckID, c.Slot, c.Status, c.Clone,
+			MaxCopies)
+		if err != nil {
+			return wrap("keep the copy", err)
+		}
+
+		if tag.RowsAffected() == 0 {
+			return ErrTooManyCopy
+		}
+
+		if len(c.History) > 0 {
+			ats := make([]time.Time, 0, len(c.History))
+			slots := make([]string, 0, len(c.History))
+			statuses := make([]string, 0, len(c.History))
+
+			for _, r := range c.History {
+				ats = append(ats, time.UnixMilli(r.At).UTC())
+				slots = append(slots, r.Slot)
+				statuses = append(statuses, r.Status)
+			}
+
+			const rows = `
+				INSERT INTO keyforge_decks.deck_copy_history (user_id, copy_id, at, slot, status)
+				SELECT $1::uuid, $2, h.at, NULLIF(h.slot, ''), h.status
+				FROM unnest($3::timestamptz[], $4::text[], $5::text[]) AS h(at, slot, status)
+				ON CONFLICT DO NOTHING`
+			if _, err := tx.Exec(ctx, rows, p.ID, c.ID, ats, slots, statuses); err != nil {
+				return wrap("keep the copy history", err)
+			}
+		}
+
+		const trim = `
+			DELETE FROM keyforge_decks.deck_copy_history
+			WHERE id IN (SELECT id FROM keyforge_decks.deck_copy_history
+				WHERE user_id = $1::uuid AND copy_id = $2 ORDER BY at DESC, id DESC OFFSET $3)`
+		_, err = tx.Exec(ctx, trim, p.ID, c.ID, MaxCopyHistory)
+
+		return wrap("trim the copy history", err)
+	})
+}
+
+// DeleteCopy removes a copy of a person.
+func (s *Postgres) DeleteCopy(ctx context.Context, userID, copyID string) error {
+	if err := checkIDs(userID); err != nil {
+		return err
+	}
+
+	if !ValidCopyID(copyID) {
+		return ErrBadCopy
+	}
+
+	const q = `DELETE FROM keyforge_decks.deck_copies WHERE user_id = $1::uuid AND copy_id = $2`
+	_, err := s.pool.Exec(ctx, q, userID, copyID)
+
+	return wrap("remove the copy", err)
+}
+
+// exportCopies reads the copies of a person for the export.
+func exportCopies(ctx context.Context, tx pgx.Tx, userID string) ([]ExportCopy, error) {
+	out, err := exportRows(ctx, tx, `
+		SELECT copy_id, COALESCE(hash, ''), COALESCE(deck_id::text, ''), COALESCE(slot, ''),
+			status, clone, updated_at
+		FROM keyforge_decks.deck_copies WHERE user_id = $1 ORDER BY copy_id`, userID,
+		func(r pgx.CollectableRow) (ExportCopy, error) {
+			c := ExportCopy{History: []ExportCopyRow{}}
+			err := r.Scan(&c.CopyID, &c.Hash, &c.DeckID, &c.Slot, &c.Status, &c.Clone, &c.UpdatedAt)
+
+			return c, err
+		})
+	if err != nil {
+		return nil, err
+	}
+
+	byID := make(map[string]int, len(out))
+	for i, c := range out {
+		byID[c.CopyID] = i
+	}
+
+	rows, err := tx.Query(ctx, `
+		SELECT copy_id, at, COALESCE(slot, ''), status
+		FROM keyforge_decks.deck_copy_history
+		WHERE user_id = $1 ORDER BY copy_id, at, id`, userID)
+	if err != nil {
+		return nil, err
+	}
+
+	defer rows.Close()
+
+	for rows.Next() {
+		var (
+			id string
+			r  ExportCopyRow
+		)
+		if err := rows.Scan(&id, &r.At, &r.Slot, &r.Status); err != nil {
+			return nil, err
+		}
+
+		if i, ok := byID[id]; ok {
+			out[i].History = append(out[i].History, r)
+		}
+	}
+
+	return out, rows.Err()
+}

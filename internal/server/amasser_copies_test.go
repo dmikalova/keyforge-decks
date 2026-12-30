@@ -1,0 +1,255 @@
+package server
+
+import (
+	"bytes"
+	"encoding/json"
+	"net/http"
+	"strings"
+	"testing"
+
+	"github.com/google/uuid"
+
+	"github.com/dmikalova/keyforge-decks/internal/tracking"
+)
+
+func hash64() string {
+	return strings.ReplaceAll(uuid.NewString()+uuid.NewString(), "-", "")[:64]
+}
+
+type copiesAnswer struct {
+	Copies []struct {
+		CopyID  string  `json:"copyId"`
+		Hash    *string `json:"hash"`
+		DeckID  *string `json:"deckId"`
+		Slot    *string `json:"slot"`
+		Status  string  `json:"status"`
+		Clone   bool    `json:"clone"`
+		History []struct {
+			At     int64   `json:"at"`
+			Slot   *string `json:"slot"`
+			Status string  `json:"status"`
+		} `json:"history"`
+	} `json:"copies"`
+}
+
+func TestAmasserHashAPI(t *testing.T) {
+	e := newTrackEnv(t)
+	h, deck := hash64(), uuid.NewString()
+	path := "/api/amasser/hashes/" + h
+
+	if code, body := e.ext(ada, http.MethodGet, path, ""); code != http.StatusNotFound {
+		t.Fatalf("unknown hash: %d %s", code, body)
+	}
+
+	put := `{"hash":"` + h + `","deckId":"` + deck + `","status":"owned"}`
+	if code, body := e.ext(
+		ada,
+		http.MethodPut,
+		"/api/amasser/copies/"+h,
+		put,
+	); code != http.StatusNoContent {
+		t.Fatalf("put copy: %d %s", code, body)
+	}
+
+	code, body := e.ext(ada, http.MethodGet, path, "")
+	if code != http.StatusOK || strings.TrimSpace(body) != `{"deckId":"`+deck+`"}` {
+		t.Errorf("get: %d %s", code, body)
+	}
+
+	// The hash answers for the person with the copy only.
+	if code, _ := e.ext(bob, http.MethodGet, path, ""); code != http.StatusNotFound {
+		t.Errorf("bob: %d", code)
+	}
+
+	// There is no shared write of a hash.
+	if code, _ := e.ext(
+		ada,
+		http.MethodPut,
+		path,
+		`{"deckId":"`+deck+`"}`,
+	); code != http.StatusMethodNotAllowed {
+		t.Errorf("put hash: %d", code)
+	}
+
+	for name, target := range map[string]string{
+		"a bad hash":         "/api/amasser/hashes/ABC",
+		"an upper case hash": "/api/amasser/hashes/" + strings.ToUpper(h),
+	} {
+		if code, _ := e.ext(ada, http.MethodGet, target, ""); code != http.StatusBadRequest {
+			t.Errorf("%s: %d", name, code)
+		}
+	}
+
+	// A reader who is not signed in gets nothing.
+	if w := e.as(nil, http.MethodGet, path, ""); w.Code != http.StatusUnauthorized {
+		t.Errorf("signed out: %d", w.Code)
+	}
+}
+
+func TestAmasserCopiesAPI(t *testing.T) {
+	e := newTrackEnv(t)
+	id, deck := hash64(), uuid.NewString()
+	path := "/api/amasser/copies/" + id
+	put := `{"copyId":"` + id + `","hash":"` + id + `","deckId":"` + deck +
+		`","slot":"B100","status":"owned","clone":false,` +
+		`"history":[{"at":1000,"slot":"B100","status":"pending"}]}`
+
+	if code, body := e.ext(ada, http.MethodPut, path, put); code != http.StatusNoContent {
+		t.Fatalf("put: %d %s", code, body)
+	}
+
+	refile := `{"hash":"` + id + `","deckId":"` + deck + `","slot":"C200","status":"owned",` +
+		`"history":[{"at":1000,"slot":"B100","status":"pending"},{"at":2000,"slot":"C200","status":"owned"}]}`
+	if code, body := e.ext(ada, http.MethodPut, path, refile); code != http.StatusNoContent {
+		t.Fatalf("refile: %d %s", code, body)
+	}
+
+	code, body := e.ext(ada, http.MethodGet, "/api/amasser/copies", "")
+
+	var got copiesAnswer
+	if err := json.Unmarshal([]byte(body), &got); err != nil || code != http.StatusOK ||
+		len(got.Copies) != 1 {
+		t.Fatalf("get: %d %s", code, body)
+	}
+
+	c := got.Copies[0]
+	if c.CopyID != id || c.Slot == nil || *c.Slot != "C200" || len(c.History) != 2 ||
+		c.History[1].At != 2000 || c.Clone || c.DeckID == nil || *c.DeckID != deck {
+		t.Errorf("copy = %+v", c)
+	}
+
+	// A clone has no deck, hash or slot yet: those are null, and the history is a list.
+	cl := hash64()
+	if code, body := e.ext(ada, http.MethodPut, "/api/amasser/copies/"+cl,
+		`{"status":"clone","clone":true}`); code != http.StatusNoContent {
+		t.Fatalf("clone: %d %s", code, body)
+	}
+
+	_, body = e.ext(ada, http.MethodGet, "/api/amasser/copies", "")
+	if !strings.Contains(
+		body,
+		`"hash":null,"deckId":null,"slot":null,"status":"clone","clone":true,"history":[]`,
+	) {
+		t.Errorf("clone body = %s", body)
+	}
+
+	// Bob sees nothing of Ada, cannot delete her copy, and his write is his own.
+	if _, body := e.ext(
+		bob,
+		http.MethodGet,
+		"/api/amasser/copies",
+		"",
+	); strings.TrimSpace(
+		body,
+	) != `{"copies":[]}` {
+		t.Errorf("bob sees %s", body)
+	}
+
+	if code, _ := e.ext(bob, http.MethodDelete, path, ""); code != http.StatusNoContent {
+		t.Errorf("bob delete: %d", code)
+	}
+
+	if code, _ := e.ext(
+		bob,
+		http.MethodPut,
+		path,
+		`{"slot":"A1","status":"pending"}`,
+	); code != http.StatusNoContent {
+		t.Errorf("bob put: %d", code)
+	}
+
+	_, body = e.ext(ada, http.MethodGet, "/api/amasser/copies", "")
+	if !strings.Contains(body, `"slot":"C200"`) || strings.Contains(body, `"slot":"A1"`) {
+		t.Errorf("ada after bob = %s", body)
+	}
+
+	// A delete is idempotent.
+	for range 2 {
+		if code, _ := e.ext(ada, http.MethodDelete, path, ""); code != http.StatusNoContent {
+			t.Errorf("delete: %d", code)
+		}
+	}
+
+	_, body = e.ext(ada, http.MethodGet, "/api/amasser/copies", "")
+	if strings.Contains(body, id) {
+		t.Errorf("the copy is still there: %s", body)
+	}
+}
+
+func TestAmasserCopiesRefuse(t *testing.T) {
+	e := newTrackEnv(t)
+	id := hash64()
+	path := "/api/amasser/copies/" + id
+
+	for name, c := range map[string]struct{ path, body string }{
+		"a bad status":      {path, `{"status":"filed"}`},
+		"a bad deck":        {path, `{"status":"owned","deckId":"x"}`},
+		"another copy ID":   {path, `{"copyId":"` + hash64() + `","status":"owned"}`},
+		"a bad copy ID":     {"/api/amasser/copies/nope", `{"status":"owned"}`},
+		"a long slot":       {path, `{"status":"owned","slot":"` + strings.Repeat("x", 33) + `"}`},
+		"a bad hash":        {path, `{"status":"owned","hash":"ABC"}`},
+		"a bad history row": {path, `{"status":"owned","history":[{"at":1,"status":"x"}]}`},
+		"bad JSON":          {path, `[`},
+	} {
+		if code, _ := e.ext(ada, http.MethodPut, c.path, c.body); code != http.StatusBadRequest {
+			t.Errorf("%s: %d", name, code)
+		}
+	}
+
+	rows := strings.Repeat(`{"at":1,"status":"owned"},`, maxCopyRows+1)
+	big := `{"status":"owned","history":[` + strings.TrimSuffix(rows, ",") + `]}`
+
+	if code, _ := e.ext(ada, http.MethodPut, path, big); code != http.StatusBadRequest &&
+		code != http.StatusRequestEntityTooLarge {
+		t.Errorf("too many rows: %d", code)
+	}
+
+	if code, _ := e.ext(
+		ada,
+		http.MethodDelete,
+		"/api/amasser/copies/nope",
+		"",
+	); code != http.StatusBadRequest {
+		t.Errorf("delete a bad ID: %d", code)
+	}
+
+	// No token, no copies: the routes need the extension token of a person.
+	for m, target := range map[string]string{
+		http.MethodGet: "/api/amasser/copies", http.MethodPut: path, http.MethodDelete: path,
+	} {
+		if w := e.as(nil, m, target, `{"status":"owned"}`); w.Code != http.StatusUnauthorized {
+			t.Errorf("signed out %s: %d", m, w.Code)
+		}
+	}
+
+	// The routes have no CORS.
+	w := e.as(nil, http.MethodGet, "/api/amasser/copies", "", "Origin", "https://evil.example")
+	if w.Header().Get("Access-Control-Allow-Origin") != "" {
+		t.Errorf("CORS header: %v", w.Header())
+	}
+
+}
+
+func TestAmasserCopiesInExport(t *testing.T) {
+	e := newDataEnv(t, true)
+	e.fill()
+
+	id := hash64()
+	if err := e.store.SetCopy(t.Context(), ada, tracking.Copy{
+		ID: id, Hash: id, Slot: "B100", Status: "owned",
+		History: []tracking.CopyRow{{At: 5, Slot: "B100", Status: "owned"}},
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	w := e.call(
+		http.MethodGet,
+		"/internal/users/"+ada.ID+"/export",
+		loginRun,
+		"https://decks.keyforge.cards",
+	)
+	if w.Code != http.StatusOK ||
+		!bytes.Contains(w.Body.Bytes(), []byte(`"copies":[{"copy_id":"`+id+`"`)) {
+		t.Errorf("export: %d %s", w.Code, w.Body)
+	}
+}

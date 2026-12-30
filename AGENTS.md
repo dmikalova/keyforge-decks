@@ -57,6 +57,16 @@ stub in `accountStubs` for a new live URL of a page.
   data of a person (login ADR 0004). The Amasser extension syncs the deck
   data of the person at `/api/amasser/*` (`amasser.go`), with a login
   access token in the `Authorization` header and no CORS.
+  The scan queue of the extension (keyforge-amasser ADR 0001 and 0002) uses
+  two more groups there (`amasser_copies.go`). `GET /api/amasser/copies` and
+  `PUT` and `DELETE /api/amasser/copies/{copyID}` keep the copies of a person
+  (a slot in a box, a status, a clone flag, the hash of the scan code and the
+  history) in `deck_copies` and `deck_copy_history`. `GET
+  /api/amasser/hashes/{hash}` answers from the copies of the caller only: the
+  deck of the copy with that hash, or 404. There is no hash table shared by
+  all people. The site never gets a scan code, and the code cannot be made
+  from the hash. Only the person reads the copies, they are in the data
+  export and go with the account, and they are not in the search yet.
   The KF Cards Discord bot reads `GET /api/search?q=&limit=` (at most 25
   decks, through `Server.searchWith` with no user) and `GET /api/complete`
   (the fields of the query language) in `api.go`. These are anonymous and
@@ -192,7 +202,7 @@ stub in `accountStubs` for a new live URL of a page.
   routes are behind `client.CrossOrigin` and the session middleware of
   login/client, and the write limit of each person (`allow`). The store
   checks the sizes: `tracking.MaxNote`, `MaxTagLen`, `MaxDeckTags`,
-  `MaxTags`, `MaxMine`, `MaxFields` and `MaxFieldText`.
+  `MaxTags`, `MaxMine`, `MaxFields`, `MaxFieldText`, `MaxCopies` and `MaxCopyHistory`.
 - **A mark keeps its source.** The Mine button writes `site`. A sync from
   Master Vault (the Amasser extension) adds marks with the source `amasser`.
   It removes only marks with the source `amasser`, never a mark of the Mine

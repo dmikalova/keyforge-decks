@@ -37,6 +37,8 @@ type memPerson struct {
 	notes    map[string]string
 	tags     map[string][]string
 	settings []byte
+	// copies maps a copy ID to the copy of the person.
+	copies map[string]Copy
 	// fields maps the key of a custom field to the field, and values maps
 	// a field key to the values by deck.
 	fields map[string]Field
@@ -57,6 +59,7 @@ func (m *Memory) person(p Person) *memPerson {
 			tags:    map[string][]string{},
 			fields:  map[string]Field{},
 			values:  map[string]map[string]FieldValue{},
+			copies:  map[string]Copy{},
 		}
 		m.people[p.ID] = mp
 	}
@@ -421,6 +424,23 @@ func (m *Memory) Export(_ context.Context, userID string) (Export, error) {
 
 	out.FieldValues = append(out.FieldValues, memFieldValues(mp)...)
 	out.AmasserSettings = slices.Clone(mp.settings)
+
+	for _, id := range slices.Sorted(maps.Keys(mp.copies)) {
+		c := mp.copies[id]
+		ec := ExportCopy{
+			CopyID: id, Hash: c.Hash, DeckID: c.DeckID, Slot: c.Slot, Status: c.Status,
+			Clone: c.Clone, History: []ExportCopyRow{},
+		}
+
+		for _, r := range c.History {
+			ec.History = append(
+				ec.History,
+				ExportCopyRow{At: time.UnixMilli(r.At).UTC(), Slot: r.Slot, Status: r.Status},
+			)
+		}
+
+		out.Copies = append(out.Copies, ec)
+	}
 
 	return out, nil
 }

@@ -39,6 +39,7 @@ func (s *Server) amasserRoutes(mux *http.ServeMux) {
 	mux.Handle("GET /api/amasser/notes", api(s.amasserNotes))
 	mux.Handle("POST /api/amasser/notes", api(s.amasserSetNotes))
 	mux.Handle("POST /api/amasser/accolades", api(s.amasserAccolades))
+	s.amasserCopyRoutes(mux)
 }
 
 type amasserSettingsBody struct {
@@ -278,6 +279,7 @@ func (s *Server) amasserFail(w http.ResponseWriter, step string, err error) {
 	for _, e := range []error{
 		tracking.ErrBadID, tracking.ErrBadTag, tracking.ErrLongNote, tracking.ErrDeckTags,
 		tracking.ErrTooManyTag, tracking.ErrTooMany, tracking.ErrBadSettings,
+		tracking.ErrBadHash, tracking.ErrBadCopy, tracking.ErrTooManyCopy,
 	} {
 		if errors.Is(err, e) {
 			writeJSON(w, http.StatusBadRequest, map[string]string{"error": e.Error()})

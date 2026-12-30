@@ -616,9 +616,15 @@ func (s *Postgres) Export(ctx context.Context, userID string) (Export, error) {
 				return wrap("export the field values", err)
 			}
 
-			out.AmasserSettings, err = amasserSettings(ctx, tx, userID)
+			if out.AmasserSettings, err = amasserSettings(ctx, tx, userID); err != nil {
+				return err
+			}
 
-			return err
+			if out.Copies, err = exportCopies(ctx, tx, userID); err != nil {
+				return wrap("export the copies", err)
+			}
+
+			return nil
 		},
 	)
 	if err != nil {

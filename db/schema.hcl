@@ -392,3 +392,168 @@ table "alias_uses" {
     expr = "char_length(alias) BETWEEN 1 AND 64"
   }
 }
+
+// A copy of a deck in a place of a person: the slot in a box, with the status
+// of the scan. The copy ID is the hash of the scan code or "deck:<deck ID>".
+// A clone has no deck until the person links it. Only the person sees it.
+table "deck_copies" {
+  schema = schema.keyforge_decks
+
+  column "user_id" {
+    type = uuid
+    null = false
+  }
+
+  column "copy_id" {
+    type = text
+    null = false
+  }
+
+  column "hash" {
+    type = text
+    null = true
+  }
+
+  column "deck_id" {
+    type = uuid
+    null = true
+  }
+
+  column "slot" {
+    type = text
+    null = true
+  }
+
+  column "status" {
+    type = text
+    null = false
+  }
+
+  column "clone" {
+    type    = boolean
+    null    = false
+    default = false
+  }
+
+  column "created_at" {
+    type    = timestamptz
+    null    = false
+    default = sql("now()")
+  }
+
+  column "updated_at" {
+    type    = timestamptz
+    null    = false
+    default = sql("now()")
+  }
+
+  primary_key {
+    columns = [column.user_id, column.copy_id]
+  }
+
+  foreign_key "deck_copies_user_fk" {
+    columns     = [column.user_id]
+    ref_columns = [table.accounts.column.user_id]
+    on_delete   = CASCADE
+  }
+
+  // A scan asks whether the person has a copy with a code hash.
+  index "deck_copies_hash" {
+    columns = [column.user_id, column.hash]
+  }
+
+  // The search of a slot reads the copies of a person by deck.
+  index "deck_copies_deck_id" {
+    columns = [column.user_id, column.deck_id]
+  }
+
+  check "deck_copies_copy_id" {
+    expr = "copy_id ~ '^([0-9a-f]{64}|deck:[0-9a-f-]{36})$'"
+  }
+
+  check "deck_copies_hash" {
+    expr = "hash IS NULL OR hash ~ '^[0-9a-f]{64}$'"
+  }
+
+  check "deck_copies_slot" {
+    expr = "slot IS NULL OR char_length(slot) BETWEEN 1 AND 32"
+  }
+
+  check "deck_copies_status" {
+    expr = "status IN ('pending', 'owned', 'claimed', 'invalid', 'error', 'clone')"
+  }
+}
+
+// The history of a copy: each slot and status that it had. The newest row is
+// the current slot. The app keeps the newest 50 rows of a copy.
+table "deck_copy_history" {
+  schema = schema.keyforge_decks
+
+  column "id" {
+    type = bigint
+    null = false
+
+    identity {
+      generated = ALWAYS
+    }
+  }
+
+  column "user_id" {
+    type = uuid
+    null = false
+  }
+
+  column "copy_id" {
+    type = text
+    null = false
+  }
+
+  column "at" {
+    type = timestamptz
+    null = false
+  }
+
+  column "slot" {
+    type = text
+    null = true
+  }
+
+  column "status" {
+    type = text
+    null = false
+  }
+
+  primary_key {
+    columns = [column.id]
+  }
+
+  foreign_key "deck_copy_history_copy_fk" {
+    columns     = [column.user_id, column.copy_id]
+    ref_columns = [table.deck_copies.column.user_id, table.deck_copies.column.copy_id]
+    on_delete   = CASCADE
+  }
+
+  // A row that two devices both send is kept once.
+  index "deck_copy_history_row" {
+    unique = true
+    on {
+      column = column.user_id
+    }
+    on {
+      column = column.copy_id
+    }
+    on {
+      column = column.at
+    }
+    on {
+      expr = "coalesce(slot, '')"
+    }
+    on {
+      column = column.status
+    }
+  }
+
+  check "deck_copy_history_slot" {
+    expr = "slot IS NULL OR char_length(slot) BETWEEN 1 AND 32"
+  }
+}
