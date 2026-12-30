@@ -368,6 +368,11 @@ func (s *Postgres) Match(
 			}
 
 			if !custom {
+				// A number compare has no meaning for a slot.
+				if t.Count {
+					return nil, nil
+				}
+
 				return s.matchLocation(ctx, userID, string(t.Op), t.Value)
 			}
 		}

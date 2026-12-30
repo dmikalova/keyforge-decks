@@ -55,6 +55,11 @@ func (m *Memory) AddField(_ context.Context, p Person, name, kind string) error 
 		return ErrFieldExists
 	}
 
+	// A new detail cannot take my.location from the built-in field.
+	if key == LocationKey {
+		return ErrFieldLocation
+	}
+
 	if len(mp.fields) >= MaxFields {
 		return ErrTooManyFld
 	}
@@ -88,6 +93,10 @@ func (m *Memory) RenameField(_ context.Context, userID, name, to string) error {
 	f, ok := mp.fields[from]
 	if !ok {
 		return ErrNoField
+	}
+
+	if key == LocationKey && from != LocationKey {
+		return ErrFieldLocation
 	}
 
 	if _, taken := mp.fields[key]; taken && key != from {

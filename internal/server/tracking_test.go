@@ -525,11 +525,13 @@ func TestMineSidebar(t *testing.T) {
 
 func TestRedact(t *testing.T) {
 	for in, want := range map[string]string{
-		`tag:combo note:"keep this" h:dis`: `tag:… note:… h:dis`,
-		`-note:x (tag!=y)`:                 `-note:… (tag!=…)`,
-		`is:mine name:tagger`:              `is:mine name:tagger`,
-		`my.location:"box 3" my.wins>=3`:   `my.location:… my.wins>=…`,
-		`my.notes:x my.tag:y`:              `my.notes:… my.tag:…`,
+		`tag:combo note:"keep this" h:dis`:            `tag:… note:… h:dis`,
+		`-note:x (tag!=y)`:                            `-note:… (tag!=…)`,
+		`is:mine name:tagger`:                         `is:mine name:tagger`,
+		`my.location:"box 3" my.wins>=3`:              `my.location:… my.wins>=…`,
+		`my.notes:x my.tag:y`:                         `my.notes:… my.tag:…`,
+		`my.location.status=claimed my.location=B215`: `my.location.status=… my.location=…`,
+		`my.café:x my.📦=y`:                            `my.café:… my.📦=…`,
 	} {
 		if got := redact(in); got != want {
 			t.Errorf("redact(%q) = %q, want %q", in, got, want)

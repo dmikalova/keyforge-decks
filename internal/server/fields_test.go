@@ -19,7 +19,7 @@ func TestCustomFields(t *testing.T) {
 	body := e.acct(&ada, `{"op":"addfield","field":"Wins","kind":"number"}`).Body.String()
 	expectContains(t, "add wins", body, "Detail added.", `"name":"wins"`)
 
-	e.acct(&ada, `{"op":"addfield","field":"location","kind":"text"}`)
+	e.acct(&ada, `{"op":"addfield","field":"spot","kind":"text"}`)
 
 	body = e.acct(&ada, `{"op":"addfield","field":"tags","kind":"text"}`).Body.String()
 	expectContains(t, "reserved name", body, "A detail name has")
@@ -32,7 +32,7 @@ func TestCustomFields(t *testing.T) {
 		home.Body.String(),
 		"my.wins",
 		"Your detail Wins (numeric)",
-		"my.location",
+		"my.spot",
 	)
 
 	if cc := home.Header().Get("Cache-Control"); !strings.Contains(cc, "private") {
@@ -63,27 +63,27 @@ func TestCustomFields(t *testing.T) {
 	body = field(id, "name=wins&value=many")
 	expectContains(t, "not a number", body, "The value of a numeric detail is a whole number.")
 
-	body = field(id, "name=location&add=1")
+	body = field(id, "name=spot&add=1")
 	expectContains(t, "add to text", body, "The value of a numeric detail")
 
-	field(id, "name=location&value=Box+3")
-	field(other, "name=location&value=shelf")
+	field(id, "name=spot&value=Box+3")
+	field(other, "name=spot&value=shelf")
 
 	page := e.as(&ada, http.MethodGet, e.deckPath(id), "").Body.String()
-	expectContains(t, "deck page", page, `id="own-field-location"`, `value="Box 3"`)
+	expectContains(t, "deck page", page, `id="own-field-spot"`, `value="Box 3"`)
 
 	for q, want := range map[string]string{
-		"my.wins>=2":                      "<strong>1</strong> deck",
-		"my.wins>2":                       "<strong>0</strong> decks",
-		`my.location:"box"`:               "<strong>1</strong> deck",
-		"my.location:":                    "<strong>2</strong> decks",
-		"my.location: -my.location:shelf": "<strong>1</strong> deck",
+		"my.wins>=2":              "<strong>1</strong> deck",
+		"my.wins>2":               "<strong>0</strong> decks",
+		`my.spot:"box"`:           "<strong>1</strong> deck",
+		"my.spot:":                "<strong>2</strong> decks",
+		"my.spot: -my.spot:shelf": "<strong>1</strong> deck",
 	} {
 		expectContains(t, q, e.search(&ada, q), want)
 	}
 
 	// The fields are private.
-	expectContains(t, "bob", e.search(&bob, "my.location:"), "<strong>0</strong> decks")
+	expectContains(t, "bob", e.search(&bob, "my.spot:"), "<strong>0</strong> decks")
 
 	if w := e.as(
 		&bob,
@@ -96,7 +96,7 @@ func TestCustomFields(t *testing.T) {
 		expectContains(t, "bob field", w.Body.String(), "You have no detail with that name.")
 	}
 
-	e.acct(&ada, `{"op":"renamefield","field":"location","to":"box"}`)
+	e.acct(&ada, `{"op":"renamefield","field":"spot","to":"box"}`)
 	expectContains(t, "renamed", e.search(&ada, "my.box:shelf"), "<strong>1</strong> deck")
 
 	body = e.acct(&ada, `{"op":"delfield","field":"wins"}`).Body.String()

@@ -18,6 +18,26 @@ const DefaultLocationLabel = "Location"
 // control character.
 var ErrBadLabel = errors.New("the name of the field has 1 to 32 characters")
 
+// ErrNoPref is a setting that is not a built-in field of the deck page.
+var ErrNoPref = errors.New("not a field of the deck page")
+
+// prefColumn is the column of a built-in field. It is a fixed list: a name
+// from a request never goes into a statement.
+func prefColumn(name string) (string, bool) {
+	switch name {
+	case PrefNotes:
+		return "notes", true
+	case PrefTags:
+		return "tags", true
+	case PrefRecord:
+		return "record", true
+	case PrefLocation:
+		return "location", true
+	}
+
+	return "", false
+}
+
 // The built-in fields of a deck page that a person can show or hide.
 const (
 	PrefNotes    = "notes"

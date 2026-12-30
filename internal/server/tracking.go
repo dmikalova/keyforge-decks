@@ -71,7 +71,7 @@ var errWriteLimit = errors.New("too many changes: wait a minute")
 // userTerm finds the value of a tag:, a note: or a custom field term (my.)
 // in a query, for the log lines. The values are private.
 var userTerm = regexp.MustCompile(
-	`(?i)\b(tags?|notes?|my\.[a-z_]+)\s*(!=|>=|<=|=|:|<|>)\s*("[^"]*"?|[^\s()]*)`,
+	`(?i)\b(tags?|notes?|my\.[\p{L}\p{N}\p{M}\p{So}\p{Sk}_]+(?:\.status)?)\s*(!=|>=|<=|=|:|<|>)\s*("[^"]*"?|[^\s()]*)`,
 )
 
 // redact returns a query without the values of its private terms.
@@ -509,7 +509,7 @@ func (s *Server) changeError(err error) string {
 		tracking.ErrTooManyTag, tracking.ErrTooMany, errWriteLimit, tracking.ErrNoUsername,
 		tracking.ErrFieldName, tracking.ErrFieldKind, tracking.ErrFieldExists,
 		tracking.ErrNoField, tracking.ErrTooManyFld, tracking.ErrFieldNumber,
-		tracking.ErrFieldText, tracking.ErrBadLabel,
+		tracking.ErrFieldText, tracking.ErrBadLabel, tracking.ErrNoPref, tracking.ErrFieldLocation,
 	} {
 		if errors.Is(err, known) {
 			return capitalize(known.Error()) + "."

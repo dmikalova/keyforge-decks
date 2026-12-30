@@ -33,7 +33,11 @@ var (
 	ErrFieldName = errors.New(
 		"a detail name has 1 to 32 characters with a letter, digit or emoji, and is not tag or note",
 	)
-	ErrFieldKind   = errors.New("a detail is a text or numeric")
+	ErrFieldKind = errors.New("a detail is a text or numeric")
+	// ErrFieldLocation is the name of the built-in Location field, for a new detail.
+	ErrFieldLocation = errors.New(
+		"location is the name of the built-in location field: pick another name",
+	)
 	ErrFieldExists = errors.New("you have a detail with that name")
 	ErrNoField     = errors.New("you have no detail with that name")
 	ErrTooManyFld  = errors.New("you have the most details: delete a detail first")

@@ -22,23 +22,55 @@ func (m *Memory) Prefs(_ context.Context, userID string) (ViewPrefs, error) {
 	return DefaultPrefs(), nil
 }
 
-// SetPrefs keeps the deck page settings of a person.
-func (m *Memory) SetPrefs(_ context.Context, p Person, v ViewPrefs) error {
+// SetPref shows or hides one built-in field of the deck page.
+func (m *Memory) SetPref(_ context.Context, p Person, name string, show bool) error {
 	if err := checkIDs(p.ID); err != nil {
 		return err
 	}
 
-	label, err := CheckLabel(v.LocationLabel)
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	mp := m.person(p)
+
+	cur := DefaultPrefs()
+	if mp.prefs != nil {
+		cur = *mp.prefs
+	}
+
+	next, ok := cur.Set(name, show)
+	if !ok {
+		return ErrNoPref
+	}
+
+	mp.prefs = &next
+
+	return nil
+}
+
+// SetLocationLabel gives the Location field a name.
+func (m *Memory) SetLocationLabel(_ context.Context, p Person, label string) error {
+	if err := checkIDs(p.ID); err != nil {
+		return err
+	}
+
+	label, err := CheckLabel(label)
 	if err != nil {
 		return err
 	}
 
-	v.LocationLabel = label
-
 	m.mu.Lock()
 	defer m.mu.Unlock()
 
-	m.person(p).prefs = &v
+	mp := m.person(p)
+
+	cur := DefaultPrefs()
+	if mp.prefs != nil {
+		cur = *mp.prefs
+	}
+
+	cur.LocationLabel = label
+	mp.prefs = &cur
 
 	return nil
 }
@@ -88,6 +120,11 @@ func sortCopies(c []Copy) {
 // ignores case.
 func MatchLocation(copies map[string]Copy, op string, want string) []string {
 	want = strings.ToLower(strings.TrimSpace(want))
+
+	// An empty != matches no deck, as for the other my. fields.
+	if op == "!=" && want == "" {
+		return nil
+	}
 
 	var out []string
 

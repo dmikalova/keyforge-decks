@@ -189,17 +189,7 @@ func (s *Server) setPref(
 	name string,
 	show bool,
 ) (string, error) {
-	cur, err := s.track.store.Prefs(ctx, p.ID)
-	if err != nil {
-		return "", err
-	}
-
-	next, ok := cur.Set(name, show)
-	if !ok {
-		return "", errUnknownOp
-	}
-
-	return "Saved.", s.track.store.SetPrefs(ctx, p, next)
+	return "Saved.", s.track.store.SetPref(ctx, p, name, show)
 }
 
 // setLocationLabel gives the Location field a new name. An empty name goes
@@ -209,14 +199,7 @@ func (s *Server) setLocationLabel(
 	p tracking.Person,
 	label string,
 ) (string, error) {
-	cur, err := s.track.store.Prefs(ctx, p.ID)
-	if err != nil {
-		return "", err
-	}
-
-	cur.LocationLabel = label
-
-	return "Saved.", s.track.store.SetPrefs(ctx, p, cur)
+	return "Saved.", s.track.store.SetLocationLabel(ctx, p, label)
 }
 
 // applyManage makes one change of the dialog and returns its result.

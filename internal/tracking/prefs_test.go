@@ -4,7 +4,9 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"strconv"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/dmikalova/keyforge-data/deckindex"
@@ -30,44 +32,42 @@ func TestPrefs(t *testing.T) {
 				t.Errorf("the defaults are notes and tags shown, the rest hidden: %+v", got)
 			}
 
-			next, ok := got.Set(tracking.PrefLocation, true)
-			if !ok {
-				t.Fatal("location is a built-in field")
-			}
-
-			next.Notes = false
-			next.LocationLabel = "  Box  "
-
-			must(t, s.SetPrefs(ctx, ada, next))
+			must(t, s.SetPref(ctx, ada, tracking.PrefLocation, true))
+			must(t, s.SetPref(ctx, ada, tracking.PrefNotes, false))
+			must(t, s.SetLocationLabel(ctx, ada, "  Box  "))
 
 			got, _ = s.Prefs(ctx, ada.ID)
 			if got.Notes || !got.Tags || !got.Location || got.LocationLabel != "Box" {
 				t.Errorf("saved = %+v", got)
 			}
 
+			if err := s.SetPref(ctx, ada, "nope", true); !errors.Is(err, tracking.ErrNoPref) {
+				t.Errorf("an unknown field: %v", err)
+			}
+
 			if other, _ := s.Prefs(ctx, bob.ID); other != tracking.DefaultPrefs() {
 				t.Errorf("bob has the prefs of ada: %+v", other)
 			}
 
-			next.LocationLabel = "   "
-			must(t, s.SetPrefs(ctx, ada, next))
+			must(t, s.SetLocationLabel(ctx, ada, "   "))
 
 			if got, _ = s.Prefs(ctx, ada.ID); got.LocationLabel != "Location" {
 				t.Errorf("an empty name = %q, want the default", got.LocationLabel)
 			}
 
-			next.LocationLabel = strings.Repeat("x", 33)
-			if err := s.SetPrefs(ctx, ada, next); !errors.Is(err, tracking.ErrBadLabel) {
+			if err := s.SetLocationLabel(
+				ctx,
+				ada,
+				strings.Repeat("x", 33),
+			); !errors.Is(
+				err,
+				tracking.ErrBadLabel,
+			) {
 				t.Errorf("a long name: %v", err)
 			}
 
-			next.LocationLabel = "a\nb"
-			if err := s.SetPrefs(ctx, ada, next); !errors.Is(err, tracking.ErrBadLabel) {
+			if err := s.SetLocationLabel(ctx, ada, "a\nb"); !errors.Is(err, tracking.ErrBadLabel) {
 				t.Errorf("a name with a line break: %v", err)
-			}
-
-			if _, ok := got.Set("nope", true); ok {
-				t.Error("a name that is not a built-in field")
 			}
 
 			ex, err := s.Export(ctx, ada.ID)
@@ -167,17 +167,6 @@ func TestLocationSearch(t *testing.T) {
 				t.Errorf("a person without copies: %v", got)
 			}
 
-			// A detail that the person made first keeps the name.
-			must(t, s.AddField(ctx, ada, "Location", tracking.KindText))
-			must(t, s.SetFieldValue(ctx, ada, d3, "location", "shelf"))
-
-			if got := match(ada, query.OpEq, "B215"); len(got) != 0 {
-				t.Errorf("a detail named location still matched copies: %v", got)
-			}
-
-			if got := match(ada, query.OpEq, "shelf"); !slices.Equal(got, []string{d3}) {
-				t.Errorf("the detail: %v", got)
-			}
 		})
 	}
 }
@@ -207,6 +196,114 @@ func TestDeckCopies(t *testing.T) {
 
 			if got, _ := s.DeckCopies(ctx, person("Cy").ID, d1); len(got) != 0 {
 				t.Errorf("a stranger: %v", got)
+			}
+		})
+	}
+}
+
+func TestPrefsConcurrent(t *testing.T) {
+	for kind, s := range stores(t) {
+		t.Run(kind, func(t *testing.T) {
+			ctx := context.Background()
+			ada := person("Ada")
+
+			// A label change and an eye click at once keep both.
+			for i := range 30 {
+				var wg sync.WaitGroup
+
+				wg.Add(2)
+
+				go func() {
+					defer wg.Done()
+
+					must(t, s.SetLocationLabel(ctx, ada, "Box "+strconv.Itoa(i)))
+				}()
+
+				go func() {
+					defer wg.Done()
+
+					must(t, s.SetPref(ctx, ada, tracking.PrefLocation, i%2 == 0))
+				}()
+
+				wg.Wait()
+
+				got, err := s.Prefs(ctx, ada.ID)
+				if err != nil || got.LocationLabel != "Box "+strconv.Itoa(i) ||
+					got.Location != (i%2 == 0) {
+					t.Fatalf("round %d: %+v %v", i, got, err)
+				}
+			}
+		})
+	}
+}
+
+func TestLocationDetailName(t *testing.T) {
+	for kind, s := range stores(t) {
+		t.Run(kind, func(t *testing.T) {
+			ctx := context.Background()
+			ada := person("Ada")
+
+			// A new detail cannot take the key of the built-in field.
+			for _, name := range []string{"Location", "my.location", " LOCATION "} {
+				if err := s.AddField(
+					ctx,
+					ada,
+					name,
+					tracking.KindText,
+				); !errors.Is(
+					err,
+					tracking.ErrFieldLocation,
+				) {
+					t.Errorf("add %q: %v", name, err)
+				}
+			}
+
+			must(t, s.AddField(ctx, ada, "Spot", tracking.KindText))
+
+			if err := s.RenameField(
+				ctx,
+				ada.ID,
+				"spot",
+				"Location",
+			); !errors.Is(
+				err,
+				tracking.ErrFieldLocation,
+			) {
+				t.Errorf("rename to location: %v", err)
+			}
+
+			// A longer name with the same words is a different key.
+			must(t, s.AddField(ctx, ada, "Location of box", tracking.KindText))
+		})
+	}
+}
+
+func TestLocationCountOps(t *testing.T) {
+	for kind, s := range stores(t) {
+		t.Run(kind, func(t *testing.T) {
+			ctx := context.Background()
+			ada := person("Ada")
+			d1 := uuid.NewString()
+
+			must(t, s.SetCopy(ctx, ada, tracking.Copy{
+				ID: newHash(), DeckID: d1, Slot: "B215", Status: "owned",
+			}))
+
+			for _, t0 := range []deckindex.UserTerm{
+				{Field: "my.location", Op: query.OpGt, Num: 3, Count: true},
+				{Field: "my.location", Op: query.OpNe, Value: ""},
+			} {
+				got, err := s.Match(ctx, ada.ID, t0)
+				if err != nil || len(got) != 0 {
+					t.Errorf("%+v matched %v %v, want no deck", t0, got, err)
+				}
+			}
+
+			got, _ := s.Match(ctx, ada.ID, deckindex.UserTerm{
+				Field: "my.location", Op: query.OpNe, Value: "A1",
+			})
+			if len(got) != 1 {
+				t.Errorf("!= another slot: %v", got)
 			}
 		})
 	}

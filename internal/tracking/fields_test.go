@@ -47,7 +47,7 @@ func TestFields(t *testing.T) {
 			d1, d2, d3 := uuid.NewString(), uuid.NewString(), uuid.NewString()
 
 			must(t, s.AddField(ctx, ada, "Wins", tracking.KindNumber))
-			must(t, s.AddField(ctx, ada, "my.location", tracking.KindText))
+			must(t, s.AddField(ctx, ada, "my.spot", tracking.KindText))
 
 			if err := s.AddField(
 				ctx,
@@ -81,8 +81,8 @@ func TestFields(t *testing.T) {
 
 			must(t, s.SetFieldValue(ctx, ada, d1, "wins", "3"))
 			must(t, s.SetFieldValue(ctx, ada, d2, "wins", " 0 "))
-			must(t, s.SetFieldValue(ctx, ada, d1, "location", "Box 3"))
-			must(t, s.SetFieldValue(ctx, ada, d3, "location", "shelf"))
+			must(t, s.SetFieldValue(ctx, ada, d1, "spot", "Box 3"))
+			must(t, s.SetFieldValue(ctx, ada, d3, "spot", "shelf"))
 
 			if err := s.SetFieldValue(
 				ctx,
@@ -102,7 +102,7 @@ func TestFields(t *testing.T) {
 				ctx,
 				ada,
 				d1,
-				"location",
+				"spot",
 				long,
 			); !errors.Is(
 				err,
@@ -129,8 +129,8 @@ func TestFields(t *testing.T) {
 
 			want := []tracking.FieldValue{
 				{
-					Name:  "location",
-					Label: "location",
+					Name:  "spot",
+					Label: "spot",
 					Kind:  tracking.KindText,
 					Set:   true,
 					Text:  "Box 3",
@@ -146,8 +146,8 @@ func TestFields(t *testing.T) {
 
 			want = []tracking.FieldValue{
 				{
-					Name:  "location",
-					Label: "location",
+					Name:  "spot",
+					Label: "spot",
 					Kind:  tracking.KindText,
 					Set:   true,
 					Text:  "shelf",
@@ -159,19 +159,19 @@ func TestFields(t *testing.T) {
 			}
 
 			matches := map[string][]string{
-				"my.wins>=1":          {d1},
-				"my.wins<3":           {d2},
-				"my.wins:":            {d1, d2},
-				"my.wins:0":           {d2},
-				"my.wins=3":           {d1},
-				"my.wins!=3":          {d2},
-				"my.location:box":     {d1},
-				"my.location=box":     nil,
-				`my.location="BOX 3"`: {d1},
-				"my.location:":        {d1, d3},
-				"my.location!=shelf":  {d1},
-				"my.location>=1":      nil,
-				"my.nothing:":         nil,
+				"my.wins>=1":      {d1},
+				"my.wins<3":       {d2},
+				"my.wins:":        {d1, d2},
+				"my.wins:0":       {d2},
+				"my.wins=3":       {d1},
+				"my.wins!=3":      {d2},
+				"my.spot:box":     {d1},
+				"my.spot=box":     nil,
+				`my.spot="BOX 3"`: {d1},
+				"my.spot:":        {d1, d3},
+				"my.spot!=shelf":  {d1},
+				"my.spot>=1":      nil,
+				"my.nothing:":     nil,
 			}
 			for src, want := range matches {
 				got, err := s.Match(ctx, ada.ID, parseTerm(t, src))
@@ -183,7 +183,7 @@ func TestFields(t *testing.T) {
 				}
 			}
 
-			must(t, s.RenameField(ctx, ada.ID, "location", "Box"))
+			must(t, s.RenameField(ctx, ada.ID, "spot", "Box"))
 
 			got2, err := s.Match(ctx, ada.ID, parseTerm(t, "my.box:shelf"))
 			must(t, err)

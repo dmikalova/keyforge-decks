@@ -189,8 +189,13 @@ type Store interface {
 	DeleteCopy(ctx context.Context, userID, copyID string) error
 	// Prefs returns the deck page settings of a person, or the default.
 	Prefs(ctx context.Context, userID string) (ViewPrefs, error)
-	// SetPrefs keeps the deck page settings of a person.
-	SetPrefs(ctx context.Context, p Person, v ViewPrefs) error
+	// SetPref shows or hides one built-in field of the deck page (PrefNotes,
+	// PrefTags, PrefRecord or PrefLocation). It writes that setting only, so
+	// two changes at once both stay. It returns ErrNoPref for another name.
+	SetPref(ctx context.Context, p Person, name string, show bool) error
+	// SetLocationLabel gives the Location field a name. An empty name is the
+	// default. It writes that setting only.
+	SetLocationLabel(ctx context.Context, p Person, label string) error
 	// DecksCopies returns the copies of a person with a slot on a list of
 	// decks, by deck.
 	DecksCopies(ctx context.Context, userID string, deckIDs []string) (map[string][]Copy, error)

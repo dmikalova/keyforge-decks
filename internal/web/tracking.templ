@@ -195,7 +195,7 @@ templ OwnManage(v OwnView) {
 			<ul class="mk-list" aria-label="Fields on the deck page">
 				@prefRow(v, "notes", "Notes", v.Prefs.Notes)
 				@prefRow(v, "tags", "Tags", v.Prefs.Tags)
-				@prefRow(v, "record", "Wins, losses and rate", v.Prefs.Record)
+				// The wins, losses and rate toggle comes with its view (plan task 3c).
 				@prefRow(v, "location", v.Prefs.LocationLabel, v.Prefs.Location)
 			</ul>
 			<div class="mk-float">

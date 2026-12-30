@@ -61,6 +61,24 @@ func (s *Postgres) AddField(ctx context.Context, p Person, name, kind string) er
 	return s.write(ctx, p, func(tx pgx.Tx) error {
 		var count int
 
+		// A new detail cannot take my.location from the built-in field. A person
+		// who has that detail keeps it.
+		if n == LocationKey {
+			var has bool
+
+			const h = `SELECT EXISTS (SELECT 1 FROM keyforge_decks.fields
+				WHERE user_id = $1 AND name = $2)`
+			if err := tx.QueryRow(ctx, h, p.ID, n).Scan(&has); err != nil {
+				return wrap("read the fields", err)
+			}
+
+			if has {
+				return ErrFieldExists
+			}
+
+			return ErrFieldLocation
+		}
+
 		const c = `SELECT count(*) FROM keyforge_decks.fields WHERE user_id = $1`
 		if err := tx.QueryRow(ctx, c, p.ID).Scan(&count); err != nil {
 			return wrap("count the fields", err)
@@ -97,6 +115,10 @@ func (s *Postgres) RenameField(ctx context.Context, userID, name, to string) err
 	}
 
 	from := fieldKey(name)
+
+	if n == LocationKey && from != LocationKey {
+		return ErrFieldLocation
+	}
 
 	const q = `UPDATE keyforge_decks.fields SET name = $3, label = $4
 		WHERE user_id = $1 AND name = $2`

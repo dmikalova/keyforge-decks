@@ -50,28 +50,47 @@ func readPrefs(ctx context.Context, tx pgx.Tx, userID string) (ViewPrefs, error)
 	return v, nil
 }
 
-// SetPrefs keeps the deck page settings of a person.
-func (s *Postgres) SetPrefs(ctx context.Context, p Person, v ViewPrefs) error {
+// SetPref shows or hides one built-in field of the deck page. It writes
+// that column only, so a label change and an eye click at once both stay.
+func (s *Postgres) SetPref(ctx context.Context, p Person, name string, show bool) error {
 	if err := checkIDs(p.ID); err != nil {
 		return err
 	}
 
-	label, err := CheckLabel(v.LocationLabel)
+	col, ok := prefColumn(name)
+	if !ok {
+		return ErrNoPref
+	}
+
+	return s.write(ctx, p, func(tx pgx.Tx) error {
+		// col is from the fixed list of prefColumn, never from the request.
+		q := `INSERT INTO keyforge_decks.view_prefs (user_id, ` + col + `) VALUES ($1::uuid, $2)
+			ON CONFLICT (user_id) DO UPDATE SET ` + col + ` = EXCLUDED.` + col + `, updated_at = now()`
+		_, err := tx.Exec(ctx, q, p.ID, show)
+
+		return wrap("keep the deck page setting", err)
+	})
+}
+
+// SetLocationLabel gives the Location field a name. It writes that column only.
+func (s *Postgres) SetLocationLabel(ctx context.Context, p Person, label string) error {
+	if err := checkIDs(p.ID); err != nil {
+		return err
+	}
+
+	label, err := CheckLabel(label)
 	if err != nil {
 		return err
 	}
 
 	return s.write(ctx, p, func(tx pgx.Tx) error {
-		const q = `
-			INSERT INTO keyforge_decks.view_prefs
-				(user_id, notes, tags, record, location, location_label)
-			VALUES ($1::uuid, $2, $3, $4, $5, $6)
-			ON CONFLICT (user_id) DO UPDATE SET notes = EXCLUDED.notes, tags = EXCLUDED.tags,
-				record = EXCLUDED.record, location = EXCLUDED.location,
-				location_label = EXCLUDED.location_label, updated_at = now()`
-		_, err := tx.Exec(ctx, q, p.ID, v.Notes, v.Tags, v.Record, v.Location, label)
+		const q = `INSERT INTO keyforge_decks.view_prefs (user_id, location_label)
+			VALUES ($1::uuid, $2)
+			ON CONFLICT (user_id) DO UPDATE SET location_label = EXCLUDED.location_label,
+				updated_at = now()`
+		_, err := tx.Exec(ctx, q, p.ID, label)
 
-		return wrap("keep the deck page settings", err)
+		return wrap("keep the deck page setting", err)
 	})
 }
 

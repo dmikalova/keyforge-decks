@@ -53,7 +53,6 @@ func TestBuiltInFieldToggles(t *testing.T) {
 	expectContains(t, "dialog", got,
 		"On the deck page", `aria-label="Hide Notes on the deck page"`,
 		`aria-label="Show Location on the deck page"`,
-		`aria-label="Show Wins, losses and rate on the deck page"`,
 		`id="own-location-label"`)
 
 	// Show the location: it lists the copies as "B215 · claimed" and "D312 · clone".
@@ -95,9 +94,8 @@ func TestBuiltInFieldToggles(t *testing.T) {
 	e.manage(&ada, id, "op=pref&name=tags&show=0")
 	notContains(t, "tags hidden", page(&ada), `class="own-chip own-tag"`)
 
-	// The record has only its toggle: nothing renders for it.
-	e.manage(&ada, id, "op=pref&name=record&show=1")
-	notContains(t, "record", page(&ada), "Wins, losses and rate</h3>")
+	// The record has no view yet (plan task 3c): the dialog has no row for it.
+	notContains(t, "record row", page(&ada), "Wins, losses and rate")
 
 	// A bad label and an unknown field are refused with a message.
 	expectContains(
