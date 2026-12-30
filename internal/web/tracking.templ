@@ -107,6 +107,9 @@ templ OwnChips(v OwnView) {
 			<button type="button" class="mk-icon-btn mk-small own-gear" data-mk-open="own-manage" aria-label="Manage your tags and details" title="Manage your tags and details">
 				@icons.Gear()
 			</button>
+			if chips := v.TagChips(); !v.Prefs.Tags || len(chips) == 0 {
+				<span class="own-sync-slot"></span>
+			}
 		</div>
 		if chips := v.TagChips(); v.Prefs.Tags && len(chips) > 0 {
 			<ul class="chip-row" aria-label="Your tags">
@@ -119,6 +122,7 @@ templ OwnChips(v OwnView) {
 						}
 					</li>
 				}
+				<li class="own-sync-slot"></li>
 			</ul>
 		}
 		if v.Err != "" {
@@ -136,7 +140,7 @@ templ OwnFields(v OwnView) {
 		if fields := v.ShownFields(); len(fields) > 0 {
 			<ul class="field-list" aria-label="Your details">
 				for _, f := range fields {
-					<li class="mk-float">
+					<li class="mk-float" data-sync>
 						if f.Number {
 							<span class="mk-stepper">
 								<button type="button" class="mk-icon-btn mk-small" aria-label={ "One less " + f.Label } title={ "One less " + f.Label } data-on:click={ v.addField(f.Name, -1) }>

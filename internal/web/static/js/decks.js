@@ -338,8 +338,12 @@
   const timers = new WeakMap();
 
   const icon = (part) => {
-    // A dialog has the icon in its head, a part in its corner.
-    const host = part.querySelector(":scope > .mk-dialog-head") || part;
+    // A dialog has the icon in its head, the tags after the last tag, a detail at
+    // the end of its field, and any other part in its corner.
+    const host =
+      part.querySelector(":scope > .mk-dialog-head") ||
+      part.querySelector(".own-sync-slot") ||
+      part;
     let el = host.querySelector(":scope > .own-state");
     if (!el) {
       el = document.createElement("span");
@@ -374,8 +378,17 @@
       const part = el.closest?.("[data-sync]");
       if (!part) return;
       const have = parts.get(el);
-      parts.set(el, { part, n: (have?.n || 0) + 1, scope: el.closest("[id]")?.id || "" });
+      parts.set(el, {
+        part,
+        n: (have?.n || 0) + 1,
+        scope: el.parentElement?.closest("[id]")?.id || "",
+      });
       open.set(part, (open.get(part) || 0) + 1);
+      // The last error is out of date now.
+      for (const p of (
+        document.getElementById(have?.scope || el.parentElement?.closest("[id]")?.id || "") || part
+      ).querySelectorAll(".own-status:has(.own-err)"))
+        p.remove();
       show(part, "saving", "Saving…");
       return;
     }
@@ -552,4 +565,42 @@
       }
     }, 0);
   });
+})();
+
+// A detail saves as the reader types, as the note does: 800 ms after the last
+// key. A change event that the browser sends on blur or Enter is skipped when
+// that value is already saved.
+(() => {
+  const field = (el) => el?.matches?.("#own-fields .field-list input") && el;
+  const timers = new WeakMap();
+
+  document.addEventListener("input", (e) => {
+    const el = field(e.target);
+    if (!el) return;
+    clearTimeout(timers.get(el));
+    timers.set(
+      el,
+      setTimeout(() => {
+        el.dataset.synced = el.value;
+        el.dispatchEvent(new Event("change", { bubbles: true }));
+      }, 800),
+    );
+  });
+
+  // In the capture phase, so it runs before the post of Datastar.
+  document.addEventListener(
+    "change",
+    (e) => {
+      const el = field(e.target);
+      if (!el) return;
+      clearTimeout(timers.get(el));
+      if (e.isTrusted && el.dataset.synced === el.value) {
+        delete el.dataset.synced;
+        e.stopPropagation();
+      } else {
+        el.dataset.synced = el.value;
+      }
+    },
+    true,
+  );
 })();

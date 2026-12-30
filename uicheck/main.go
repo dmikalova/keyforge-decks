@@ -22,6 +22,7 @@ import (
 
 	"github.com/chromedp/cdproto/emulation"
 	"github.com/chromedp/cdproto/input"
+	"github.com/chromedp/cdproto/page"
 	"github.com/chromedp/cdproto/runtime"
 	"github.com/chromedp/chromedp"
 )
@@ -110,6 +111,14 @@ func run(base, out string, w width) bool {
 
 	if w.mobile {
 		c.must(chromedp.Run(ctx, emulation.SetTouchEmulationEnabled(true)))
+	} else {
+		// A headless Chrome has no mouse, so the hover peek and the focus of the
+		// search bar (which ask for a hover and a fine pointer) would not run.
+		c.must(chromedp.Run(ctx, chromedp.ActionFunc(func(ctx context.Context) error {
+			_, err := page.AddScriptToEvaluateOnNewDocument(deskPointer).Do(ctx)
+
+			return err
+		})))
 	}
 
 	c.intro()
@@ -679,3 +688,14 @@ func (c *checker) dialogCovers() {
 	c.shot("dialog-covers")
 	c.key("Escape")
 }
+
+// deskPointer makes a desk run report a mouse: matchMedia says hover and fine
+// pointer for the queries of mklv-ui.
+const deskPointer = `(() => {
+  const real = matchMedia.bind(window);
+  window.matchMedia = (q) => {
+    const m = real(q);
+    if (!/hover: ?hover|pointer: ?fine/.test(q)) return m;
+    return new Proxy(m, { get: (t, k) => (k === 'matches' ? !/any-|not |none|coarse/.test(q) : typeof t[k] === 'function' ? t[k].bind(t) : t[k]) });
+  };
+})();`

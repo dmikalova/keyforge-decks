@@ -166,10 +166,17 @@ func (c *checker) customFields(deck string) {
 			`document.getElementById('own-field-wins')?.value === '`+want+`'`)
 	}
 	c.typeInto("#own-field-shelf", "Shelf 2")
-	c.eval(`document.getElementById('own-field-shelf').dispatchEvent(` +
-		`new Event('change', {bubbles: true})); ''`)
-	c.waitFor("the shelf keeps its value",
-		`document.getElementById('own-field-shelf')?.getAttribute('value') === 'Shelf 2'`)
+	// No change event: the box saves by itself after the typing stops, and the
+	// save state shows at the end of the field.
+	c.waitFor(
+		"the shelf shows it saved",
+		`document.querySelector('#own-fields li:has(#own-field-shelf) .own-state')?.dataset.state === 'saved'`,
+	)
+	c.eval(`document.getElementById('deck-own').scrollIntoView({block: 'center'}); ''`)
+	c.viewShot("field-saved")
+	c.open(deck)
+	c.waitFor("the shelf keeps its value after a new load",
+		`document.getElementById('own-field-shelf')?.value === 'Shelf 2'`)
 	c.noSideScroll("deck page with fields")
 	c.eval(`document.getElementById('deck-own').scrollIntoView({block: 'center'}); ''`)
 	c.viewShot("deck-fields")

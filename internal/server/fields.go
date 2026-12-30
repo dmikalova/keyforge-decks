@@ -108,7 +108,8 @@ func locationLabel(label, key string) string {
 
 // fieldChange sets a custom field of the reader on a deck: value= sets the
 // value ("" removes it), and add= adds to a number field. It sends the
-// fields again.
+// fields again after an add or an error. A saved value sends nothing, because
+// the reader can still be typing in the box, and the page already shows it.
 func (s *Server) fieldChange(w http.ResponseWriter, r *http.Request) {
 	id, ok := deckID(r)
 	if !ok || !s.trackOn() || !s.index().Has(id) {
@@ -129,6 +130,12 @@ func (s *Server) fieldChange(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	err := s.setField(ctx, u.ID, personOf(u), id, q.Get("name"), q.Get("value"), q.Get("add"))
 
+	sse := datastar.NewSSE(w, r)
+
+	if err == nil && q.Get("add") == "" {
+		return
+	}
+
 	v := web.OwnView{DeckID: id, User: true}
 
 	rctx, cancel := context.WithTimeout(ctx, trackTimeout)
@@ -141,7 +148,6 @@ func (s *Server) fieldChange(w http.ResponseWriter, r *http.Request) {
 		v.FieldErr = s.changeError(err)
 	}
 
-	sse := datastar.NewSSE(w, r)
 	s.send(sse.PatchElementTempl(web.OwnFields(v)), "the fields")
 }
 

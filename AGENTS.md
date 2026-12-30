@@ -268,7 +268,9 @@ stub in `accountStubs` for a new live URL of a page.
   reads the session (`withUser`), so the header shows the reader at once
   (`layout.Page.Reader`), and the third column under the deck list has the
   chips, the details and the note. A change of a chip sends
-  `#own-chips` only, and a change of a detail `#own-fields` only. The gear
+  `#own-chips` only, and a change of a detail `#own-fields` only. A detail saves 800 ms
+  after the last key (`decks.js`), and a saved value sends nothing back, so the box
+  keeps the text that the reader is typing; a `+` or `-` or an error sends `#own-fields`. The gear
   opens the tags and details dialog (`#own-manage`, an `mk-dialog` of
   mklv-ui), and a change there sends the chips, the details and the dialog
   body. No answer

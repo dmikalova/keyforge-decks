@@ -1800,7 +1800,7 @@ button.site-link {
 .own-top {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-start;
   gap: 0.5rem;
 }
 
@@ -2327,4 +2327,40 @@ button.site-link {
 .mk-list > li[data-key] > .row-rename {
   flex: 1;
   min-width: 0;
+}
+
+/* The save state of the tags goes after the last tag, in the row of the chips. */
+.own-sync-slot {
+  display: inline-flex;
+  align-items: center;
+  align-self: center;
+}
+
+.own-sync-slot:empty,
+.own-sync-slot:has(> [hidden]) {
+  display: none;
+}
+
+.own-sync-slot > .own-state {
+  position: static;
+  flex: none;
+}
+
+/* A detail has its save state at the end of the field, as the note has. */
+.field-list > li[data-sync] {
+  position: relative;
+  padding-right: 1.6rem;
+}
+
+.field-list > li[data-sync] > .own-state {
+  top: 50%;
+  bottom: auto;
+  right: 0.2rem;
+  transform: translateY(-50%);
+}
+
+/* The gear is at the end of the row after the Mine button, and at the start
+   when the Mine button is hidden. */
+.own-mine ~ .own-gear {
+  margin-left: auto;
 }
