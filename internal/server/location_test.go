@@ -1,9 +1,14 @@
 package server
 
 import (
+	"context"
+	"crypto/ed25519"
+	"crypto/rand"
 	"net/http"
 	"strings"
 	"testing"
+
+	"github.com/dmikalova/login/client"
 
 	"github.com/dmikalova/keyforge-decks/internal/tracking"
 )
@@ -419,4 +424,64 @@ func TestLocationFieldSearch(t *testing.T) {
 	) {
 		t.Errorf("bob: %s", got)
 	}
+}
+
+// ownedKeys is a store of a person who made details with the names of
+// location fields before the names were taken.
+type ownedKeys struct {
+	tracking.Store
+}
+
+func (ownedKeys) Fields(context.Context, string) ([]tracking.Field, error) {
+	return []tracking.Field{{Name: "location_clone_1", Label: "Mine", Kind: tracking.KindText}}, nil
+}
+
+func (ownedKeys) DeckFields(context.Context, string, string) ([]tracking.FieldValue, error) {
+	return []tracking.FieldValue{
+		{
+			Name:  "location_clone_1",
+			Label: "Mine",
+			Kind:  tracking.KindText,
+			Set:   true,
+			Text:  "own text",
+		},
+	}, nil
+}
+
+func TestLocationCloneKeyOfADetail(t *testing.T) {
+	pub, priv, err := ed25519.GenerateKey(rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	mem := tracking.NewMemory()
+	auth := client.New(client.Config{Keys: client.StaticKeys{"k1": pub}})
+	e := &trackEnv{
+		env:   newEnv(t, Options{Tracking: ownedKeys{mem}, Auth: auth}),
+		store: mem, priv: priv,
+	}
+	id := e.firstDeck("")
+
+	e.copy(
+		ada,
+		tracking.Copy{ID: strings.Repeat("a", 64), DeckID: id, Slot: "C123", Status: "owned"},
+	)
+	e.copy(ada, tracking.Copy{
+		ID: strings.Repeat("b", 64), DeckID: id, Slot: "D312", Status: "clone", Clone: true,
+	})
+	e.manage(&ada, id, "op=pref&name=location&show=1")
+
+	// The detail shows once, with its text, and the built-in clone field does not.
+	page := e.as(&ada, http.MethodGet, e.deckPath(id), "").Body.String()
+	if n := strings.Count(page, `id="own-field-location_clone_1"`); n != 1 {
+		t.Errorf("the field shows %d times, want 1", n)
+	}
+
+	expectContains(t, "detail", page, `value="own text"`)
+	notContains(t, "built-in clone", page, `value="D312"`)
+
+	// The tile has the main field, and not the clone field.
+	tile := e.search(&ada, "my.location=C123")
+	expectContains(t, "tile", tile, "C123")
+	notContains(t, "tile", tile, "D312")
 }

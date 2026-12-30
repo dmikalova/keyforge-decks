@@ -47,8 +47,9 @@ func (s *Server) deckFields(
 }
 
 // locationFields returns the location fields of a deck: Location, and a field
-// for each clone. A detail that the person made with the name location keeps
-// that name, so the built-in Location field does not show then.
+// for each clone. A detail that the person made with the name of a location
+// field (location, or location_clone_1 from before the names were taken) keeps
+// that name, so the built-in field does not show then.
 func (s *Server) locationFields(
 	ctx context.Context,
 	userID, deckID string,
@@ -68,14 +69,15 @@ func (s *Server) locationFields(
 		return nil
 	}
 
-	legacy := slices.ContainsFunc(custom, func(f tracking.FieldValue) bool {
-		return f.Name == tracking.LocationKey
-	})
+	own := map[string]bool{}
+	for _, f := range custom {
+		own[f.Name] = true
+	}
 
 	var out []web.FieldView
 
 	for _, l := range byDeck[deckID] {
-		if legacy && l.Key == tracking.LocationKey {
+		if own[l.Key] {
 			continue
 		}
 

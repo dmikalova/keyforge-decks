@@ -1034,9 +1034,14 @@ func (s *Server) addMarks(ctx context.Context, views []web.DeckView) {
 		prefs = tracking.DefaultPrefs()
 	}
 
-	var places map[string][]tracking.LocationText
+	var (
+		places map[string][]tracking.LocationText
+		own    map[string]bool
+	)
 
 	if prefs.Location {
+		own = s.detailNames(ctx, u.ID)
+
 		if places, err = s.track.store.Locations(ctx, u.ID, ids); err != nil {
 			s.log.Warn("read the deck locations", "error", err)
 		}
@@ -1062,7 +1067,7 @@ func (s *Server) addMarks(ctx context.Context, views []web.DeckView) {
 
 		views[i].MyDetails = tileLocations(
 			places[views[i].ID],
-			details[views[i].ID],
+			own,
 			prefs.LocationLabel,
 		)
 
@@ -1139,22 +1144,34 @@ func (s *Server) apiAccountChange(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, status, out)
 }
 
+// detailNames returns the names of the details of a person.
+func (s *Server) detailNames(ctx context.Context, userID string) map[string]bool {
+	fields, err := s.track.store.Fields(ctx, userID)
+	if err != nil {
+		s.log.Warn("read the details", "error", err)
+	}
+
+	out := make(map[string]bool, len(fields))
+	for _, f := range fields {
+		out[f.Name] = true
+	}
+
+	return out
+}
+
 // tileLocations returns the rows of the location fields of a deck for its tile:
-// the fields that have a text. A detail that the person made with the name
-// location keeps that name, so the built-in field is not on the tile then.
+// the fields that have a text. A detail that the person made with the name of
+// a location field keeps that name, so the built-in field is not on the tile
+// then (own has the names of the details of the person).
 func tileLocations(
 	places []tracking.LocationText,
-	details []tracking.FieldValue,
+	own map[string]bool,
 	label string,
 ) []web.Detail {
-	legacy := slices.ContainsFunc(details, func(f tracking.FieldValue) bool {
-		return f.Name == tracking.LocationKey
-	})
-
 	var out []web.Detail
 
 	for _, l := range places {
-		if l.Text == "" || (legacy && l.Key == tracking.LocationKey) {
+		if l.Text == "" || own[l.Key] {
 			continue
 		}
 
