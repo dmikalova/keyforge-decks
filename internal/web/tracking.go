@@ -123,6 +123,8 @@ type OwnView struct {
 	Fields []FieldView
 	// FieldErr is the error of the last field change.
 	FieldErr string
+	// FieldErrName is the key of the detail that FieldErr is about.
+	FieldErrName string
 	// ManageErr is the error of the last change in the tags and fields
 	// dialog, and ManageSaved its result.
 	ManageErr   string

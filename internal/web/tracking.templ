@@ -160,7 +160,7 @@ templ OwnFields(v OwnView) {
 			</ul>
 		}
 		if v.FieldErr != "" {
-			<p class="own-status" role="status"><span class="own-err">{ v.FieldErr }</span></p>
+			<p class="own-status" role="status" data-for={ fieldInputID(v.FieldErrName) }><span class="own-err">{ v.FieldErr }</span></p>
 		}
 	</div>
 }

@@ -146,6 +146,7 @@ func (s *Server) fieldChange(w http.ResponseWriter, r *http.Request) {
 
 	if err != nil {
 		v.FieldErr = s.changeError(err)
+		v.FieldErrName = q.Get("name")
 	}
 
 	s.send(sse.PatchElementTempl(web.OwnFields(v)), "the fields")

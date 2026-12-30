@@ -382,6 +382,7 @@
         part,
         n: (have?.n || 0) + 1,
         scope: el.parentElement?.closest("[id]")?.id || "",
+        field: el.closest("li[data-sync]")?.querySelector("input")?.id || "",
       });
       open.set(part, (open.get(part) || 0) + 1);
       // The last error is out of date now.
@@ -394,7 +395,7 @@
     }
     const have = parts.get(el);
     if (!have) return;
-    const { part, scope } = have;
+    const { part, scope, field } = have;
     if (type === "finished") {
       // Datastar ends a request that a newer one of the same element replaced
       // too, so each element counts its own open requests.
@@ -413,6 +414,8 @@
           else if (icon(part).dataset.state !== "error") show(part, "saved", "Saved");
         }, 0);
     } else if (type === "error" || type === "retries-failed") {
+      // The autosave of a detail tries again on the next change event.
+      delete el.dataset.synced;
       show(part, "error", "The change did not save. Try again.");
     }
   });
@@ -582,6 +585,7 @@
       el,
       setTimeout(() => {
         el.dataset.synced = el.value;
+        el.defaultValue = el.value;
         el.dispatchEvent(new Event("change", { bubbles: true }));
       }, 800),
     );
@@ -599,6 +603,8 @@
         e.stopPropagation();
       } else {
         el.dataset.synced = el.value;
+        // A patch of the box then finds the value that the reader typed.
+        el.defaultValue = el.value;
       }
     },
     true,
