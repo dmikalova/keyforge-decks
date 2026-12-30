@@ -2178,3 +2178,12 @@ button.site-link {
 .view-reset {
   min-height: 28px;
 }
+
+/* A stacked preview on a phone sets its own display for these parts, with a
+   higher specificity than the rules above. */
+.v-no-rarity .preview.stacked .cards.compact .rarity,
+.v-no-type .preview.stacked .cards.compact .type,
+.v-no-num .preview.stacked .cards.compact .num,
+.v-no-marks .preview.stacked .cards.compact .marks {
+  display: none;
+}

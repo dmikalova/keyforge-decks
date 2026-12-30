@@ -105,7 +105,7 @@ templ eyeIcon() {
 // deck page show, and how the houses lie on a phone. view.js saves a change
 // at once, and the CSS applies it. A box shows its state from the cookie.
 templ viewMenu() {
-	<div id="view-menu" class="view-menu" popover aria-label="Display">
+	<div id="view-menu" class="view-menu" popover role="dialog" aria-label="Display">
 		<h2>Display</h2>
 		for _, g := range ViewGroups {
 			<fieldset>

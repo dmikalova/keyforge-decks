@@ -9,7 +9,7 @@
 
   const read = () => {
     const m = document.cookie.match(new RegExp(`(?:^|; )${NAME}=([^;]*)`));
-    return m ? decodeURIComponent(m[1]).split(",").filter(Boolean) : [];
+    return m ? decodeURIComponent(m[1]).split(".").filter(Boolean) : [];
   };
 
   const apply = (tokens) => {
@@ -43,7 +43,7 @@
       const tokens = boxes
         .filter((b) => (b.dataset.off === "true" ? !b.checked : b.checked))
         .map((b) => b.dataset.token);
-      const value = tokens.join(",");
+      const value = tokens.join(".");
       document.cookie =
         `${NAME}=${encodeURIComponent(value)}; path=/; max-age=31536000; samesite=lax` +
         (location.protocol === "https:" ? "; secure" : "");
@@ -54,6 +54,7 @@
         headers: { "Content-Type": "text/plain" },
         body: value,
         credentials: "same-origin",
+        keepalive: true,
       }).catch(() => {});
     });
     menu.querySelector("[data-reset]")?.addEventListener("click", () => {

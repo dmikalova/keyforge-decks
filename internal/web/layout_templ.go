@@ -454,7 +454,7 @@ func viewMenu() templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 23, "<div id=\"view-menu\" class=\"view-menu\" popover aria-label=\"Display\"><h2>Display</h2>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 23, "<div id=\"view-menu\" class=\"view-menu\" popover role=\"dialog\" aria-label=\"Display\"><h2>Display</h2>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

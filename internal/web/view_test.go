@@ -6,7 +6,7 @@ import (
 )
 
 func TestViewTokens(t *testing.T) {
-	got := ViewTokens("no-rarity, together,bogus,no-rarity,,no-peek")
+	got := ViewTokens("no-rarity. together.bogus.no-rarity..no-peek")
 	want := []string{"no-rarity", "together", "no-peek"}
 
 	if !slices.Equal(got, want) {
@@ -15,7 +15,7 @@ func TestViewTokens(t *testing.T) {
 }
 
 func TestViewSetShown(t *testing.T) {
-	v := NewViewSet("no-stats,together")
+	v := NewViewSet("no-stats.together")
 	stats := ViewOption{Key: "stats", Off: true}
 	keywords := ViewOption{Key: "keywords", Off: true}
 	together := ViewOption{Key: "together"}

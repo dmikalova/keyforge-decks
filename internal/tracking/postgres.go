@@ -539,13 +539,13 @@ func (s *Postgres) Export(ctx context.Context, userID string) (Export, error) {
 		pgx.TxOptions{AccessMode: pgx.ReadOnly},
 		func(tx pgx.Tx) error {
 			const account = `
-			SELECT name, share, created_at, updated_at
+			SELECT name, share, COALESCE(view, ''), created_at, updated_at
 			FROM keyforge_decks.accounts WHERE user_id = $1`
 
 			var a ExportAccount
 
 			err := tx.QueryRow(ctx, account, userID).
-				Scan(&a.Name, &a.Share, &a.CreatedAt, &a.UpdatedAt)
+				Scan(&a.Name, &a.Share, &a.View, &a.CreatedAt, &a.UpdatedAt)
 			if errors.Is(err, pgx.ErrNoRows) {
 				return nil
 			}
@@ -855,22 +855,27 @@ func (s *Postgres) SetDecks(ctx context.Context, p Person, edits []Edit) error {
 	})
 }
 
-// ViewSettings returns the display settings of a person, or "".
-func (s *Postgres) ViewSettings(ctx context.Context, userID string) (string, error) {
+// ViewSettings returns the display settings of a person, and false if the
+// person has made no choice.
+func (s *Postgres) ViewSettings(ctx context.Context, userID string) (string, bool, error) {
 	if err := checkIDs(userID); err != nil {
-		return "", err
+		return "", false, err
 	}
 
-	const q = `SELECT COALESCE(view, '') FROM keyforge_decks.accounts WHERE user_id = $1`
+	const q = `SELECT view FROM keyforge_decks.accounts WHERE user_id = $1`
 
-	var out string
+	var out *string
 
 	err := s.pool.QueryRow(ctx, q, userID).Scan(&out)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return "", nil
+	if errors.Is(err, pgx.ErrNoRows) || (err == nil && out == nil) {
+		return "", false, nil
 	}
 
-	return out, wrap("read the display settings", err)
+	if err != nil {
+		return "", false, wrap("read the display settings", err)
+	}
+
+	return *out, true, nil
 }
 
 // SetViewSettings keeps the display settings of a person.

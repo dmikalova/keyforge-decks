@@ -3,7 +3,7 @@ package web
 import "strings"
 
 // ViewCookie is the cookie that keeps the display settings of a reader: a
-// list of tokens, "no-rarity,together". The script view.js sets them as
+// list of tokens, "no-rarity.together". The script view.js sets them as
 // classes on the root before the first paint. A signed-in reader also has
 // them in the account, and the server writes the cookie from there.
 const ViewCookie = "kf_view"
@@ -64,7 +64,7 @@ func ViewTokens(s string) []string {
 
 	seen := map[string]bool{}
 
-	for t := range strings.SplitSeq(s, ",") {
+	for t := range strings.SplitSeq(s, ".") {
 		t = strings.TrimSpace(t)
 		if known[t] && !seen[t] {
 			seen[t] = true

@@ -41,7 +41,7 @@ func (s *Server) syncView(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), trackTimeout)
 	defer cancel()
 
-	saved, err := s.track.store.ViewSettings(ctx, u.ID)
+	saved, ok, err := s.track.store.ViewSettings(ctx, u.ID)
 	if err != nil {
 		s.log.Warn("read the display settings", "error", err)
 
@@ -53,7 +53,7 @@ func (s *Server) syncView(w http.ResponseWriter, r *http.Request) {
 		have = c.Value
 	}
 
-	if saved != "" && saved != have {
+	if ok && saved != have {
 		http.SetCookie(w, viewCookie(r, saved))
 	}
 }
@@ -71,9 +71,7 @@ func (s *Server) viewSave(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	value := strings.Join(web.ViewTokens(string(raw)), ",")
-
-	http.SetCookie(w, viewCookie(r, value))
+	value := strings.Join(web.ViewTokens(string(raw)), ".")
 
 	if u := person(r.Context()); u != nil && s.trackOn() {
 		if !s.allow(u.ID) {
@@ -97,5 +95,6 @@ func (s *Server) viewSave(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	http.SetCookie(w, viewCookie(r, value))
 	w.WriteHeader(http.StatusNoContent)
 }
