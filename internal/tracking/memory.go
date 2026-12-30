@@ -37,8 +37,6 @@ type memPerson struct {
 	notes    map[string]string
 	tags     map[string][]string
 	settings []byte
-	view     string
-	viewSet  bool
 	// copies maps a copy ID to the copy of the person.
 	copies map[string]Copy
 	// fields maps the key of a custom field to the field, and values maps
@@ -400,7 +398,7 @@ func (m *Memory) Export(_ context.Context, userID string) (Export, error) {
 		return out, nil
 	}
 
-	out.Account = &ExportAccount{Name: mp.name, Share: mp.share, View: mp.view}
+	out.Account = &ExportAccount{Name: mp.name, Share: mp.share}
 
 	for _, d := range slices.Sorted(maps.Keys(mp.mine)) {
 		out.Marks = append(
@@ -717,37 +715,6 @@ func (m *Memory) SetDecks(_ context.Context, p Person, edits []Edit) error {
 			mp.tags[e.DeckID] = e.Tags
 		}
 	}
-
-	return nil
-}
-
-// ViewSettings returns the display settings of a person.
-func (m *Memory) ViewSettings(_ context.Context, userID string) (string, bool, error) {
-	if err := checkIDs(userID); err != nil {
-		return "", false, err
-	}
-
-	m.mu.Lock()
-	defer m.mu.Unlock()
-
-	if mp := m.people[userID]; mp != nil && mp.viewSet {
-		return mp.view, true, nil
-	}
-
-	return "", false, nil
-}
-
-// SetViewSettings keeps the display settings of a person.
-func (m *Memory) SetViewSettings(_ context.Context, p Person, view string) error {
-	if err := checkIDs(p.ID); err != nil {
-		return err
-	}
-
-	m.mu.Lock()
-	defer m.mu.Unlock()
-
-	mp := m.person(p)
-	mp.view, mp.viewSet = view, true
 
 	return nil
 }

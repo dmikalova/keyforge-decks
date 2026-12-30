@@ -144,12 +144,6 @@ type Store interface {
 	// SetDecks sets the note and all the tags of a person on each deck. It
 	// returns ErrTooManyTag, and changes nothing, if the tags pass MaxTags.
 	SetDecks(ctx context.Context, p Person, edits []Edit) error
-	// ViewSettings returns the display settings of a person (the tokens of
-	// the kf_view cookie). ok is false for a person with no choice yet, and a
-	// reset is "" with ok.
-	ViewSettings(ctx context.Context, userID string) (view string, ok bool, err error)
-	// SetViewSettings keeps the display settings of a person.
-	SetViewSettings(ctx context.Context, p Person, view string) error
 	// AmasserSettings returns the settings of the Amasser extension of a
 	// person, or nil.
 	AmasserSettings(ctx context.Context, userID string) ([]byte, error)

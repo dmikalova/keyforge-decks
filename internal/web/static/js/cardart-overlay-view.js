@@ -70,12 +70,17 @@
     return urls.get(id);
   };
 
+  // The reader can turn the overlays off in the display menu (view.js): the
+  // views then show the plain card image.
+  const off = () => document.documentElement.classList.contains("v-no-overlay");
+
   const upgrade = (img) => {
-    if (img.dataset.overlay) return;
+    if (img.dataset.overlay || off()) return;
     img.dataset.overlay = "1";
+    img.dataset.plain ||= img.src;
     imageURL(img.id)
       .then((url) => {
-        img.src = url;
+        if (!off()) img.src = url;
       })
       .catch((err) => {
         // Keep the plain card image.
@@ -98,9 +103,11 @@
     const idle = window.requestIdleCallback || ((f) => setTimeout(f, 50));
     const next = () => {
       const img = imgs.shift();
-      if (!img) return;
+      if (!img || off()) return;
+      img.dataset.plain ||= img.src;
       imageURL(img.id)
         .then((url) => {
+          if (off()) return;
           img.src = url;
           img.dataset.overlay = "1";
         })
@@ -109,6 +116,22 @@
     };
     idle(next);
   };
+
+  // A change of the setting (view.js) puts the plain images back, or draws
+  // the overlays of the views that the page has.
+  const every = () => [...document.querySelectorAll(SEL), ...templateImages()];
+  document.addEventListener("kfview", () => {
+    if (off()) {
+      for (const img of every()) {
+        if (img.dataset.plain) img.src = img.dataset.plain;
+        delete img.dataset.overlay;
+      }
+      return;
+    }
+    const imgs = every().filter((i) => !i.dataset.overlay);
+    for (const img of imgs) img.dataset.plain ||= img.src;
+    if (imgs.length > 0) ahead(imgs);
+  });
 
   const start = () => {
     new MutationObserver((muts) => {

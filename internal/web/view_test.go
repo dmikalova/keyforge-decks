@@ -6,8 +6,8 @@ import (
 )
 
 func TestViewTokens(t *testing.T) {
-	got := ViewTokens("no-rarity. together.bogus.no-rarity..no-peek")
-	want := []string{"no-rarity", "together", "no-peek"}
+	got := ViewTokens("no-rarity. together.bogus.no-rarity..no-overlay")
+	want := []string{"no-rarity", "together", "no-overlay"}
 
 	if !slices.Equal(got, want) {
 		t.Fatalf("ViewTokens = %v, want %v", got, want)

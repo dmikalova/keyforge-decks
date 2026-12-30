@@ -1369,6 +1369,9 @@ button.site-link {
 
 .card-row .num {
   width: 3ch;
+  /* Centered, so the spare width of the box is on both sides: the number is
+     as far from the rarity icon as from the type icon. */
+  text-align: center;
   color: var(--muted);
   font-size: 0.8rem;
   font-variant-numeric: tabular-nums;

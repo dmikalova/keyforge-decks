@@ -2,14 +2,10 @@ package web
 
 import "strings"
 
-// ViewCookie is the cookie that keeps the display settings of a reader: a
-// list of tokens, "no-rarity.together". The script view.js sets them as
-// classes on the root before the first paint. A signed-in reader also has
-// them in the account, and the server writes the cookie from there.
-const ViewCookie = "kf_view"
-
-// ViewPath is the route that saves the display settings.
-const ViewPath = "/view"
+// The display settings of a reader are a list of tokens such as
+// "no-rarity.together". The script view.js keeps them in the cookie kf_view
+// and in the login service (the setting decks.view), and sets them as
+// classes on the root before the first paint. The server never reads them.
 
 // ViewOption is one setting of the display menu. Its token is the class
 // "v-<token>" on the root while the option is on. A Hide option shows the
@@ -30,21 +26,21 @@ type ViewGroup struct {
 
 // ViewGroups are the display settings, in the order of the menu.
 var ViewGroups = []ViewGroup{
-	{"Stat columns", []ViewOption{
-		{"stats", "Stats", true},
-		{"bonus", "Bonus icons", true},
-		{"abilities", "Abilities", true},
-		{"keywords", "Keywords", true},
+	{"Layout", []ViewOption{
+		{"together", "Houses together", false},
 	}},
 	{"Card rows", []ViewOption{
 		{"rarity", "Rarity", true},
 		{"num", "Set number", true},
 		{"type", "Type", true},
 		{"marks", "Bonus icons and markers", true},
-		{"peek", "Card preview on hover", true},
+		{"overlay", "Bonus icon overlays", true},
 	}},
-	{"Layout", []ViewOption{
-		{"together", "Keep the 3 houses side by side on a phone", false},
+	{"Stat columns", []ViewOption{
+		{"stats", "Stats", true},
+		{"bonus", "Bonus icons", true},
+		{"abilities", "Abilities", true},
+		{"keywords", "Keywords", true},
 	}},
 }
 

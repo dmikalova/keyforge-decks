@@ -47,9 +47,7 @@ type ExportCopyRow struct {
 
 // ExportAccount is the account row of a person.
 type ExportAccount struct {
-	Name string `json:"name"`
-	// View is the display settings, or empty for no choice.
-	View      string    `json:"view,omitempty"`
+	Name      string    `json:"name"`
 	Share     bool      `json:"share"`
 	CreatedAt time.Time `json:"created_at,omitzero"`
 	UpdatedAt time.Time `json:"updated_at,omitzero"`

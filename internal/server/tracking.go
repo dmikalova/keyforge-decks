@@ -154,7 +154,6 @@ func (s *Server) withUser(h http.HandlerFunc) http.Handler {
 			w.Header().Set("Cache-Control", "private, no-store")
 		}
 
-		s.syncView(w, r)
 		h(w, r)
 	}))
 }
@@ -163,7 +162,6 @@ func (s *Server) withUser(h http.HandlerFunc) http.Handler {
 func (s *Server) trackRoutes(mux *http.ServeMux) {
 	writes := func(h http.HandlerFunc) http.Handler { return s.track.writes(s.withUser(h)) }
 
-	mux.Handle("POST "+web.ViewPath, writes(s.viewSave))
 	mux.Handle("POST /d/{id}/own", writes(s.ownChange))
 	mux.Handle("POST /d/{id}/note", writes(s.noteSave))
 	mux.Handle("POST /d/{id}/field", writes(s.fieldChange))
