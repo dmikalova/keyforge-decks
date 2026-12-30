@@ -121,6 +121,8 @@ type OwnView struct {
 	// Fields are the custom fields of the reader with their values on the
 	// deck, by name.
 	Fields []FieldView
+	// FieldOrder is the keys of the details in the order of the reader.
+	FieldOrder []string
 	// FieldErr is the error of the last field change.
 	FieldErr string
 	// FieldErrName is the key of the detail that FieldErr is about.
@@ -150,21 +152,26 @@ func (v OwnView) TagChips() []TagChip {
 	on := map[string]bool{}
 	label := map[string]string{}
 
+	// The tags of the reader come in the order that the reader gave (AllTags).
+	var keys []string
+
+	add := func(t string) {
+		k := strings.ToLower(t)
+		if _, ok := label[k]; !ok {
+			keys = append(keys, k)
+		}
+
+		label[k] = t
+	}
+
 	for _, t := range v.AllTags {
-		label[strings.ToLower(t)] = t
+		add(t)
 	}
 
 	for _, t := range v.Tags {
 		on[strings.ToLower(t)] = true
-		label[strings.ToLower(t)] = t
+		add(t)
 	}
-
-	keys := make([]string, 0, len(label))
-	for k := range label {
-		keys = append(keys, k)
-	}
-
-	slices.Sort(keys)
 
 	out := make([]TagChip, 0, len(keys))
 	for _, k := range keys {
@@ -287,6 +294,9 @@ type itemEdit struct {
 	// Rename posts the rowTo signal as the new name. Delete posts the
 	// delete. Question asks before the delete.
 	Rename, Delete, Question string
+	// Kind is the kind of a detail ("text" or "number"), which its edit can
+	// change. It is empty for a tag.
+	Kind string
 }
 
 func (e itemEdit) key() string { return jsString(e.Key) }
@@ -304,16 +314,24 @@ func (e itemEdit) deleting() string { return "$rowDel === " + e.key() }
 
 // startEdit opens the rename with the name in the field, and focuses it.
 func (e itemEdit) startEdit() string {
-	return "$rowDel = ''; $rowTo = " + jsString(e.Name) + "; $rowEdit = " + e.key() +
-		"; setTimeout(() => document.getElementById(" + jsString(e.InputID()) + ")?.select())"
+	return "$rowDel = ''; $rowTo = " + jsString(
+		e.Name,
+	) + "; $rowKind = " + jsString(
+		e.Kind,
+	) + "; $rowEdit = " + e.key() +
+		"; setTimeout(() => document.getElementById(" + jsString(
+		e.InputID(),
+	) + ")?.select())"
 }
 
 func (e itemEdit) startDelete() string { return "$rowEdit = ''; $rowDel = " + e.key() }
 
 // save posts the rename if the name changed, and closes it.
 func (e itemEdit) save() string {
-	return "($rowEdit = '', $rowTo.trim() !== '' && $rowTo !== " + jsString(e.Name) +
-		" && " + e.Rename + ")"
+	return "($rowEdit = '', $rowTo.trim() !== '' && ($rowTo !== " + jsString(
+		e.Name,
+	) + e.kindChanged() +
+		") && " + e.Rename + ")"
 }
 
 func (e itemEdit) del() string { return "($rowDel = '', " + e.Delete + ")" }
@@ -325,7 +343,7 @@ func (e itemEdit) keys() string {
 }
 
 // rowSignals are the signals of the inline rename and delete.
-const rowSignals = "rowEdit: '', rowDel: '', rowTo: ''"
+const rowSignals = "rowEdit: '', rowDel: '', rowTo: '', rowKind: 'text'"
 
 // tagEdit is the inline edit of a tag, without its change URLs.
 func tagEdit(tag string) itemEdit {
@@ -421,24 +439,10 @@ func (v OwnView) addFieldAction() string {
 		"op=addfield&field=' + encodeURIComponent($fieldName) + '&kind=' + $fieldKind)"
 }
 
-// fieldKind is the label of the kind of a field.
-func fieldKind(number bool) string {
-	if number {
-		return "Numeric"
-	}
-
-	return "Text"
-}
-
 // prefSwitchAction shows or hides a built-in field of the deck page, as the
 // switch says.
 func (v OwnView) prefSwitchAction(name string) string {
 	return "@post('" + v.manageBase() + "op=pref&name=" + name + "&show=' + (evt.target.checked ? 1 : 0) + '')"
-}
-
-// locationLabelAction saves the name that the reader typed for the Location field.
-func (v OwnView) locationLabelAction() string {
-	return "@post('" + v.manageBase() + "op=locationlabel&to=' + encodeURIComponent(evt.target.value) + '')"
 }
 
 // MaxLocationLabel is the most characters of the name of the Location field.
@@ -452,4 +456,141 @@ func tagKey(name string) string { return strings.ToLower(name) }
 func (v OwnView) orderAction(kind string) string {
 	return "@post('" + v.manageBase() + "op=order&kind=" + kind +
 		"&keys=' + encodeURIComponent(evt.detail.keys.join('\\n')) + '')"
+}
+
+// DetailRow is a row of the list of details in the dialog: a detail that the
+// reader made, or a built-in one (the Location field and the win rate).
+type DetailRow struct {
+	// Key is the key of the row in the order of the list. A built-in row has
+	// a key that no detail name can have.
+	Key string
+	// Name is the search key of a detail, and Label its name.
+	Name, Label string
+	// Number is the kind of the detail.
+	Number bool
+	// Builtin is "location" or "record" for a built-in row, and "" for a
+	// detail of the reader. On is true while the reader shows the built-in one.
+	Builtin string
+	On      bool
+}
+
+// CanRename reports whether the row has an edit: a detail has its name and
+// kind, and the Location field has its name. The win rate has neither.
+func (r DetailRow) CanRename() bool { return r.Builtin != "record" }
+
+// recordKey is the key of the win rate row in the order of the details. A
+// detail name never has a colon.
+const recordKey = "builtin:record"
+
+// DetailRows returns the rows of the list of details in the dialog: the
+// details of the reader and the two built-in ones, in the order of the reader.
+// The built-in rows are first until the reader moves them.
+func (v OwnView) DetailRows() []DetailRow {
+	label := v.Prefs.LocationLabel
+	if label == "" {
+		label = "Location"
+	}
+
+	rows := []DetailRow{
+		{
+			Key:     "location",
+			Name:    "location",
+			Label:   label,
+			Builtin: "location",
+			On:      v.Prefs.Location,
+		},
+		{
+			Key:     recordKey,
+			Name:    "record",
+			Label:   "Win rate",
+			Number:  true,
+			Builtin: "record",
+			On:      v.Prefs.Record,
+		},
+	}
+
+	for _, f := range v.CustomFields() {
+		rows = append(rows, DetailRow{Key: f.Name, Name: f.Name, Label: f.Label, Number: f.Number})
+	}
+
+	if len(v.FieldOrder) == 0 {
+		return rows
+	}
+
+	order := slices.Clone(v.FieldOrder)
+
+	for _, k := range []string{recordKey, "location"} {
+		if !slices.Contains(order, k) {
+			order = slices.Insert(order, 0, k)
+		}
+	}
+
+	rank := func(r DetailRow) int {
+		if i := slices.Index(order, r.Key); i >= 0 {
+			return i
+		}
+
+		return len(order)
+	}
+
+	slices.SortStableFunc(rows, func(a, b DetailRow) int { return rank(a) - rank(b) })
+
+	return rows
+}
+
+// eyeLabel is the label of the eye button of a built-in row.
+func eyeLabel(r DetailRow) string {
+	if r.On {
+		return "Hide " + r.Label + " on the deck page"
+	}
+
+	return "Show " + r.Label + " on the deck page"
+}
+
+// prefToggle shows or hides a built-in field: the eye button of its row.
+func (v OwnView) prefToggle(name string, show bool) string {
+	n := "0"
+	if show {
+		n = "1"
+	}
+
+	return "@post('" + v.manageBase() + "op=pref&name=" + name + "&show=" + n + "')"
+}
+
+// detailEdit is the inline edit of a row of the details: the name and the
+// kind of a detail, or the name of the Location field.
+func (v OwnView) detailEdit(r DetailRow) itemEdit {
+	if r.Builtin == "" {
+		e := v.fieldEdit(r.Name, r.Label)
+		e.Kind = kindValue(r.Number)
+		e.Rename = "@post('" + v.manageBase() + "op=editfield&field=" + url.QueryEscape(r.Name) +
+			"&to=' + " + renameTo + " + '&kind=' + $rowKind)"
+
+		return e
+	}
+
+	e := itemEdit{Key: "detail:" + r.Name, Name: r.Label, What: "detail " + r.Label}
+	if r.Builtin == "location" {
+		e.Rename = "@post('" + v.manageBase() + "op=locationlabel&to=' + " + renameTo + ")"
+	}
+
+	return e
+}
+
+// kindValue is the value of the kind select of a detail.
+func kindValue(number bool) string {
+	if number {
+		return "number"
+	}
+
+	return "text"
+}
+
+// kindChanged is the part of the save condition for a changed kind.
+func (e itemEdit) kindChanged() string {
+	if e.Kind == "" {
+		return ""
+	}
+
+	return " || $rowKind !== " + jsString(e.Kind)
 }

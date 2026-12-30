@@ -86,3 +86,34 @@ func keepLocation(old, keys []string) []string {
 
 	return slices.Insert(slices.Clone(keys), at, tracking.LocationKey)
 }
+
+// editField gives a detail a new name and a new kind, from the edit of its
+// row. An empty or unchanged value is left as it is.
+func (s *Server) editField(ctx context.Context, userID, field, to, kind string) (string, error) {
+	st := s.track.store
+
+	fields, err := st.Fields(ctx, userID)
+	if err != nil {
+		return "", err
+	}
+
+	i := slices.IndexFunc(fields, func(f tracking.Field) bool { return f.Name == field })
+	if i < 0 {
+		return "", tracking.ErrNoField
+	}
+
+	// The kind first: it can fail, and then the name stays as it was.
+	if kind != "" && kind != fields[i].Kind {
+		if err := st.SetFieldKind(ctx, userID, field, kind); err != nil {
+			return "", err
+		}
+	}
+
+	if to != "" && to != fields[i].Label {
+		if err := st.RenameField(ctx, userID, field, to); err != nil {
+			return "", err
+		}
+	}
+
+	return "Detail saved.", nil
+}

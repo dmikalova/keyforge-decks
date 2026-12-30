@@ -326,6 +326,8 @@ func (s *Server) applyManage(
 	case "addfield":
 		return "Detail added.", st.AddField(ctx, p, cmp.Or(q.Get("field"), sig.FieldName),
 			cmp.Or(q.Get("kind"), sig.FieldKind))
+	case "editfield":
+		return s.editField(ctx, userID, q.Get("field"), q.Get("to"), q.Get("kind"))
 	case "renamefield":
 		return "Detail renamed.", st.RenameField(ctx, userID, q.Get("field"), q.Get("to"))
 	case "delfield":

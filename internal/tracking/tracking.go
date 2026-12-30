@@ -171,6 +171,10 @@ type Store interface {
 	// RenameField gives a custom field of a person a new name. Its values
 	// keep their decks.
 	RenameField(ctx context.Context, userID, name, to string) error
+	// SetFieldKind gives a custom field a new kind (KindText or KindNumber). It
+	// returns ErrFieldConvert, and changes nothing, if a text value is not a
+	// whole number.
+	SetFieldKind(ctx context.Context, userID, name, kind string) error
 	// DeleteField removes a custom field of a person and all its values.
 	DeleteField(ctx context.Context, userID, name string) error
 	// DeckFields returns each custom field of a person with its value on a

@@ -368,13 +368,27 @@ func (c *checker) openManage() {
 // and checks that the focus stays on the grip, the dialog and the deck page
 // show the new order, and the order stays after a new load.
 func (c *checker) reorder(deck string) {
+	gaps := c.eval(`(() => [...document.querySelectorAll('#own-manage-body > section')].map((s) => {
+		const h = s.querySelector('h3').getBoundingClientRect();
+		const next = [...s.children].slice(1).find((e) => e.getBoundingClientRect().height > 0);
+		return Math.round(next.getBoundingClientRect().top - h.bottom);
+	}).join())()`)
+	c.expect(
+		"each section of the dialog has the same space under its heading",
+		strings.Count(gaps, ",") == 3 && len(map[string]bool{strings.ReplaceAll(gaps, ",", "|"): true}) == 1 &&
+			allSame(strings.Split(gaps, ",")),
+		gaps,
+	)
+
 	const keys = `[...document.querySelectorAll('[data-reorder][aria-label="Your details"] > [data-key]')]` +
-		`.map((li) => li.dataset.key).join()`
+		`.map((li) => li.dataset.key).filter((k) => !k.includes('location') && !k.startsWith('builtin:')).join()`
 
 	before := c.eval(keys)
 	c.expect("the dialog has two details to move", strings.Count(before, ",") == 1, before)
 
-	c.eval(`document.querySelector('[data-reorder][aria-label="Your details"] .grip').focus(); ''`)
+	c.eval(
+		`document.querySelector('[data-reorder][aria-label="Your details"] > [data-key]:not([data-key="location"]):not([data-key^="builtin:"]) .grip').focus(); ''`,
+	)
 	c.eval(`document.activeElement.dispatchEvent(new KeyboardEvent('keydown',` +
 		` {key: 'ArrowDown', bubbles: true, cancelable: true})); ''`)
 	c.waitFor("the dialog shows the detail moved down, and the focus is on its grip",
@@ -396,4 +410,15 @@ func (c *checker) reorder(deck string) {
 	c.eval(`document.activeElement.dispatchEvent(new KeyboardEvent('keydown',` +
 		` {key: 'ArrowUp', bubbles: true, cancelable: true})); ''`)
 	c.waitFor("the detail moves back", keys+` === '`+before+`'`)
+}
+
+// allSame reports whether all the strings are the same.
+func allSame(s []string) bool {
+	for _, x := range s {
+		if x != s[0] {
+			return false
+		}
+	}
+
+	return true
 }

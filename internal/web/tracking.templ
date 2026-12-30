@@ -1,6 +1,10 @@
 package web
 
-import "github.com/dmikalova/mklv-ui/icons"
+import (
+	"strconv"
+
+	"github.com/dmikalova/mklv-ui/icons"
+)
 
 // OwnColumn is the deck data of the reader of a deck page, in the third
 // column under the deck list: the owner badge, which every reader sees,
@@ -50,7 +54,7 @@ templ OwnColumn(v OwnView) {
 			@OwnNote(v)
 			<dialog id="own-manage" class="mk-dialog own-manage" aria-labelledby="own-manage-title" data-sync>
 				<div class="mk-dialog-head">
-					<h2 id="own-manage-title">Tags and details</h2>
+					<h2 id="own-manage-title">Notes settings</h2>
 					<button type="button" class="mk-icon-btn mk-close" data-mk-close aria-label="Close" title="Close (Esc)">
 						@icons.Close(icons.Size(16))
 					</button>
@@ -104,7 +108,7 @@ templ OwnChips(v OwnView) {
 					Mine
 				</button>
 			}
-			<button type="button" class="mk-icon-btn mk-small own-gear" data-mk-open="own-manage" aria-label="Manage your tags and details" title="Manage your tags and details">
+			<button type="button" class="mk-icon-btn mk-small own-gear" data-mk-open="own-manage" aria-label="Notes settings" title="Notes settings">
 				@icons.Gear()
 			</button>
 			if chips := v.TagChips(); !v.Prefs.Tags || len(chips) == 0 {
@@ -181,16 +185,7 @@ templ OwnManage(v OwnView) {
 			<h3 id="own-manage-show">My decks</h3>
 			<ul class="own-prefs" aria-label="My decks on the deck page and the tiles">
 				@prefSwitch(v, "mine", "Show mine", v.Prefs.Mine, "")
-				@prefSwitch(v, "notes", "Show notes", v.Prefs.Notes, "")
-				// The wins, losses and rate come with the sync of the extension:
-				// the toggle is saved, and nothing shows for it yet.
-				@prefSwitch(v, "record", "Show win rate", v.Prefs.Record, "Nothing to show yet: the wins and losses come with the sync.")
-				@prefSwitch(v, "location", "Show location", v.Prefs.Location, "")
 			</ul>
-			<div class="mk-float">
-				<input id="own-location-label" type="text" maxlength={ itoa(MaxLocationLabel) } placeholder=" " value={ v.Prefs.LocationLabel } autocomplete="off" data-on:change={ v.locationLabelAction() }/>
-				<label for="own-location-label">Name of the location field</label>
-			</div>
 		</section>
 		<section aria-labelledby="own-manage-tags">
 			<h3 id="own-manage-tags">Tags</h3>
@@ -223,31 +218,69 @@ templ OwnManage(v OwnView) {
 			<ul class="own-prefs" aria-label="Details on the deck page and the tiles">
 				@prefSwitch(v, "details", "Show details", v.Prefs.Details, "")
 			</ul>
-			if rows := v.ManageFields(); len(rows) > 0 {
-				<ul class="mk-list" aria-label="Your details" data-reorder data-on:reorder={ v.orderAction("field") }>
-					for _, f := range rows {
-						<li data-key={ f.Name }>
-							@grip(f.Label)
-							if f.Location {
-								// The built-in field: it has a place in the order, and the
-								// name is set in the section My decks. Each clone adds a
-								// field next to it.
-								<span class="mk-list-main">
-									<a href={ templ.SafeURL(fieldSearch(f.Name)) } title="Your decks with a location">{ f.Label }</a>
-									<span class="mk-list-note">built in, <code>{ MyField(f.Name) }</code>, a field for each clone</span>
-								</span>
-							} else {
-								@fieldEditRow(v.fieldEdit(f.Name, f.Label), f.Name) {
-									<span class="mk-list-note">{ fieldKind(f.Number) }, <code>{ MyField(f.Name) }</code></span>
-								}
-							}
-						</li>
-					}
-				</ul>
-			}
+			<ul class="mk-list" aria-label="Your details" data-reorder data-on:reorder={ v.orderAction("field") }>
+				for _, r := range v.DetailRows() {
+					<li data-key={ r.Key }>
+						@grip(r.Label)
+						@detailRow(v, r)
+					</li>
+				}
+			</ul>
 			@fieldAdd("own-new-detail", v.addFieldAction())
 		</section>
+		<section aria-labelledby="own-manage-notes">
+			<h3 id="own-manage-notes">Notes</h3>
+			<ul class="own-prefs" aria-label="Notes on the deck page and the tiles">
+				@prefSwitch(v, "notes", "Show notes", v.Prefs.Notes, "")
+			</ul>
+		</section>
 	</div>
+}
+
+// detailRow is a detail in the list of the dialog: its name, the edit button,
+// and a delete button for a detail that the reader made, or an eye that shows
+// or hides a built-in one (Location, Win rate). The edit has the name and the
+// kind: a built-in detail has a kind that does not change.
+templ detailRow(v OwnView, r DetailRow) {
+	{{ e := v.detailEdit(r) }}
+	<span class="row-idle" data-show={ e.idle() }>
+		<span class="mk-list-main">
+			if r.Builtin == "record" {
+				<span class="row-name">{ r.Label }</span>
+			} else {
+				<a href={ templ.SafeURL(fieldSearch(r.Name)) } title={ "Your decks with a value of " + r.Label }>{ r.Label }</a>
+			}
+		</span>
+		if r.CanRename() {
+			<button type="button" class="mk-icon-btn mk-small" aria-label={ "Edit the " + e.What } title="Edit" data-on:click={ e.startEdit() }>
+				@icons.Edit()
+			</button>
+		}
+		if r.Builtin != "" {
+			<button type="button" class="mk-icon-btn mk-small row-eye" aria-pressed={ strconv.FormatBool(r.On) } aria-label={ eyeLabel(r) } title={ eyeLabel(r) } data-on:click={ v.prefToggle(r.Builtin, !r.On) }>
+				if r.On {
+					@eyeIcon()
+				} else {
+					@eyeOffIcon()
+				}
+			</button>
+		} else {
+			<button type="button" class="mk-icon-btn mk-small" aria-label={ "Delete the " + e.What } title="Delete" data-on:click={ e.startDelete() }>
+				@icons.Trash()
+			</button>
+		}
+	</span>
+	<span class="row-rename" style="display:none" data-show={ e.editing() }>
+		if r.Builtin != "record" {
+			<input id={ e.InputID() } type="text" aria-label={ "New name of the " + e.What } autocomplete="off" data-bind:row-to data-on:keydown={ e.keys() }/>
+		}
+		<select aria-label={ "Kind of the " + e.What } disabled?={ r.Builtin != "" } data-bind:row-kind>
+			<option value="text" selected?={ !r.Number }>Text</option>
+			<option value="number" selected?={ r.Number }>Numeric</option>
+		</select>
+		<button type="button" class="mk-button" data-on:click={ e.save() }>Save</button>
+		<button type="button" class="mk-button" data-on:click="$rowEdit = ''">Cancel</button>
+	</span>
 }
 
 // tagEditChip is a tag of the reader as a chip: the tag searches its decks,

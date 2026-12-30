@@ -131,7 +131,7 @@ func TestListOrder(t *testing.T) {
 				tracking.OrderField,
 			); len(
 				got,
-			) != tracking.MaxFields+1 {
+			) != tracking.MaxFields+2 {
 				t.Errorf("too many keys kept: %d", len(got))
 			}
 		})
@@ -176,6 +176,68 @@ func TestRenameKeepsOrder(t *testing.T) {
 				[]string{"zucchini", "apple"},
 			) {
 				t.Errorf("fields = %v", got)
+			}
+		})
+	}
+}
+
+// TestSetFieldKind checks the change of the kind of a detail: the values
+// convert, and a text that is not a number stops the change and stays.
+func TestSetFieldKind(t *testing.T) {
+	for kind, s := range stores(t) {
+		t.Run(kind, func(t *testing.T) {
+			ctx := context.Background()
+			ada := person("Ada")
+			deck := "0b1c2d3e-0000-4000-8000-000000000002"
+
+			must(t, s.AddField(ctx, ada, "Shelf", tracking.KindText))
+			must(t, s.SetFieldValue(ctx, ada, deck, "shelf", "12"))
+			must(t, s.SetFieldKind(ctx, ada.ID, "shelf", tracking.KindNumber))
+
+			got, err := s.DeckFields(ctx, ada.ID, deck)
+			if err != nil || len(got) != 1 || got[0].Kind != tracking.KindNumber ||
+				got[0].Num != 12 {
+				t.Fatalf("to number = %+v %v", got, err)
+			}
+
+			must(t, s.SetFieldKind(ctx, ada.ID, "shelf", tracking.KindText))
+
+			if got, _ = s.DeckFields(
+				ctx,
+				ada.ID,
+				deck,
+			); got[0].Kind != tracking.KindText ||
+				got[0].Text != "12" {
+				t.Fatalf("to text = %+v", got)
+			}
+
+			must(t, s.SetFieldValue(ctx, ada, deck, "shelf", "top row"))
+
+			if err := s.SetFieldKind(
+				ctx,
+				ada.ID,
+				"shelf",
+				tracking.KindNumber,
+			); err != tracking.ErrFieldConvert {
+				t.Fatalf("a text value = %v", err)
+			}
+
+			if got, _ = s.DeckFields(
+				ctx,
+				ada.ID,
+				deck,
+			); got[0].Kind != tracking.KindText ||
+				got[0].Text != "top row" {
+				t.Errorf("a refused change changed the detail: %+v", got)
+			}
+
+			if err := s.SetFieldKind(
+				ctx,
+				ada.ID,
+				"none",
+				tracking.KindText,
+			); err != tracking.ErrNoField {
+				t.Errorf("no detail = %v", err)
 			}
 		})
 	}

@@ -250,10 +250,14 @@ stub in `accountStubs` for a new live URL of a page.
   notes, the tags and the details (shown by default), the wins, losses and
   rate, and the Location fields (hidden by default: a text box for the main
   copy and one for each clone, in the details), and the name of the Location
-  field. The dialog of the tags and details has a section for My
-  decks, Tags and Details, with a switch in each (`op=pref`, `op=locationlabel`
-  of `/d/{id}/manage`; each switch writes its own column). The win rate has no
-  view yet, so its switch shows nothing and says so. A
+  field. The Notes settings dialog (the gear) has the sections My decks,
+  Tags, Details and Notes, with a switch in each (`op=pref`, `op=locationlabel`
+  of `/d/{id}/manage`; each switch writes its own column). The list of details
+  also has the built-in Location and Win rate as rows (`DetailRow`): the edit
+  of Location sets its name, and an eye shows or hides a built-in row instead of
+  a delete. The edit of a detail sets its name and kind (`op=editfield`,
+  `SetFieldKind`: a text detail becomes numeric only if all its values are
+  whole numbers). The win rate has no view yet, so its eye shows nothing. A
   hidden field is not in the HTML of the deck page or of a tile. The note box
   binds in `decks.js` at load, so showing it again reloads the page.
 - **A mark keeps its source.** The Mine button writes `site`. A sync from

@@ -2386,3 +2386,29 @@ button.site-link {
 .card-row .rarity > * {
   transform: scale(0.85);
 }
+
+/* The delete questions at the top of a section are hidden until asked, but
+   mklv-ui gives the list after a paragraph a margin: the sections of the
+   dialog have the space of the section gap only. */
+.own-manage-body section > p + ul,
+.own-manage-body section > p + p {
+  margin-top: 0;
+}
+
+/* The name of a built-in detail (no link), the eye button and the edit with
+   a kind in a row of the details. */
+.mk-list > li[data-key] .row-name {
+  font-weight: 500;
+}
+
+.mk-list > li[data-key] > .row-idle {
+  display: contents;
+}
+
+.row-rename select {
+  flex: none;
+}
+
+.row-eye[aria-pressed="false"] {
+  color: var(--muted);
+}

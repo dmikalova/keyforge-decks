@@ -29,7 +29,7 @@ func checkOrder(kind string, keys []string) ([]string, error) {
 	case OrderTag:
 	case OrderField:
 		// The built-in Location field has a place in the list too.
-		limit = MaxFields + 1
+		limit = MaxFields + 2
 	default:
 		return nil, ErrNoOrder
 	}

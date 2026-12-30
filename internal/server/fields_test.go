@@ -169,8 +169,9 @@ func TestManageDialog(t *testing.T) {
 		body,
 		"Detail added.",
 		`id="own-field-box_spot_🏠"`,
-		"my.box_spot_🏠",
+		`data-key="box_spot_🏠"`,
 	)
+	notContains(t, "no key line", body, "my.box_spot_🏠")
 
 	body = manage("op=renamefield&field=box_spot_🏠&to=Ящик", `{}`)
 	expectContains(t, "rename", body, "Detail renamed.", `id="own-field-ящик"`)
@@ -180,6 +181,16 @@ func TestManageDialog(t *testing.T) {
 
 	body = manage("op=rename&tag=sealed-box&to=boxed", `{}`)
 	expectContains(t, "rename tag", body, "Tag renamed.", "Remove the tag boxed from this deck")
+
+	// The edit of a row sets the kind and the name. A text value that is not a
+	// whole number keeps the detail text.
+	body = manage("op=editfield&field=ящик&to=Ящик+2&kind=number", `{}`)
+	expectContains(t, "edit", body, "Detail saved.", `id="own-field-ящик_2"`)
+
+	body = manage("op=delfield&field=ящик_2", `{}`)
+	if strings.Contains(body, `id="own-field-ящик_2"`) {
+		t.Error("the deleted field is still on the deck")
+	}
 
 	body = manage("op=delfield&field=ящик", `{}`)
 	if strings.Contains(body, `id="own-field-ящик"`) {

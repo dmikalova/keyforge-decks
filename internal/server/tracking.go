@@ -539,7 +539,7 @@ func (s *Server) changeError(err error) string {
 		tracking.ErrTooManyTag, tracking.ErrTooMany, errWriteLimit, tracking.ErrNoUsername,
 		tracking.ErrFieldName, tracking.ErrFieldKind, tracking.ErrFieldExists,
 		tracking.ErrNoField, tracking.ErrTooManyFld, tracking.ErrFieldNumber,
-		tracking.ErrFieldText, tracking.ErrBadLabel, tracking.ErrNoPref, tracking.ErrFieldLocation,
+		tracking.ErrFieldText, tracking.ErrFieldConvert, tracking.ErrBadLabel, tracking.ErrNoPref, tracking.ErrFieldLocation,
 	} {
 		if errors.Is(err, known) {
 			return capitalize(known.Error()) + "."
@@ -589,6 +589,7 @@ func (s *Server) ownView(ctx context.Context, id string, wait time.Duration) web
 	v.Tags = tracking.InOrder(v.Tags, s.listOrder(ctx, u.ID, tracking.OrderTag), tracking.TagKey)
 	v.Prefs = s.deckPrefs(ctx, u.ID)
 	v.Fields = s.deckFields(ctx, u.ID, id, v.Prefs.Location)
+	v.FieldOrder = s.listOrder(ctx, u.ID, tracking.OrderField)
 
 	for _, t := range s.cachedTags(ctx, u.ID) {
 		v.AllTags = append(v.AllTags, t.Name)

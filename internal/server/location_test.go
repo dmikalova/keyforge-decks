@@ -59,10 +59,9 @@ func TestBuiltInFieldToggles(t *testing.T) {
 	// The dialog has a section for My decks, Tags and Details, with a switch for
 	// each field. The defaults: mine, notes, tags and details on.
 	expectContains(t, "dialog", got,
-		">My decks</h3>", ">Tags</h3>", ">Details</h3>",
-		"Show mine", "Show notes", "Show win rate", "Show location", "Show tags", "Show details",
-		"Nothing to show yet", `id="own-location-label"`)
-	notContains(t, "no eye rows", got, "On the deck page")
+		">My decks</h3>", ">Tags</h3>", ">Details</h3>", ">Notes</h3>",
+		"Show mine", "Show notes", "Show tags", "Show details",
+		"Show Location on the deck page", "Show Win rate on the deck page")
 
 	for _, on := range []string{"mine", "notes", "tags", "details"} {
 		expectContains(t, on+" on", got, `name="`+on+`" checked`)
