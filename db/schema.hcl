@@ -167,7 +167,9 @@ table "notes" {
 }
 
 // The private tags of a person on a deck. Only the person sees them. A tag
-// is in lower case, with a dash for a space.
+// has a key in lower case, with a dash for a space, for the search and the
+// unique key, and a label in the case that the person typed. A row without a
+// label (a tag from before the label) shows its key.
 table "tags" {
   schema = schema.keyforge_decks
 
@@ -184,6 +186,11 @@ table "tags" {
   column "tag" {
     type = text
     null = false
+  }
+
+  column "label" {
+    type = text
+    null = true
   }
 
   column "created_at" {
@@ -209,6 +216,10 @@ table "tags" {
 
   check "tags_tag_length" {
     expr = "char_length(tag) BETWEEN 1 AND 32"
+  }
+
+  check "tags_label_length" {
+    expr = "label IS NULL OR char_length(label) BETWEEN 1 AND 32"
   }
 }
 

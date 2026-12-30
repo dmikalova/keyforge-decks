@@ -208,7 +208,7 @@ func TestOwnChanges(t *testing.T) {
 		t,
 		"tag",
 		body,
-		`aria-pressed="true" title="Remove the tag combo-deck from this deck"`,
+		`aria-pressed="true" title="Remove the tag Combo-Deck from this deck"`,
 	)
 
 	e.change(&ada, other, "op=tag", `{"ownTag":"sealed"}`)
@@ -650,7 +650,7 @@ func TestAccountTags(t *testing.T) {
 	expectContains(t, "tag list", body, `"tags":[{"name":"combo","decks":1}]`)
 
 	body = e.acct(&ada, `{"op":"rename","tag":"combo","to":"Big Combo"}`).Body.String()
-	expectContains(t, "rename", body, "Tag renamed.", `"name":"big-combo"`)
+	expectContains(t, "rename", body, "Tag renamed.", `"name":"Big-Combo"`)
 
 	body = e.acct(&ada, `{"op":"rename","tag":"big-combo","to":"#x"}`).Body.String()
 	expectContains(t, "bad rename", body, "A tag has letters")
@@ -720,6 +720,41 @@ func TestUserTerm(t *testing.T) {
 	}
 }
 
+// TestTagCaseKept checks that a tag shows as typed on the deck page, in the
+// sidebar and in the account list, and that the search ignores the case.
+func TestTagCaseKept(t *testing.T) {
+	e := newTrackEnv(t)
+	id := e.firstDeck("")
+
+	body := e.change(&ada, id, "op=tag", `{"ownTag":"  Trade Box "}`)
+	expectContains(
+		t,
+		"chip",
+		body,
+		"Remove the tag Trade-Box from this deck",
+		">Trade-Box</button>",
+	)
+	notContains(t, "lower case", body, "trade-box")
+
+	for _, q := range []string{"tag:trade-box", "tag:TRADE-BOX", "my.tag:Trade-Box"} {
+		expectContains(t, q, e.search(&ada, q), "<strong>1</strong> deck")
+	}
+
+	expectContains(t, "sidebar", e.search(&ada, ""), "my.tag:Trade-Box")
+
+	// Another case of the same tag is one tag, with the label typed last.
+	body = e.change(&ada, id, "op=tag", `{"ownTag":"TRADE-box"}`)
+	expectContains(t, "one chip", body, "Remove the tag TRADE-box from this deck")
+	notContains(t, "two chips", body, "Trade-Box")
+
+	got := e.as(&ada, http.MethodGet, "/api/account", "").Body.String()
+	expectContains(t, "tag list", got, `"tags":[{"name":"TRADE-box","decks":1}]`)
+
+	// Removing a tag ignores the case.
+	body = e.change(&ada, id, "op=untag", `{"ownTag":"trade-BOX"}`)
+	notContains(t, "removed", body, "TRADE-box")
+}
+
 func TestEmojiTag(t *testing.T) {
 	e := newTrackEnv(t)
 	id := e.firstDeck("")
@@ -727,7 +762,7 @@ func TestEmojiTag(t *testing.T) {
 	e.change(&ada, id, "op=tag", `{"ownTag":"🏠 Box"}`)
 
 	body := e.search(&ada, "my.tag:🏠-box")
-	expectContains(t, "emoji tag", body, `href="/?q=my.tag%3A%F0%9F%8F%A0-box"`)
+	expectContains(t, "emoji tag", body, `href="/?q=my.tag%3A%F0%9F%8F%A0-Box"`)
 }
 
 // TestAccountAPI checks the deck data settings API of the account page of

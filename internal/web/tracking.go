@@ -5,6 +5,7 @@ import (
 	"net/url"
 	"slices"
 	"strconv"
+	"strings"
 )
 
 // The paths of the deck tracking pages.
@@ -117,21 +118,32 @@ type TagChip struct {
 	On   bool
 }
 
-// TagChips returns a chip for each tag of the reader, by name. A tag of the
-// deck that the list of all tags does not have yet shows too.
+// TagChips returns a chip for each tag of the reader, by name in the case
+// that the reader typed. A tag of the deck that the list of all tags does not
+// have yet shows too. Two names that differ only by case are one tag.
 func (v OwnView) TagChips() []TagChip {
-	names := slices.Clone(v.AllTags)
-	for _, t := range v.Tags {
-		if !slices.Contains(names, t) {
-			names = append(names, t)
-		}
+	on := map[string]bool{}
+	label := map[string]string{}
+
+	for _, t := range v.AllTags {
+		label[strings.ToLower(t)] = t
 	}
 
-	slices.Sort(names)
+	for _, t := range v.Tags {
+		on[strings.ToLower(t)] = true
+		label[strings.ToLower(t)] = t
+	}
 
-	out := make([]TagChip, 0, len(names))
-	for _, n := range names {
-		out = append(out, TagChip{Name: n, On: slices.Contains(v.Tags, n)})
+	keys := make([]string, 0, len(label))
+	for k := range label {
+		keys = append(keys, k)
+	}
+
+	slices.Sort(keys)
+
+	out := make([]TagChip, 0, len(keys))
+	for _, k := range keys {
+		out = append(out, TagChip{Name: label[k], On: on[k]})
 	}
 
 	return out

@@ -154,10 +154,12 @@ func (m *Memory) AddTag(_ context.Context, p Person, deckID, tag string) error {
 		return err
 	}
 
-	t, err := NormalizeTag(tag)
+	label, err := TagLabel(tag)
 	if err != nil {
 		return err
 	}
+
+	t := TagKey(label)
 
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -165,10 +167,13 @@ func (m *Memory) AddTag(_ context.Context, p Person, deckID, tag string) error {
 	mp := m.person(p)
 	have := mp.tags[deckID]
 
-	switch {
-	case slices.Contains(have, t):
+	if hasTag(have, t) {
+		relabel(mp, t, label)
+
 		return nil
-	case len(have) >= MaxDeckTags:
+	}
+
+	if len(have) >= MaxDeckTags {
 		return ErrDeckTags
 	}
 
@@ -176,11 +181,28 @@ func (m *Memory) AddTag(_ context.Context, p Person, deckID, tag string) error {
 		return ErrTooManyTag
 	}
 
-	have = append(have, t)
-	slices.Sort(have)
+	have = append(have, label)
+	sortTags(have)
 	mp.tags[deckID] = have
+	relabel(mp, t, label)
 
 	return nil
+}
+
+// hasTag reports whether tag labels have the tag of a key.
+func hasTag(labels []string, key string) bool {
+	return slices.ContainsFunc(labels, func(l string) bool { return TagKey(l) == key })
+}
+
+// relabel gives the tag of a key one label on all the decks of a person.
+func relabel(mp *memPerson, key, label string) {
+	for _, ts := range mp.tags {
+		for i, l := range ts {
+			if TagKey(l) == key {
+				ts[i] = label
+			}
+		}
+	}
 }
 
 // RemoveTag removes a tag of a person from a deck. A tag that cannot exist
@@ -200,7 +222,10 @@ func (m *Memory) RemoveTag(_ context.Context, userID, deckID, tag string) error 
 		return nil
 	}
 
-	mp.tags[deckID] = slices.DeleteFunc(mp.tags[deckID], func(s string) bool { return s == t })
+	mp.tags[deckID] = slices.DeleteFunc(
+		mp.tags[deckID],
+		func(s string) bool { return TagKey(s) == t },
+	)
 	if len(mp.tags[deckID]) == 0 {
 		delete(mp.tags, deckID)
 	}
@@ -208,13 +233,26 @@ func (m *Memory) RemoveTag(_ context.Context, userID, deckID, tag string) error 
 	return nil
 }
 
-// tagCounts returns the number of decks with each tag of a person.
+// tagCounts returns the number of decks with each tag of a person, by key.
 func tagCounts(mp *memPerson) map[string]int {
 	out := map[string]int{}
 
 	for _, ts := range mp.tags {
 		for _, t := range ts {
-			out[t]++
+			out[TagKey(t)]++
+		}
+	}
+
+	return out
+}
+
+// tagLabels returns the label of each tag of a person, by key.
+func tagLabels(mp *memPerson) map[string]string {
+	out := map[string]string{}
+
+	for _, ts := range mp.tags {
+		for _, t := range ts {
+			out[TagKey(t)] = t
 		}
 	}
 
@@ -235,12 +273,16 @@ func (m *Memory) Tags(_ context.Context, userID string) ([]Tag, error) {
 		return nil, nil
 	}
 
+	labels := tagLabels(mp)
+
 	var out []Tag
 	for t, n := range tagCounts(mp) {
-		out = append(out, Tag{Name: t, Decks: n})
+		out = append(out, Tag{Name: labels[t], Decks: n})
 	}
 
-	slices.SortFunc(out, func(a, b Tag) int { return cmp.Compare(a.Name, b.Name) })
+	slices.SortFunc(out, func(a, b Tag) int {
+		return cmp.Or(cmp.Compare(TagKey(a.Name), TagKey(b.Name)), cmp.Compare(a.Name, b.Name))
+	})
 
 	return out, nil
 }
@@ -270,7 +312,7 @@ func (m *Memory) Match(_ context.Context, userID string, t deckindex.UserTerm) (
 	case deckindex.FieldTag:
 		if want, bad := NormalizeTag(t.Value); bad == nil {
 			for d, ts := range mp.tags {
-				if slices.Contains(ts, want) {
+				if hasTag(ts, want) {
 					out = append(out, d)
 				}
 			}
@@ -455,32 +497,43 @@ func (m *Memory) RenameTag(_ context.Context, userID, tag, to string) error {
 		return err
 	}
 
-	t, err := NormalizeTag(to)
+	label, err := TagLabel(to)
 	if err != nil {
 		return err
 	}
+
+	t := TagKey(label)
 
 	m.mu.Lock()
 	defer m.mu.Unlock()
 
 	mp := m.people[userID]
-	if mp == nil || from == t {
+	if mp == nil {
+		return nil
+	}
+
+	// A new case of the same tag changes the label only.
+	if from == t {
+		relabel(mp, t, label)
+
 		return nil
 	}
 
 	for deck, have := range mp.tags {
-		if !slices.Contains(have, from) {
+		if !hasTag(have, from) {
 			continue
 		}
 
-		have = slices.DeleteFunc(have, func(s string) bool { return s == from })
-		if !slices.Contains(have, t) {
-			have = append(have, t)
+		have = slices.DeleteFunc(have, func(s string) bool { return TagKey(s) == from })
+		if !hasTag(have, t) {
+			have = append(have, label)
 		}
 
-		slices.Sort(have)
+		sortTags(have)
 		mp.tags[deck] = have
 	}
+
+	relabel(mp, t, label)
 
 	return nil
 }
@@ -502,7 +555,7 @@ func (m *Memory) DeleteTag(_ context.Context, userID, tag string) error {
 	}
 
 	for deck, have := range mp.tags {
-		have = slices.DeleteFunc(have, func(s string) bool { return s == t })
+		have = slices.DeleteFunc(have, func(s string) bool { return TagKey(s) == t })
 		if len(have) == 0 {
 			delete(mp.tags, deck)
 		} else {
@@ -683,7 +736,7 @@ func (m *Memory) SetDecks(_ context.Context, p Person, edits []Edit) error {
 		edited[e.DeckID] = true
 
 		for _, t := range e.Tags {
-			names[t] = true
+			names[TagKey(t)] = true
 		}
 	}
 
@@ -693,7 +746,7 @@ func (m *Memory) SetDecks(_ context.Context, p Person, edits []Edit) error {
 		}
 
 		for _, t := range tags {
-			names[t] = true
+			names[TagKey(t)] = true
 		}
 	}
 
@@ -712,6 +765,13 @@ func (m *Memory) SetDecks(_ context.Context, p Person, edits []Edit) error {
 			delete(mp.tags, e.DeckID)
 		} else {
 			mp.tags[e.DeckID] = e.Tags
+		}
+	}
+
+	// The tag of a key has one label on all the decks.
+	for _, e := range edits {
+		for _, t := range e.Tags {
+			relabel(mp, TagKey(t), t)
 		}
 	}
 

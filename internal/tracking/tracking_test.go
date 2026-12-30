@@ -426,6 +426,134 @@ func TestExport(t *testing.T) {
 	}
 }
 
+// TestTagCase checks that a tag keeps the case that the person typed, that
+// two tags that differ by case are one tag with the label typed last, and that
+// the match ignores the case.
+func TestTagCase(t *testing.T) {
+	for kind, s := range stores(t) {
+		t.Run(kind, func(t *testing.T) {
+			ctx := context.Background()
+			ada, bob := person("Ada"), person("Bob")
+			d1, d2 := uuid.NewString(), uuid.NewString()
+
+			must(t, s.AddTag(ctx, ada, d1, "  Combo Deck "))
+			must(t, s.AddTag(ctx, bob, d1, "bobs"))
+
+			got, err := s.Deck(ctx, ada.ID, d1)
+			must(t, err)
+
+			if !slices.Equal(got.Tags, []string{"Combo-Deck"}) {
+				t.Errorf("tags of the deck = %v, want the typed case", got.Tags)
+			}
+
+			// The same tag in another case is one tag, with the new label on
+			// all its decks.
+			must(t, s.AddTag(ctx, ada, d2, "COMBO-deck"))
+			must(t, s.AddTag(ctx, ada, d1, "combo-DECK"))
+
+			tags, err := s.Tags(ctx, ada.ID)
+			must(t, err)
+
+			if len(tags) != 1 || tags[0] != (tracking.Tag{Name: "combo-DECK", Decks: 2}) {
+				t.Errorf("tags = %v, want one tag, the last typed form, on 2 decks", tags)
+			}
+
+			for _, d := range []string{d1, d2} {
+				if got, _ := s.Deck(
+					ctx,
+					ada.ID,
+					d,
+				); !slices.Equal(
+					got.Tags,
+					[]string{"combo-DECK"},
+				) {
+					t.Errorf("deck %s tags = %v", d, got.Tags)
+				}
+			}
+
+			decks, err := s.Decks(ctx, ada.ID, []string{d1, d2})
+			must(t, err)
+
+			if !slices.Equal(decks[d2].Tags, []string{"combo-DECK"}) {
+				t.Errorf("Decks tags = %v", decks[d2].Tags)
+			}
+
+			// The match ignores the case.
+			for _, v := range []string{"combo-deck", "COMBO-DECK", "Combo-Deck"} {
+				m, err := s.Match(
+					ctx,
+					ada.ID,
+					deckindex.UserTerm{Field: deckindex.FieldTag, Value: v},
+				)
+				must(t, err)
+				slices.Sort(m)
+
+				want := []string{d1, d2}
+				slices.Sort(want)
+
+				if !slices.Equal(m, want) {
+					t.Errorf("Match(%s) = %v, want %v", v, m, want)
+				}
+			}
+
+			// A tag of another person is its own.
+			if m, _ := s.Match(
+				ctx,
+				bob.ID,
+				deckindex.UserTerm{Field: deckindex.FieldTag, Value: "combo-deck"},
+			); len(
+				m,
+			) != 0 {
+				t.Errorf("bob matches the tags of ada: %v", m)
+			}
+
+			// A new case in a rename changes the label only.
+			must(t, s.RenameTag(ctx, ada.ID, "COMBO-deck", "Combo-Deck"))
+
+			if tags, _ := s.Tags(ctx, ada.ID); len(tags) != 1 ||
+				tags[0] != (tracking.Tag{Name: "Combo-Deck", Decks: 2}) {
+				t.Errorf("after a case rename tags = %v", tags)
+			}
+
+			// Remove and delete ignore the case.
+			must(t, s.RemoveTag(ctx, ada.ID, d2, "COMBO-DECK"))
+
+			if got, _ := s.Deck(ctx, ada.ID, d2); len(got.Tags) != 0 {
+				t.Errorf("RemoveTag in another case left %v", got.Tags)
+			}
+
+			ex, err := s.Export(ctx, ada.ID)
+			must(t, err)
+
+			if len(ex.Tags) != 1 || ex.Tags[0].Tag != "Combo-Deck" {
+				t.Errorf("export tags = %+v, want the label", ex.Tags)
+			}
+
+			must(t, s.DeleteTag(ctx, ada.ID, "combo-deck"))
+
+			if tags, _ := s.Tags(ctx, ada.ID); len(tags) != 0 {
+				t.Errorf("DeleteTag in another case left %v", tags)
+			}
+
+			// The sync of the extension keeps the case and one label for a tag.
+			must(t, s.SetDecks(ctx, ada, []tracking.Edit{
+				{DeckID: d1, Tags: []string{"Fast", "fast", "Slow"}},
+				{DeckID: d2, Tags: []string{"FAST"}},
+			}))
+
+			tags, err = s.Tags(ctx, ada.ID)
+			must(t, err)
+
+			if !slices.Equal(
+				tags,
+				[]tracking.Tag{{Name: "FAST", Decks: 2}, {Name: "Slow", Decks: 1}},
+			) {
+				t.Errorf("tags after the sync = %v", tags)
+			}
+		})
+	}
+}
+
 func TestRenameTag(t *testing.T) {
 	for kind, s := range stores(t) {
 		t.Run(kind, func(t *testing.T) {
@@ -442,7 +570,7 @@ func TestRenameTag(t *testing.T) {
 			tags, err := s.Tags(ctx, ada.ID)
 			must(t, err)
 
-			if len(tags) != 1 || tags[0] != (tracking.Tag{Name: "trade", Decks: 2}) {
+			if len(tags) != 1 || tags[0] != (tracking.Tag{Name: "Trade", Decks: 2}) {
 				t.Errorf("after the rename, tags %v, want trade on 2 decks", tags)
 			}
 

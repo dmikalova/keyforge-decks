@@ -160,7 +160,7 @@ func TestManageDialog(t *testing.T) {
 
 	body := manage("op=tag", `{"ownTag":"Sealed Box"}`)
 	expectContains(t, "tag", body, "Tag added.", `id="own-chips"`,
-		`aria-pressed="true" title="Remove the tag sealed-box from this deck"`)
+		`aria-pressed="true" title="Remove the tag Sealed-Box from this deck"`)
 
 	body = manage("op=addfield", `{"fieldName":"Box Spot 🏠","fieldKind":"text"}`)
 	expectContains(

@@ -46,7 +46,7 @@ func checkEdits(edits []Edit) ([]Edit, error) {
 		tags := make([]string, 0, len(e.Tags))
 
 		for _, t := range e.Tags {
-			nt, err := NormalizeTag(t)
+			nt, err := TagLabel(t)
 			if err != nil {
 				return nil, err
 			}
@@ -54,8 +54,7 @@ func checkEdits(edits []Edit) ([]Edit, error) {
 			tags = append(tags, nt)
 		}
 
-		slices.Sort(tags)
-		tags = slices.Compact(tags)
+		tags = dedupeTags(tags)
 
 		if len(tags) > MaxDeckTags {
 			return nil, ErrDeckTags
@@ -70,6 +69,23 @@ func checkEdits(edits []Edit) ([]Edit, error) {
 
 		byDeck[e.DeckID] = len(out)
 		out = append(out, c)
+	}
+
+	// One label for a tag on all the decks of the request: the last typed.
+	labels := map[string]string{}
+
+	for _, e := range out {
+		for _, t := range e.Tags {
+			labels[TagKey(t)] = t
+		}
+	}
+
+	for i := range out {
+		for j, t := range out[i].Tags {
+			out[i].Tags[j] = labels[TagKey(t)]
+		}
+
+		sortTags(out[i].Tags)
 	}
 
 	return out, nil
@@ -106,4 +122,23 @@ func checkSettings(data []byte) error {
 	}
 
 	return nil
+}
+
+// dedupeTags returns tag labels with one label for each key, the last typed
+// one, sorted.
+func dedupeTags(tags []string) []string {
+	last := map[string]string{}
+
+	for _, t := range tags {
+		last[TagKey(t)] = t
+	}
+
+	out := make([]string, 0, len(last))
+	for _, t := range last {
+		out = append(out, t)
+	}
+
+	sortTags(out)
+
+	return out
 }

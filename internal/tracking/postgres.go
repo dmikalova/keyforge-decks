@@ -57,8 +57,8 @@ func (s *Postgres) Deck(ctx context.Context, userID, deckID string) (Deck, error
 		SELECT
 			EXISTS (SELECT 1 FROM keyforge_decks.marks WHERE user_id = $1 AND deck_id = $2),
 			COALESCE((SELECT body FROM keyforge_decks.notes WHERE user_id = $1 AND deck_id = $2), ''),
-			COALESCE((SELECT array_agg(tag ORDER BY tag) FROM keyforge_decks.tags
-				WHERE user_id = $1 AND deck_id = $2), '{}')`
+			COALESCE((SELECT array_agg(COALESCE(label, tag) ORDER BY tag, COALESCE(label, tag))
+				FROM keyforge_decks.tags WHERE user_id = $1 AND deck_id = $2), '{}')`
 
 	var d Deck
 	if err := s.pool.QueryRow(ctx, q, userID, deckID).Scan(&d.Mine, &d.Note, &d.Tags); err != nil {
@@ -87,16 +87,16 @@ func (s *Postgres) Decks(
 	}
 
 	const q = `
-		SELECT deck_id::text, max(body), COALESCE(array_agg(tag ORDER BY tag) FILTER (WHERE tag IS NOT NULL), '{}'),
+		SELECT deck_id::text, max(body), COALESCE(array_agg(tag ORDER BY tkey, tag) FILTER (WHERE tag IS NOT NULL), '{}'),
 			bool_or(mine)
 		FROM (
-			SELECT deck_id, body, NULL::text AS tag, false AS mine FROM keyforge_decks.notes
+			SELECT deck_id, body, NULL::text AS tag, NULL::text AS tkey, false AS mine FROM keyforge_decks.notes
 			WHERE user_id = $1 AND deck_id = ANY($2::uuid[])
 			UNION ALL
-			SELECT deck_id, NULL, tag, false FROM keyforge_decks.tags
+			SELECT deck_id, NULL, COALESCE(label, tag), tag, false FROM keyforge_decks.tags
 			WHERE user_id = $1 AND deck_id = ANY($2::uuid[])
 			UNION ALL
-			SELECT deck_id, NULL, NULL, true FROM keyforge_decks.marks
+			SELECT deck_id, NULL, NULL, NULL, true FROM keyforge_decks.marks
 			WHERE user_id = $1 AND deck_id = ANY($2::uuid[])
 		) AS d
 		GROUP BY deck_id`
@@ -233,12 +233,21 @@ func (s *Postgres) AddTag(ctx context.Context, p Person, deckID, tag string) err
 		return err
 	}
 
-	t, err := NormalizeTag(tag)
+	label, err := TagLabel(tag)
 	if err != nil {
 		return err
 	}
 
+	t := TagKey(label)
+
 	return s.write(ctx, p, func(tx pgx.Tx) error {
+		// The label is the form that the person typed last, on all the decks.
+		const relabel = `UPDATE keyforge_decks.tags SET label = $3
+			WHERE user_id = $1 AND tag = $2 AND label IS DISTINCT FROM $3`
+		if _, err := tx.Exec(ctx, relabel, p.ID, t, label); err != nil {
+			return wrap("relabel the tag", err)
+		}
+
 		const count = `
 			SELECT
 				count(*) FILTER (WHERE deck_id = $2),
@@ -267,9 +276,9 @@ func (s *Postgres) AddTag(ctx context.Context, p Person, deckID, tag string) err
 		}
 
 		const q = `
-			INSERT INTO keyforge_decks.tags (user_id, deck_id, tag) VALUES ($1, $2, $3)
+			INSERT INTO keyforge_decks.tags (user_id, deck_id, tag, label) VALUES ($1, $2, $3, $4)
 			ON CONFLICT DO NOTHING`
-		_, err := tx.Exec(ctx, q, p.ID, deckID, t)
+		_, err := tx.Exec(ctx, q, p.ID, deckID, t, label)
 
 		return wrap("add the tag", err)
 	})
@@ -300,7 +309,7 @@ func (s *Postgres) Tags(ctx context.Context, userID string) ([]Tag, error) {
 	}
 
 	const q = `
-		SELECT tag, count(*) FROM keyforge_decks.tags WHERE user_id = $1
+		SELECT max(COALESCE(label, tag)), count(*) FROM keyforge_decks.tags WHERE user_id = $1
 		GROUP BY tag ORDER BY tag`
 
 	rows, err := s.pool.Query(ctx, q, userID)
@@ -612,7 +621,7 @@ func (s *Postgres) Export(ctx context.Context, userID string) (Export, error) {
 			}
 
 			if out.Tags, err = exportRows(ctx, tx, `
-			SELECT deck_id::text, tag, created_at FROM keyforge_decks.tags
+			SELECT deck_id::text, COALESCE(label, tag), created_at FROM keyforge_decks.tags
 			WHERE user_id = $1 ORDER BY deck_id, tag`, userID,
 				func(r pgx.CollectableRow) (ExportTag, error) {
 					var t ExportTag
@@ -706,14 +715,12 @@ func (s *Postgres) RenameTag(ctx context.Context, userID, tag, to string) error 
 		return err
 	}
 
-	t, err := NormalizeTag(to)
+	label, err := TagLabel(to)
 	if err != nil {
 		return err
 	}
 
-	if from == t {
-		return nil
-	}
+	t := TagKey(label)
 
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
@@ -722,17 +729,26 @@ func (s *Postgres) RenameTag(ctx context.Context, userID, tag, to string) error 
 
 	defer func() { _ = tx.Rollback(ctx) }()
 
-	const add = `
-		INSERT INTO keyforge_decks.tags (user_id, deck_id, tag)
-		SELECT user_id, deck_id, $3 FROM keyforge_decks.tags WHERE user_id = $1 AND tag = $2
-		ON CONFLICT DO NOTHING`
-	if _, err := tx.Exec(ctx, add, userID, from, t); err != nil {
-		return wrap("add the new tag", err)
+	// A new case of the same tag changes the label only.
+	if from != t {
+		const add = `
+			INSERT INTO keyforge_decks.tags (user_id, deck_id, tag, label)
+			SELECT user_id, deck_id, $3, $4 FROM keyforge_decks.tags WHERE user_id = $1 AND tag = $2
+			ON CONFLICT DO NOTHING`
+		if _, err := tx.Exec(ctx, add, userID, from, t, label); err != nil {
+			return wrap("add the new tag", err)
+		}
+
+		const drop = `DELETE FROM keyforge_decks.tags WHERE user_id = $1 AND tag = $2`
+		if _, err := tx.Exec(ctx, drop, userID, from); err != nil {
+			return wrap("remove the old tag", err)
+		}
 	}
 
-	const drop = `DELETE FROM keyforge_decks.tags WHERE user_id = $1 AND tag = $2`
-	if _, err := tx.Exec(ctx, drop, userID, from); err != nil {
-		return wrap("remove the old tag", err)
+	const relabel = `UPDATE keyforge_decks.tags SET label = $3
+		WHERE user_id = $1 AND tag = $2 AND label IS DISTINCT FROM $3`
+	if _, err := tx.Exec(ctx, relabel, userID, t, label); err != nil {
+		return wrap("relabel the tag", err)
 	}
 
 	return wrap("commit the rename", tx.Commit(ctx))
@@ -828,7 +844,7 @@ func (s *Postgres) SetDecks(ctx context.Context, p Person, edits []Edit) error {
 		return err
 	}
 
-	var all, empty, noteIDs, notes, tagIDs, tags []string
+	var all, empty, noteIDs, notes, tagIDs, tagKeys, tags []string
 
 	for _, e := range edits {
 		all = append(all, e.DeckID)
@@ -840,7 +856,8 @@ func (s *Postgres) SetDecks(ctx context.Context, p Person, edits []Edit) error {
 		}
 
 		for _, t := range e.Tags {
-			tagIDs, tags = append(tagIDs, e.DeckID), append(tags, t)
+			tagIDs, tagKeys, tags = append(tagIDs, e.DeckID), append(tagKeys, TagKey(t)),
+				append(tags, t)
 		}
 	}
 
@@ -865,12 +882,18 @@ func (s *Postgres) SetDecks(ctx context.Context, p Person, edits []Edit) error {
 				WHERE t.user_id = $1 AND t.deck_id = ANY($2::uuid[]) AND NOT EXISTS (
 					SELECT 1 FROM unnest($3::uuid[], $4::text[]) AS x(d, tag)
 					WHERE x.d = t.deck_id AND x.tag = t.tag)`,
-				[]any{p.ID, all, tagIDs, tags}},
+				[]any{p.ID, all, tagIDs, tagKeys}},
 			{"add the tags", `
-				INSERT INTO keyforge_decks.tags (user_id, deck_id, tag)
-				SELECT $1, d, tag FROM unnest($2::uuid[], $3::text[]) AS x(d, tag)
+				INSERT INTO keyforge_decks.tags (user_id, deck_id, tag, label)
+				SELECT $1, d, tag, label FROM unnest($2::uuid[], $3::text[], $4::text[]) AS x(d, tag, label)
 				ON CONFLICT DO NOTHING`,
-				[]any{p.ID, tagIDs, tags}},
+				[]any{p.ID, tagIDs, tagKeys, tags}},
+			// The label of a tag is the same on all the decks of the person.
+			{"relabel the tags", `
+				UPDATE keyforge_decks.tags t SET label = x.label
+				FROM unnest($2::text[], $3::text[]) AS x(tag, label)
+				WHERE t.user_id = $1 AND t.tag = x.tag AND t.label IS DISTINCT FROM x.label`,
+				[]any{p.ID, tagKeys, tags}},
 		}
 
 		for _, st := range steps {

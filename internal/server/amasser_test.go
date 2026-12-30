@@ -200,7 +200,7 @@ func TestAmasserNotesAPI(t *testing.T) {
 	}
 
 	code, body := e.ext(ada, http.MethodGet, "/api/amasser/notes", "")
-	want := `{"decks":[{"id":"` + deckA + `","note":"combo","tags":["fast","x"]},{"id":"` + deckB + `","note":"","tags":["only"]}]}`
+	want := `{"decks":[{"id":"` + deckA + `","note":"combo","tags":["Fast","x"]},{"id":"` + deckB + `","note":"","tags":["only"]}]}`
 
 	if code != http.StatusOK || strings.TrimSpace(body) != want {
 		t.Fatalf("get: %d %s", code, body)

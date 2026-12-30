@@ -11,8 +11,10 @@
 package tracking
 
 import (
+	"cmp"
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -207,12 +209,18 @@ type Store interface {
 	Delete(ctx context.Context, userID string) error
 }
 
-// NormalizeTag returns the stored form of a tag: lower case, with a dash for
-// each run of spaces. A tag has the characters of a detail name, such as
-// emoji, and dashes. It returns ErrBadTag for an empty or long tag, or for a
-// tag with another character.
-func NormalizeTag(tag string) (string, error) {
-	t := strings.Join(strings.Fields(strings.ToLower(tag)), "-")
+// TagLabel returns the label of a tag: the text as typed, without the
+// whitespace at both ends, with a dash for each run of spaces inside (a tag
+// is one word in a query). A tag has the characters of a detail name, such
+// as emoji, and dashes. It returns ErrBadTag for an empty or long tag, or for
+// a tag with another character.
+//
+// Two tags that differ only by case are one tag. The store keeps its key
+// (TagKey) for the match and the unique key, and the label for the display.
+// The label of a tag is the form that the person typed last: adding or
+// renaming a tag with another case changes the label on all its decks.
+func TagLabel(tag string) (string, error) {
+	t := strings.Join(strings.Fields(tag), "-")
 	if t == "" || utf8.RuneCountInString(t) > MaxTagLen {
 		return "", ErrBadTag
 	}
@@ -224,6 +232,27 @@ func NormalizeTag(tag string) (string, error) {
 	}
 
 	return t, nil
+}
+
+// TagKey returns the key of a tag label: the lower case form. The search and
+// the unique key of a tag use it.
+func TagKey(label string) string { return strings.ToLower(label) }
+
+// NormalizeTag returns the key of a tag (TagKey of TagLabel), or ErrBadTag.
+func NormalizeTag(tag string) (string, error) {
+	l, err := TagLabel(tag)
+	if err != nil {
+		return "", err
+	}
+
+	return TagKey(l), nil
+}
+
+// sortTags sorts tag labels by key, then by label.
+func sortTags(tags []string) {
+	slices.SortFunc(tags, func(a, b string) int {
+		return cmp.Or(cmp.Compare(TagKey(a), TagKey(b)), cmp.Compare(a, b))
+	})
 }
 
 // CheckNote returns the stored form of a note: without the spaces at the
