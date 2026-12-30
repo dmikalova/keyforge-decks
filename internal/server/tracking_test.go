@@ -536,6 +536,9 @@ func TestRedact(t *testing.T) {
 		"my.\U0001F3F3\uFE0F\u200D\U0001F308=secret":           "my.\U0001F3F3\uFE0F\u200D\U0001F308=…",
 		`my.café=secret`:                                       `my.café=…`,
 		`my.location.status=lost`:                              `my.location.status=…`,
+		`my.shelf=a"b c" h:dis`:                                `my.shelf=… h:dis`,
+		`note:"top"secret x`:                                   `note:… x`,
+		`tag:a"b"c"d e`:                                        `tag:…`,
 		`sas>=80 note:foo "my.x" name:"a b"`:                   `sas>=80 note:… "my.x" name:"a b"`,
 	} {
 		if got := redact(in); got != want {

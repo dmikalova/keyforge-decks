@@ -1,6 +1,7 @@
 package server
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"testing"
@@ -45,5 +46,38 @@ func TestSearchPageCountsTheParseError(t *testing.T) {
 
 	if len(got.Errors) != 1 || got.Errors[0].Count != 2 || got.Errors[0].Example != "hosue:dis" {
 		t.Fatalf("the page and the commit count, the typing does not: %+v", got.Errors)
+	}
+}
+
+// TestParseErrorKeepsPrivateValues checks that the message and the example
+// of a counted error hold no value of a private term.
+func TestParseErrorKeepsPrivateValues(t *testing.T) {
+	var body []byte
+
+	qe := &feedback.QueryErrors{
+		Site: "decks.keyforge.cards",
+		Post: func(_ context.Context, b []byte) error {
+			body = b
+
+			return nil
+		},
+	}
+	e := newEnv(t, Options{QueryErrors: qe})
+
+	e.live("/results?op=commit", "my.wins>secretword")
+	e.live("/results?op=commit", `my.wins>"sec ret"`)
+
+	if err := qe.Flush(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+
+	if len(body) == 0 {
+		t.Fatal("no post")
+	}
+
+	for _, v := range []string{"secretword", "sec ret"} {
+		if bytes.Contains(body, []byte(v)) {
+			t.Errorf("the report has the private value %q: %s", v, body)
+		}
 	}
 }

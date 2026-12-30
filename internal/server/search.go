@@ -552,6 +552,6 @@ func gcCycles() uint64 {
 // load or a commit. A query half typed does not count.
 func (s *Server) countError(q string, err error) {
 	if qe, ok := errors.AsType[*query.Error](err); ok {
-		s.qerrs.Add(qe.Msg, redact(q))
+		s.qerrs.Add(redactMessage(qe.Msg, q), redact(q))
 	}
 }

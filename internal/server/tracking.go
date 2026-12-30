@@ -73,11 +73,29 @@ var errWriteLimit = errors.New("too many changes: wait a minute")
 // any run of characters that is not a space, an operator, a quote or a
 // parenthesis, so a name with a joiner (U+200D) or a flag is redacted too.
 var userTerm = regexp.MustCompile(
-	`(?i)\b(tags?|notes?|my\.[^\s=:!<>,"'()]+)\s*(!=|>=|<=|=|:|<|>)\s*("[^"]*"?|[^\s()]*)`,
+	`(?i)\b(tags?|notes?|my\.[^\s=:!<>,"'()]+)\s*(!=|>=|<=|=|:|<|>)\s*((?:"[^"]*"?|[^\s()"])*)`,
 )
+
+// The value of a term is a run of words and quoted parts, as the lexer reads
+// it, so a quote in the middle of a word does not end the value.
 
 // redact returns a query without the values of its private terms.
 func redact(q string) string { return userTerm.ReplaceAllString(q, "$1$2…") }
+
+// redactMessage returns an error message of a query without the values of
+// its private terms. The messages of the query parser hold the value, such as
+// "secret" is not a number.
+func redactMessage(msg, q string) string {
+	for _, m := range userTerm.FindAllStringSubmatch(q, -1) {
+		for _, v := range []string{m[3], strings.Trim(m[3], "\"")} {
+			if v != "" {
+				msg = strings.ReplaceAll(msg, v, "…")
+			}
+		}
+	}
+
+	return msg
+}
 
 // tracker holds the deck tracking parts of the server.
 type tracker struct {
