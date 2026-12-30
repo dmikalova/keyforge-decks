@@ -6,10 +6,11 @@ package web
 
 //lint:file-ignore SA4006 This context is only used if a nested component is present.
 
-import "github.com/a-h/templ"
-import templruntime "github.com/a-h/templ/runtime"
-
-import "github.com/dmikalova/mklv-ui/icons"
+import (
+	"github.com/a-h/templ"
+	templruntime "github.com/a-h/templ/runtime"
+	"github.com/dmikalova/mklv-ui/icons"
+)
 
 // OwnColumn is the deck data of the reader of a deck page, in the third
 // column under the deck list: the owner badge, which every reader sees,
@@ -1965,7 +1966,7 @@ func prefRow(v OwnView, name, label string, on bool) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = eyeIcon(true).Render(ctx, templ_7745c5c3_Buffer)
+			templ_7745c5c3_Err = fieldEyeIcon(true).Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -2017,7 +2018,7 @@ func prefRow(v OwnView, name, label string, on bool) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = eyeIcon(false).Render(ctx, templ_7745c5c3_Buffer)
+			templ_7745c5c3_Err = fieldEyeIcon(false).Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -2034,8 +2035,8 @@ func prefRow(v OwnView, name, label string, on bool) templ.Component {
 	})
 }
 
-// eyeIcon is an open eye for a shown field, and a crossed eye for a hidden one.
-func eyeIcon(open bool) templ.Component {
+// fieldEyeIcon is an open eye for a shown field, and a crossed eye for a hidden one.
+func fieldEyeIcon(open bool) templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
 		if templ_7745c5c3_CtxErr := ctx.Err(); templ_7745c5c3_CtxErr != nil {

@@ -339,18 +339,18 @@ templ prefRow(v OwnView, name, label string, on bool) {
 		<span class="mk-list-main">{ label }</span>
 		if on {
 			<button type="button" class="mk-icon-btn mk-small" aria-pressed="true" aria-label={ "Hide " + label + " on the deck page" } title={ "Hide " + label } data-on:click={ v.prefAction(name, false) }>
-				@eyeIcon(true)
+				@fieldEyeIcon(true)
 			</button>
 		} else {
 			<button type="button" class="mk-icon-btn mk-small" aria-pressed="false" aria-label={ "Show " + label + " on the deck page" } title={ "Show " + label } data-on:click={ v.prefAction(name, true) }>
-				@eyeIcon(false)
+				@fieldEyeIcon(false)
 			</button>
 		}
 	</li>
 }
 
-// eyeIcon is an open eye for a shown field, and a crossed eye for a hidden one.
-templ eyeIcon(open bool) {
+// fieldEyeIcon is an open eye for a shown field, and a crossed eye for a hidden one.
+templ fieldEyeIcon(open bool) {
 	<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
 		<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"></path>
 		<circle cx="12" cy="12" r="3"></circle>

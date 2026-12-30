@@ -6,15 +6,13 @@ package web
 
 //lint:file-ignore SA4006 This context is only used if a nested component is present.
 
-import "github.com/a-h/templ"
-import templruntime "github.com/a-h/templ/runtime"
-
 import (
 	"strconv"
 
-	"github.com/dmikalova/keyforge-ui/cardview"
-
+	"github.com/a-h/templ"
+	templruntime "github.com/a-h/templ/runtime"
 	"github.com/dmikalova/keyforge-decks/internal/cards"
+	"github.com/dmikalova/keyforge-ui/cardview"
 )
 
 // DeckPage is the deck list of one deck, grouped by house as Master Vault
