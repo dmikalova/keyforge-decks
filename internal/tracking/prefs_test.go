@@ -378,7 +378,6 @@ func TestLocationCountOps(t *testing.T) {
 
 			for _, t0 := range []deckindex.UserTerm{
 				{Field: "my.location", Op: query.OpGt, Num: 3, Count: true},
-				{Field: "my.location", Op: query.OpNe, Value: ""},
 			} {
 				got, err := s.Match(ctx, ada.ID, t0)
 				if err != nil || len(got) != 0 {
@@ -389,8 +388,18 @@ func TestLocationCountOps(t *testing.T) {
 			got, _ := s.Match(ctx, ada.ID, deckindex.UserTerm{
 				Field: "my.location", Op: query.OpNe, Value: "A1",
 			})
-			if len(got) != 1 {
-				t.Errorf("!= another slot: %v", got)
+			if len(got) != 0 {
+				t.Errorf("!= another slot is the set of =, the index complements it: %v", got)
+			}
+
+			// != is the same set as =, and an empty != is any slot.
+			for value, want := range map[string]int{"B215": 1, "b215": 1, "": 1} {
+				got, _ := s.Match(ctx, ada.ID, deckindex.UserTerm{
+					Field: "my.location", Op: query.OpNe, Value: value,
+				})
+				if len(got) != want {
+					t.Errorf("!=%q: %v, want %d deck", value, got, want)
+				}
 			}
 		})
 	}

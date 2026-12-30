@@ -162,6 +162,49 @@ func TestLocationTerms(t *testing.T) {
 	expectContains(t, "bob", e.search(&bob, "my.location=B215"), "<strong>0</strong> decks")
 }
 
+func TestLocationNotEqual(t *testing.T) {
+	e := newTrackEnv(t)
+	d1 := e.firstDeck("")
+	d2 := e.firstDeck("sort:name")
+
+	e.copy(
+		ada,
+		tracking.Copy{ID: strings.Repeat("a", 64), DeckID: d1, Slot: "B215", Status: "owned"},
+	)
+	e.copy(
+		ada,
+		tracking.Copy{ID: strings.Repeat("b", 64), DeckID: d2, Slot: "B215", Status: "owned"},
+	)
+	e.copy(
+		ada,
+		tracking.Copy{
+			ID:     strings.Repeat("c", 64),
+			DeckID: d2,
+			Slot:   "D312",
+			Status: "clone",
+			Clone:  true,
+		},
+	)
+
+	for q, want := range map[string]string{
+		// != is -=, so it finds each deck without a copy there.
+		"my.location!=B215":                  "<strong>1,998</strong> decks",
+		"-my.location=B215":                  "<strong>1,998</strong> decks",
+		"my.location!=D312":                  "<strong>1,999</strong> decks",
+		"my.location!=D312 my.location=B215": "<strong>1</strong> deck",
+		"my.location!=B215 my.location=B215": "<strong>0</strong> decks",
+		"my.location!=":                      "<strong>1,998</strong> decks",
+		"my.location!=Z9 my.location=B215":   "<strong>2</strong> decks",
+	} {
+		expectContains(t, q, e.search(&ada, q), want)
+	}
+
+	// D312 is a copy of d2, so != D312 with B215 finds d1 only.
+	got := e.search(&ada, "my.location!=D312 my.location=B215")
+	expectContains(t, "d1", got, d1)
+	notContains(t, "d2", got, d2)
+}
+
 func TestLocationStatusTerms(t *testing.T) {
 	e := newTrackEnv(t)
 	d1 := e.firstDeck("")

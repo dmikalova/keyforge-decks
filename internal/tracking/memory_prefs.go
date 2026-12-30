@@ -118,13 +118,12 @@ func sortCopies(c []Copy) {
 // location term matches: = is the slot, : starts the slot (a box such as B2,
 // or a column such as B), and an empty value is any slot. The text compare
 // ignores case.
+//
+// The index complements the answer for a != term, as it does for tag:, so
+// != is the same as = here, and my.location!=B215 finds each deck without a
+// copy in B215 (as -my.location=B215). An empty != is any slot.
 func MatchLocation(copies map[string]Copy, op string, want string) []string {
 	want = strings.ToLower(strings.TrimSpace(want))
-
-	// An empty != matches no deck, as for the other my. fields.
-	if op == "!=" && want == "" {
-		return nil
-	}
 
 	var out []string
 
@@ -141,10 +140,8 @@ func MatchLocation(copies map[string]Copy, op string, want string) []string {
 
 		switch {
 		case ok:
-		case op == "=":
+		case op == "=" || op == "!=":
 			ok = slot == want
-		case op == "!=":
-			ok = slot != want
 		default:
 			ok = strings.HasPrefix(slot, want)
 		}
