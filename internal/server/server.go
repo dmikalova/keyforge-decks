@@ -267,6 +267,12 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("GET /favicon.svg", web.FaviconHandler())
 	mux.Handle("GET /robots.txt", robotsHandler())
 
+	// Opt this site into the scope of the installed app of keyforge.cards.
+	// Handler has no error result, and a bad build panics, as web.Site does.
+	if err := kfui.MountPWA(mux, kfui.Decks); err != nil {
+		panic(err)
+	}
+
 	sm := s.sitemapHandler()
 	mux.Handle("GET "+sitemap.Path, sm)
 	mux.Handle("GET "+sitemap.PartPattern, sm)

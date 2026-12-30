@@ -1112,3 +1112,31 @@ func TestPageCache(t *testing.T) {
 		}
 	}
 }
+
+// TestPWAAssociation checks that the site joins the installed app of
+// keyforge.cards: a public association file, and no manifest of its own.
+func TestPWAAssociation(t *testing.T) {
+	e := newEnv(t, Options{})
+
+	w := e.get("/.well-known/web-app-origin-association")
+	if w.Code != http.StatusOK {
+		t.Fatalf("association: status %d", w.Code)
+	}
+
+	if ct := w.Header().Get("Content-Type"); !strings.Contains(ct, "json") {
+		t.Errorf("association: Content-Type %q", ct)
+	}
+
+	if c := w.Header().Get("Set-Cookie"); c != "" {
+		t.Errorf("association sets a cookie: %q", c)
+	}
+
+	const want = `{"https://keyforge.cards/":{"scope":"/"}}`
+	if got := strings.TrimSpace(w.Body.String()); got != want {
+		t.Errorf("association body %s, want %s", got, want)
+	}
+
+	if w := e.get("/manifest.webmanifest"); w.Code != http.StatusNotFound {
+		t.Errorf("manifest: status %d, want 404", w.Code)
+	}
+}
