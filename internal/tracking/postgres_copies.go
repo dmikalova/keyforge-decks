@@ -57,7 +57,7 @@ func (s *Postgres) Copies(ctx context.Context, userID, after string, limit int) 
 		func(tx pgx.Tx) error {
 			rows, err := tx.Query(ctx, `
 				SELECT copy_id, COALESCE(hash, ''), COALESCE(deck_id::text, ''),
-					COALESCE(slot, ''), status, clone
+					COALESCE(slot, ''), status, clone, COALESCE(box, ''), COALESCE(pos, 0)
 				FROM keyforge_decks.deck_copies
 				WHERE user_id = $1::uuid AND copy_id > $2 ORDER BY copy_id LIMIT $3`, userID, after, limit)
 			if err != nil {
@@ -66,7 +66,16 @@ func (s *Postgres) Copies(ctx context.Context, userID, after string, limit int) 
 
 			out, err = pgx.CollectRows(rows, func(r pgx.CollectableRow) (Copy, error) {
 				c := Copy{History: []CopyRow{}}
-				err := r.Scan(&c.ID, &c.Hash, &c.DeckID, &c.Slot, &c.Status, &c.Clone)
+				err := r.Scan(
+					&c.ID,
+					&c.Hash,
+					&c.DeckID,
+					&c.Slot,
+					&c.Status,
+					&c.Clone,
+					&c.Box,
+					&c.Pos,
+				)
 
 				return c, err
 			})
@@ -131,19 +140,25 @@ func (s *Postgres) SetCopy(ctx context.Context, p Person, c Copy) error {
 	}
 
 	return s.write(ctx, p, func(tx pgx.Tx) error {
+		if err := moveTaken(ctx, tx, p.ID, &c); err != nil {
+			return err
+		}
+
 		const upsert = `
 			INSERT INTO keyforge_decks.deck_copies
-				(user_id, copy_id, hash, deck_id, slot, status, clone)
-			SELECT $1::uuid, $2, NULLIF($3, ''), NULLIF($4, '')::uuid, NULLIF($5, ''), $6, $7
+				(user_id, copy_id, hash, deck_id, slot, status, clone, box, pos)
+			SELECT $1::uuid, $2, NULLIF($3, ''), NULLIF($4, '')::uuid, NULLIF($5, ''), $6, $7,
+				NULLIF($9, ''), CASE WHEN $9 = '' THEN NULL ELSE $10::integer END
 			WHERE EXISTS (SELECT 1 FROM keyforge_decks.deck_copies
 					WHERE user_id = $1::uuid AND copy_id = $2)
 				OR (SELECT count(*) FROM keyforge_decks.deck_copies WHERE user_id = $1::uuid) < $8
 			ON CONFLICT (user_id, copy_id) DO UPDATE
 			SET hash = EXCLUDED.hash, deck_id = EXCLUDED.deck_id, slot = EXCLUDED.slot,
-				status = EXCLUDED.status, clone = EXCLUDED.clone, updated_at = now()`
+				status = EXCLUDED.status, clone = EXCLUDED.clone, box = EXCLUDED.box,
+				pos = EXCLUDED.pos, updated_at = now()`
 
 		tag, err := tx.Exec(ctx, upsert, p.ID, c.ID, c.Hash, c.DeckID, c.Slot, c.Status, c.Clone,
-			MaxCopies)
+			MaxCopies, c.Box, c.Pos)
 		if err != nil {
 			return wrap("keep the copy", err)
 		}
@@ -193,21 +208,46 @@ func (s *Postgres) DeleteCopy(ctx context.Context, userID, copyID string) error 
 		return ErrBadCopy
 	}
 
-	const q = `DELETE FROM keyforge_decks.deck_copies WHERE user_id = $1::uuid AND copy_id = $2`
-	_, err := s.pool.Exec(ctx, q, userID, copyID)
+	return pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		have, err := lockPerson(ctx, tx, userID)
+		if err != nil || !have {
+			return err
+		}
 
-	return wrap("remove the copy", err)
+		var (
+			box *string
+			pos *int
+		)
+
+		err = tx.QueryRow(ctx, `DELETE FROM keyforge_decks.deck_copies
+			WHERE user_id = $1::uuid AND copy_id = $2 RETURNING box, pos`, userID, copyID).
+			Scan(&box, &pos)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil
+		}
+
+		if err != nil {
+			return wrap("remove the copy", err)
+		}
+
+		if box != nil && pos != nil {
+			return releasePosition(ctx, tx, userID, copyID, *box, *pos)
+		}
+
+		return nil
+	})
 }
 
 // exportCopies reads the copies of a person for the export.
 func exportCopies(ctx context.Context, tx pgx.Tx, userID string) ([]ExportCopy, error) {
 	out, err := exportRows(ctx, tx, `
 		SELECT copy_id, COALESCE(hash, ''), COALESCE(deck_id::text, ''), COALESCE(slot, ''),
-			status, clone, updated_at
+			status, clone, COALESCE(box, ''), COALESCE(pos, 0), updated_at
 		FROM keyforge_decks.deck_copies WHERE user_id = $1 ORDER BY copy_id`, userID,
 		func(r pgx.CollectableRow) (ExportCopy, error) {
 			c := ExportCopy{History: []ExportCopyRow{}}
-			err := r.Scan(&c.CopyID, &c.Hash, &c.DeckID, &c.Slot, &c.Status, &c.Clone, &c.UpdatedAt)
+			err := r.Scan(&c.CopyID, &c.Hash, &c.DeckID, &c.Slot, &c.Status, &c.Clone, &c.Box,
+				&c.Pos, &c.UpdatedAt)
 
 			return c, err
 		})
@@ -245,4 +285,45 @@ func exportCopies(ctx context.Context, tx pgx.Tx, userID string) ([]ExportCopy, 
 	}
 
 	return out, rows.Err()
+}
+
+// moveTaken keeps the taken ranges for a copy write: it releases the old
+// position of the copy and takes the new one. The write took the lock of the
+// person, so the ranges change one write at a time. Past a limit the copy
+// loses its box and position, so it is saved and not tracked.
+func moveTaken(ctx context.Context, tx pgx.Tx, userID string, c *Copy) error {
+	var (
+		oldBox *string
+		oldPos *int
+	)
+
+	err := tx.QueryRow(ctx, `SELECT box, pos FROM keyforge_decks.deck_copies
+		WHERE user_id = $1::uuid AND copy_id = $2`, userID, c.ID).Scan(&oldBox, &oldPos)
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return wrap("read the copy", err)
+	}
+
+	tracked := oldBox != nil && oldPos != nil
+	same := tracked && c.Box == *oldBox && c.Pos == *oldPos
+
+	if tracked && !same {
+		if err := releasePosition(ctx, tx, userID, c.ID, *oldBox, *oldPos); err != nil {
+			return err
+		}
+	}
+
+	if c.Box == "" || same {
+		return nil
+	}
+
+	ok, err := takePosition(ctx, tx, userID, c.Box, c.Pos)
+	if err != nil {
+		return err
+	}
+
+	if !ok {
+		c.Box, c.Pos = "", 0
+	}
+
+	return nil
 }

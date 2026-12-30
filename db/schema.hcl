@@ -446,6 +446,18 @@ table "deck_copies" {
     default = false
   }
 
+  // The box and the position that the extension computed from the slot, for
+  // the taken slots. NULL for a copy that is not tracked.
+  column "box" {
+    type = text
+    null = true
+  }
+
+  column "pos" {
+    type = integer
+    null = true
+  }
+
   column "created_at" {
     type    = timestamptz
     null    = false
@@ -486,12 +498,62 @@ table "deck_copies" {
     expr = "hash IS NULL OR hash ~ '^[0-9a-f]{64}$'"
   }
 
+  // A release reads the other copies on a position.
+  index "deck_copies_box_pos" {
+    columns = [column.user_id, column.box, column.pos]
+  }
+
+  check "deck_copies_box_pos" {
+    expr = "(box IS NULL) = (pos IS NULL) AND (box IS NULL OR (char_length(box) BETWEEN 1 AND 16 AND pos BETWEEN 0 AND 99999))"
+  }
+
   check "deck_copies_slot" {
     expr = "slot IS NULL OR char_length(slot) BETWEEN 1 AND 32"
   }
 
   check "deck_copies_status" {
     expr = "status IN ('pending', 'owned', 'claimed', 'invalid', 'error', 'clone')"
+  }
+}
+
+// The taken positions of a box of a person, as sorted ranges with a gap
+// between two of them, both ends included. The copy writes keep it, from the
+// box and the position of the copies (docs/plans/location-and-taken-slots.md).
+table "taken_ranges" {
+  schema = schema.keyforge_decks
+
+  column "user_id" {
+    type = uuid
+    null = false
+  }
+
+  column "box" {
+    type = text
+    null = false
+  }
+
+  column "lo" {
+    type = integer
+    null = false
+  }
+
+  column "hi" {
+    type = integer
+    null = false
+  }
+
+  primary_key {
+    columns = [column.user_id, column.box, column.lo]
+  }
+
+  foreign_key "taken_ranges_user_fk" {
+    columns     = [column.user_id]
+    ref_columns = [table.accounts.column.user_id]
+    on_delete   = CASCADE
+  }
+
+  check "taken_ranges_range" {
+    expr = "lo >= 0 AND hi >= lo AND hi <= 99999 AND char_length(box) BETWEEN 1 AND 16"
   }
 }
 

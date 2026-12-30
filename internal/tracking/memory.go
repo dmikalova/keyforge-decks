@@ -40,6 +40,8 @@ type memPerson struct {
 	prefs    *ViewPrefs
 	// copies maps a copy ID to the copy of the person.
 	copies map[string]Copy
+	// taken is the taken positions of each box, kept by the copy writes.
+	taken Taken
 	// fields maps the key of a custom field to the field, and values maps
 	// a field key to the values by deck.
 	fields map[string]Field
@@ -494,7 +496,7 @@ func (m *Memory) Export(_ context.Context, userID string) (Export, error) {
 		c := mp.copies[id]
 		ec := ExportCopy{
 			CopyID: id, Hash: c.Hash, DeckID: c.DeckID, Slot: c.Slot, Status: c.Status,
-			Clone: c.Clone, History: []ExportCopyRow{},
+			Clone: c.Clone, Box: c.Box, Pos: c.Pos, History: []ExportCopyRow{},
 		}
 
 		for _, r := range c.History {

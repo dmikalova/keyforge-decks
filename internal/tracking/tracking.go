@@ -197,6 +197,11 @@ type Store interface {
 	SetCopy(ctx context.Context, p Person, c Copy) error
 	// DeleteCopy removes a copy of a person. A copy that is not there is no error.
 	DeleteCopy(ctx context.Context, userID, copyID string) error
+	// Taken returns the taken positions of the boxes of a person.
+	Taken(ctx context.Context, userID string) (Taken, error)
+	// RebuildTaken makes the taken positions of a person again from their
+	// tracked copies, and returns them. It is a repair.
+	RebuildTaken(ctx context.Context, userID string) (Taken, error)
 	// Prefs returns the deck page settings of a person, or the default.
 	Prefs(ctx context.Context, userID string) (ViewPrefs, error)
 	// SetPref shows or hides one built-in field of the deck page (PrefNotes,

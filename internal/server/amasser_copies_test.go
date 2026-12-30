@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -355,5 +356,116 @@ func TestAmasserCopiesPaging(t *testing.T) {
 
 	if !limited {
 		t.Error("the reads of the copies have no limit")
+	}
+}
+
+// TestAmasserTakenAPI checks that the copy writes keep the taken slots, and
+// that the routes answer the extension token of the person only.
+func TestAmasserTakenAPI(t *testing.T) {
+	e := newTrackEnv(t)
+
+	put := func(p tracking.Person, id, body string) {
+		t.Helper()
+
+		if code, out := e.ext(
+			p,
+			http.MethodPut,
+			"/api/amasser/copies/"+id,
+			body,
+		); code != http.StatusNoContent {
+			t.Fatalf("put: %d %s", code, out)
+		}
+	}
+	taken := func(p tracking.Person) string {
+		t.Helper()
+
+		code, body := e.ext(p, http.MethodGet, "/api/amasser/taken", "")
+		if code != http.StatusOK {
+			t.Fatalf("taken: %d %s", code, body)
+		}
+
+		return strings.TrimSpace(body)
+	}
+
+	if got := taken(ada); got != `{"boxes":{}}` {
+		t.Errorf("a new person: %s", got)
+	}
+
+	ids := []string{hash64(), hash64(), hash64()}
+	for i, pos := range []int{0, 1, 3} {
+		put(
+			ada,
+			ids[i],
+			`{"deckId":"`+uuid.NewString()+`","slot":"A1","status":"owned","box":"A1","pos":`+strconv.Itoa(
+				pos,
+			)+`}`,
+		)
+	}
+
+	if got := taken(ada); got != `{"boxes":{"A1":[[0,1],[3,3]]}}` {
+		t.Errorf("after the puts: %s", got)
+	}
+
+	// A trade: the copy at position 1 leaves, and the gap opens.
+	if code, out := e.ext(
+		ada,
+		http.MethodDelete,
+		"/api/amasser/copies/"+ids[1],
+		"",
+	); code != http.StatusNoContent {
+		t.Fatalf("delete: %d %s", code, out)
+	}
+
+	if got := taken(ada); got != `{"boxes":{"A1":[[0,0],[3,3]]}}` {
+		t.Errorf("after the delete: %s", got)
+	}
+
+	// Another person has their own boxes.
+	put(bob, hash64(), `{"slot":"A1-9","status":"owned","box":"A1","pos":9}`)
+
+	if got := taken(bob); got != `{"boxes":{"A1":[[9,9]]}}` {
+		t.Errorf("bob: %s", got)
+	}
+
+	// The box and the position come together.
+	for _, bad := range []string{
+		`{"slot":"A1-1","status":"owned","box":"A1"}`,
+		`{"slot":"A1-1","status":"owned","pos":1}`,
+		`{"slot":"A1-1","status":"owned","box":"A1","pos":-1}`,
+	} {
+		if code, _ := e.ext(
+			ada,
+			http.MethodPut,
+			"/api/amasser/copies/"+hash64(),
+			bad,
+		); code != http.StatusBadRequest {
+			t.Errorf("%s: %d, want 400", bad, code)
+		}
+	}
+
+	// The copies give the box and the position back.
+	code, body := e.ext(ada, http.MethodGet, "/api/amasser/copies", "")
+	if code != http.StatusOK || !strings.Contains(body, `"box":"A1","pos":3`) {
+		t.Errorf("copies: %d %s", code, body)
+	}
+
+	// A rebuild gives the same boxes.
+	code, body = e.ext(ada, http.MethodPost, "/api/amasser/taken/rebuild", "")
+	if code != http.StatusOK || strings.TrimSpace(body) != `{"boxes":{"A1":[[0,0],[3,3]]}}` {
+		t.Errorf("rebuild: %d %s", code, body)
+	}
+
+	// No token, no boxes, and no CORS.
+	for m, target := range map[string]string{
+		http.MethodGet: "/api/amasser/taken", http.MethodPost: "/api/amasser/taken/rebuild",
+	} {
+		if w := e.as(nil, m, target, ""); w.Code != http.StatusUnauthorized {
+			t.Errorf("signed out %s: %d", m, w.Code)
+		}
+	}
+
+	w := e.as(nil, http.MethodGet, "/api/amasser/taken", "", "Origin", "https://evil.example")
+	if w.Header().Get("Access-Control-Allow-Origin") != "" {
+		t.Errorf("CORS header: %v", w.Header())
 	}
 }

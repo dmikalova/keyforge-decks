@@ -76,6 +76,13 @@ stub in `accountStubs` for a new live URL of a page.
   status of a copy, even then (`tracking.MatchCopyStatus`): `=` a copy with
   that status, `:` a status that contains the value, `!=` every deck without
   a copy of that status, decks without copies too (the index complements it).
+  The copy `PUT` takes an optional `box` and `pos` (both or none, from the layout
+  of the extension), and the copy writes keep the taken positions of each box
+  as ranges in `taken_ranges`, with no read of all the copies:
+  `GET /api/amasser/taken` answers `{"boxes": {"A1": [[0,14],[16,59]]}}`, and
+  `POST /api/amasser/taken/rebuild` makes them again from the copies. A copy
+  past a limit (`MaxTakenBoxes`, `MaxTakenRanges`) is saved and not tracked
+  (docs/plans/location-and-taken-slots.md).
   The KF Cards Discord bot reads `GET /api/search?q=&limit=` (at most 25
   decks, through `Server.searchWith` with no user) and `GET /api/complete`
   (the fields of the query language) in `api.go`. These are anonymous and

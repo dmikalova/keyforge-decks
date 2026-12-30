@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"maps"
 	"net/http"
 	"strconv"
 
@@ -26,6 +27,8 @@ func (s *Server) amasserCopyRoutes(mux *http.ServeMux) {
 	mux.Handle("GET /api/amasser/copies", api(s.amasserCopies))
 	mux.Handle("PUT /api/amasser/copies/{copyID}", api(s.amasserSetCopy))
 	mux.Handle("DELETE /api/amasser/copies/{copyID}", api(s.amasserDeleteCopy))
+	mux.Handle("GET /api/amasser/taken", api(s.amasserTaken))
+	mux.Handle("POST /api/amasser/taken/rebuild", api(s.amasserRebuildTaken))
 }
 
 // amasserHash answers {"deckId": "..."} when the person has a copy of a deck with
@@ -69,12 +72,16 @@ type amasserHistoryRow struct {
 }
 
 type amasserCopy struct {
-	CopyID  string              `json:"copyId"`
-	Hash    *string             `json:"hash"`
-	DeckID  *string             `json:"deckId"`
-	Slot    *string             `json:"slot"`
-	Status  string              `json:"status"`
-	Clone   bool                `json:"clone"`
+	CopyID string  `json:"copyId"`
+	Hash   *string `json:"hash"`
+	DeckID *string `json:"deckId"`
+	Slot   *string `json:"slot"`
+	Status string  `json:"status"`
+	Clone  bool    `json:"clone"`
+	// Box and Pos are the box and the position of the slot, from the layout of
+	// the extension. Both or none. They feed the taken slots.
+	Box     *string             `json:"box,omitempty"`
+	Pos     *int                `json:"pos,omitempty"`
 	History []amasserHistoryRow `json:"history"`
 }
 
@@ -156,6 +163,11 @@ func (s *Server) amasserCopies(w http.ResponseWriter, r *http.Request) {
 			Status: c.Status, Clone: c.Clone, History: make([]amasserHistoryRow, 0, len(c.History)),
 		}
 
+		if c.Box != "" {
+			box, pos := c.Box, c.Pos
+			ac.Box, ac.Pos = &box, &pos
+		}
+
 		for _, h := range c.History {
 			ac.History = append(
 				ac.History,
@@ -189,10 +201,21 @@ func (s *Server) amasserSetCopy(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// The box and the position come together, or not at all.
+	if (body.Box == nil) != (body.Pos == nil) {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": tracking.ErrBadCopy.Error()})
+
+		return
+	}
+
 	c := tracking.Copy{
 		ID: id, Hash: orEmpty(body.Hash), DeckID: orEmpty(body.DeckID), Slot: orEmpty(body.Slot),
-		Status: body.Status, Clone: body.Clone,
+		Status: body.Status, Clone: body.Clone, Box: orEmpty(body.Box),
 	}
+	if body.Pos != nil {
+		c.Pos = *body.Pos
+	}
+
 	for _, h := range body.History {
 		c.History = append(
 			c.History,
@@ -237,4 +260,67 @@ func (s *Server) amasserDeleteCopy(w http.ResponseWriter, r *http.Request) {
 	}
 
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// takenBody is the answer of the taken slots: the ranges of each box, both
+// ends included, with a gap between two ranges.
+func takenBody(t tracking.Taken) map[string]any {
+	boxes := make(map[string][]tracking.Range, len(t))
+	maps.Copy(boxes, t)
+
+	return map[string]any{"boxes": boxes}
+}
+
+// amasserTaken answers {"boxes": {"A1": [[0,14],[16,59]]}}: the taken positions
+// of the boxes of the person. The copy writes keep them, so this reads a small
+// table and not the copies.
+func (s *Server) amasserTaken(w http.ResponseWriter, r *http.Request) {
+	u, ok := s.apiPerson(w, r)
+	if !ok {
+		return
+	}
+
+	if !s.allowRead(u.ID) {
+		w.Header().Set("Retry-After", "60")
+		writeJSON(w, http.StatusTooManyRequests, map[string]string{"error": "too_many"})
+
+		return
+	}
+
+	ctx, cancel := context.WithTimeout(r.Context(), trackTimeout)
+	defer cancel()
+
+	t, err := s.track.store.Taken(ctx, u.ID)
+	if err != nil {
+		s.amasserFail(w, "read the taken slots", err)
+
+		return
+	}
+
+	writeJSON(w, http.StatusOK, takenBody(t))
+}
+
+// amasserRebuildTaken makes the taken slots of the person again from their
+// copies, for a repair, and answers like the GET. It counts as a write.
+func (s *Server) amasserRebuildTaken(w http.ResponseWriter, r *http.Request) {
+	u, ok := s.apiPerson(w, r)
+	if !ok {
+		return
+	}
+
+	if !s.amasserAllow(w, u.ID) {
+		return
+	}
+
+	ctx, cancel := context.WithTimeout(r.Context(), trackTimeout)
+	defer cancel()
+
+	t, err := s.track.store.RebuildTaken(ctx, u.ID)
+	if err != nil {
+		s.amasserFail(w, "rebuild the taken slots", err)
+
+		return
+	}
+
+	writeJSON(w, http.StatusOK, takenBody(t))
 }

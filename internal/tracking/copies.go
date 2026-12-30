@@ -43,12 +43,17 @@ type CopyRow struct {
 // An empty Hash, DeckID or Slot is not set.
 type Copy struct {
 	// ID is the hash of the scan code, or "deck:" and the deck ID.
-	ID      string
-	Hash    string
-	DeckID  string
-	Slot    string
-	Status  string
-	Clone   bool
+	ID     string
+	Hash   string
+	DeckID string
+	Slot   string
+	Status string
+	Clone  bool
+	// Box and Pos are the box and the position of the slot that the extension
+	// computed. A copy with a slot and a Box is tracked in the taken slots. An
+	// empty Box is not tracked.
+	Box     string
+	Pos     int
 	History []CopyRow
 }
 
@@ -114,6 +119,19 @@ func checkCopy(c Copy) (Copy, error) {
 
 	if !slices.Contains(copyStatuses, c.Status) || !validSlot(c.Slot) {
 		return Copy{}, ErrBadCopy
+	}
+
+	// A copy without a slot is not on a position.
+	if c.Slot == "" {
+		c.Box, c.Pos = "", 0
+	}
+
+	if c.Box != "" && (!validBox(c.Box) || c.Pos < 0 || c.Pos > MaxPos) {
+		return Copy{}, ErrBadCopy
+	}
+
+	if c.Box == "" {
+		c.Pos = 0
 	}
 
 	for _, r := range c.History {

@@ -36,6 +36,8 @@ type ExportCopy struct {
 	Slot      string          `json:"slot,omitempty"`
 	Status    string          `json:"status"`
 	Clone     bool            `json:"clone"`
+	Box       string          `json:"box,omitempty"`
+	Pos       int             `json:"pos,omitempty"`
 	History   []ExportCopyRow `json:"history"`
 	UpdatedAt time.Time       `json:"updated_at,omitzero"`
 }
