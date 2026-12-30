@@ -481,6 +481,9 @@ type Stat struct {
 	// the sum sign of the enhancement total.
 	Pip   *Bonus
 	Sigma bool
+	// Split names the parts of the count, such as "3 printed, 1 enhanced",
+	// or "".
+	Split string
 }
 
 // MasterVaultURL is the deck's page on Master Vault.
@@ -1311,7 +1314,10 @@ func (v DeckView) BonusStats() []Stat {
 		pip := b.Bonus
 		out = append(
 			out,
-			Stat{Label: b.Label, Value: b.N, Query: b.Query, Field: b.Field, Pip: &pip},
+			Stat{
+				Label: b.Label, Value: b.N, Query: b.Query, Field: b.Field, Pip: &pip,
+				Split: b.Split,
+			},
 		)
 	}
 

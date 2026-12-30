@@ -374,9 +374,17 @@ main {
   container-type: inline-size;
 }
 
-.cards.compact .card-row {
-  padding: 0.05rem 0.15rem;
-  font-size: 0.78rem;
+/* The density of a list of cards: a compact list (a deck preview) sets the
+   sizes that the card rows, the numbers and the icons read. A list without
+   them has the sizes of the deck page. */
+.cards.compact {
+  --row-pad-y: 0;
+  --row-pad-x: 0.15rem;
+  --row-font: 0.78rem;
+  --row-num: 0.7rem;
+  --row-slot: 1rem;
+  --row-badge: 0.95rem;
+  --row-badge-font: 0.6rem;
 }
 
 .cards.compact .ico {
@@ -386,8 +394,6 @@ main {
 
 /* The bonus icons of the stats of a preview are as large as the bonus
    icons of its card rows. */
-.cards.compact .mark-tag,
-.cards.compact .pip,
 .pstat-ico .pip {
   width: 0.95rem;
   height: 0.95rem;
@@ -1296,7 +1302,8 @@ button.site-link {
   display: flex;
   align-items: center;
   gap: 0.3rem;
-  padding: 0.18rem 0.25rem;
+  padding: var(--row-pad-y, 0.18rem) var(--row-pad-x, 0.25rem);
+  font-size: var(--row-font, inherit);
   border: 1px solid transparent;
   border-radius: 6px;
 }
@@ -1350,14 +1357,14 @@ button.site-link {
    3 characters. */
 .card-row .rarity {
   display: grid;
-  width: 1.1rem;
+  width: var(--row-slot, 1.1rem);
   place-items: center;
   color: var(--muted);
 }
 
 .card-row .type {
   display: grid;
-  width: 1.1rem;
+  width: var(--row-slot, 1.1rem);
   place-items: center;
   color: var(--muted);
 }
@@ -1373,7 +1380,7 @@ button.site-link {
      as far from the rarity icon as from the type icon. */
   text-align: center;
   color: var(--muted);
-  font-size: 0.8rem;
+  font-size: var(--row-num, 0.8rem);
   font-variant-numeric: tabular-nums;
 }
 
@@ -1400,10 +1407,10 @@ button.site-link {
 .mark-tag {
   display: inline-grid;
   place-items: center;
-  width: 1.15rem;
-  height: 1.15rem;
+  width: var(--row-badge, 1.15rem);
+  height: var(--row-badge, 1.15rem);
   border-radius: 4px;
-  font-size: 0.7rem;
+  font-size: var(--row-badge-font, 0.7rem);
   font-weight: 800;
   background: var(--surface-container-highest);
   color: var(--on-surface);
@@ -1412,8 +1419,8 @@ button.site-link {
 .pip {
   display: inline-grid;
   place-items: center;
-  width: 1.15rem;
-  height: 1.15rem;
+  width: var(--row-badge, 1.15rem);
+  height: var(--row-badge, 1.15rem);
 }
 
 .pip img {
@@ -1472,10 +1479,6 @@ button.site-link {
   display: block;
   min-height: 24px;
   line-height: 24px;
-}
-
-.cards.compact .card-row {
-  padding-block: 0;
 }
 
 /* The deck list image of a deck page, in a popover (deck.templ): the image
@@ -1594,8 +1597,8 @@ button.site-link {
 .mark-icon {
   display: inline-grid;
   place-items: center;
-  width: 1.15rem;
-  height: 1.15rem;
+  width: var(--row-badge, 1.15rem);
+  height: var(--row-badge, 1.15rem);
   color: var(--muted);
 }
 
@@ -1603,11 +1606,6 @@ button.site-link {
   width: 1rem;
   height: 1rem;
   vertical-align: 0;
-}
-
-.cards.compact .mark-icon {
-  width: 0.95rem;
-  height: 0.95rem;
 }
 
 /* The notice of a slow search (decks.js): a pill under the header. */
@@ -1672,15 +1670,6 @@ button.site-link {
   .preview.two-line .card-row .title {
     min-height: 2.4em;
   }
-}
-
-.cards.compact .num {
-  font-size: 0.7rem;
-}
-
-.cards.compact .rarity,
-.cards.compact .type {
-  width: 1rem;
 }
 
 /* The prophecies of a deck page and a preview keep the Master Vault order.

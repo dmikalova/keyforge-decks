@@ -117,11 +117,7 @@ templ preview(d DeckView) {
 								<span>{ h.Name }</span>
 							}
 						</h3>
-						<ul class="cards compact">
-							for _, c := range h.Cards {
-								@cardRow(c)
-							}
-						</ul>
+						@cardList(h, true)
 					</div>
 				}
 			}
@@ -136,11 +132,7 @@ templ preview(d DeckView) {
 									}
 									<span>{ h.Name }</span>
 								</h3>
-								<ul class={ "cards", "compact", templ.KV("prophecies", h.Slug == "prophecy") }>
-									for _, c := range h.Cards {
-										@cardRow(c)
-									}
-								</ul>
+								@cardList(h, true)
 							</div>
 						}
 					}
@@ -327,13 +319,7 @@ templ previewRows(d DeckView) {
 				</span>
 				for _, a := range d.Accolades {
 					<a class="accolade-link" href={ templ.SafeURL(AccoladeURL(a.Name)) } title={ "Decks with " + a.Name }>
-						if a.Image != "" {
-							<img class="accolade-ico" src={ a.Image } alt={ a.Name } height="32" loading="lazy"/>
-						} else {
-							<span class="accolade-ico" role="img" aria-label={ a.Name }>
-								@trophyIcon()
-							</span>
-						}
+						@accoladeBadge(a, 32, true)
 					</a>
 				}
 			</p>
@@ -375,21 +361,17 @@ templ previewRows(d DeckView) {
 // icons after a small gap.
 templ bonusIcons(d DeckView) {
 	<dl class="pstat-group pstat-bonus">
-		for _, b := range d.BonusRows() {
-			@pstat(b.Label, b.N, b.Split, b.Query) {
-				@bonusPip(b.Bonus)
+		for _, s := range d.BonusStats() {
+			if s.Sigma {
+				// The total of the enhancement icons is not a search.
+				@pstat(s.Label, s.Value, "", "") {
+					@statGlyph(s)
+				}
+			} else {
+				@pstat(s.Label, s.Value, s.Split, s.Query) {
+					@statGlyph(s)
+				}
 			}
-		}
-		if n := d.EnhancementIcons(); n > 0 {
-			<div class="pstat pstat-enhanced">
-				<dt>
-					<span class="pstat-ico" aria-hidden="true">
-						@sigmaIcon()
-					</span>
-					<span class="pstat-name" title="Enhancement icons">Enhanced</span>
-				</dt>
-				<dd>{ itoa(n) }</dd>
-			</div>
 		}
 	</dl>
 }

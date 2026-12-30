@@ -169,15 +169,7 @@ templ statRows(ss []Stat) {
 						<span class="stat-bar" style={ s.ShareStyle() }></span>
 					}
 					<span class="stat-label">
-						if s.Pip != nil {
-							@bonusPip(*s.Pip)
-						} else if s.Sigma {
-							<span class="stat-sigma" aria-hidden="true">
-								@sigmaIcon()
-							</span>
-						} else {
-							@icon(s.Icon)
-						}
+						@statGlyph(s)
 						{ s.Label }
 					</span>
 					<b class="stat-value">{ itoa(s.Value) }</b>
@@ -188,6 +180,38 @@ templ statRows(ss []Stat) {
 			</li>
 		}
 	</ul>
+}
+
+// statGlyph is the icon of a stat, on the deck page and in a deck preview:
+// the bonus icon of a bonus row, the sum sign of the enhancement total, or
+// the icon of the stat.
+templ statGlyph(s Stat) {
+	if s.Pip != nil {
+		@bonusPip(*s.Pip)
+	} else if s.Sigma {
+		<span class="stat-sigma" aria-hidden="true">
+			@sigmaIcon()
+		</span>
+	} else {
+		@icon(s.Icon)
+	}
+}
+
+// accoladeBadge is the picture of an accolade, in a deck preview (small,
+// with the trophy when it has no picture, and the name as its text) and on
+// the deck page (large, beside its name).
+templ accoladeBadge(a AccoladeView, height int, named bool) {
+	if a.Image != "" {
+		if named {
+			<img class="accolade-ico" src={ a.Image } alt={ a.Name } height={ itoa(height) } loading="lazy"/>
+		} else {
+			<img src={ a.Image } alt="" height={ itoa(height) } loading="lazy"/>
+		}
+	} else if named {
+		<span class="accolade-ico" role="img" aria-label={ a.Name }>
+			@trophyIcon()
+		</span>
+	}
 }
 
 // accoladeList is the accolades of a deck, with the refresh button in the
@@ -208,9 +232,7 @@ templ accoladeList(v DeckView) {
 			for _, a := range v.Accolades {
 				<li>
 					<a href={ templ.SafeURL(AccoladeURL(a.Name)) } title={ "Decks with " + a.Name }>
-						if a.Image != "" {
-							<img src={ a.Image } alt="" height="64" loading="lazy"/>
-						}
+						@accoladeBadge(a, 64, false)
 						<span>{ a.Name }</span>
 					</a>
 				</li>
@@ -240,7 +262,14 @@ templ houseCards(h HouseGroup) {
 			</a>
 		}
 	</h2>
-	<ul class={ "cards", templ.KV("prophecies", h.Slug == "prophecy") }>
+	@cardList(h, false)
+}
+
+// cardList is the card rows of a house or of a group of extra cards, on the
+// deck page and in a deck preview (compact). The prophecies keep the Master
+// Vault order in two columns.
+templ cardList(h HouseGroup, compact bool) {
+	<ul class={ "cards", templ.KV("compact", compact), templ.KV("prophecies", h.Slug == "prophecy") }>
 		for _, c := range h.Cards {
 			@cardRow(c)
 		}
