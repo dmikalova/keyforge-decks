@@ -218,7 +218,7 @@ templ OwnManage(v OwnView) {
 				@prefSwitch(v, "tags", "Show tags", v.Prefs.Tags, "")
 			</ul>
 			if len(v.AllTags) > 0 {
-				<ul class="tag-edit-list" aria-label="Your tags">
+				<ul class="tag-edit-list" aria-label="Your tags" data-reorder data-on:reorder={ v.orderAction("tag") }>
 					for _, t := range v.AllTags {
 						@tagEditChip(v.tagEdit(t), "")
 					}
@@ -241,9 +241,10 @@ templ OwnManage(v OwnView) {
 				@prefSwitch(v, "details", "Show details", v.Prefs.Details, "")
 			</ul>
 			if len(v.Fields) > 0 {
-				<ul class="mk-list" aria-label="Your details">
+				<ul class="mk-list" aria-label="Your details" data-reorder data-on:reorder={ v.orderAction("field") }>
 					for _, f := range v.Fields {
-						<li>
+						<li data-key={ f.Name }>
+							@grip(f.Label)
 							@fieldEditRow(v.fieldEdit(f.Name, f.Label), f.Name) {
 								<span class="mk-list-note">{ fieldKind(f.Number) }, <code>{ MyField(f.Name) }</code></span>
 							}
@@ -260,7 +261,8 @@ templ OwnManage(v OwnView) {
 // and the rename and delete buttons are in the chip. note is the deck count
 // on the account page.
 templ tagEditChip(e itemEdit, note string) {
-	<li class="tag-edit">
+	<li class="tag-edit" data-key={ tagKey(e.Name) }>
+		@grip(e.Name)
 		<span class="row-idle" data-show={ e.idle() }>
 			<a href={ templ.SafeURL(tagSearch(e.Name)) } title={ "Your decks with the tag " + e.Name }>
 				{ e.Name }
@@ -371,3 +373,18 @@ templ ProfilePage(v ProfileView) {
 	}
 }
 
+
+// grip is the handle that moves a tag or a detail in its list. decks.js moves
+// the item with the pointer, and with the up and down keys.
+templ grip(name string) {
+	<button type="button" class="grip" aria-label={ "Move " + name } title="Drag to move, or use the up and down keys">
+		<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" fill="currentColor">
+			<circle cx="5" cy="3" r="1.4"></circle>
+			<circle cx="11" cy="3" r="1.4"></circle>
+			<circle cx="5" cy="8" r="1.4"></circle>
+			<circle cx="11" cy="8" r="1.4"></circle>
+			<circle cx="5" cy="13" r="1.4"></circle>
+			<circle cx="11" cy="13" r="1.4"></circle>
+		</svg>
+	</button>
+}

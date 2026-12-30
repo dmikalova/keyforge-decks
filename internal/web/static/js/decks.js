@@ -373,19 +373,31 @@
     if (type === "started") {
       const part = el.closest?.("[data-sync]");
       if (!part) return;
-      parts.set(el, part);
+      const have = parts.get(el);
+      parts.set(el, { part, n: (have?.n || 0) + 1 });
       open.set(part, (open.get(part) || 0) + 1);
       show(part, "saving", "Saving…");
       return;
     }
-    const part = parts.get(el);
-    if (!part) return;
+    const have = parts.get(el);
+    if (!have) return;
+    const { part } = have;
     if (type === "finished") {
-      parts.delete(el);
+      // Datastar ends a request that a newer one of the same element replaced
+      // too, so each element counts its own open requests.
+      if (have.n <= 1) parts.delete(el);
+      else have.n--;
       const n = Math.max((open.get(part) || 1) - 1, 0);
       open.set(part, n);
-      // A request that failed keeps its error icon.
-      if (n === 0 && icon(part).dataset.state !== "error") show(part, "saved", "Saved");
+      // A request that failed keeps its error icon. The server answers a change
+      // that it refused with 200 and the reason in the page, so look for that.
+      if (n === 0)
+        setTimeout(() => {
+          if (open.get(part)) return;
+          const bad = part.querySelector(".own-err");
+          if (bad) show(part, "error", bad.textContent.trim() || "The change did not save.");
+          else if (icon(part).dataset.state !== "error") show(part, "saved", "Saved");
+        }, 0);
     } else if (type === "error" || type === "retries-failed") {
       show(part, "error", "The change did not save. Try again.");
     }
@@ -440,4 +452,90 @@
       root.style.setProperty("--deck-title", `${deckTitle.offsetHeight}px`);
     }).observe(deckTitle);
   }
+})();
+
+// A person puts their tags and details in their own order. A list with
+// data-reorder has an item for each data-key, each with a grip button. A drag
+// of the grip, or the arrow keys on it, moves the item in the page at once;
+// then the list sends a reorder event with the keys, first to last, and
+// Datastar posts them (data-on:reorder). The server sends the dialog again,
+// so the focus is put back on the grip that moved.
+(() => {
+  const items = (list) => [...list.children].filter((li) => li.dataset.key);
+  const keys = (list) => items(list).map((li) => li.dataset.key);
+  let focusKey = null;
+
+  const send = (list, before) => {
+    if (keys(list).join("\n") === before.join("\n")) return;
+    list.dispatchEvent(new CustomEvent("reorder", { detail: { keys: keys(list) } }));
+  };
+
+  let drag = null;
+
+  document.addEventListener("pointerdown", (e) => {
+    const grip = e.target.closest?.(".grip");
+    const list = grip?.closest("[data-reorder]");
+    if (!list || e.button > 0) return;
+    const li = grip.closest("[data-key]");
+    drag = { list, li, before: keys(list) };
+    grip.setPointerCapture(e.pointerId);
+    li.classList.add("dragging");
+    e.preventDefault();
+  });
+
+  document.addEventListener("pointermove", (e) => {
+    if (!drag) return;
+    const over = items(drag.list).find((li) => {
+      if (li === drag.li) return false;
+      const r = li.getBoundingClientRect();
+      return (
+        e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom
+      );
+    });
+    if (!over) return;
+    const all = items(drag.list);
+    if (all.indexOf(over) < all.indexOf(drag.li)) over.before(drag.li);
+    else over.after(drag.li);
+  });
+
+  const drop = () => {
+    if (!drag) return;
+    const { list, li, before } = drag;
+    drag = null;
+    li.classList.remove("dragging");
+    focusKey = li.dataset.key;
+    send(list, before);
+  };
+  document.addEventListener("pointerup", drop);
+  document.addEventListener("pointercancel", drop);
+
+  document.addEventListener("keydown", (e) => {
+    const grip = e.target.closest?.(".grip");
+    const list = grip?.closest("[data-reorder]");
+    const step = { ArrowUp: -1, ArrowLeft: -1, ArrowDown: 1, ArrowRight: 1 }[e.key];
+    if (!list || !step) return;
+    e.preventDefault();
+    const li = grip.closest("[data-key]");
+    const all = items(list);
+    const at = all.indexOf(li);
+    const to = all[at + step];
+    if (!to) return;
+    const before = keys(list);
+    if (step < 0) to.before(li);
+    else to.after(li);
+    focusKey = li.dataset.key;
+    grip.focus();
+    send(list, before);
+  });
+
+  document.addEventListener("datastar-fetch", (e) => {
+    if (e.detail?.type !== "finished" || focusKey === null) return;
+    const key = focusKey;
+    focusKey = null;
+    setTimeout(() => {
+      for (const li of document.querySelectorAll("[data-reorder] > [data-key]")) {
+        if (li.dataset.key === key) li.querySelector(".grip")?.focus({ preventScroll: true });
+      }
+    }, 0);
+  });
 })();

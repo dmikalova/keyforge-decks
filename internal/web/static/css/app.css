@@ -1905,6 +1905,7 @@ button.site-link {
   min-width: 0;
 }
 
+.deck-own .row-confirm,
 .row-confirm {
   margin: 0 0 0.4rem;
 }
@@ -1980,9 +1981,14 @@ button.site-link {
    corner of the part, or in the head of the dialog. */
 .own-sync {
   position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  min-width: 0;
 }
 
 .own-sync > .own-sync-state {
+  pointer-events: none;
   top: 0;
   bottom: auto;
 }
@@ -2273,4 +2279,52 @@ button.site-link {
     gap: 0.3rem;
     font-size: 1rem;
   }
+}
+
+/* The grip that moves a tag or a detail in the dialog. */
+.grip {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 1.5rem;
+  height: 1.75rem;
+  padding: 0;
+  border: 0;
+  border-radius: 0.4rem;
+  background: transparent;
+  color: var(--on-surface-variant, inherit);
+  opacity: 0.7;
+  cursor: grab;
+  touch-action: none;
+}
+
+.grip:hover,
+.grip:focus-visible {
+  opacity: 1;
+}
+
+[data-reorder] > .dragging {
+  opacity: 0.6;
+  box-shadow: 0 0 0 2px var(--primary);
+}
+
+[data-reorder] > .dragging .grip {
+  cursor: grabbing;
+}
+
+.tag-edit .grip {
+  margin-left: -0.55rem;
+}
+
+.mk-list > li[data-key] {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.mk-list > li[data-key] > .mk-list-main,
+.mk-list > li[data-key] > .row-rename {
+  flex: 1;
+  min-width: 0;
 }

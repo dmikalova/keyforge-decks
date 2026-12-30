@@ -651,3 +651,45 @@ table "view_prefs" {
     expr = "char_length(location_label) BETWEEN 1 AND 32"
   }
 }
+
+// list_orders keeps the order that a person gave to their tags or their
+// details. keys are the tag keys or the detail keys, first to last. A key that
+// is not in the list (a new item) goes after the others.
+table "list_orders" {
+  schema = schema.keyforge_decks
+
+  column "user_id" {
+    type = uuid
+    null = false
+  }
+
+  column "kind" {
+    type = text
+    null = false
+  }
+
+  column "keys" {
+    type = sql("text[]")
+    null = false
+  }
+
+  column "updated_at" {
+    type    = timestamptz
+    null    = false
+    default = sql("now()")
+  }
+
+  primary_key {
+    columns = [column.user_id, column.kind]
+  }
+
+  foreign_key "list_orders_user_fk" {
+    columns     = [column.user_id]
+    ref_columns = [table.accounts.column.user_id]
+    on_delete   = CASCADE
+  }
+
+  check "list_orders_kind" {
+    expr = "kind IN ('tag', 'field')"
+  }
+}

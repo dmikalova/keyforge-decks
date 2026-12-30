@@ -325,6 +325,9 @@ func (s *Server) cachedTags(ctx context.Context, userID string) []tracking.Tag {
 		return nil
 	}
 
+	tags = tracking.InOrder(tags, s.listOrder(ctx, userID, tracking.OrderTag),
+		func(t tracking.Tag) string { return tracking.TagKey(t.Name) })
+
 	t.tmu.Lock()
 	if len(t.tags) >= maxTagCache {
 		clear(t.tags)
@@ -583,6 +586,7 @@ func (s *Server) ownView(ctx context.Context, id string, wait time.Duration) web
 	}
 
 	v.Mine, v.Note, v.Tags = d.Mine, d.Note, d.Tags
+	v.Tags = tracking.InOrder(v.Tags, s.listOrder(ctx, u.ID, tracking.OrderTag), tracking.TagKey)
 	v.Fields = s.deckFields(ctx, u.ID, id)
 	v.Prefs, v.Locations = s.deckPrefs(ctx, u.ID, id)
 
@@ -650,6 +654,9 @@ func (s *Server) myFields(ctx context.Context) []web.FieldCount {
 	if err != nil {
 		s.log.Warn("read the fields", "error", err)
 	}
+
+	fields = tracking.InOrder(fields, s.listOrder(ctx, u.ID, tracking.OrderField),
+		func(f tracking.Field) string { return f.Name })
 
 	out := make([]web.FieldCount, 0, len(fields))
 	for _, f := range fields {
@@ -1035,6 +1042,9 @@ func (s *Server) addMarks(ctx context.Context, views []web.DeckView) {
 		}
 	}
 
+	tagOrder := s.listOrder(ctx, u.ID, tracking.OrderTag)
+	fieldOrder := s.listOrder(ctx, u.ID, tracking.OrderField)
+
 	for i := range views {
 		if m, ok := marks[views[i].ID]; ok {
 			// A field that the reader hides is not on the tile either.
@@ -1042,7 +1052,7 @@ func (s *Server) addMarks(ctx context.Context, views []web.DeckView) {
 
 			// A field that the reader hides is not on the tile either.
 			if prefs.Tags {
-				views[i].MyTags = m.Tags
+				views[i].MyTags = tracking.InOrder(m.Tags, tagOrder, tracking.TagKey)
 			}
 
 			if prefs.Notes {
@@ -1057,7 +1067,8 @@ func (s *Server) addMarks(ctx context.Context, views []web.DeckView) {
 
 		views[i].MyPlaceLabel = prefs.LocationLabel
 
-		for _, f := range details[views[i].ID] {
+		for _, f := range tracking.InOrder(details[views[i].ID], fieldOrder,
+			func(f tracking.FieldValue) string { return f.Name }) {
 			if !prefs.Details {
 				break
 			}

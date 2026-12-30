@@ -423,3 +423,13 @@ const MaxLocationLabel = 32
 func locationSearch(slot string) string {
 	return SearchURL("my.location=" + slot)
 }
+
+// tagKey is the key of a tag in a list order.
+func tagKey(name string) string { return strings.ToLower(name) }
+
+// orderAction posts the new order of a list after decks.js moved an item:
+// the keys are in the detail of the reorder event, one for each line.
+func (v OwnView) orderAction(kind string) string {
+	return "@post('" + v.manageBase() + "op=order&kind=" + kind +
+		"&keys=' + encodeURIComponent(evt.detail.keys.join('\\n')) + '')"
+}

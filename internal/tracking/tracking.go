@@ -120,6 +120,10 @@ type Store interface {
 	RenameTag(ctx context.Context, userID, tag, to string) error
 	// DeleteTag removes a tag of a person from all its decks.
 	DeleteTag(ctx context.Context, userID, tag string) error
+	// ListOrder returns the keys of a list (OrderTag or OrderField) in the order
+	// of the person, or nil. SetListOrder keeps that order.
+	ListOrder(ctx context.Context, userID, kind string) ([]string, error)
+	SetListOrder(ctx context.Context, p Person, kind string, keys []string) error
 	// Tags returns the tags of a person by name.
 	Tags(ctx context.Context, userID string) ([]Tag, error)
 	// Match returns the IDs of the decks that a user term of a query

@@ -7,6 +7,7 @@ import (
 	"net/url"
 	"slices"
 	"strconv"
+	"strings"
 
 	"github.com/starfederation/datastar-go/datastar"
 
@@ -23,6 +24,9 @@ func (s *Server) deckFields(ctx context.Context, userID, deckID string) []web.Fi
 
 		return nil
 	}
+
+	fields = tracking.InOrder(fields, s.listOrder(ctx, userID, tracking.OrderField),
+		func(f tracking.FieldValue) string { return f.Name })
 
 	out := make([]web.FieldView, 0, len(fields))
 	for _, f := range fields {
@@ -241,6 +245,8 @@ func (s *Server) applyManage(
 		return s.setPref(ctx, p, q.Get("name"), q.Get("show") == "1")
 	case "locationlabel":
 		return s.setLocationLabel(ctx, p, q.Get("to"))
+	case "order":
+		return s.setOrder(ctx, p, q.Get("kind"), strings.Split(q.Get("keys"), "\n"))
 	}
 
 	return "", nil

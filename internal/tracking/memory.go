@@ -44,6 +44,8 @@ type memPerson struct {
 	// a field key to the values by deck.
 	fields map[string]Field
 	values map[string]map[string]FieldValue
+	// orders maps a list kind to the keys in the order of the person.
+	orders map[string][]string
 }
 
 // NewMemory returns an empty Memory.

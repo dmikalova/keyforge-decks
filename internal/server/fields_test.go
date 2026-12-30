@@ -186,3 +186,43 @@ func TestManageDialog(t *testing.T) {
 		t.Error("the deleted field is still on the deck")
 	}
 }
+
+// TestListOrder checks that the order a person gives to their tags and details
+// shows on the deck page and in the dialog.
+func TestListOrder(t *testing.T) {
+	e := newTrackEnv(t)
+	id := e.firstDeck("")
+
+	for _, tag := range []string{"alpha", "beta", "gamma"} {
+		e.change(&ada, id, "op=tag", `{"ownTag":"`+tag+`"}`)
+	}
+
+	e.manage(&ada, id, "op=addfield&field=Apple&kind=text")
+	e.manage(&ada, id, "op=addfield&field=Zebra&kind=text")
+
+	at := func(s, a, b string) bool { return strings.Index(s, a) < strings.Index(s, b) }
+
+	page := e.as(&ada, http.MethodGet, e.deckPath(id), "").Body.String()
+	if !at(page, `data-key="alpha"`, `data-key="gamma"`) ||
+		!at(page, `data-key="apple"`, `data-key="zebra"`) {
+		t.Fatalf("the default order is by key")
+	}
+
+	body := e.manage(&ada, id, "op=order&kind=tag&keys=gamma%0Aalpha%0Abeta")
+	expectContains(t, "order", body, "Order saved.")
+	e.manage(&ada, id, "op=order&kind=field&keys=zebra%0Aapple")
+
+	page = e.as(&ada, http.MethodGet, e.deckPath(id), "").Body.String()
+	if !at(page, `data-key="gamma"`, `data-key="alpha"`) ||
+		!at(page, `data-key="alpha"`, `data-key="beta"`) {
+		t.Errorf("the tags are not in the order of the person")
+	}
+
+	if !at(page, `data-key="zebra"`, `data-key="apple"`) {
+		t.Errorf("the details are not in the order of the person")
+	}
+
+	// A bad kind changes nothing.
+	body = e.manage(&ada, id, "op=order&kind=decks&keys=a")
+	notContains(t, "bad kind", body, "Order saved.")
+}

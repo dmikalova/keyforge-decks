@@ -96,6 +96,7 @@ func (c *checker) tracking() {
 	c.waitFor("the sharing turns on", `window.uicheckShare === 200`)
 	c.openManage()
 	c.inlineEdit()
+	c.reorder(deck)
 
 	profile := "/u/dev-tester"
 
@@ -353,4 +354,38 @@ func (c *checker) inlineEdit() {
 func (c *checker) openManage() {
 	c.jsClick(`[data-mk-open="own-manage"]`)
 	c.waitFor("the tags and details dialog opens", `document.getElementById('own-manage').open`)
+}
+
+// reorder moves a detail with the arrow keys on its grip in the open dialog,
+// and checks that the focus stays on the grip, the dialog and the deck page
+// show the new order, and the order stays after a new load.
+func (c *checker) reorder(deck string) {
+	const keys = `[...document.querySelectorAll('[data-reorder][aria-label="Your details"] > [data-key]')]` +
+		`.map((li) => li.dataset.key).join()`
+
+	before := c.eval(keys)
+	c.expect("the dialog has two details to move", strings.Count(before, ",") == 1, before)
+
+	c.eval(`document.querySelector('[data-reorder][aria-label="Your details"] .grip').focus(); ''`)
+	c.eval(`document.activeElement.dispatchEvent(new KeyboardEvent('keydown',` +
+		` {key: 'ArrowDown', bubbles: true, cancelable: true})); ''`)
+	c.waitFor("the dialog shows the detail moved down, and the focus is on its grip",
+		`(() => { const k = `+keys+`; const a = document.activeElement;`+
+			` return k !== '`+before+`' && a.classList.contains('grip') &&`+
+			` a.closest('[data-key]').dataset.key === k.split(',')[1] })()`)
+	c.shot("manage-reorder")
+
+	after := c.eval(keys)
+
+	c.open(deck)
+	c.openManage()
+	c.expect("the new order stays after a new load", c.eval(keys) == after, c.eval(keys))
+
+	// Put it back, so the checks after this one see the default order.
+	c.eval(
+		`document.querySelector('[data-reorder][aria-label="Your details"] > [data-key]:last-child .grip').focus(); ''`,
+	)
+	c.eval(`document.activeElement.dispatchEvent(new KeyboardEvent('keydown',` +
+		` {key: 'ArrowUp', bubbles: true, cancelable: true})); ''`)
+	c.waitFor("the detail moves back", keys+` === '`+before+`'`)
 }

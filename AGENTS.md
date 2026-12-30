@@ -216,6 +216,14 @@ stub in `accountStubs` for a new live URL of a page.
   login/client, and the write limit of each person (`allow`). The store
   checks the sizes: `tracking.MaxNote`, `MaxTagLen`, `MaxDeckTags`,
   `MaxTags`, `MaxMine`, `MaxFields`, `MaxFieldText`, `MaxCopies` and `MaxCopyHistory`.
+- **A person puts their tags and details in their own order.** `list_orders`
+  (`tracking.ListOrder`, `SetListOrder`) keeps the keys of each list, first to
+  last, for the kinds `tag` and `field`. The grip of an item in the dialog
+  moves it (a drag, or the arrow keys), and `decks.js` sends a `reorder`
+  event that Datastar posts as `op=order&kind=&keys=` (keys one for each line)
+  to `/d/{id}/manage`. Every place that shows the lists applies the order with
+  `tracking.InOrder`; an item that is not in the list goes last. The order is
+  a view setting, so it is not in the data export.
 - **The deck page has built-in fields that the person can hide.** `view_prefs`
   (`tracking.ViewPrefs`) holds a switch for the Mine button and its star, the
   notes, the tags and the details (shown by default), the wins, losses and
