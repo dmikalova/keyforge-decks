@@ -98,23 +98,26 @@ func releaseRange(rs []Range, pos int) []Range {
 	return rs
 }
 
-// buildTaken makes the ranges of the positions of each box, up to the limits.
-// A position past a limit is left out.
+// buildTaken makes the ranges of the positions of each box. It never leaves a
+// position out: the positions come from copies, which a person has at most
+// MaxCopies of, each with a position up to MaxPos, so the input is bounded.
+// The limits of boxes and ranges apply to the incremental takes only, so a
+// rebuild can hold more ranges than MaxTakenRanges.
 func buildTaken(pos map[string][]int) Taken {
 	out := Taken{}
 
-	for _, box := range slices.Sorted(mapsKeys(pos)) {
-		if len(out) >= MaxTakenBoxes {
-			break
-		}
-
-		ps := slices.Clone(pos[box])
+	for box, list := range pos {
+		ps := slices.Clone(list)
 		slices.Sort(ps)
 
 		var rs []Range
 
 		for _, p := range slices.Compact(ps) {
-			rs, _ = takeRange(rs, p)
+			if n := len(rs); n > 0 && rs[n-1][1] == p-1 {
+				rs[n-1][1] = p
+			} else {
+				rs = append(rs, Range{p, p})
+			}
 		}
 
 		if len(rs) > 0 {
@@ -123,16 +126,6 @@ func buildTaken(pos map[string][]int) Taken {
 	}
 
 	return out
-}
-
-func mapsKeys[V any](m map[string]V) func(yield func(string) bool) {
-	return func(yield func(string) bool) {
-		for k := range m {
-			if !yield(k) {
-				return
-			}
-		}
-	}
 }
 
 // cloneTaken copies the ranges, so a caller cannot change the store.
