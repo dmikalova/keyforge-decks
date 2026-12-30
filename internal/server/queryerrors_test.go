@@ -1,9 +1,9 @@
 package server
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
+	"strings"
 	"testing"
 
 	"github.com/dmikalova/mklv-ui/feedback"
@@ -50,34 +50,74 @@ func TestSearchPageCountsTheParseError(t *testing.T) {
 }
 
 // TestParseErrorKeepsPrivateValues checks that the message and the example
-// of a counted error hold no value of a private term.
+// of a counted error hold no value of a private term, also when the parser
+// message has the value lexed and escaped, and that the message of an error
+// elsewhere in the query stays as it is.
 func TestParseErrorKeepsPrivateValues(t *testing.T) {
-	var body []byte
+	report := func(q string) (message, example string) {
+		t.Helper()
 
-	qe := &feedback.QueryErrors{
-		Site: "decks.keyforge.cards",
-		Post: func(_ context.Context, b []byte) error {
-			body = b
+		var body []byte
 
-			return nil
-		},
-	}
-	e := newEnv(t, Options{QueryErrors: qe})
+		qe := &feedback.QueryErrors{
+			Site: "decks.keyforge.cards",
+			Post: func(_ context.Context, b []byte) error {
+				body = b
 
-	e.live("/results?op=commit", "my.wins>secretword")
-	e.live("/results?op=commit", `my.wins>"sec ret"`)
-
-	if err := qe.Flush(context.Background()); err != nil {
-		t.Fatal(err)
-	}
-
-	if len(body) == 0 {
-		t.Fatal("no post")
-	}
-
-	for _, v := range []string{"secretword", "sec ret"} {
-		if bytes.Contains(body, []byte(v)) {
-			t.Errorf("the report has the private value %q: %s", v, body)
+				return nil
+			},
 		}
+		e := newEnv(t, Options{QueryErrors: qe})
+
+		e.live("/results?op=commit", q)
+
+		if err := qe.Flush(context.Background()); err != nil {
+			t.Fatal(err)
+		}
+
+		var got struct {
+			Errors []struct {
+				Message string `json:"message"`
+				Example string `json:"example"`
+			} `json:"errors"`
+		}
+		if err := json.Unmarshal(body, &got); err != nil || len(got.Errors) != 1 {
+			t.Fatalf("%q: no report: %v %s", q, err, body)
+		}
+
+		return got.Errors[0].Message, got.Errors[0].Example
+	}
+
+	for _, c := range []struct {
+		q       string
+		private []string
+	}{
+		{"my.wins>secretword", []string{"secretword"}},
+		{`my.wins>"sec ret"`, []string{"sec ret"}},
+		{`my.wins>se"cr"et`, []string{"secret", "cr"}},
+		{`my.wins>x"y z"`, []string{"xy z", "y z"}},
+		{`my.wins<"a"b`, []string{"ab"}},
+		{`my.wins>a\b`, []string{"a\\b", "a\\\\b"}},
+		{"my.wins>sec\u200dret", []string{"sec", "ret"}},
+		{"my.wins>3x tag:a", []string{"3x"}},
+	} {
+		msg, ex := report(c.q)
+
+		for _, v := range c.private {
+			if strings.Contains(msg, v) || strings.Contains(ex, v) {
+				t.Errorf("%q: the report has the private value %q: %q %q", c.q, v, msg, ex)
+			}
+		}
+	}
+
+	// An error outside the private term keeps its message, also when the
+	// value of the term is short.
+	msg, ex := report("tag:a house:dis")
+	if !strings.HasPrefix(msg, "\"dis\" is not") {
+		t.Errorf("the message of another term changed: %q", msg)
+	}
+
+	if strings.Contains(msg, "…") || ex != "tag:… house:dis" {
+		t.Errorf("message %q example %q", msg, ex)
 	}
 }

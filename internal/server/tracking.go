@@ -82,15 +82,19 @@ var userTerm = regexp.MustCompile(
 // redact returns a query without the values of its private terms.
 func redact(q string) string { return userTerm.ReplaceAllString(q, "$1$2…") }
 
-// redactMessage returns an error message of a query without the values of
-// its private terms. The messages of the query parser hold the value, such as
-// "secret" is not a number.
-func redactMessage(msg, q string) string {
-	for _, m := range userTerm.FindAllStringSubmatch(q, -1) {
-		for _, v := range []string{m[3], strings.Trim(m[3], "\"")} {
-			if v != "" {
-				msg = strings.ReplaceAll(msg, v, "…")
-			}
+// quoted is a quoted part of a parser message. The parser builds the message
+// from the value it lexed, with %q.
+var quoted = regexp.MustCompile(`"(?:[^"\\]|\\.)*"`)
+
+// redactMessage returns the error message of a query without the value of a
+// private term. The messages of the query parser hold the lexed value, in
+// quotes and escaped, so the value is not in the query as it stands. An
+// error at a private term has its quoted parts replaced, and another error
+// keeps its message, so a short value does not change the other messages.
+func redactMessage(msg, q string, pos query.Span) string {
+	for _, m := range userTerm.FindAllStringSubmatchIndex(q, -1) {
+		if pos.Start <= m[1] && pos.End >= m[0] {
+			return quoted.ReplaceAllString(msg, `"…"`)
 		}
 	}
 
