@@ -2500,39 +2500,33 @@ button.site-link {
 }
 
 /* The houses share the red, blue and yellow keys of KeyForge evenly, five
-   each. The split gives each house a key that stands out on its secondary
-   container, in a light or a deep shade. The default theme has the key with
+   each. Each color has one shade. The split gives the houses the most total
+   contrast with their secondary container. The default theme has the key with
    the most contrast. */
 :root {
   --mine-key: #ffd21f;
 }
 
+[data-theme="keyraken"],
 [data-theme="ouboros"],
-[data-theme="saurian"],
+[data-theme="sanctum"],
 [data-theme="skyborn"],
-[data-theme="unfathomable"] {
-  --mine-key: #b3122a;
-}
-
 [data-theme="untamed"] {
-  --mine-key: #ff6b5e;
+  --mine-key: #b3122a;
 }
 
 [data-theme="default"][data-mode="light"],
 [data-theme="brobnar"],
 [data-theme="logos"],
-[data-theme="shadows"] {
-  --mine-key: #1557c0;
-}
-
-[data-theme="ekwidon"],
-[data-theme="redemption"] {
-  --mine-key: #5cb8ff;
+[data-theme="saurian"],
+[data-theme="shadows"],
+[data-theme="unfathomable"] {
+  --mine-key: #0f47a8;
 }
 
 @media (prefers-color-scheme: light) {
   :root:not([data-mode]) {
-    --mine-key: #1557c0;
+    --mine-key: #0f47a8;
   }
 }
 
