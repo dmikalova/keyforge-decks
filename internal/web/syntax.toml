@@ -127,6 +127,15 @@ order one deck at a time, so some decks do not match yet.
 """
 
 [[field]]
+name = "registered"
+examples = ["registered>=2019-06", "registered:2019-05..2019-08"]
+notes = """
+Matches on the registration time of the deck, in UTC. A value is a year, a
+month, a day or an hour (`2019-06-15T08`): `registered>=2019-06` is June 2019
+and later, and `registered:2019-06` is that month.
+"""
+
+[[field]]
 name = "packet"
 examples = ['packet:"capture chaos"', "packet:leader"]
 notes = """
@@ -518,8 +527,8 @@ examples = ["sort:set"]
 notes = "Sort by the set, in the set order."
 
 [[directive]]
-examples = ["sort:seen"]
-notes = "The newest deck first: the order without a `sort:`."
+examples = ["sort:registered"]
+notes = "The newest registered deck first: the order without a `sort:`. `sort:seen` is the old name."
 
 [[directive]]
 examples = ["sort:keyword:poison", "sort:type:upgrade", "sort:rarity:uncommon", "sort:bonus:house"]

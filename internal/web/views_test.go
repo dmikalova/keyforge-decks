@@ -273,7 +273,7 @@ func TestCardRowRarity(t *testing.T) {
 }
 
 func TestSortChips(t *testing.T) {
-	keys := []string{"seen", "name", "power", "keyword:elusive"}
+	keys := []string{"registered", "name", "power", "keyword:elusive"}
 
 	c := NewSortChips(keys, "", "", func(k string) string { return "/?q=sort:" + k })
 	if !c[0].Active || c[0].Label != "Newest" || c[0].Mode != "natural" || c[1].Active {
@@ -290,7 +290,7 @@ func TestSortChips(t *testing.T) {
 		label, mode string
 		turned      bool
 	}{
-		{"seen", "asc", 0, "Oldest", "natural", true},
+		{"registered", "asc", 0, "Oldest", "natural", true},
 		{"name", "", 1, "Name", "alpha", false},
 		{"name", "desc", 1, "Name", "ralpha", true},
 		{"power", "", 2, "Power", "count", false},

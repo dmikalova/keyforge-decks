@@ -112,21 +112,21 @@ type SetView struct {
 
 // sortLabels name the sort keys. A key without a label shows the key.
 var sortLabels = map[string]string{
-	"seen":      "Newest",
-	"name":      "Name",
-	"set":       "Set",
-	"random":    "Random",
-	"mavericks": "Mavericks",
-	"legacies":  "Legacies",
-	"uniques":   "Uniques",
-	"anomalies": "Anomalies",
-	"amber":     "Æmber",
-	"enhanced":  "Enhanced cards",
-	"accolades": "Accolades",
-	"aember":    "Æmber",
-	"power":     "Power",
-	"armor":     "Armor",
-	"icons":     "Bonus icons",
+	"registered": "Newest",
+	"name":       "Name",
+	"set":        "Set",
+	"random":     "Random",
+	"mavericks":  "Mavericks",
+	"legacies":   "Legacies",
+	"uniques":    "Uniques",
+	"anomalies":  "Anomalies",
+	"amber":      "Æmber",
+	"enhanced":   "Enhanced cards",
+	"accolades":  "Accolades",
+	"aember":     "Æmber",
+	"power":      "Power",
+	"armor":      "Armor",
+	"icons":      "Bonus icons",
 }
 
 // SortChip is one chip of the sort panel. A click cycles the key: the key
@@ -166,7 +166,7 @@ func TurnedOrder(key string) string {
 // sort and the order of the query, or "". next gives the URL of a click on
 // a key.
 func NewSortChips(keys []string, key, order string, next func(key string) string) []SortChip {
-	key = cmp.Or(key, "seen")
+	key = cmp.Or(key, "registered")
 	out := make([]SortChip, 0, len(keys))
 
 	for _, k := range keys {
@@ -195,7 +195,7 @@ func activeSort(key, order string) (label, mode string) {
 	}
 
 	switch key {
-	case "seen":
+	case "registered":
 		if desc {
 			return "Newest", "natural"
 		}
@@ -496,7 +496,7 @@ func (v DeckView) DecksOfKeyForgeURL() string { return decksOfKFBase + v.ID }
 // FetchedDate is the date of the deck's newest fetch.
 func (v DeckView) FetchedDate() string { return v.Fetched.Format(dateLayout) }
 
-// SeenDate is the date of the deck's first fetch.
+// SeenDate is the date of the estimated registration of the deck.
 func (v DeckView) SeenDate() string { return v.Seen.Format(dateLayout) }
 
 // NewDeckView makes the deck page of a deck.
@@ -507,7 +507,7 @@ func NewDeckView(c Chrome, d *deckindex.View, houseName func(string) string) Dec
 		Name:    d.Name,
 		Set:     NewSet(d.Set),
 		Fetched: d.Fetched,
-		Seen:    d.Seen,
+		Seen:    d.Registered,
 		Stats:   deckStats(d.Stats),
 	}
 

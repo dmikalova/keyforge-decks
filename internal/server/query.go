@@ -78,7 +78,7 @@ func facetTerm(field, value string) string {
 
 // withSort sets the sort of a query: it replaces the sort directive.
 // value is a sort key, with a minus for the turned order of the key. The
-// default sort (seen) adds nothing. sort:random gets a seed, so a reload
+// default sort (registered) adds nothing. sort:random gets a seed, so a reload
 // keeps the order.
 func withSort(x *deckindex.Index, src, value string, seed uint64) string {
 	key := strings.TrimPrefix(value, "-")
@@ -106,7 +106,7 @@ func withSort(x *deckindex.Index, src, value string, seed uint64) string {
 	out := cut(canon, spans)
 
 	switch {
-	case value == "seen":
+	case value == "registered":
 	case key == "random":
 		out += " sort:random(" + strconv.FormatUint(seed%randomSeeds, 10) + ")"
 	default:
@@ -127,7 +127,7 @@ func sortOf(q *query.Query) (key, order string) {
 
 	key = deckindex.OrderOf(q).Name()
 	if strings.HasPrefix(d.Value, "-") {
-		order = web.TurnedOrder(cmp.Or(key, "seen"))
+		order = web.TurnedOrder(cmp.Or(key, "registered"))
 	}
 
 	return key, order
@@ -175,7 +175,7 @@ func cycleSort(x *deckindex.Index, src, key string, seed uint64) string {
 	}
 
 	cur, order := sortOf(q)
-	cur = cmp.Or(cur, "seen")
+	cur = cmp.Or(cur, "registered")
 
 	switch {
 	case key != cur || key == "random":
@@ -184,5 +184,5 @@ func cycleSort(x *deckindex.Index, src, key string, seed uint64) string {
 		return withSort(x, src, "-"+key, seed)
 	}
 
-	return withSort(x, src, "seen", seed)
+	return withSort(x, src, "registered", seed)
 }
