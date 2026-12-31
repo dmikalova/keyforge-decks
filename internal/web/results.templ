@@ -83,7 +83,7 @@ templ deckCount(r Results) {
 		</p>
 		if len(r.Controls.Mine) > 0 {
 			<a id="my-decks" class="my-decks" href={ templ.SafeURL(MyDecksURL) } data-mk-signed-in>
-				@decklistIcon()
+				@mineIcon()
 				My decks
 			</a>
 		}

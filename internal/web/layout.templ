@@ -3,7 +3,6 @@ package web
 import (
 	"strconv"
 
-	"github.com/dmikalova/keyforge-ui/cardview"
 	"github.com/dmikalova/mklv-ui/icons"
 	"github.com/dmikalova/mklv-ui/layout"
 )
@@ -139,12 +138,6 @@ templ viewMenu(c Chrome) {
 			<button type="button" class="view-reset" data-reset>Reset</button>
 		</div>
 	</dialog>
-}
-
-// decklistIcon is the deck list icon of the deck page, the icon of My
-// Decks. The mk-icon class gives it the size of the other menu icons.
-templ decklistIcon() {
-	@cardview.DecklistIcon(templ.Attributes{"class": "mk-icon"})
 }
 
 // eyeOffIcon is the eye with a slash: the part is hidden.

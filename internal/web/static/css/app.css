@@ -227,11 +227,6 @@ main {
   font-size: 0.9rem;
 }
 
-.my-decks .mk-icon {
-  width: 1.1rem;
-  height: 1.1rem;
-}
-
 /* With a query error the count is empty, but it stays in the page as the
    live region of the count. */
 
@@ -2504,11 +2499,13 @@ button.site-link {
 }
 
 [aria-pressed="false"] > .mine-icon .mine-on,
-[aria-pressed="true"] > .mine-icon .mine-off {
+[aria-pressed="true"] > .mine-icon .mine-off,
+.my-decks > .mine-icon .mine-off {
   display: none;
 }
 
-[aria-pressed="true"] > .mine-icon .mine-key {
+[aria-pressed="true"] > .mine-icon .mine-key,
+.my-decks > .mine-icon .mine-key {
   stroke: var(--mine-key);
 }
 
@@ -2568,13 +2565,15 @@ button.site-link {
   padding: 0.22rem 0.25rem 0.18rem;
 }
 
-/* The link to the decks of the reader is a chip beside the count. */
+/* The link to the decks of the reader is a chip beside the count, on the plate
+   of the Mine button. */
 .my-decks {
   min-height: 28px;
   padding: 0.15rem 0.75rem;
   border: 1px solid var(--outline-variant);
   border-radius: 999px;
-  color: var(--on-surface);
+  background: var(--mine-plate);
+  color: var(--mine-ink);
   font: inherit;
   font-size: 1.05rem;
   text-decoration: none;
@@ -2583,7 +2582,6 @@ button.site-link {
 @media (hover: hover) {
   .my-decks:hover {
     border-color: var(--outline);
-    background: var(--surface-container-high);
   }
 }
 
