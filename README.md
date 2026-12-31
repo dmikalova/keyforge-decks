@@ -107,7 +107,7 @@ save.
 
 A signed-in person can mark a deck as theirs, and keep a private note,
 private tags and details on a deck. A detail is a short text or a
-numeric value (a whole number), up to 12 per person. The search finds them with `user:me`,
+numeric value (a whole number), up to 12 per person. The search finds them with `is:mine` (a search with `user:me` becomes `user:<user name>` for a person who shares),
 `my.tag:<tag>`, `my.note:<text>` and `my.<field>` (`my.wins>=3`). `user:<user name>` finds the claimed decks of a person who
 shares. Sharing needs a user name on the login service. The rows are in the `keyforge_decks` schema, and the
 `keyforge_decks` role owns it. CI applies `db/schema.hcl` with Atlas before

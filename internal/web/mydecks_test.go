@@ -1,31 +1,21 @@
 package web
 
 import (
-	"regexp"
 	"strings"
 	"testing"
-
-	"github.com/dmikalova/mklv-ui/layout"
 )
 
-// myDecksTag is the start tag of the My Decks menu item.
-var myDecksTag = regexp.MustCompile(`<a[^>]*id="my-decks"[^>]*>`)
-
-// TestMyDecksItem checks that the menu has a My Decks link that shows to a
-// signed-in reader and stays hidden for any other reader.
-func TestMyDecksItem(t *testing.T) {
+// TestMyDecksLink checks that the count line of the sidebar has a My decks
+// link to is:mine for a signed-in reader, and none for any other reader.
+func TestMyDecksLink(t *testing.T) {
 	t.Parallel()
 
-	in := myDecksTag.FindString(render(t,
-		SyntaxPage(Chrome{Reader: &layout.Reader{SignedIn: true, Name: "Ann"}})))
-	if !strings.Contains(in, `href="/?q=user%3Ame"`) || strings.Contains(in, " hidden") {
-		t.Errorf("signed-in item = %q", in)
+	in := render(t, deckCount(Results{Controls: Controls{Mine: []Facet{{Term: "is:mine"}}}}))
+	if !strings.Contains(in, `href="/?q=is%3Amine"`) || !strings.Contains(in, "My decks") {
+		t.Errorf("signed-in count line = %q", in)
 	}
 
-	for _, r := range []*layout.Reader{nil, {}} {
-		tag := myDecksTag.FindString(render(t, SyntaxPage(Chrome{Reader: r})))
-		if !strings.Contains(tag, " hidden") || !strings.Contains(tag, "data-mk-signed-in") {
-			t.Errorf("reader %v: item = %q, want hidden with data-mk-signed-in", r, tag)
-		}
+	if out := render(t, deckCount(Results{})); strings.Contains(out, "My decks") {
+		t.Errorf("signed-out count line = %q", out)
 	}
 }

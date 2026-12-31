@@ -29,6 +29,12 @@ var ViewGroups = []ViewGroup{
 	{"Layout", []ViewOption{
 		{"together", "Houses together", false},
 	}},
+	{"Deck header", []ViewOption{
+		{"date", "Scan date", true},
+		{"decklist", "Deck list", true},
+		{"mv", "Master Vault link", true},
+		{"dok", "Decks of KeyForge link", true},
+	}},
 	{"Card rows", []ViewOption{
 		{"rarity", "Rarity", true},
 		{"num", "Set number", true},
@@ -41,6 +47,11 @@ var ViewGroups = []ViewGroup{
 		{"bonus", "Bonus icons", true},
 		{"abilities", "Abilities", true},
 		{"keywords", "Keywords", true},
+	}},
+	{"Deck page", []ViewOption{
+		{"notes", "Notes", true},
+		{"rulings", "Rulings", true},
+		{"accolades", "Accolades", true},
 	}},
 }
 

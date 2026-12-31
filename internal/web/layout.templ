@@ -20,7 +20,7 @@ templ page(m Meta, c Chrome, q string, live bool) {
 		<script src={ Asset("js/cardart-overlay.js") } defer></script>
 		<script src={ Asset("js/cardart-overlay-view.js") } defer></script>
 		{ children... }
-		@viewMenu()
+		@viewMenu(c)
 		<div id="decks-js" hidden></div>
 	}
 }
@@ -104,22 +104,41 @@ templ eyeIcon() {
 // viewMenu is the display menu of the eye icon: what a deck preview and a
 // deck page show, and how the houses lie on a phone. view.js saves a change
 // at once, and the CSS applies it. A box shows its state from the cookie.
-templ viewMenu() {
-	<div id="view-menu" class="view-menu" popover role="dialog" aria-label="Display">
-		<h2>Display</h2>
-		for _, g := range ViewGroups {
-			<fieldset>
-				<legend>{ g.Label }</legend>
-				for _, o := range g.Options {
-					<label>
-						<input type="checkbox" data-token={ o.Token() } data-off={ strconv.FormatBool(o.Off) } checked?={ o.Off }/>
-						{ o.Label }
-					</label>
-				}
-			</fieldset>
-		}
-		<button type="button" class="view-reset" data-reset>Reset</button>
-	</div>
+templ viewMenu(c Chrome) {
+	<dialog id="view-menu" class="mk-dialog view-menu" aria-labelledby="view-menu-title" if c.Lang.Setting != nil && len(c.Lang.Setting.Languages) > 1 { data-mk-cookie={ c.Lang.Setting.CookieName() } data-mk-param={ c.Lang.Setting.ParamName() } data-mk-default={ c.Lang.Setting.DefaultCode() } } if c.Lang.Setting != nil && c.Lang.Setting.Domain != "" { data-mk-domain={ c.Lang.Setting.Domain } }>
+		<div class="mk-dialog-head">
+			<h2 id="view-menu-title">Display</h2>
+			<button type="button" class="mk-icon-btn mk-close" data-mk-close aria-label="Close" title="Close (Esc)">
+				@icons.Close(icons.Size(16))
+			</button>
+		</div>
+		<div class="mk-dialog-body view-menu-body">
+			for _, g := range ViewGroups {
+				<fieldset>
+					<legend>{ g.Label }</legend>
+					for _, o := range g.Options {
+						<label>
+							<input type="checkbox" data-token={ o.Token() } data-off={ strconv.FormatBool(o.Off) } checked?={ o.Off }/>
+							{ o.Label }
+						</label>
+					}
+				</fieldset>
+			}
+			if c.Lang.Setting != nil && len(c.Lang.Setting.Languages) > 1 {
+				<fieldset class="view-langs">
+					<legend>Language</legend>
+					<div class="view-lang-list">
+						for _, l := range c.Lang.Setting.Languages {
+							<button type="button" class="mk-lang" lang={ l.Code } data-mk-lang={ l.Code } aria-pressed={ strconv.FormatBool(l.Code == c.Lang.Code) }>
+								<span class="mk-lang-name">{ l.Label() }</span>
+							</button>
+						}
+					</div>
+				</fieldset>
+			}
+			<button type="button" class="view-reset" data-reset>Reset</button>
+		</div>
+	</dialog>
 }
 
 // decklistIcon is the deck list icon of the deck page, the icon of My

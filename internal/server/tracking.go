@@ -281,14 +281,13 @@ func (s *Server) mineFacets(ctx context.Context, src string) []web.Facet {
 		}
 	}
 
-	mine := facet(deckindex.FieldUser+":me", "Mine")
+	mine := facet("is:mine", "Mine")
 
-	// A committed search writes user:me as the user name, so the chip
-	// stands for that term too.
-	if own := deckindex.FieldUser + ":" + u.Username; u.Username != "" &&
-		!mine.Active && !mine.Excluded {
-		if named := facet(own, "Mine"); named.Active || named.Excluded {
-			mine = named
+	// The canonical query of the search writes is:mine as user:me, so the
+	// chip stands for that term too.
+	if !mine.Active && !mine.Excluded {
+		if alt := facet(deckindex.FieldUser+":me", "Mine"); alt.Active || alt.Excluded {
+			mine = alt
 		}
 	}
 

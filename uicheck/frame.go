@@ -258,6 +258,25 @@ func (c *checker) modes() {
 		)
 		c.viewShot("search-" + mode)
 
+		c.click(`#view-btn`)
+		c.wait(300 * time.Millisecond)
+		open := c.eval(
+			`String(document.getElementById('view-menu').open) + ' ' + document.querySelectorAll('#view-menu input[data-token]').length + ' ' + document.querySelectorAll('#view-menu .mk-lang').length`,
+		)
+		c.expect("the eye icon opens the display dialog", strings.HasPrefix(open, "true 1"), open)
+		c.viewShot("display-" + mode)
+		c.eval(
+			`(() => { document.querySelector('#view-menu input[data-token="no-date"]').click(); return '' })()`,
+		)
+		c.wait(200 * time.Millisecond)
+		date := c.eval(
+			`getComputedStyle(document.querySelector('#decks .preview .data-date')).display`,
+		)
+		c.expect("turning off the scan date hides it", date == "none", date)
+		c.eval(
+			`(() => { document.querySelector('#view-menu [data-reset]').click(); document.getElementById('view-menu').close(); return '' })()`,
+		)
+
 		href := c.eval(`document.querySelector('.preview-name a')?.getAttribute('href') ?? ''`)
 		c.open(href)
 		c.viewShot("deck-" + mode)

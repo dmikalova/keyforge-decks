@@ -75,11 +75,19 @@ templ ResultsView(r Results) {
 // changes its text only. The same count changes nothing, so it is not read
 // again.
 templ deckCount(r Results) {
-	<p id="count" class="count" role="status" aria-atomic="true">
+	<div class="count-row">
+		<p id="count" class="count" role="status" aria-atomic="true">
 		if r.Err == nil {
 			<strong>{ commas(r.Total) }</strong> { plural(r.Total, "deck", "decks") }
 		}
-	</p>
+		</p>
+		if len(r.Controls.Mine) > 0 {
+			<a id="my-decks" class="my-decks" href={ templ.SafeURL(MyDecksURL) } data-mk-signed-in>
+				@decklistIcon()
+				My decks
+			</a>
+		}
+	</div>
 }
 
 // Previews is a run of deck previews. A batch appends it to the list.

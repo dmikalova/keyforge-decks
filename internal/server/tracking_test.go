@@ -327,14 +327,14 @@ func TestOwnPrivacy(t *testing.T) {
 		t.Errorf("the user: search: %d %q", w.Code, w.Header().Get("Location"))
 	}
 
-	// A sharer's user:me and is:mine become user:<name>, so the link works
+	// A sharer's user:me becomes user:<name>; is:mine stays, so the link works
 	// for others.
 	for q, want := range map[string]string{
 		"user:me":           "/u/ada",
 		"user:me house:dis": web.SearchURL("user:ada house:dis"),
 		"-USER:ME user:me":  web.SearchURL("-user:ada user:ada"),
-		"is:mine house:dis": web.SearchURL("user:ada house:dis"),
-		"-is:mine":          web.SearchURL("-user:ada"),
+		"is:mine house:dis": "",
+		"-is:mine":          "",
 		"user:meadow":       "",
 		"is:mineral":        "",
 	} {
@@ -376,15 +376,25 @@ func TestOwnPrivacy(t *testing.T) {
 		t.Errorf("a typed user:me changed the bar or kept user:me in the URL:\n%s", got)
 	}
 
-	// The Mine chip stands for user:ada too: it is on, and it removes it.
+	// The Mine chip is the term is:mine: it is on, and it removes it.
 	if got := e.search(
 		&ada,
-		"user:ada sort:name",
+		"is:mine sort:name",
 	); !strings.Contains(
 		got,
 		"Remove the filter Mine",
 	) {
-		t.Error("the Mine chip is not on for user:ada")
+		t.Error("the Mine chip is not on for is:mine")
+	}
+
+	if got := e.search(
+		&ada,
+		"is:mine",
+	); !strings.Contains(
+		got,
+		`data-signals="{&#34;q&#34;:&#34;is:mine&#34;}"`,
+	) {
+		t.Error("is:mine did not stay in the search bar")
 	}
 
 	for path, want := range map[string]string{

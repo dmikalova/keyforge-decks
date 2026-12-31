@@ -51,8 +51,21 @@ func canonical(x *deckindex.Index, src string) string {
 		return strings.TrimSpace(src)
 	}
 
-	return q.String()
+	out := q.String()
+
+	// The index writes is:mine as user:me. A query that has is:mine and no
+	// user:me keeps its is:mine, so the bar shows what the person typed.
+	if isMineRe.MatchString(src) && !userMeRe.MatchString(src) {
+		out = userMeRe.ReplaceAllString(out, "${1}${2}is:mine${3}")
+	}
+
+	return out
 }
+
+var (
+	isMineRe = regexp.MustCompile(`(?i)(?:^|[\s(])-?is:mine(?:$|[\s)])`)
+	userMeRe = regexp.MustCompile(`(?i)(^|[\s(])(-?)user:me($|[\s)])`)
+)
 
 // facetTerm returns the term of a facet value: "set:WoE", "house:brobnar".
 func facetTerm(field, value string) string {

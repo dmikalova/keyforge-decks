@@ -202,7 +202,7 @@ stub in `accountStubs` for a new live URL of a page.
 - **The deck data of a person stays out of memory and out of the caches.**
   The `keyforge_decks` schema holds the marks, the notes, the tags and the
   sharing setting (`internal/tracking`). The site reads them for each
-  request. A search with a user term (`is:mine`, `tag:`, `note:`) goes
+  request. `is:mine` stays as typed (the My decks link and the Mine chip use it); only `user:me` becomes `user:<name>` for a sharer. A search with a user term (`is:mine`, `tag:`, `note:`) goes
   through `deckindex.SearchFor`, which keeps its results out of the shared
   caches. A page of a signed-in person has `Cache-Control: private,
   no-store`. The log lines and the query error reports drop the values of

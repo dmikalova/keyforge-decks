@@ -207,16 +207,33 @@ main {
   width: 4.2rem;
 }
 
+.count-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.6rem;
+}
+
 .count {
   font-size: 1.05rem;
-  margin-bottom: 0.6rem;
+}
+
+.my-decks {
+  display: inline-flex;
+  min-height: 24px;
+  align-items: center;
+  gap: 0.3rem;
+  font-size: 0.9rem;
+}
+
+.my-decks .mk-icon {
+  width: 1.1rem;
+  height: 1.1rem;
 }
 
 /* With a query error the count is empty, but it stays in the page as the
    live region of the count. */
-.count:empty {
-  margin: 0;
-}
 
 /* The search results are one column of decks: two columns squeeze them. */
 /* The results are one column, as wide as the longest card names need. */
@@ -2107,7 +2124,14 @@ button.site-link {
 .v-no-stats .c-stats,
 .v-no-bonus .c-bonus,
 .v-no-abilities .c-abilities,
-.v-no-keywords .c-keywords {
+.v-no-keywords .c-keywords,
+.v-no-date .data-date,
+.v-no-decklist .decklist-toggle,
+.v-no-mv .site-mv,
+.v-no-dok .site-dok,
+.v-no-notes .own-note-wrap,
+.v-no-rulings .deck-rulings,
+.v-no-accolades .accolades {
   display: none;
 }
 
@@ -2121,37 +2145,46 @@ button.site-link {
 
 /* The display menu of the eye icon. */
 .view-menu {
-  inset: 3.5rem 0.5rem auto auto;
-  max-width: min(22rem, calc(100vw - 1rem));
-  padding: 0.75rem 1rem;
-  border: 1px solid var(--outline-variant);
-  border-radius: var(--radius);
-  background: var(--surface-container-high);
-  color: var(--on-surface);
+  width: min(30rem, calc(100vw - 24px));
 }
 
-.view-menu h2 {
-  margin-bottom: 0.4rem;
-  font-size: 1.1rem;
-}
-
-.view-menu fieldset {
-  margin: 0 0 0.5rem;
+.view-menu-body fieldset {
+  margin: 0 0 0.75rem;
   padding: 0;
   border: 0;
 }
 
-.view-menu legend {
+.view-menu-body legend {
   color: var(--on-surface-variant);
   font-size: 0.8rem;
   font-weight: 600;
+}
+
+.view-menu-body fieldset:not(.view-langs) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1.25rem;
+}
+
+.view-menu-body legend {
+  width: 100%;
 }
 
 .view-menu label {
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  min-height: 28px;
+  min-height: 32px;
+}
+
+.view-lang-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.view-lang-list .mk-lang {
+  padding: 0.35rem 0.7rem;
 }
 
 .view-reset {
