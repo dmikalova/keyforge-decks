@@ -2404,7 +2404,7 @@ button.site-link {
 }
 
 .preview-unmarked {
-  opacity: 0.55;
+  opacity: 0.8;
 }
 
 /* The date and the links of a deck are in the set line, as on the deck page. */
@@ -2458,8 +2458,8 @@ button.site-link {
   color: var(--muted);
 }
 
-/* The star of a deck preview is a button with a square hover outline, the
-   star in the center. */
+/* The Mine icon of a deck preview is a button with a square hover outline,
+   the icon in the center. */
 .preview-mine {
   align-items: center;
   justify-content: center;
@@ -2479,9 +2479,61 @@ button.site-link {
   }
 }
 
-.preview-mine .star {
-  width: 1.1rem;
-  height: 1.1rem;
+.preview-mine .mine-icon {
+  width: 1.625rem;
+  height: 1.625rem;
+}
+
+/* The person is an outline until the deck is the reader's. Then it is full
+   and the key has its color. */
+.mine-icon {
+  flex: none;
+}
+
+[aria-pressed="false"] > .mine-icon .mine-on,
+[aria-pressed="true"] > .mine-icon .mine-off {
+  display: none;
+}
+
+[aria-pressed="true"] > .mine-icon .mine-key {
+  stroke: var(--mine-key);
+}
+
+/* The houses share the red, blue and yellow keys of KeyForge evenly, five
+   each. The split gives each house a key that stands out on its secondary
+   container, in a light or a deep shade. The default theme has the key with
+   the most contrast. */
+:root {
+  --mine-key: #ffd21f;
+}
+
+[data-theme="ouboros"],
+[data-theme="saurian"],
+[data-theme="skyborn"],
+[data-theme="unfathomable"] {
+  --mine-key: #b3122a;
+}
+
+[data-theme="untamed"] {
+  --mine-key: #ff6b5e;
+}
+
+[data-theme="default"][data-mode="light"],
+[data-theme="brobnar"],
+[data-theme="logos"],
+[data-theme="shadows"] {
+  --mine-key: #1557c0;
+}
+
+[data-theme="ekwidon"],
+[data-theme="redemption"] {
+  --mine-key: #5cb8ff;
+}
+
+@media (prefers-color-scheme: light) {
+  :root:not([data-mode]) {
+    --mine-key: #1557c0;
+  }
 }
 
 /* The outline of the deck name is as far from the banner on all sides. */

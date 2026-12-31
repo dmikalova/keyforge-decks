@@ -246,7 +246,7 @@ stub in `accountStubs` for a new live URL of a page.
   location fields come first. A list saved while the field is hidden keeps its
   place (`setOrder`).
 - **The deck page has built-in fields that the person can hide.** `view_prefs`
-  (`tracking.ViewPrefs`) holds a switch for the Mine button and its star, the
+  (`tracking.ViewPrefs`) holds a switch for the Mine button and its icon, the
   notes, the tags and the details (shown by default), the wins, losses and
   rate, and the Location fields (hidden by default: a text box for the main
   copy and one for each clone, in the details), and the name of the Location
