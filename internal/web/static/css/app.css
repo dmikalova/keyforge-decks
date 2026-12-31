@@ -2501,12 +2501,13 @@ button.site-link {
 
 /* The houses share the red, blue and yellow keys of KeyForge evenly, five
    each. Each color has one shade. The split gives the houses the most total
-   contrast with their secondary container. The default theme has the key with
-   the most contrast. */
+   contrast with their secondary container. The default theme has a yellow key
+   in the dark mode and a red key in the light mode. */
 :root {
   --mine-key: #ffd21f;
 }
 
+[data-theme="default"][data-mode="light"],
 [data-theme="keyraken"],
 [data-theme="ouboros"],
 [data-theme="sanctum"],
@@ -2515,7 +2516,6 @@ button.site-link {
   --mine-key: #b3122a;
 }
 
-[data-theme="default"][data-mode="light"],
 [data-theme="brobnar"],
 [data-theme="logos"],
 [data-theme="saurian"],
@@ -2526,7 +2526,7 @@ button.site-link {
 
 @media (prefers-color-scheme: light) {
   :root:not([data-mode]) {
-    --mine-key: #0f47a8;
+    --mine-key: #b3122a;
   }
 }
 
