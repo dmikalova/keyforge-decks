@@ -289,6 +289,14 @@ func (s *Server) mineFacets(ctx context.Context, src string) []web.Facet {
 		if alt := facet(deckindex.FieldUser+":me", "Mine"); alt.Active || alt.Excluded {
 			mine = alt
 		}
+
+		// A committed user:me is user:<name> for a person who shares.
+		if own := deckindex.FieldUser + ":" + u.Username; u.Username != "" &&
+			!mine.Active && !mine.Excluded {
+			if named := facet(own, "Mine"); named.Active || named.Excluded {
+				mine = named
+			}
+		}
 	}
 
 	out := []web.Facet{mine}

@@ -657,6 +657,7 @@
       return;
     }
     t.flying = true;
+    t.retrying = false;
     t.prev = t.saved;
     t.saved = t.on;
     b.dispatchEvent(new CustomEvent("toggle", { detail: { on: t.on } }));
@@ -677,10 +678,17 @@
 
   document.addEventListener("datastar-fetch", (e) => {
     const { type, el } = e.detail || {};
+    if (type === "retrying" && el?.dataset?.tag) {
+      const t = tags.get(el.dataset.tag);
+      if (t) t.retrying = true;
+      return;
+    }
     if ((type === "error" || type === "retries-failed") && el?.dataset?.tag) {
       // The post failed: the chip goes back to the state of the server, unless
       // a click since then asks for another one.
       const t = tags.get(el.dataset.tag);
+      // An error that follows a retry is not the end: retries-failed is.
+      if (t?.retrying && type === "error") return;
       if (t?.flying && t.on === t.saved) {
         t.on = t.saved = t.prev;
         const b = chip(el.dataset.tag);
