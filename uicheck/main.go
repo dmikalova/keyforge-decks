@@ -460,7 +460,7 @@ func (c *checker) anchorClearsTitle() {
 		document.querySelector('.deck').append(pad);
 		document.documentElement.style.scrollBehavior = 'auto';
 		location.hash = el.id;
-		const title = document.querySelector('.deck > h1').getBoundingClientRect();
+		const title = document.querySelector('.deck > .deck-title').getBoundingClientRect();
 		const top = el.getBoundingClientRect().top;
 		pad.remove();
 		return (top >= title.bottom - 1 ? 'clear' : 'under') + ' #' + el.id + ' ' + top + ' ' + title.bottom;

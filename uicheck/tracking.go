@@ -41,6 +41,16 @@ func (c *checker) tracking() {
 	c.waitFor("the Mine chip turns on",
 		`document.querySelector('#deck-own .own-mine')?.getAttribute('aria-pressed') === 'true'`)
 
+	const titleMine = `document.querySelector('.deck-title .preview-mine')?.getAttribute('aria-pressed')`
+
+	c.waitFor("the title button turns on with the chip", titleMine+` === 'true'`)
+	c.click(".deck-title .preview-mine")
+	c.waitFor("the title button turns the chip off", titleMine+` === 'false' && `+
+		`document.querySelector('#deck-own .own-mine')?.getAttribute('aria-pressed') === 'false'`)
+	c.click(".deck-title .preview-mine")
+	c.waitFor("the title button turns the chip on", titleMine+` === 'true' && `+
+		`document.querySelector('#deck-own .own-mine')?.getAttribute('aria-pressed') === 'true'`)
+
 	c.jsClick("#deck-own .own-gear")
 	c.waitFor("the gear opens the dialog", `document.getElementById('own-manage')?.open === true`)
 	c.typeInto("#own-tag", "uicheck tag")

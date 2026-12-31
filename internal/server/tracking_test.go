@@ -908,3 +908,21 @@ func TestStarChange(t *testing.T) {
 		t.Errorf("signed out: %d", w.Code)
 	}
 }
+
+// TestTitleMine checks that the Mine button in the title bar of a deck page
+// follows each change of the Mine chip, and that only a signed-in reader has it.
+func TestTitleMine(t *testing.T) {
+	e := newTrackEnv(t)
+	id := e.firstDeck("")
+	pressed := `class="preview-mine" aria-pressed="true"`
+
+	expectContains(t, "marked", e.change(&ada, id, "op=mark", `{}`), pressed, "op=unmark")
+	expectContains(t, "page", e.as(&ada, http.MethodGet, e.deckPath(id), "").Body.String(), pressed)
+	notContains(t, "unmarked", e.change(&ada, id, "op=unmark", `{}`), pressed)
+	notContains(
+		t,
+		"signed out",
+		e.as(nil, http.MethodGet, e.deckPath(id), "").Body.String(),
+		`id="deck-mine"`,
+	)
+}

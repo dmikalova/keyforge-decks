@@ -175,7 +175,8 @@ func TestMineAndDetailsSwitches(t *testing.T) {
 	e.change(&ada, id, "op=mark", `{}`)
 
 	got := page(&ada)
-	expectContains(t, "defaults", got, `class="own-chip own-mine"`, `id="own-field-wins"`)
+	expectContains(t, "defaults", got, `class="own-chip own-mine"`, `id="own-field-wins"`,
+		`id="deck-mine"`, `class="preview-mine"`)
 	expectContains(
 		t,
 		"tile",
@@ -186,9 +187,11 @@ func TestMineAndDetailsSwitches(t *testing.T) {
 
 	// Hide Mine: no button and no star, the gear stays to open the dialog.
 	body := e.manage(&ada, id, "op=pref&name=mine&show=0")
-	notContains(t, "mine hidden", body, `class="own-chip own-mine"`)
+	notContains(t, "mine hidden", body, `class="own-chip own-mine"`, `class="preview-mine"`)
+	expectContains(t, "the place of the title button stays", body, `id="deck-mine"`)
 	expectContains(t, "gear", body, "own-gear")
-	notContains(t, "mine hidden page", page(&ada), `class="own-chip own-mine"`)
+	notContains(t, "mine hidden page", page(&ada), `class="own-chip own-mine"`,
+		`class="preview-mine"`)
 	notContains(t, "star", e.search(&ada, "is:mine"), `class="preview-mine"`)
 	expectContains(t, "details stay", page(&ada), `id="own-field-wins"`)
 

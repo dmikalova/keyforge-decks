@@ -462,7 +462,7 @@
 
   // An anchor on a deck page must clear the sticky deck name, whose height
   // changes when the name wraps.
-  const deckTitle = document.querySelector(".deck > h1");
+  const deckTitle = document.querySelector(".deck > .deck-title");
   if (deckTitle) {
     const root = document.documentElement;
     new ResizeObserver(() => {

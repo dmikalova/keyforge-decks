@@ -228,6 +228,7 @@ func (s *Server) manageChange(w http.ResponseWriter, r *http.Request) {
 
 	sse := datastar.NewSSE(w, r)
 	s.send(sse.PatchElementTempl(web.OwnChips(v)), "the chips")
+	s.send(sse.PatchElementTempl(web.DeckMine(v)), "the Mine button of the title")
 	s.send(sse.PatchElementTempl(web.OwnFields(v)), "the fields")
 	s.send(sse.PatchElementTempl(web.OwnManage(v)), "the dialog")
 

@@ -373,6 +373,7 @@ func (s *Server) ownChange(w http.ResponseWriter, r *http.Request) {
 
 	sse := datastar.NewSSE(w, r)
 	s.send(sse.PatchElementTempl(web.OwnChips(v)), "the chips")
+	s.send(sse.PatchElementTempl(web.DeckMine(v)), "the Mine button of the title")
 
 	if err == nil {
 		s.send(sse.MarshalAndPatchSignals(map[string]any{"ownTag": "", "ownAdding": false}),

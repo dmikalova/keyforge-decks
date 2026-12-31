@@ -609,7 +609,26 @@ func tagTitle(name string, on bool) string {
 	return "Add the tag " + name + " to this deck"
 }
 
-// mineTitle is the tooltip of the star of a deck preview.
+// mineAction returns the Datastar post that flips the mark of the deck.
+func (v OwnView) mineAction() string {
+	if v.Mine {
+		return v.action("unmark")
+	}
+
+	return v.action("mark")
+}
+
+// mineHint is the tooltip of the Mine button of a deck page: the error of the
+// last change, or what a click does.
+func (v OwnView) mineHint() string {
+	if v.Err != "" {
+		return v.Err
+	}
+
+	return mineTitle(v.Mine)
+}
+
+// mineTitle is the tooltip of the Mine button of a title bar.
 func mineTitle(mine bool) string {
 	if mine {
 		return "Yours: click to remove this deck from your decks"

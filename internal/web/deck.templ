@@ -13,7 +13,12 @@ import (
 templ DeckPage(v DeckView) {
 	@page(deckMeta(v), v.Chrome, v.Query, false) {
 		<main class="deck">
-			<h1>{ v.Name }</h1>
+			<div class="deck-title">
+				<h1>{ v.Name }</h1>
+				if v.Own != nil && v.Own.SignedIn() {
+					@DeckMine(*v.Own)
+				}
+			</div>
 			<section class="deck-head">
 				<p class="deck-meta">
 					<a class="chip set-chip" href={ templ.SafeURL(SetURL(v.Set.Slug)) } title={ "The decks of " + v.Set.Name }>

@@ -374,6 +374,26 @@ templ prefSwitch(v OwnView, name, label string, on bool, hint string) {
 	</li>
 }
 
+// DeckMine is the Mine button in the title bar of a deck page. A change of
+// the Mine chip replaces it, and a click on it replaces the chip. The wrapper
+// stays when the reader hides Mine, so a change can bring the button back.
+templ DeckMine(v OwnView) {
+	<span id="deck-mine" class="deck-mine">
+		if v.Prefs.Mine {
+			@titleMine(v.Mine, "Mine", v.mineHint(), templ.Attributes{"data-on:click": v.mineAction()})
+		}
+	</span>
+}
+
+// titleMine is the icon and the word Mine at the end of a title bar. attrs
+// has the change that a click makes.
+templ titleMine(mine bool, label, hint string, attrs templ.Attributes) {
+	<button type="button" class={ "preview-mine", templ.KV("preview-unmarked", !mine) } aria-pressed={ strconv.FormatBool(mine) } aria-label={ label } title={ hint } { attrs... }>
+		@mineIcon()
+		<span>Mine</span>
+	</button>
+}
+
 // mineIcon is the person of mklv-ui with a key, for a Mine button. app.css picks the look
 // from the aria-pressed state of the button.
 templ mineIcon() {
