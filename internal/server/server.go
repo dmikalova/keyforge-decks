@@ -149,6 +149,9 @@ type Server struct {
 	rulings Rulings
 	// images draws and caches the deck list images (decklist.go).
 	images *images
+	// compressed is the routes with the compression, inside the rate limit.
+	// Handler sets it for WarmStatic.
+	compressed http.Handler
 
 	// all caches the sets and the houses of every deck, for the sidebar.
 	mu       sync.Mutex
@@ -303,7 +306,9 @@ func (s *Server) Handler() http.Handler {
 		}),
 	)
 
-	return ratelimit.Wrap(s.hold(compress.Wrap(h, compress.Default)))
+	s.compressed = compress.Wrap(h, compress.Default)
+
+	return ratelimit.Wrap(s.hold(s.compressed))
 }
 
 // noIndex is the path prefixes that search engines skip, with a query too:

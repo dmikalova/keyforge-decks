@@ -1,9 +1,9 @@
 // Package cards keeps the parts of the card dataset of keyforge-data that
-// the deck index does not hold: the Menagerie packets of the decks, the
-// fields of the cards for the card views, and the labels.
+// the deck index does not hold: the fields of the cards for the card views,
+// and the labels. It also has the newest packet models for the index.
 //
 // The dataset is optional. A load error is logged, and the deck page then
-// shows no packets.
+// shows the packets of the index snapshot.
 package cards
 
 import (

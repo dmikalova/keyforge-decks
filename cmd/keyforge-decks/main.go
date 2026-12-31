@@ -151,12 +151,14 @@ func run() error {
 
 	ds := cards.NewSource(cfg.DatasetURL, nil, log)
 	if cfg.DatasetURL == "" {
-		log.Warn("no DATASET_URL: the packets and the related cards are off")
+		log.Warn(
+			"no DATASET_URL: the packets are those of the index, and the related cards are off",
+		)
 	}
 
-	// The index finds the packets of the Menagerie decks for packet: and
-	// the deck pages, and again with each new dataset. Each new dataset
-	// also brings its card data, such as a new architect, into the index.
+	// The snapshot has the packets of the Menagerie decks. The index finds
+	// them again for a dataset with other packets. Each new dataset also
+	// brings its card data, such as a new architect, into the index.
 	ds.OnLoad(func(d *cards.Data) {
 		x.SetPackets(d.Packets())
 
@@ -212,9 +214,12 @@ func run() error {
 	go app.WarmImages(ctx)
 	go app.WarmShares(ctx)
 
+	h := app.Handler()
+	app.WarmStatic(ctx)
+
 	srv := &http.Server{
 		Addr:              ":" + cfg.Port,
-		Handler:           app.Handler(),
+		Handler:           h,
 		ReadHeaderTimeout: readHeaderTimeout,
 	}
 

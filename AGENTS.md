@@ -135,8 +135,8 @@ stub in `accountStubs` for a new live URL of a page.
   of the search page loads the same view from `/d/{id}/card/{view}`
   (`AddCardViewURLs`), and a click on a row opens it in the dialog.
 - **The card dataset is optional.** `cards.Source` reads `DATASET_URL` for
-  the Menagerie packets of a deck and the card fields that the index leaves
-  out. Without it, the deck page shows no packets.
+  the card fields that the index leaves out. The index snapshot has the
+  Menagerie packets of the decks, and a newer dataset replaces them.
 - **The browse pages are the pages for search engines.** `/house/{house}`,
   `/set/{set}` and `/set/{set}/house/{house}` show the results of their
   query (`house:brobnar`). Each one has its own title, a visible h1, a count

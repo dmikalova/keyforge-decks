@@ -82,8 +82,8 @@ with a trailing slash moves to the path without it (301). The mklv-ui
 Without the index variables, the site serves the fixture index (2,000 decks).
 Without the secrets file, the live updates, the refresh queue, and the
 feedback form are off. Without `DECKS_DATABASE_URL_TRANSACTION`, the deck
-tracking is off. Without `DATASET_URL`, a deck page shows no
-Menagerie packets.
+tracking is off. Without `DATASET_URL`, a deck page shows the
+Menagerie packets of the index snapshot.
 
 ## Local work
 
