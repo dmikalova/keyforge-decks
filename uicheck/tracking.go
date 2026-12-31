@@ -89,14 +89,36 @@ func (c *checker) tracking() {
 		rows,
 	)
 	c.expect("the preview of the Mine deck has the star",
-		c.count(`.preview-head .preview-mine[aria-label="Mine"]`) == 1, rows)
+		c.count(`.preview-head .preview-mine[aria-pressed="true"]`) == 1, rows)
 	c.noSideScroll("search with preview rows")
 	c.shot("mine")
 
 	c.open("/")
 	c.expect("only the Mine deck has the filled star, and every other deck an empty one",
-		c.count(`.preview-mine[aria-label="Mine"]`) == 1 &&
-			c.count(`.preview-mine[aria-label="Not mine"]`) > 1, c.text("#count"))
+		c.count(`.preview-mine[aria-pressed="true"]`) == 1 &&
+			c.count(`.preview-mine[aria-pressed="false"]`) > 1, c.text("#count"))
+
+	// A click on the star of another deck marks it, and a second click removes
+	// the mark. The mark is on the server after a reload.
+	other := c.eval(
+		`document.querySelector('.preview-mine[aria-pressed="false"]').dataset.mineDeck`,
+	)
+	c.click(`.preview-mine[data-mine-deck="` + other + `"]`)
+	c.wait(800 * time.Millisecond)
+	c.open("/")
+	c.expect(
+		"the star marks a deck as mine",
+		c.count(`.preview-mine[aria-pressed="true"]`) == 2,
+		c.text("#count"),
+	)
+	c.click(`.preview-mine[data-mine-deck="` + other + `"]`)
+	c.wait(800 * time.Millisecond)
+	c.open("/")
+	c.expect(
+		"a second click removes the mark",
+		c.count(`.preview-mine[aria-pressed="true"]`) == 1,
+		c.text("#count"),
+	)
 
 	c.open("/?q=" + url.QueryEscape(`tag:uicheck-tag note:"uicheck NOTE"`))
 	n = c.text("#count")

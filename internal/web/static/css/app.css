@@ -2457,3 +2457,87 @@ button.site-link {
 .row-eye[aria-pressed="false"] {
   color: var(--muted);
 }
+
+/* The star of a deck preview is a button with a square hover outline, the
+   star in the center. */
+.preview-mine {
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 0.35rem;
+  background: none;
+  color: var(--on-secondary-container);
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  .preview-mine:hover {
+    border-color: currentcolor;
+  }
+}
+
+.preview-mine .star {
+  width: 1.1rem;
+  height: 1.1rem;
+}
+
+/* The outline of the deck name is as far from the banner on all sides. */
+.preview-head {
+  padding: 0.4rem;
+}
+
+.preview-name a {
+  margin: 0;
+  padding: 0.22rem 0.25rem 0.18rem;
+}
+
+/* The link to the decks of the reader is a chip beside the count. */
+.my-decks {
+  min-height: 28px;
+  padding: 0.15rem 0.75rem;
+  border: 1px solid var(--outline-variant);
+  border-radius: 999px;
+  color: var(--on-surface);
+  font: inherit;
+  font-size: 1.05rem;
+  text-decoration: none;
+}
+
+@media (hover: hover) {
+  .my-decks:hover {
+    border-color: var(--outline);
+    background: var(--surface-container-high);
+  }
+}
+
+/* The selected language has a thin border, with no extra ring. */
+.view-lang-list .mk-lang[aria-pressed="true"] {
+  border-width: 1px;
+  box-shadow: none;
+  background: var(--secondary-container);
+  color: var(--on-secondary-container);
+}
+
+.view-lang-list .mk-lang {
+  border-width: 1px;
+}
+
+/* The name of a detail is bold. */
+.field-list label {
+  font-weight: 700;
+}
+
+/* On a phone, the heading of a filter column has the page color, and the
+   counts keep a gap to the scroll bar of the column. */
+@media (max-width: 720px) {
+  .mk-facets-strip > .mk-facet h2 {
+    background: var(--background, var(--surface));
+  }
+
+  .mk-facets-strip > .mk-facet {
+    padding-right: 0.9rem;
+  }
+}

@@ -792,15 +792,19 @@ func TestBonusStats(t *testing.T) {
 
 func TestSortSectionKeywordIcon(t *testing.T) {
 	sec := sortSection(
-		[]SortChip{{Key: "keyword:taunt", Label: "Taunt cards"}, {Key: "power", Label: "Power"}},
+		[]SortChip{
+			{Key: "keyword:taunt", Label: "Taunt cards", Active: true},
+			{Key: "keyword:poison", Label: "Poison cards"},
+			{Key: "amber", Label: "amber"},
+			{Key: "power", Label: "Power"},
+		},
 	)
 
-	if len(sec.More) != 1 || sec.More[0].Icon.URL != kfui.KeywordIcon("taunt") {
-		t.Errorf("keyword chip: %+v", sec.More)
-	}
-
-	if len(sec.Values) != 1 || sec.Values[0].Icon.URL != "" {
-		t.Errorf("power chip: %+v", sec.Values)
+	// A plain key shows. A keyword sort shows only while it is active. amber
+	// is the same sort as aember.
+	if len(sec.Values) != 2 || sec.Values[0].Icon.URL != kfui.KeywordIcon("taunt") ||
+		sec.Values[1].Label != "Power" || sec.Values[1].Icon.URL != "" {
+		t.Errorf("sort chips: %+v", sec.Values)
 	}
 }
 

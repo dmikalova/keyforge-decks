@@ -712,3 +712,37 @@
     }, 0);
   });
 })();
+
+// The star of a deck preview marks the deck as the reader's, or removes the
+// mark. It flips at once and posts the state; a failed post flips it back.
+(() => {
+  const set = (b, on) => {
+    b.setAttribute("aria-pressed", String(on));
+    b.classList.toggle("preview-unmarked", !on);
+    b.title = on
+      ? "Yours: click to remove this deck from your decks"
+      : "Click to mark this deck as yours";
+    b.querySelector("svg.star")?.setAttribute("fill", on ? "currentColor" : "none");
+  };
+
+  document.addEventListener("click", async (e) => {
+    const b = e.target.closest?.("button[data-mine-deck]");
+    if (!b || b.disabled) return;
+    const on = b.getAttribute("aria-pressed") !== "true";
+    set(b, on);
+    b.disabled = true;
+    try {
+      const r = await fetch(`/d/${b.dataset.mineDeck}/own?op=${on ? "mark" : "unmark"}`, {
+        method: "POST",
+        body: "{}",
+        headers: { "Content-Type": "application/json", "Datastar-Request": "true" },
+        credentials: "same-origin",
+      });
+      if (!r.ok) set(b, !on);
+    } catch {
+      set(b, !on);
+    } finally {
+      b.disabled = false;
+    }
+  });
+})();

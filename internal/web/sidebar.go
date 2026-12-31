@@ -98,7 +98,7 @@ func facetSection(key, title, order string, fs []Facet) facets.Section {
 
 // sortSection is the sort panel: a chip for each deck sort key, as in the
 // card gallery. The counts of card types, rarities, keywords and bonus
-// icons are in its "more" list. The sort of the query always shows.
+// icons are in the syntax page. The sort of the query always shows.
 func sortSection(chips []SortChip) facets.Section {
 	sec := facets.Section{Key: "Sort", Wide: true, Chips: true}
 
@@ -116,10 +116,12 @@ func sortSection(chips []SortChip) facets.Section {
 			v.Icon = facets.Icon{URL: kfui.KeywordIcon(k), Mask: true}
 		}
 
-		if c.Active || !strings.Contains(c.Key, ":") {
+		// The panel has the plain keys. The counts of a keyword, a type, a
+		// rarity or a bonus icon, and the pod sorts, are in the syntax page
+		// (the ? menu), and show here while the query uses one. amber is the
+		// same sort as aember.
+		if c.Active || (!strings.ContainsAny(c.Key, ":(") && c.Key != "amber") {
 			sec.Values = append(sec.Values, v)
-		} else {
-			sec.More = append(sec.More, v)
 		}
 	}
 

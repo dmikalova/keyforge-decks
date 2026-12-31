@@ -617,3 +617,12 @@ func tagTitle(name string, on bool) string {
 
 	return "Add the tag " + name + " to this deck"
 }
+
+// mineTitle is the tooltip of the star of a deck preview.
+func mineTitle(mine bool) string {
+	if mine {
+		return "Yours: click to remove this deck from your decks"
+	}
+
+	return "Click to mark this deck as yours"
+}
