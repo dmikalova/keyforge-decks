@@ -2513,11 +2513,14 @@ button.site-link {
 }
 
 /* The houses share the red, blue and yellow keys of KeyForge evenly, five
-   each. Each color has one shade. The split gives the houses the most total
-   contrast with their secondary container. The default theme has a yellow key
-   in the dark mode and a red key in the light mode. */
+   each. Each color has one shade. The default theme has a yellow key in the
+   dark mode and a red key in the light mode. A deck of the reader has a plate
+   under the button, so the key has contrast in every theme. The plate is a
+   surface of the theme: dark for a yellow key, light for a red or blue key. */
 :root {
   --mine-key: #ffd21f;
+  --mine-plate: light-dark(var(--inverse-surface), var(--surface));
+  --mine-ink: light-dark(var(--inverse-on-surface), var(--on-surface));
 }
 
 [data-theme="default"][data-mode="light"],
@@ -2527,6 +2530,8 @@ button.site-link {
 [data-theme="skyborn"],
 [data-theme="untamed"] {
   --mine-key: #b3122a;
+  --mine-plate: light-dark(var(--surface), var(--inverse-surface));
+  --mine-ink: light-dark(var(--inverse-surface), var(--inverse-on-surface));
 }
 
 [data-theme="brobnar"],
@@ -2535,12 +2540,22 @@ button.site-link {
 [data-theme="shadows"],
 [data-theme="unfathomable"] {
   --mine-key: #0f47a8;
+  --mine-plate: light-dark(var(--surface), var(--inverse-surface));
+  --mine-ink: light-dark(var(--inverse-surface), var(--inverse-on-surface));
 }
 
 @media (prefers-color-scheme: light) {
   :root:not([data-mode]) {
     --mine-key: #b3122a;
+    --mine-plate: light-dark(var(--surface), var(--inverse-surface));
+    --mine-ink: light-dark(var(--inverse-surface), var(--inverse-on-surface));
   }
+}
+
+.preview-mine[aria-pressed="true"],
+.own-mine[aria-pressed="true"] {
+  background: var(--mine-plate);
+  color: var(--mine-ink);
 }
 
 /* The outline of the deck name is as far from the banner on all sides. */
