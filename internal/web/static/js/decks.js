@@ -727,22 +727,24 @@
 
   document.addEventListener("click", async (e) => {
     const b = e.target.closest?.("button[data-mine-deck]");
-    if (!b || b.disabled) return;
+    if (!b || b.dataset.busy) return;
     const on = b.getAttribute("aria-pressed") !== "true";
     set(b, on);
-    b.disabled = true;
+    b.dataset.busy = "1";
     try {
-      const r = await fetch(`/d/${b.dataset.mineDeck}/own?op=${on ? "mark" : "unmark"}`, {
+      const r = await fetch(`/d/${b.dataset.mineDeck}/star?op=${on ? "mark" : "unmark"}`, {
         method: "POST",
-        body: "{}",
-        headers: { "Content-Type": "application/json", "Datastar-Request": "true" },
         credentials: "same-origin",
       });
-      if (!r.ok) set(b, !on);
+      if (!r.ok) {
+        set(b, !on);
+        b.title = (await r.text()).trim() || "The mark did not save. Try again.";
+      }
     } catch {
       set(b, !on);
+      b.title = "The mark did not save. Check the connection.";
     } finally {
-      b.disabled = false;
+      delete b.dataset.busy;
     }
   });
 })();

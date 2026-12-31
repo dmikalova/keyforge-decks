@@ -118,9 +118,9 @@ func sortSection(chips []SortChip) facets.Section {
 
 		// The panel has the plain keys. The counts of a keyword, a type, a
 		// rarity or a bonus icon, and the pod sorts, are in the syntax page
-		// (the ? menu), and show here while the query uses one. amber is the
-		// same sort as aember.
-		if c.Active || (!strings.ContainsAny(c.Key, ":(") && c.Key != "amber") {
+		// (the ? menu), and show here while the query uses one. aember is the
+		// old name of the sort amber.
+		if c.Active || (!strings.ContainsAny(c.Key, ":(") && c.Key != "aember") {
 			sec.Values = append(sec.Values, v)
 		}
 	}

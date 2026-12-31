@@ -879,3 +879,32 @@ func (e *trackEnv) acct(p *tracking.Person, args string) *httptest.ResponseRecor
 
 	return e.as(p, http.MethodPost, "/api/account", args, "Origin", accountOrigin)
 }
+
+func TestStarChange(t *testing.T) {
+	e := newTrackEnv(t)
+	id := e.firstDeck("")
+
+	post := func(p *tracking.Person, op string) *httptest.ResponseRecorder {
+		return e.as(p, http.MethodPost, "/d/"+id+"/star?op="+op, "")
+	}
+
+	if w := post(&ada, "mark"); w.Code != http.StatusNoContent {
+		t.Fatalf("mark: %d %s", w.Code, w.Body)
+	}
+
+	expectContains(t, "marked", e.search(&ada, "is:mine"), "<strong>1</strong> deck")
+
+	if w := post(&ada, "unmark"); w.Code != http.StatusNoContent {
+		t.Fatalf("unmark: %d %s", w.Code, w.Body)
+	}
+
+	expectContains(t, "unmarked", e.search(&ada, "is:mine"), "<strong>0</strong> decks")
+
+	if w := post(&ada, "bogus"); w.Code != http.StatusBadRequest {
+		t.Errorf("an unknown change: %d", w.Code)
+	}
+
+	if w := post(nil, "mark"); w.Code != http.StatusUnauthorized {
+		t.Errorf("signed out: %d", w.Code)
+	}
+}

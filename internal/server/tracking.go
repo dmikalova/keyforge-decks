@@ -175,6 +175,7 @@ func (s *Server) trackRoutes(mux *http.ServeMux) {
 
 	mux.Handle("POST /d/{id}/own", writes(s.ownChange))
 	mux.Handle("POST /d/{id}/note", writes(s.noteSave))
+	mux.Handle("POST /d/{id}/star", writes(s.starChange))
 	mux.Handle("POST /d/{id}/field", writes(s.fieldChange))
 	mux.Handle("POST /d/{id}/manage", writes(s.manageChange))
 	mux.Handle(
@@ -1086,4 +1087,40 @@ func tileLocations(
 	}
 
 	return out
+}
+
+// starChange marks or unmarks a deck from the star of a deck preview. It
+// answers 204, or a short text with an error status for decks.js to show.
+func (s *Server) starChange(w http.ResponseWriter, r *http.Request) {
+	id, ok := deckID(r)
+	if !ok || !s.trackOn() || !s.index().Has(id) {
+		http.NotFound(w, r)
+
+		return
+	}
+
+	w.Header().Set("Cache-Control", "private, no-store")
+
+	u := person(r.Context())
+	if u == nil {
+		plainError(w, http.StatusUnauthorized, "Sign in again to mark the deck.")
+
+		return
+	}
+
+	op := r.URL.Query().Get("op")
+	if op != "mark" && op != "unmark" {
+		plainError(w, http.StatusBadRequest, "Unknown change.")
+
+		return
+	}
+
+	switch err := s.applyOwn(r.Context(), u, id, op, ""); {
+	case errors.Is(err, errWriteLimit):
+		plainError(w, http.StatusTooManyRequests, s.changeError(err))
+	case err != nil:
+		plainError(w, http.StatusConflict, s.changeError(err))
+	default:
+		w.WriteHeader(http.StatusNoContent)
+	}
 }

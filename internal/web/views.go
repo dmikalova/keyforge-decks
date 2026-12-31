@@ -120,6 +120,7 @@ var sortLabels = map[string]string{
 	"legacies":  "Legacies",
 	"uniques":   "Uniques",
 	"anomalies": "Anomalies",
+	"amber":     "Æmber",
 	"enhanced":  "Enhanced cards",
 	"accolades": "Accolades",
 	"aember":    "Æmber",
