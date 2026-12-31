@@ -335,9 +335,12 @@ func Feedback(webhook string, log *slog.Logger) *feedback.Handler {
 }
 
 // kick starts a background delta apply on any request when the last one is
-// older than catalog.ApplyEvery.
+// older than catalog.ApplyEvery. The request stays open for the batch of the
+// apply that runs at its end (catalog.Catalog.Open).
 func (s *Server) kick(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		defer s.cat.Open()()
+
 		s.cat.Kick(catalog.ApplyEvery)
 		next.ServeHTTP(w, r)
 	})
@@ -370,10 +373,9 @@ const healthApplyWait = 5 * time.Second
 
 // health reports the index. The mklv warming service pings it every 10
 // minutes, so each ping also applies the deck delta (ADR 0009). It waits for
-// the apply, at most healthApplyWait: Cloud Run gives an instance CPU only
-// while a request is open, and an apply after the answer took 10 to 30 s
-// with the index locked. A slow database or an error does not fail the
-// check.
+// the apply, at most healthApplyWait: the rows apply only while a request is
+// open (catalog.Catalog.Open), and at night no other request comes. A slow
+// database or an error does not fail the check.
 func (s *Server) health(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), healthApplyWait)
 	defer cancel()

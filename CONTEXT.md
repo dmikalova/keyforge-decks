@@ -18,7 +18,10 @@ the index, so a new deck or a refreshed deck shows without a new snapshot.
 **Apply**:
 One read of the delta rows into the index. Only one apply runs at a time. A
 request starts one when the last one is older than 30 seconds. The warming
-ping (`/health`) and `/admin/apply-delta` always start one.
+ping (`/health`) and `/admin/apply-delta` always start one. The rows go
+into the index in small batches, and only while a request is open. Searches run
+between the batches. Cloud Run stops the CPU after the last response, and an
+apply that stops in a batch keeps the index locked.
 
 **Query**:
 The text that describes a search. The query is the page state, and the URL

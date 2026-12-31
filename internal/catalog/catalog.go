@@ -11,6 +11,7 @@ import (
 	"io"
 	"log/slog"
 	"os"
+	"slices"
 	"sync"
 	"time"
 
@@ -25,8 +26,12 @@ const ApplyEvery = 30 * time.Second
 const (
 	// deltaBatch is the number of deck_delta rows that one read takes.
 	deltaBatch = 1000
-	// applyTimeout bounds one delta apply.
-	applyTimeout = 2 * time.Minute
+	// lockBatch is the number of rows that one hold of the index lock
+	// applies. A search waits at most that long for the lock.
+	lockBatch = 20
+	// readTimeout bounds one read of the rows. An apply pauses while no
+	// request is open, so a time limit on the whole apply would fail it.
+	readTimeout = 2 * time.Minute
 )
 
 // ErrNoSnapshot is the error of a bucket without a published snapshot.
@@ -91,6 +96,8 @@ type Catalog struct {
 	mu   sync.Mutex
 	cur  *run
 	last time.Time
+
+	turns turns
 }
 
 // run is one delta apply. done closes when it ends.
@@ -107,8 +114,17 @@ func New(x *deckindex.Index, delta Delta, log *slog.Logger) *Catalog {
 		log = slog.Default()
 	}
 
-	return &Catalog{x: x, delta: delta, log: log, now: time.Now}
+	c := &Catalog{x: x, delta: delta, log: log, now: time.Now}
+	c.turns.changed = sync.NewCond(&c.turns.mu)
+
+	return c
 }
+
+// Open counts an open request until the caller calls done. The rows apply
+// only while a request is open: Cloud Run takes the CPU away after the last
+// response, and an apply that stops there keeps the index locked. done waits
+// for the batch that holds the lock. Call it once, after the response.
+func (c *Catalog) Open() (done func()) { return c.turns.open() }
 
 // Index returns the deck index.
 func (c *Catalog) Index() *deckindex.Index { return c.x }
@@ -127,6 +143,8 @@ func (c *Catalog) Apply(ctx context.Context) (int, error) {
 	if c.delta == nil {
 		return 0, ErrNoDelta
 	}
+
+	defer c.Open()()
 
 	c.mu.Lock()
 	prev := c.cur
@@ -218,9 +236,6 @@ func (c *Catalog) startLocked() *run {
 // applyAll reads and applies the rows in batches until it reads a short
 // batch.
 func (c *Catalog) applyAll() (int, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), applyTimeout)
-	defer cancel()
-
 	start := c.now()
 	from := c.x.DeltaSeq()
 	applied := 0
@@ -229,17 +244,18 @@ func (c *Catalog) applyAll() (int, error) {
 
 	for {
 		t := c.now()
-		rows, err := c.delta.DeltaAfter(ctx, c.x.DeltaSeq(), deltaBatch)
+		rows, err := c.read()
 		readMS += c.now().Sub(t).Milliseconds()
+
 		if err != nil {
 			c.log.Error("apply the deck delta", "error", err, "seq", c.x.DeltaSeq())
 
 			return applied, fmt.Errorf("read the deck delta: %w", err)
 		}
 
-		t = c.now()
-		applied += c.x.Apply(rows)
-		applyMS += c.now().Sub(t).Milliseconds()
+		n, took := c.applyRows(rows)
+		applied += n
+		applyMS += took.Milliseconds()
 
 		if len(rows) < deltaBatch {
 			break
@@ -253,4 +269,38 @@ func (c *Catalog) applyAll() (int, error) {
 	}
 
 	return applied, nil
+}
+
+// read reads the next rows after the cursor of the index.
+func (c *Catalog) read() ([]deckindex.DeltaRow, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), readTimeout)
+	defer cancel()
+
+	return c.delta.DeltaAfter(ctx, c.x.DeltaSeq(), deltaBatch)
+}
+
+// applyRows applies the rows, lockBatch rows for each hold of the index
+// lock, so the searches run between the batches. It returns the number of
+// applied rows and the time in the batches, without the pauses.
+func (c *Catalog) applyRows(rows []deckindex.DeltaRow) (int, time.Duration) {
+	if len(rows) == 0 {
+		return 0, 0
+	}
+
+	applied := 0
+
+	var took time.Duration
+
+	c.turns.begin()
+	defer c.turns.end()
+
+	for batch := range slices.Chunk(rows, lockBatch) {
+		c.turns.run(func() {
+			t := c.now()
+			applied += c.x.Apply(batch)
+			took += c.now().Sub(t)
+		})
+	}
+
+	return applied, took
 }
