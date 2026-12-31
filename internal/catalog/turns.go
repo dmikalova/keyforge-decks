@@ -53,6 +53,14 @@ func (t *turns) begin() { t.setPending(true) }
 
 func (t *turns) end() { t.setPending(false) }
 
+// waiting reports whether an apply has rows to apply.
+func (t *turns) waiting() bool {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+
+	return t.pending
+}
+
 func (t *turns) setPending(on bool) {
 	t.mu.Lock()
 	defer t.mu.Unlock()

@@ -126,6 +126,9 @@ func New(x *deckindex.Index, delta Delta, log *slog.Logger) *Catalog {
 // for the batch that holds the lock. Call it once, after the response.
 func (c *Catalog) Open() (done func()) { return c.turns.open() }
 
+// Applying reports whether an apply has rows that are not in the index yet.
+func (c *Catalog) Applying() bool { return c.turns.waiting() }
+
 // Index returns the deck index.
 func (c *Catalog) Index() *deckindex.Index { return c.x }
 

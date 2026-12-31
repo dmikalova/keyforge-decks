@@ -303,7 +303,7 @@ func (s *Server) Handler() http.Handler {
 		}),
 	)
 
-	return ratelimit.Wrap(compress.Wrap(h, compress.Default))
+	return ratelimit.Wrap(s.hold(compress.Wrap(h, compress.Default)))
 }
 
 // noIndex is the path prefixes that search engines skip, with a query too:
@@ -335,14 +335,26 @@ func Feedback(webhook string, log *slog.Logger) *feedback.Handler {
 }
 
 // kick starts a background delta apply on any request when the last one is
-// older than catalog.ApplyEvery. The request stays open for the batch of the
-// apply that runs at its end (catalog.Catalog.Open).
+// older than catalog.ApplyEvery.
 func (s *Server) kick(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		s.cat.Kick(catalog.ApplyEvery)
+		next.ServeHTTP(w, r)
+	})
+}
+
+// hold keeps a request open for the batch of an apply that runs at its end
+// (catalog.Catalog.Open). It sends the whole response before it waits, so it
+// goes outside the compression, which writes the last bytes at its end.
+func (s *Server) hold(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		defer s.cat.Open()()
 
-		s.cat.Kick(catalog.ApplyEvery)
 		next.ServeHTTP(w, r)
+
+		if s.cat.Applying() {
+			_ = http.NewResponseController(w).Flush()
+		}
 	})
 }
 
