@@ -569,7 +569,7 @@ func (v OwnView) detailEdit(r DetailRow) itemEdit {
 		return e
 	}
 
-	e := itemEdit{Key: "detail:" + r.Name, Name: r.Label, What: "detail " + r.Label}
+	e := itemEdit{Key: "builtin:" + r.Builtin, Name: r.Label, What: "detail " + r.Label}
 	if r.Builtin == "location" {
 		e.Rename = "@post('" + v.manageBase() + "op=locationlabel&to=' + " + renameTo + ")"
 	}

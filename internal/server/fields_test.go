@@ -3,6 +3,7 @@ package server
 import (
 	"bytes"
 	"net/http"
+	"net/url"
 	"strings"
 	"testing"
 )
@@ -183,17 +184,31 @@ func TestManageDialog(t *testing.T) {
 	expectContains(t, "rename tag", body, "Tag renamed.", "Remove the tag boxed from this deck")
 
 	// The edit of a row sets the kind and the name. A text value that is not a
-	// whole number keeps the detail text.
+	// whole number keeps the detail text, and the name stays.
+	if w := e.as(
+		&ada,
+		http.MethodPost,
+		"/d/"+id+"/field?name="+url.QueryEscape("ящик")+"&value=top+row",
+		`{}`,
+	); w.Code != http.StatusOK {
+		t.Fatalf("set the value: %d", w.Code)
+	}
+
 	body = manage("op=editfield&field=ящик&to=Ящик+2&kind=number", `{}`)
+	expectContains(t, "refused", body, "not a whole number")
+	notContains(t, "refused", body, "Detail saved.")
+
+	// A name that is taken changes nothing, not even the kind.
+	manage("op=addfield", `{"fieldName":"Taken","fieldKind":"text"}`)
+
+	body = manage("op=editfield&field=ящик&to=Taken&kind=text", `{}`)
+	expectContains(t, "taken", body, "You have a detail with that name")
+
+	body = manage("op=editfield&field=ящик&to=Ящик+2&kind=text", `{}`)
 	expectContains(t, "edit", body, "Detail saved.", `id="own-field-ящик_2"`)
 
 	body = manage("op=delfield&field=ящик_2", `{}`)
 	if strings.Contains(body, `id="own-field-ящик_2"`) {
-		t.Error("the deleted field is still on the deck")
-	}
-
-	body = manage("op=delfield&field=ящик", `{}`)
-	if strings.Contains(body, `id="own-field-ящик"`) {
 		t.Error("the deleted field is still on the deck")
 	}
 }

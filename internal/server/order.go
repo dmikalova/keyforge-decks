@@ -102,6 +102,23 @@ func (s *Server) editField(ctx context.Context, userID, field, to, kind string) 
 		return "", tracking.ErrNoField
 	}
 
+	// The name is checked first, so a name that is taken changes nothing.
+	if to != "" && to != fields[i].Label {
+		_, key, err := tracking.FieldLabel(to)
+		if err != nil {
+			return "", err
+		}
+
+		if key != field && tracking.IsLocationKey(key) {
+			return "", tracking.ErrFieldLocation
+		}
+
+		if key != field &&
+			slices.ContainsFunc(fields, func(f tracking.Field) bool { return f.Name == key }) {
+			return "", tracking.ErrFieldExists
+		}
+	}
+
 	// The kind first: it can fail, and then the name stays as it was.
 	if kind != "" && kind != fields[i].Kind {
 		if err := st.SetFieldKind(ctx, userID, field, kind); err != nil {

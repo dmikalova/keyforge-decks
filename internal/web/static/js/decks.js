@@ -648,14 +648,16 @@
   };
   const flush = (name) => {
     const t = tags.get(name);
-    if (!t || t.flying) return;
+    if (!t) return;
     t.timer = 0;
+    if (t.flying) return;
     const b = chip(name);
     if (!b || t.on === t.saved) {
       tags.delete(name);
       return;
     }
     t.flying = true;
+    t.prev = t.saved;
     t.saved = t.on;
     b.dispatchEvent(new CustomEvent("toggle", { detail: { on: t.on } }));
   };
@@ -675,6 +677,17 @@
 
   document.addEventListener("datastar-fetch", (e) => {
     const { type, el } = e.detail || {};
+    if ((type === "error" || type === "retries-failed") && el?.dataset?.tag) {
+      // The post failed: the chip goes back to the state of the server, unless
+      // a click since then asks for another one.
+      const t = tags.get(el.dataset.tag);
+      if (t?.flying && t.on === t.saved) {
+        t.on = t.saved = t.prev;
+        const b = chip(el.dataset.tag);
+        if (b) show(b, t.on);
+      }
+      return;
+    }
     if (type !== "finished" || !el?.dataset?.tag) return;
     const t = tags.get(el.dataset.tag);
     if (t) {

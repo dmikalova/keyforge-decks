@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"maps"
+	"regexp"
 	"strconv"
 
 	"github.com/jackc/pgx/v5"
@@ -14,6 +15,10 @@ import (
 var ErrFieldConvert = errors.New(
 	"a value of the detail is not a whole number: change or remove it first",
 )
+
+// wholeNumber is a value that a number keeps as it is: no sign but -, no
+// leading zero, at most 9 digits. The Postgres store checks the same rule.
+var wholeNumber = regexp.MustCompile(`^(0|-?[1-9][0-9]{0,8})$`)
 
 // SetFieldKind gives a custom field of a person a new kind. A numeric detail
 // becomes text with the numbers as text. A text detail becomes numeric if all
@@ -53,7 +58,7 @@ func (m *Memory) SetFieldKind(_ context.Context, userID, name, kind string) erro
 	for deck, v := range mp.values[key] {
 		if kind == KindNumber {
 			n, _, ok, err := parseValue(KindNumber, v.Text)
-			if err != nil || !ok {
+			if err != nil || !ok || !wholeNumber.MatchString(v.Text) {
 				return ErrFieldConvert
 			}
 
@@ -107,7 +112,7 @@ func (s *Postgres) SetFieldKind(ctx context.Context, userID, name, kind string) 
 
 		if kind == KindNumber {
 			const bad = `SELECT count(*) FROM keyforge_decks.field_values
-				WHERE user_id = $1 AND name = $2 AND body !~ '^-?[0-9]{1,9}$'`
+				WHERE user_id = $1 AND name = $2 AND body !~ '^(0|-?[1-9][0-9]{0,8})$'`
 
 			var n int
 			if err := tx.QueryRow(ctx, bad, userID, key).Scan(&n); err != nil {
@@ -119,13 +124,13 @@ func (s *Postgres) SetFieldKind(ctx context.Context, userID, name, kind string) 
 			}
 
 			const up = `UPDATE keyforge_decks.field_values SET num = body::integer, body = NULL
-				WHERE user_id = $1 AND name = $2`
+				WHERE user_id = $1 AND name = $2 AND body IS NOT NULL`
 			if _, err := tx.Exec(ctx, up, userID, key); err != nil {
 				return wrap("convert the values", err)
 			}
 		} else {
 			const up = `UPDATE keyforge_decks.field_values SET body = num::text, num = NULL
-				WHERE user_id = $1 AND name = $2`
+				WHERE user_id = $1 AND name = $2 AND num IS NOT NULL`
 			if _, err := tx.Exec(ctx, up, userID, key); err != nil {
 				return wrap("convert the values", err)
 			}

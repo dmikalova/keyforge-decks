@@ -267,10 +267,10 @@ templ detailRow(v OwnView, r DetailRow) {
 			</button>
 		}
 	</span>
+	if r.CanRename() {
 	<span class="row-rename" style="display:none" data-show={ e.editing() }>
-		if r.Builtin != "record" {
 			<input id={ e.InputID() } type="text" aria-label={ "New name of the " + e.What } autocomplete="off" data-bind:row-to data-on:keydown={ e.keys() }/>
-		}
+		
 		<select aria-label={ "Kind of the " + e.What } disabled?={ r.Builtin != "" } data-bind:row-kind>
 			<option value="text" selected?={ !r.Number }>Text</option>
 			<option value="number" selected?={ r.Number }>Numeric</option>
@@ -278,6 +278,7 @@ templ detailRow(v OwnView, r DetailRow) {
 		<button type="button" class="mk-button" data-on:click={ e.save() }>Save</button>
 		<button type="button" class="mk-button" data-on:click="$rowEdit = ''">Cancel</button>
 	</span>
+	}
 }
 
 // tagEditChip is a tag of the reader as a chip: the tag searches its decks,
@@ -393,6 +394,7 @@ templ ProfilePage(v ProfileView) {
 			}
 			@ResultsView(v.Results)
 		</main>
+		@searchDecklist()
 	}
 }
 

@@ -247,7 +247,7 @@ func (s *Postgres) SetFieldValue(ctx context.Context, p Person, deckID, name, va
 	return s.write(ctx, p, func(tx pgx.Tx) error {
 		var kind string
 
-		const k = `SELECT kind FROM keyforge_decks.fields WHERE user_id = $1 AND name = $2`
+		const k = `SELECT kind FROM keyforge_decks.fields WHERE user_id = $1 AND name = $2 FOR SHARE`
 
 		err := tx.QueryRow(ctx, k, p.ID, n).Scan(&kind)
 		if errors.Is(err, pgx.ErrNoRows) {
