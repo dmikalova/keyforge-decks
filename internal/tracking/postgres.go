@@ -86,7 +86,16 @@ func (s *Postgres) Decks(
 		return nil, nil
 	}
 
-	const q = `
+	rows, err := s.pool.Query(ctx, decksSQL, userID, deckIDs)
+	if err != nil {
+		return nil, fmt.Errorf("tracking: read the decks: %w", err)
+	}
+
+	return scanDecks(rows)
+}
+
+// decksSQL reads the marks, notes and tags of a person ($1) on decks ($2).
+const decksSQL = `
 		SELECT deck_id::text, max(body), COALESCE(array_agg(tag ORDER BY tkey, tag) FILTER (WHERE tag IS NOT NULL), '{}'),
 			bool_or(mine)
 		FROM (
@@ -101,10 +110,9 @@ func (s *Postgres) Decks(
 		) AS d
 		GROUP BY deck_id`
 
-	rows, err := s.pool.Query(ctx, q, userID, deckIDs)
-	if err != nil {
-		return nil, fmt.Errorf("tracking: read the decks: %w", err)
-	}
+// scanDecks reads the rows of decksSQL.
+func scanDecks(rows pgx.Rows) (map[string]Deck, error) {
+	defer rows.Close()
 
 	out := map[string]Deck{}
 
@@ -324,15 +332,21 @@ func (s *Postgres) Tags(ctx context.Context, userID string) ([]Tag, error) {
 		return nil, err
 	}
 
-	const q = `
-		SELECT max(COALESCE(label, tag)), count(*) FROM keyforge_decks.tags WHERE user_id = $1
-		GROUP BY tag ORDER BY tag`
-
-	rows, err := s.pool.Query(ctx, q, userID)
+	rows, err := s.pool.Query(ctx, tagsSQL, userID)
 	if err != nil {
 		return nil, wrap("read the tags", err)
 	}
 
+	return scanTags(rows)
+}
+
+// tagsSQL reads the tags of a person ($1) by name.
+const tagsSQL = `
+		SELECT max(COALESCE(label, tag)), count(*) FROM keyforge_decks.tags WHERE user_id = $1
+		GROUP BY tag ORDER BY tag`
+
+// scanTags reads the rows of tagsSQL.
+func scanTags(rows pgx.Rows) ([]Tag, error) {
 	out, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (Tag, error) {
 		var t Tag
 		err := r.Scan(&t.Name, &t.Decks)

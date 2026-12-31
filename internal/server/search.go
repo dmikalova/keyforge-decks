@@ -204,8 +204,9 @@ func (s *Server) searchPage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	c := s.chrome(w, r)
 	res, err := s.search(r.Context(), q, 0, web.FirstPageSize)
+	r = r.WithContext(s.withPage(r.Context(), trackTimeout, resultIDs(res)...))
+	c := s.chrome(w, r)
 	shown := canonical(x, q)
 
 	if notFound {
@@ -232,6 +233,8 @@ func (s *Server) results(
 	err error,
 	lg web.Lang,
 ) web.Results {
+	ctx = s.withPage(ctx, trackTimeout, resultIDs(res)...)
+
 	if err != nil {
 		c := s.controls(src, nil)
 		c.Mine = s.mineFacets(ctx, src)

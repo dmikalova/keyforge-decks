@@ -454,6 +454,25 @@ func (ownedKeys) DeckFields(context.Context, string, string) ([]tracking.FieldVa
 	}, nil
 }
 
+func (k ownedKeys) DecksFields(
+	ctx context.Context,
+	userID string,
+	deckIDs []string,
+) (map[string][]tracking.FieldValue, error) {
+	out := map[string][]tracking.FieldValue{}
+
+	for _, id := range deckIDs {
+		values, err := k.DeckFields(ctx, userID, id)
+		if err != nil {
+			return nil, err
+		}
+
+		out[id] = values
+	}
+
+	return out, nil
+}
+
 func TestLocationCloneKeyOfADetail(t *testing.T) {
 	pub, priv, err := ed25519.GenerateKey(rand.Reader)
 	if err != nil {

@@ -15,34 +15,31 @@ import (
 	"github.com/dmikalova/keyforge-decks/internal/web"
 )
 
-// deckFields reads the custom fields of a person with their values on a
-// deck, and the location fields when location is true, in the order of the
-// person (orderFields). A failed read shows no fields.
-func (s *Server) deckFields(
-	ctx context.Context,
-	userID, deckID string,
-	location bool,
-) []web.FieldView {
-	fields, err := s.track.store.DeckFields(ctx, userID, deckID)
-	if err != nil {
-		s.log.Warn("read the deck fields", "error", err)
-
-		return nil
+// deckFields returns the custom fields of a person with their values on a
+// deck, and the location fields if the person shows them, in the order of the
+// person (orderFields).
+func deckFields(p tracking.Page, deckID string) []web.FieldView {
+	values := make(map[string]string, len(p.Values[deckID]))
+	for _, v := range p.Values[deckID] {
+		values[v.Name] = v.String()
 	}
 
-	out := make([]web.FieldView, 0, len(fields)+1)
+	out := make([]web.FieldView, 0, len(p.Fields)+1)
 
-	if location {
-		out = append(out, s.locationFields(ctx, userID, deckID, fields)...)
+	if p.Prefs.Location {
+		out = append(out, locationFields(p, deckID)...)
 	}
 
-	for _, f := range fields {
+	for _, f := range p.Fields {
 		out = append(out, web.FieldView{
-			Name: f.Name, Label: f.Label, Number: f.Kind == tracking.KindNumber, Value: f.String(),
+			Name:   f.Name,
+			Label:  f.Label,
+			Number: f.Kind == tracking.KindNumber,
+			Value:  values[f.Name],
 		})
 	}
 
-	return orderFields(out, s.listOrder(ctx, userID, tracking.OrderField),
+	return orderFields(out, p.FieldOrder,
 		func(f web.FieldView) (string, bool) { return f.Name, f.Location })
 }
 
@@ -50,40 +47,19 @@ func (s *Server) deckFields(
 // for each clone. A detail that the person made with the name of a location
 // field (location, or location_clone_1 from before the names were taken) keeps
 // that name, so the built-in field does not show then.
-func (s *Server) locationFields(
-	ctx context.Context,
-	userID, deckID string,
-	custom []tracking.FieldValue,
-) []web.FieldView {
-	prefs, err := s.track.store.Prefs(ctx, userID)
-	if err != nil {
-		s.log.Warn("read the deck page settings", "error", err)
-
-		prefs = tracking.DefaultPrefs()
-	}
-
-	byDeck, err := s.track.store.Locations(ctx, userID, []string{deckID})
-	if err != nil {
-		s.log.Warn("read the deck locations", "error", err)
-
-		return nil
-	}
-
-	own := map[string]bool{}
-	for _, f := range custom {
-		own[f.Name] = true
-	}
+func locationFields(p tracking.Page, deckID string) []web.FieldView {
+	own := fieldNames(p)
 
 	var out []web.FieldView
 
-	for _, l := range byDeck[deckID] {
+	for _, l := range p.Locations[deckID] {
 		if own[l.Key] {
 			continue
 		}
 
 		out = append(out, web.FieldView{
 			Name:     l.Key,
-			Label:    locationLabel(prefs.LocationLabel, l.Key),
+			Label:    locationLabel(p.Prefs.LocationLabel, l.Key),
 			Value:    l.Text,
 			Location: true,
 		})
@@ -138,11 +114,8 @@ func (s *Server) fieldChange(w http.ResponseWriter, r *http.Request) {
 
 	v := web.OwnView{DeckID: id, User: true}
 
-	rctx, cancel := context.WithTimeout(ctx, trackTimeout)
-	v.Prefs = s.deckPrefs(rctx, u.ID)
-	v.Fields = s.deckFields(rctx, u.ID, id, v.Prefs.Location)
-
-	cancel()
+	p, _ := s.page(ctx, u.ID, id)
+	v.Prefs, v.Fields = viewPrefs(p.Prefs), deckFields(p, id)
 
 	if err != nil {
 		v.FieldErr = s.changeError(err)
@@ -312,8 +285,6 @@ func (s *Server) applyManage(
 	ctx, cancel := context.WithTimeout(ctx, trackTimeout)
 	defer cancel()
 
-	defer s.changed(userID)
-
 	st := s.track.store
 
 	switch q.Get("op") {
@@ -343,16 +314,8 @@ func (s *Server) applyManage(
 	return "", nil
 }
 
-// deckPrefs reads the deck page settings of a person. A failed read gives the
-// defaults.
-func (s *Server) deckPrefs(ctx context.Context, userID string) web.Prefs {
-	p, err := s.track.store.Prefs(ctx, userID)
-	if err != nil {
-		s.log.Warn("read the deck page settings", "error", err)
-
-		p = tracking.DefaultPrefs()
-	}
-
+// viewPrefs returns the deck page settings of a person for the templates.
+func viewPrefs(p tracking.ViewPrefs) web.Prefs {
 	return web.Prefs{
 		Mine: p.Mine, Notes: p.Notes, Tags: p.Tags, Details: p.Details, Record: p.Record,
 		Location: p.Location, LocationLabel: p.LocationLabel,

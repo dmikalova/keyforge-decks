@@ -7,19 +7,6 @@ import (
 	"github.com/dmikalova/keyforge-decks/internal/tracking"
 )
 
-// listOrder returns the order that the person gave to a list of tags or of
-// details. A failed read gives no order: the lists show in their default order.
-func (s *Server) listOrder(ctx context.Context, userID, kind string) []string {
-	keys, err := s.track.store.ListOrder(ctx, userID, kind)
-	if err != nil {
-		s.log.Warn("read the list order", "error", err, "kind", kind)
-
-		return nil
-	}
-
-	return keys
-}
-
 // orderFields puts the details of a list, the location fields among them, in
 // the order that the person gave. key returns the key of an item and whether
 // it is a location field. The built-in Location field has its place in the

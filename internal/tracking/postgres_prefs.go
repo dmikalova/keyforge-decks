@@ -13,31 +13,26 @@ func (s *Postgres) Prefs(ctx context.Context, userID string) (ViewPrefs, error) 
 		return ViewPrefs{}, err
 	}
 
-	out := DefaultPrefs()
-
-	err := pgx.BeginTxFunc(
-		ctx,
-		s.pool,
-		pgx.TxOptions{AccessMode: pgx.ReadOnly},
-		func(tx pgx.Tx) error {
-			var err error
-			out, err = readPrefs(ctx, tx, userID)
-
-			return err
-		},
-	)
-
-	return out, err
+	return readPrefs(ctx, s.pool, userID)
 }
 
-// readPrefs reads the deck page settings of a person in tx.
-func readPrefs(ctx context.Context, tx pgx.Tx, userID string) (ViewPrefs, error) {
-	const q = `SELECT mine, notes, tags, details, record, location, location_label
-		FROM keyforge_decks.view_prefs WHERE user_id = $1::uuid`
+// prefsSQL reads the deck page settings of a person ($1).
+const prefsSQL = `SELECT mine, notes, tags, details, record, location, location_label
+	FROM keyforge_decks.view_prefs WHERE user_id = $1::uuid`
 
+// readPrefs reads the deck page settings of a person with db.
+func readPrefs(ctx context.Context, db interface {
+	QueryRow(context.Context, string, ...any) pgx.Row
+}, userID string,
+) (ViewPrefs, error) {
+	return scanPrefs(db.QueryRow(ctx, prefsSQL, userID))
+}
+
+// scanPrefs reads the row of prefsSQL, or gives the default without a row.
+func scanPrefs(row pgx.Row) (ViewPrefs, error) {
 	var v ViewPrefs
 
-	err := tx.QueryRow(ctx, q, userID).
+	err := row.
 		Scan(&v.Mine, &v.Notes, &v.Tags, &v.Details, &v.Record, &v.Location, &v.LocationLabel)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return DefaultPrefs(), nil

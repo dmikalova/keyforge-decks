@@ -21,18 +21,24 @@ func (s *Postgres) Fields(ctx context.Context, userID string) ([]Field, error) {
 		return nil, err
 	}
 
-	const q = `
+	rows, err := s.pool.Query(ctx, fieldsSQL, userID)
+	if err != nil {
+		return nil, wrap("read the fields", err)
+	}
+
+	return scanFields(rows)
+}
+
+// fieldsSQL reads the custom fields of a person ($1) by name.
+const fieldsSQL = `
 		SELECT f.name, COALESCE(NULLIF(f.label, ''), f.name), f.kind, count(v.deck_id)
 		FROM keyforge_decks.fields f
 		LEFT JOIN keyforge_decks.field_values v ON v.user_id = f.user_id AND v.name = f.name
 		WHERE f.user_id = $1
 		GROUP BY f.name, f.label, f.kind ORDER BY f.name COLLATE "C"`
 
-	rows, err := s.pool.Query(ctx, q, userID)
-	if err != nil {
-		return nil, wrap("read the fields", err)
-	}
-
+// scanFields reads the rows of fieldsSQL.
+func scanFields(rows pgx.Rows) ([]Field, error) {
 	out, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (Field, error) {
 		var f Field
 		err := r.Scan(&f.Name, &f.Label, &f.Kind, &f.Decks)
@@ -203,7 +209,16 @@ func (s *Postgres) DecksFields(
 		return nil, nil
 	}
 
-	const q = `
+	rows, err := s.pool.Query(ctx, decksFieldsSQL, userID, deckIDs)
+	if err != nil {
+		return nil, wrap("read the decks fields", err)
+	}
+
+	return scanDecksFields(rows)
+}
+
+// decksFieldsSQL reads the set field values of a person ($1) on decks ($2).
+const decksFieldsSQL = `
 		SELECT v.deck_id::text, f.name, COALESCE(NULLIF(f.label, ''), f.name), f.kind,
 			COALESCE(v.num, 0), COALESCE(v.body, '')
 		FROM keyforge_decks.field_values v
@@ -211,10 +226,8 @@ func (s *Postgres) DecksFields(
 		WHERE v.user_id = $1 AND v.deck_id = ANY($2::uuid[])
 		ORDER BY f.name COLLATE "C"`
 
-	rows, err := s.pool.Query(ctx, q, userID, deckIDs)
-	if err != nil {
-		return nil, wrap("read the decks fields", err)
-	}
+// scanDecksFields reads the rows of decksFieldsSQL.
+func scanDecksFields(rows pgx.Rows) (map[string][]FieldValue, error) {
 	defer rows.Close()
 
 	out := map[string][]FieldValue{}

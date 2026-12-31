@@ -106,7 +106,6 @@ func (s *Server) deleteUser(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	s.changed(id)
 	s.log.Info("account data: deleted the deck data of a person")
 	w.WriteHeader(http.StatusNoContent)
 }

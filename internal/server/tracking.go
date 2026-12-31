@@ -40,10 +40,6 @@ const (
 	// maxLimiters is the number of people that the write limits remember.
 	// More people clear the memory.
 	maxLimiters = 10000
-	// tagCacheAge is how long the sidebar keeps the tags of a person.
-	tagCacheAge = 30 * time.Second
-	// maxTagCache is the number of people whose tags the sidebar keeps.
-	maxTagCache = 1000
 	// maxAPIBody is the largest body of the sharing endpoint.
 	maxAPIBody = 1 << 10
 	// maxNoteBody is the largest body of a note save: MaxNote characters of
@@ -112,14 +108,6 @@ type tracker struct {
 	limiters map[string]*rate.Limiter
 	// readers are the limiters of the big reads.
 	readers map[string]*rate.Limiter
-
-	tmu  sync.Mutex
-	tags map[string]cachedTags
-}
-
-type cachedTags struct {
-	tags []tracking.Tag
-	at   time.Time
 }
 
 func newTracker(store tracking.Store, auth *client.Client, dev bool) *tracker {
@@ -133,7 +121,6 @@ func newTracker(store tracking.Store, auth *client.Client, dev bool) *tracker {
 		writes:   client.CrossOrigin(client.OriginPolicy{Origins: []string{web.Origin}, Dev: dev}),
 		limiters: map[string]*rate.Limiter{},
 		readers:  map[string]*rate.Limiter{},
-		tags:     map[string]cachedTags{},
 	}
 }
 
@@ -301,56 +288,12 @@ func (s *Server) mineFacets(ctx context.Context, src string) []web.Facet {
 
 	out := []web.Facet{mine}
 
-	for _, t := range s.cachedTags(ctx, u.ID) {
+	p, _ := s.page(ctx, u.ID)
+	for _, t := range orderedTags(p) {
 		out = append(out, facet(deckindex.FieldMyTag+":"+t.Name, t.Name))
 	}
 
 	return out
-}
-
-// cachedTags returns the tags of a person for the sidebar. The sidebar
-// changes on each key of a search, so it keeps the tags for a short time.
-// A change of the person clears them.
-func (s *Server) cachedTags(ctx context.Context, userID string) []tracking.Tag {
-	t := s.track
-
-	t.tmu.Lock()
-	c, ok := t.tags[userID]
-	t.tmu.Unlock()
-
-	if ok && s.now().Sub(c.at) < tagCacheAge {
-		return c.tags
-	}
-
-	ctx, cancel := context.WithTimeout(ctx, trackTimeout)
-	defer cancel()
-
-	tags, err := t.store.Tags(ctx, userID)
-	if err != nil {
-		s.log.Warn("read the tags", "error", err)
-
-		return nil
-	}
-
-	tags = tracking.InOrder(tags, s.listOrder(ctx, userID, tracking.OrderTag),
-		func(t tracking.Tag) string { return tracking.TagKey(t.Name) })
-
-	t.tmu.Lock()
-	if len(t.tags) >= maxTagCache {
-		clear(t.tags)
-	}
-
-	t.tags[userID] = cachedTags{tags: tags, at: s.now()}
-	t.tmu.Unlock()
-
-	return tags
-}
-
-// changed clears the cached tags of a person after a change.
-func (s *Server) changed(userID string) {
-	s.track.tmu.Lock()
-	delete(s.track.tags, userID)
-	s.track.tmu.Unlock()
 }
 
 // allow reports whether a person can make one more change now.
@@ -447,8 +390,6 @@ func (s *Server) applyOwn(ctx context.Context, u *client.User, id, op, tag strin
 
 	p := personOf(u)
 	st := s.track.store
-
-	defer s.changed(u.ID)
 
 	switch op {
 	case "mark":
@@ -585,20 +526,19 @@ func (s *Server) ownView(ctx context.Context, id string, wait time.Duration) web
 
 	v.User = true
 
-	d, err := st.Deck(ctx, u.ID, id)
+	p, err := s.page(ctx, u.ID, id)
 	if err != nil {
-		s.log.Warn("read the deck data", "error", err)
-
 		v.Err = "Your deck data is not available now. Try again later."
 	}
 
-	v.Mine, v.Note, v.Tags = d.Mine, d.Note, d.Tags
-	v.Tags = tracking.InOrder(v.Tags, s.listOrder(ctx, u.ID, tracking.OrderTag), tracking.TagKey)
-	v.Prefs = s.deckPrefs(ctx, u.ID)
-	v.Fields = s.deckFields(ctx, u.ID, id, v.Prefs.Location)
-	v.FieldOrder = s.listOrder(ctx, u.ID, tracking.OrderField)
+	d := p.Decks[id]
+	v.Mine, v.Note = d.Mine, d.Note
+	v.Tags = tracking.InOrder(d.Tags, p.TagOrder, tracking.TagKey)
+	v.Prefs = viewPrefs(p.Prefs)
+	v.Fields = deckFields(p, id)
+	v.FieldOrder = p.FieldOrder
 
-	for _, t := range s.cachedTags(ctx, u.ID) {
+	for _, t := range orderedTags(p) {
 		v.AllTags = append(v.AllTags, t.Name)
 	}
 
@@ -637,12 +577,10 @@ func (s *Server) accountView(ctx context.Context) apiAccountState {
 
 	v.Share, v.Decks = p.Share, p.Decks
 
-	tags, err := s.track.store.Tags(ctx, u.ID)
-	if err != nil {
-		s.log.Warn("read the tags", "error", err)
-	}
+	ctx = s.withPage(ctx, trackTimeout)
+	page, _ := s.page(ctx, u.ID)
 
-	for _, t := range tags {
+	for _, t := range page.Tags {
 		v.Tags = append(v.Tags, web.TagCount{Name: t.Name, Decks: t.Decks})
 	}
 
@@ -658,12 +596,8 @@ func (s *Server) myFields(ctx context.Context) []web.FieldCount {
 		return nil
 	}
 
-	fields, err := s.track.store.Fields(ctx, u.ID)
-	if err != nil {
-		s.log.Warn("read the fields", "error", err)
-	}
-
-	fields = tracking.InOrder(fields, s.listOrder(ctx, u.ID, tracking.OrderField),
+	p, _ := s.page(ctx, u.ID)
+	fields := tracking.InOrder(p.Fields, p.FieldOrder,
 		func(f tracking.Field) string { return f.Name })
 
 	out := make([]web.FieldCount, 0, len(fields))
@@ -699,7 +633,6 @@ func (s *Server) accountOp(
 
 	wctx, cancel := context.WithTimeout(ctx, trackTimeout)
 	defer cancel()
-	defer s.changed(u.ID)
 
 	p := personOf(u)
 	st := s.track.store
@@ -785,7 +718,8 @@ func (s *Server) profilePage(w http.ResponseWriter, r *http.Request) {
 		v.Total = res.Total
 	}
 
-	v.Chrome = s.chrome(w, r)
+	ctx = s.withPage(ctx, trackTimeout, resultIDs(res)...)
+	v.Chrome = s.chrome(w, r.WithContext(ctx))
 	v.Results = s.results(ctx, v.Query, res, err, v.Lang)
 	s.render(w, r, http.StatusOK, web.ProfilePage(v))
 }
@@ -1020,54 +954,28 @@ func (s *Server) addMarks(ctx context.Context, views []web.DeckView) {
 		ids[i] = views[i].ID
 	}
 
-	ctx, cancel := context.WithTimeout(ctx, trackTimeout)
-	defer cancel()
-
-	marks, err := s.track.store.Decks(ctx, u.ID, ids)
+	p, err := s.page(ctx, u.ID, ids...)
 	if err != nil {
-		s.log.Warn("read the deck marks", "error", err)
-
 		return
 	}
 
-	details, err := s.track.store.DecksFields(ctx, u.ID, ids)
-	if err != nil {
-		s.log.Warn("read the deck details", "error", err)
-	}
+	prefs, own := p.Prefs, fieldNames(p)
 
-	prefs, err := s.track.store.Prefs(ctx, u.ID)
-	if err != nil {
-		s.log.Warn("read the deck page settings", "error", err)
-
-		prefs = tracking.DefaultPrefs()
-	}
-
-	var (
-		places map[string][]tracking.LocationText
-		own    map[string]bool
-	)
-
+	var places map[string][]tracking.LocationText
 	if prefs.Location {
-		own = s.detailNames(ctx, u.ID)
-
-		if places, err = s.track.store.Locations(ctx, u.ID, ids); err != nil {
-			s.log.Warn("read the deck locations", "error", err)
-		}
+		places = p.Locations
 	}
-
-	tagOrder := s.listOrder(ctx, u.ID, tracking.OrderTag)
-	fieldOrder := s.listOrder(ctx, u.ID, tracking.OrderField)
 
 	for i := range views {
 		views[i].CanMark = prefs.Mine
 
-		if m, ok := marks[views[i].ID]; ok {
+		if m, ok := p.Decks[views[i].ID]; ok {
 			// A field that the reader hides is not on the tile either.
 			views[i].Mine = m.Mine && prefs.Mine
 
 			// A field that the reader hides is not on the tile either.
 			if prefs.Tags {
-				views[i].MyTags = tracking.InOrder(m.Tags, tagOrder, tracking.TagKey)
+				views[i].MyTags = tracking.InOrder(m.Tags, p.TagOrder, tracking.TagKey)
 			}
 
 			if prefs.Notes {
@@ -1081,7 +989,7 @@ func (s *Server) addMarks(ctx context.Context, views []web.DeckView) {
 			prefs.LocationLabel,
 		)
 
-		for _, f := range details[views[i].ID] {
+		for _, f := range p.Values[views[i].ID] {
 			if !prefs.Details {
 				break
 			}
@@ -1090,7 +998,7 @@ func (s *Server) addMarks(ctx context.Context, views []web.DeckView) {
 				web.Detail{Key: f.Name, Label: f.Label, Value: f.String()})
 		}
 
-		views[i].MyDetails = orderFields(views[i].MyDetails, fieldOrder,
+		views[i].MyDetails = orderFields(views[i].MyDetails, p.FieldOrder,
 			func(d web.Detail) (string, bool) { return d.Key, d.Location })
 	}
 }
@@ -1154,21 +1062,6 @@ func (s *Server) apiAccountChange(w http.ResponseWriter, r *http.Request) {
 	}
 
 	writeJSON(w, status, out)
-}
-
-// detailNames returns the names of the details of a person.
-func (s *Server) detailNames(ctx context.Context, userID string) map[string]bool {
-	fields, err := s.track.store.Fields(ctx, userID)
-	if err != nil {
-		s.log.Warn("read the details", "error", err)
-	}
-
-	out := make(map[string]bool, len(fields))
-	for _, f := range fields {
-		out[f.Name] = true
-	}
-
-	return out
 }
 
 // tileLocations returns the rows of the location fields of a deck for its tile:

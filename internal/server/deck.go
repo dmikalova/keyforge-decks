@@ -117,6 +117,8 @@ func (s *Server) deckPageOf(w http.ResponseWriter, r *http.Request, slug string)
 	x := s.index()
 	ds := s.cards.Data()
 
+	r = r.WithContext(s.withPage(r.Context(), pageTrackWait, id))
+
 	v := web.NewDeckView(s.chrome(w, r), d, x.HouseName)
 	v.Packets = deckPackets(x, d.ID)
 	v.Twins = deckTwins(x, d.ID)

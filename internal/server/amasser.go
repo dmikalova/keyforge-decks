@@ -239,7 +239,6 @@ func (s *Server) amasserSetNotes(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	s.changed(u.ID)
 	w.WriteHeader(http.StatusNoContent)
 }
 

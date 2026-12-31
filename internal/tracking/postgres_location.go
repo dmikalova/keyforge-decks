@@ -19,15 +19,41 @@ func loadLocations(
 ) (map[string][]LocationText, error) {
 	all := deckIDs == nil
 
-	crows, err := q.Query(ctx, `
+	crows, err := q.Query(ctx, locationCopiesSQL, userID, deckIDs, all)
+	if err != nil {
+		return nil, wrap("read the copies for the location", err)
+	}
+
+	copies, err := scanLocationCopies(crows)
+	if err != nil {
+		return nil, err
+	}
+
+	orows, err := q.Query(ctx, locationTextsSQL, userID, deckIDs, all)
+	if err != nil {
+		return nil, wrap("read the location texts", err)
+	}
+
+	overrides, err := scanLocationTexts(orows)
+	if err != nil {
+		return nil, err
+	}
+
+	return joinLocations(deckIDs, copies, overrides), nil
+}
+
+// locationCopiesSQL reads the copies with a slot of a person ($1) on decks
+// ($2), or on all the decks if $3.
+const locationCopiesSQL = `
 		SELECT c.copy_id, c.deck_id::text, c.slot, c.clone,
 			round(extract(epoch FROM c.created_at) * 1000000)::bigint
 		FROM keyforge_decks.deck_copies c
 		WHERE c.user_id = $1::uuid AND c.deck_id IS NOT NULL AND c.slot IS NOT NULL
-			AND c.slot <> '' AND ($3 OR c.deck_id = ANY($2::uuid[]))`, userID, deckIDs, all)
-	if err != nil {
-		return nil, wrap("read the copies for the location", err)
-	}
+			AND c.slot <> '' AND ($3 OR c.deck_id = ANY($2::uuid[]))`
+
+// scanLocationCopies reads the rows of locationCopiesSQL, by deck.
+func scanLocationCopies(crows pgx.Rows) (map[string][]Copy, error) {
+	defer crows.Close()
 
 	copies := map[string][]Copy{}
 
@@ -37,8 +63,6 @@ func loadLocations(
 			at int64
 		)
 		if err := crows.Scan(&c.ID, &c.DeckID, &c.Slot, &c.Clone, &at); err != nil {
-			crows.Close()
-
 			return nil, wrap("read the copies for the location", err)
 		}
 
@@ -50,12 +74,18 @@ func loadLocations(
 		return nil, wrap("read the copies for the location", err)
 	}
 
-	orows, err := q.Query(ctx, `
+	return copies, nil
+}
+
+// locationTextsSQL reads the location texts of a person ($1) on decks ($2),
+// or on all the decks if $3.
+const locationTextsSQL = `
 		SELECT deck_id::text, field, body, base FROM keyforge_decks.location_texts
-		WHERE user_id = $1::uuid AND ($3 OR deck_id = ANY($2::uuid[]))`, userID, deckIDs, all)
-	if err != nil {
-		return nil, wrap("read the location texts", err)
-	}
+		WHERE user_id = $1::uuid AND ($3 OR deck_id = ANY($2::uuid[]))`
+
+// scanLocationTexts reads the rows of locationTextsSQL, by deck and field.
+func scanLocationTexts(orows pgx.Rows) (map[string]map[string]LocOverride, error) {
+	defer orows.Close()
 
 	overrides := map[string]map[string]LocOverride{}
 
@@ -65,8 +95,6 @@ func loadLocations(
 			o           LocOverride
 		)
 		if err := orows.Scan(&deck, &field, &o.Body, &o.Base); err != nil {
-			orows.Close()
-
 			return nil, wrap("read the location texts", err)
 		}
 
@@ -81,6 +109,16 @@ func loadLocations(
 		return nil, wrap("read the location texts", err)
 	}
 
+	return overrides, nil
+}
+
+// joinLocations makes the location fields of deckIDs and of each deck with a
+// copy or a text.
+func joinLocations(
+	deckIDs []string,
+	copies map[string][]Copy,
+	overrides map[string]map[string]LocOverride,
+) map[string][]LocationText {
 	decks := map[string]bool{}
 
 	for _, d := range deckIDs {
@@ -100,7 +138,7 @@ func loadLocations(
 		out[d] = DeckLocations(copies[d], overrides[d])
 	}
 
-	return out, nil
+	return out
 }
 
 // Locations returns the location fields of a person on a list of decks.
