@@ -269,6 +269,15 @@ func (v ProfileView) Meta() Meta {
 	}
 }
 
+// starFill is the fill of the star of the Mine button.
+func starFill(full bool) string {
+	if full {
+		return "currentColor"
+	}
+
+	return "none"
+}
+
 // renameTo is the script value of the new name of an item that the reader
 // renames inline: the rowTo signal.
 const renameTo = "encodeURIComponent($rowTo)"

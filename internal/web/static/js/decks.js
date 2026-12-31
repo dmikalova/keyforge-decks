@@ -713,7 +713,7 @@
   });
 })();
 
-// The Mine icon of a deck preview marks the deck as the reader's, or removes the
+// The star of a deck preview marks the deck as the reader's, or removes the
 // mark. It flips at once and posts the state; a failed post flips it back.
 (() => {
   const set = (b, on) => {
@@ -722,6 +722,7 @@
     b.title = on
       ? "Yours: click to remove this deck from your decks"
       : "Click to mark this deck as yours";
+    b.querySelector("svg.star")?.setAttribute("fill", on ? "currentColor" : "none");
   };
 
   document.addEventListener("click", async (e) => {

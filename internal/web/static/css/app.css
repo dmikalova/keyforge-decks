@@ -2404,7 +2404,7 @@ button.site-link {
 }
 
 .preview-unmarked {
-  opacity: 0.8;
+  opacity: 0.55;
 }
 
 /* The date and the links of a deck are in the set line, as on the deck page. */
@@ -2458,8 +2458,8 @@ button.site-link {
   color: var(--muted);
 }
 
-/* The Mine icon of a deck preview is a button with a square hover outline,
-   the icon in the center. */
+/* The star of a deck preview is a button with a square hover outline, the
+   star in the center. */
 .preview-mine {
   align-items: center;
   justify-content: center;
@@ -2479,24 +2479,9 @@ button.site-link {
   }
 }
 
-.preview-mine .mine-icon {
-  width: 1.625rem;
-  height: 1.625rem;
-}
-
-/* The person is an outline until the deck is the reader's. Then it is full
-   and the key is yellow, in every theme. */
-.mine-icon {
-  flex: none;
-}
-
-[aria-pressed="false"] > .mine-icon .mine-on,
-[aria-pressed="true"] > .mine-icon .mine-off {
-  display: none;
-}
-
-[aria-pressed="true"] > .mine-icon .mine-key {
-  stroke: #ffd21f;
+.preview-mine .star {
+  width: 1.1rem;
+  height: 1.1rem;
 }
 
 /* The outline of the deck name is as far from the banner on all sides. */

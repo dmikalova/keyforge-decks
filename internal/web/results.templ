@@ -108,7 +108,7 @@ templ preview(d DeckView) {
 			<h2 class="preview-name"><a href={ templ.SafeURL(DeckURL(d.ID, d.Name)) } { d.queryLink()... }>{ d.Name }</a></h2>
 			if d.Mine || d.CanMark {
 				<button type="button" class={ "preview-mine", templ.KV("preview-unmarked", !d.Mine) } data-mine-deck={ d.ID } aria-pressed={ strconv.FormatBool(d.Mine) } aria-label={ "Mine: " + d.Name } title={ mineTitle(d.Mine) }>
-					@mineIcon()
+					@starIcon(d.Mine)
 				</button>
 			}
 		</header>
