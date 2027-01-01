@@ -80,10 +80,7 @@ stub in `accountStubs` for a new live URL of a page.
   base (`Store.Locations`, `Store.SetLocationText`). The search reads the
   effective text as `my.location=B215`, `my.location:B2` and `my.location_clone_1:D`
   (`tracking.MatchLocationTexts`; `my.location` also matches the clones); a
-  detail that the person named `location` first keeps that key. `my.location.status` is always the
-  status of a copy, even then (`tracking.MatchCopyStatus`): `=` a copy with
-  that status, `:` a status that contains the value, `!=` every deck without
-  a copy of that status, decks without copies too (the index complements it).
+  detail that the person named `location` first keeps that key.
   The copy `PUT` takes an optional `box` and `pos` (both or none, from the layout
   of the extension), and the copy writes keep the taken positions of each box
   as ranges in `taken_ranges`, with no read of all the copies:
@@ -217,7 +214,7 @@ stub in `accountStubs` for a new live URL of a page.
   `my.<key>`. The store keeps the name in `label` and the key in `name`.
 - **`!=` of a private term is the complement of `=`.** The index complements the
   answer of the store (`negate`), so the store answers a `!=` as it answers `=`
-  (`fieldMatch`, `matchField`, `MatchLocationTexts`, `MatchCopyStatus`). A deck
+  (`fieldMatch`, `matchField`, `MatchLocationTexts`). A deck
   without a value or a copy matches `!=` too.
 - **Notes, tags and details are private.** Only their owner sees them. The owner badge
   and the profile page (`/u/<user name>`) show the claimed decks of a person

@@ -877,22 +877,15 @@ func (m *Memory) AliasUses(day time.Time) map[string]int {
 	return maps.Clone(m.aliases[day.UTC().Format(time.DateOnly)])
 }
 
-// matchCustom returns the decks that a my. term matches: the status of a
-// copy, the slot of a copy, or a detail of the person.
+// matchCustom returns the decks that a my. term matches: the slot of a
+// copy, or a detail of the person.
 func matchCustom(mp *memPerson, t deckindex.UserTerm) []string {
 	name, ok := customName(t)
 	if !ok {
 		return nil
 	}
 
-	switch {
-	case name == LocationStatusKey:
-		if t.Count {
-			return nil
-		}
-
-		return MatchCopyStatus(mp.copies, string(t.Op), t.Value)
-	case IsLocationKey(name) && !t.Count && !hasField(mp, name):
+	if IsLocationKey(name) && !t.Count && !hasField(mp, name) {
 		return MatchLocationTexts(locationsOf(mp, nil), name, string(t.Op), t.Value)
 	}
 

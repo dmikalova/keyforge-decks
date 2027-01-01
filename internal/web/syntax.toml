@@ -581,10 +581,6 @@ examples = ["my.location_clone_1=D312"]
 notes = "The Location detail of a clone, which has its own text: location_clone_1, location_clone_2 and so on."
 
 [[detail]]
-examples = ["my.location.status=owned", "my.location.status!=clone"]
-notes = "The status of a copy: pending, owned, claimed, invalid, error or clone. != finds each deck without a copy of that status, also a deck without copies."
-
-[[detail]]
 examples = ["my.wins!=3"]
 notes = "Each deck without that value, a deck without a value too. The same as -my.wins=3."
 

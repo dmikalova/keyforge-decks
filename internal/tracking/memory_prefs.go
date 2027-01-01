@@ -2,7 +2,6 @@ package tracking
 
 import (
 	"context"
-	"strings"
 )
 
 // Prefs returns the deck page settings of a person, or the default.
@@ -72,48 +71,4 @@ func (m *Memory) SetLocationLabel(_ context.Context, p Person, label string) err
 	mp.prefs = &cur
 
 	return nil
-}
-
-// MatchCopyStatus returns the decks where a copy of the person has a status
-// that a my.location.status term matches (pending, owned, claimed, invalid,
-// error or clone). = is a copy with that status, and : is a copy with a
-// status that contains the value. An empty value is any copy. The text
-// compare ignores case.
-//
-// The index complements the answer for a != term, as it does for tag:, so
-// != is the same as = here, and my.location.status!=owned finds each deck
-// without an owned copy, a deck without copies too (as -my.location.status=owned).
-func MatchCopyStatus(copies map[string]Copy, op string, want string) []string {
-	want = strings.ToLower(strings.TrimSpace(want))
-
-	var out []string
-
-	seen := map[string]bool{}
-
-	for _, c := range copies {
-		if c.DeckID == "" || seen[c.DeckID] {
-			continue
-		}
-
-		status := strings.ToLower(c.Status)
-
-		var hit bool
-
-		switch {
-		case want == "":
-			hit = true
-		case op == "=" || op == "!=":
-			hit = status == want
-		default:
-			hit = strings.Contains(status, want)
-		}
-
-		if hit {
-			seen[c.DeckID] = true
-
-			out = append(out, c.DeckID)
-		}
-	}
-
-	return out
 }

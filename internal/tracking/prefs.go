@@ -145,11 +145,6 @@ const LocationKey = "location"
 // It has no search yet, and a detail cannot take it.
 const WinRateKey = "win_rate"
 
-// LocationStatusKey is the search key of the status of a copy:
-// my.location.status. It is always the copy status, even when the person has
-// a detail named location.
-const LocationStatusKey = "location.status"
-
 func exportPrefs(v ViewPrefs) *ExportPrefs {
 	return &ExportPrefs{
 		Mine: v.Mine, Notes: v.Notes, Tags: v.Tags, Details: v.Details, Record: v.Record,

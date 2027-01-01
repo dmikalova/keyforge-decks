@@ -108,8 +108,7 @@
   note.className = "slow-note";
   note.setAttribute("role", "status");
   note.hidden = true;
-  note.innerHTML =
-    '<span class="slow-spin" aria-hidden="true"></span>Still searching. This query takes longer than usual.';
+  note.innerHTML = '<span class="slow-spin" aria-hidden="true"></span>Still searching';
   document.body.append(note);
   let open = 0;
   let timer = 0;

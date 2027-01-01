@@ -1631,7 +1631,8 @@ button.site-link {
   vertical-align: 0;
 }
 
-/* The notice of a slow search (decks.js): a pill under the header. */
+/* The notice of a slow search (decks.js): a pill under the header. Its color
+   is not that of the deck name bar, which it covers. */
 .slow-note {
   position: fixed;
   top: 5rem;
@@ -1643,8 +1644,8 @@ button.site-link {
   margin: 0;
   padding: 0.5rem 1rem;
   border-radius: 999px;
-  background: var(--secondary-container);
-  color: var(--on-secondary-container);
+  background: var(--tertiary);
+  color: var(--on-tertiary);
   box-shadow: 0 2px 8px color-mix(in srgb, var(--scrim) 30%, transparent);
   transform: translateX(-50%);
   font-size: 0.9rem;

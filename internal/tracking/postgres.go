@@ -395,15 +395,6 @@ func (s *Postgres) Match(
 			return nil, nil
 		}
 
-		// my.location.status is always the status of a copy.
-		if name == LocationStatusKey {
-			if t.Count {
-				return nil, nil
-			}
-
-			return s.matchCopyStatus(ctx, userID, string(t.Op), t.Value)
-		}
-
 		// my.location is the built-in Location field, unless the person made
 		// a detail of that name before: then the detail keeps it.
 		if IsLocationKey(name) {

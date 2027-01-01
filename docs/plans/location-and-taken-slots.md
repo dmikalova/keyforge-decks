@@ -35,7 +35,7 @@ is trimmed to the newest 50 rows. A delete of a clone shifts the numbers of the
 clones after it. A deck with no clone has one field only. The keys
 are reserved: a person cannot name a detail `location` or `location_clone_N`
 (`ErrFieldLocation`). The search reads them as `my.location` and
-`my.location_clone_1`. `my.location.status` stays the status of a copy.
+`my.location_clone_1`. The status of a copy has no search.
 
 **Manual text.** A person edits the text of a location field like any detail.
 The store keeps it in `location_texts` (user, deck, owner, text, **base**). The
@@ -52,7 +52,7 @@ manual text there stays until a copy gets a slot.
 **Shown.** The "Show location" switch of the dialog shows the location fields
 as text boxes at the top of the details of the deck page, and as rows on the
 tile. They are no longer a separate chip list, and the status is no longer on
-the page (the search has it: `my.location.status`).
+the page.
 
 **Search.** `my.location`, and `my.location_clone_N`, match the text that the
 person sees (the manual text, or the derived text): `=` is the text, `:` is
