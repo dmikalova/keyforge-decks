@@ -78,8 +78,11 @@ stub in `accountStubs` for a new live URL of a page.
   was writes nothing, so an edited text stays), and a cleared slot or a delete
   removes the text only if it still equals the slot. `PUT /api/amasser/locations`
   takes `{"items": [{"deckId", "location", "clone"?}]}` (at most 200) for the import,
-  writes the decks that the person has claimed, and answers `written`, `cleared`,
-  `unknown` or `invalid` for each item; `GET /api/amasser/locations?after=&limit=`
+  writes the decks that the person has claimed, and answers `{"results": [{"deckId",
+  "result"}]}`with`ok` (written, or cleared by an empty text; the same text again is
+  `ok`), `unknown` (not in the index yet, or not claimed by the person: nothing is
+  written, and no write lock is taken, so the extension can poll) or `invalid`, with its
+  own limit per person (`allowLocate`); `GET /api/amasser/locations?after=&limit=`
   pages the texts (`{"items": [{"deckId", "location", "clones": [{"clone", "location"}]}],
   "next"}`), so the extension computes the taken slots from the text. The data of the
   first design moves to plain text once for each person (`ensureLocations`, the flag

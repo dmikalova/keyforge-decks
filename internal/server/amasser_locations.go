@@ -30,16 +30,26 @@ type amasserLocationItem struct {
 type amasserLocationResult struct {
 	DeckID string `json:"deckId"`
 	Clone  int    `json:"clone,omitempty"`
+	// Result is ok, unknown or invalid.
 	Result string `json:"result"`
 }
+
+const (
+	locationOK      = "ok"
+	locationUnknown = "unknown"
+	locationInvalid = "invalid"
+)
 
 // amasserWriteLocations sets the location texts of decks of the person, for
 // the import of Archivist data and the text that the extension made: {"items":
 // [{"deckId", "location", "clone"?}]}, at most 200. It writes the decks that
-// the person has claimed and that the index knows. It answers {"items":
+// the person has claimed and that the index knows. It answers {"results":
 // [{"deckId", "clone"?, "result"}]} in the order of the request, where the
-// result is written, cleared (an empty text), unknown (not claimed, or not a
-// deck of the site: nothing written) or invalid (nothing written).
+// result is ok (the text is written, or cleared by an empty text; the same
+// text again is ok), unknown (the deck is not in the index yet, or the person
+// has not claimed it: nothing written) or invalid (nothing written). The
+// extension also uses it to ask whether a deck is loaded, so an unknown deck
+// costs no write.
 func (s *Server) amasserWriteLocations(w http.ResponseWriter, r *http.Request) {
 	u, ok := s.apiPerson(w, r)
 	if !ok {
@@ -74,15 +84,20 @@ func (s *Server) amasserWriteLocations(w http.ResponseWriter, r *http.Request) {
 
 		switch _, _, valid := tracking.CheckLocationItem(li); {
 		case !valid:
-			out[i].Result = string(tracking.LocationInvalid)
+			out[i].Result = locationInvalid
 		case !s.index().Has(id):
-			out[i].Result = string(tracking.LocationUnknown)
+			out[i].Result = locationUnknown
 		default:
 			todo, where = append(todo, li), append(where, i)
 		}
 	}
 
-	if !s.amasserAllow(w, u.ID) {
+	// The extension polls this route until the deck is loaded, so it has its
+	// own, larger limit.
+	if !s.allowLocate(u.ID) {
+		w.Header().Set("Retry-After", "60")
+		writeJSON(w, http.StatusTooManyRequests, map[string]string{"error": "too_many"})
+
 		return
 	}
 
@@ -98,12 +113,15 @@ func (s *Server) amasserWriteLocations(w http.ResponseWriter, r *http.Request) {
 		}
 
 		for j, i := range where {
-			out[i].Result = string(res[j])
+			out[i].Result = locationOK
+			if res[j] == tracking.LocationUnknown {
+				out[i].Result = locationUnknown
+			}
 		}
 
 	}
 
-	writeJSON(w, http.StatusOK, map[string]any{"items": out})
+	writeJSON(w, http.StatusOK, map[string]any{"results": out})
 }
 
 // amasserLocations answers {"items": [{"deckId", "location", "clones":

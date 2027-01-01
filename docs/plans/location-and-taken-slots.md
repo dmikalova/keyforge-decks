@@ -47,9 +47,12 @@ copy write passes on what the extension says:
   of the copy** (a hand-edited text stays). A copy past `MaxLocationTexts`
   saves without a text.
 - `PUT /api/amasser/locations` (the import) sets texts of decks that the person
-  has claimed (a mark) and that the index knows; another deck is reported as
-  `unknown` and nothing is written. Per item: `written`, `cleared` (empty text),
-  `unknown`, or `invalid`. At most 200 items.
+  has claimed (a mark) and that the index knows. It answers `{"results": [{"deckId",
+  "result"}]}`:`ok`(written, or cleared by an empty text; the same text again is`ok`),
+  `unknown` (the deck is not in the index yet, or the person has not claimed it:
+  nothing is written and no write is made), or `invalid`. At most 200 items. The
+  extension polls this route until a deck is loaded, so it has its own limit per
+  person (600 a minute, burst 200) apart from the write limit.
 - `GET /api/amasser/locations?after=<deck ID>&limit=<n>` pages the texts (at most
   500 decks a page, `next` is the last deck ID or null), so the extension
   computes the taken slots from the text with its layout.

@@ -234,26 +234,38 @@ func (s *Postgres) WriteLocations(
 		}
 	}
 
-	err := s.write(ctx, p, func(tx pgx.Tx) error {
-		rows, err := tx.Query(ctx, `SELECT deck_id::text FROM keyforge_decks.marks
-			WHERE user_id = $1::uuid AND deck_id = ANY($2::uuid[])`, p.ID, decks)
-		if err != nil {
-			return wrap("read the marks", err)
+	// A read finds the decks that are not claimed, so a poll for a deck that is
+	// not there yet writes nothing and takes no lock.
+	rows, err := s.pool.Query(ctx, `SELECT deck_id::text FROM keyforge_decks.marks
+		WHERE user_id = $1::uuid AND deck_id = ANY($2::uuid[])`, p.ID, decks)
+	if err != nil {
+		return nil, wrap("read the marks", err)
+	}
+
+	claimed, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		return nil, wrap("read the marks", err)
+	}
+
+	writes := 0
+
+	for i, it := range items {
+		if out[i] == "" && !slices.Contains(claimed, it.DeckID) {
+			out[i] = LocationUnknown
 		}
 
-		claimed, err := pgx.CollectRows(rows, pgx.RowTo[string])
-		if err != nil {
-			return wrap("read the marks", err)
+		if out[i] == "" {
+			writes++
 		}
+	}
 
+	if writes == 0 {
+		return out, nil
+	}
+
+	err = s.write(ctx, p, func(tx pgx.Tx) error {
 		for i, it := range items {
 			if out[i] != "" {
-				continue
-			}
-
-			if !slices.Contains(claimed, it.DeckID) {
-				out[i] = LocationUnknown
-
 				continue
 			}
 

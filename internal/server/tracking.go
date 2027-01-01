@@ -37,6 +37,10 @@ const (
 	// the copies that the Amasser extension reads.
 	readsPerMinute = 120
 	readBurst      = 60
+	// locatesPerMinute and locateBurst limit PUT /api/amasser/locations, which
+	// the extension also polls until a deck is loaded (10 s to 5 min apart).
+	locatesPerMinute = 600
+	locateBurst      = 200
 	// maxLimiters is the number of people that the write limits remember.
 	// More people clear the memory.
 	maxLimiters = 10000
@@ -108,6 +112,8 @@ type tracker struct {
 	limiters map[string]*rate.Limiter
 	// readers are the limiters of the big reads.
 	readers map[string]*rate.Limiter
+	// locators are the limiters of the location writes.
+	locators map[string]*rate.Limiter
 }
 
 func newTracker(store tracking.Store, auth *client.Client, dev bool) *tracker {
@@ -121,6 +127,7 @@ func newTracker(store tracking.Store, auth *client.Client, dev bool) *tracker {
 		writes:   client.CrossOrigin(client.OriginPolicy{Origins: []string{web.Origin}, Dev: dev}),
 		limiters: map[string]*rate.Limiter{},
 		readers:  map[string]*rate.Limiter{},
+		locators: map[string]*rate.Limiter{},
 	}
 }
 
@@ -302,6 +309,11 @@ func (s *Server) mineFacets(ctx context.Context, src string) []web.Facet {
 // allow reports whether a person can make one more change now.
 func (s *Server) allow(userID string) bool {
 	return s.limit(s.track.limiters, userID, writesPerMinute, writeBurst)
+}
+
+// allowLocate reports whether a person can make one more location write now.
+func (s *Server) allowLocate(userID string) bool {
+	return s.limit(s.track.locators, userID, locatesPerMinute, locateBurst)
 }
 
 // allowRead reports whether a person can make one more big read now.

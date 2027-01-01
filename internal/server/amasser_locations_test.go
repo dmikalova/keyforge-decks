@@ -220,11 +220,11 @@ func TestAmasserCopyWritesTheLocation(t *testing.T) {
 }
 
 type locResult struct {
-	Items []struct {
+	Results []struct {
 		DeckID string `json:"deckId"`
 		Clone  int    `json:"clone"`
 		Result string `json:"result"`
-	} `json:"items"`
+	} `json:"results"`
 }
 
 func TestAmasserWriteLocations(t *testing.T) {
@@ -255,18 +255,18 @@ func TestAmasserWriteLocations(t *testing.T) {
 		{"deckId":"not-an-id","location":"A1"},
 		{"deckId":"`+claimed+`","location":"`+strings.Repeat("x", 40)+`"},
 		{"deckId":"`+claimed+`","location":"x","clone":99}]}`)
-	if code != http.StatusOK || len(res.Items) != 7 {
+	if code != http.StatusOK || len(res.Results) != 7 {
 		t.Fatalf("write: %d %+v", code, res)
 	}
 
-	for i, want := range []string{"written", "written", "unknown", "unknown", "invalid", "invalid", "invalid"} {
-		if res.Items[i].Result != want {
-			t.Errorf("item %d = %s, want %s", i, res.Items[i].Result, want)
+	for i, want := range []string{"ok", "ok", "unknown", "unknown", "invalid", "invalid", "invalid"} {
+		if res.Results[i].Result != want {
+			t.Errorf("item %d = %s, want %s", i, res.Results[i].Result, want)
 		}
 	}
 
-	if res.Items[1].Clone != 2 {
-		t.Errorf("the clone is not in the answer: %+v", res.Items[1])
+	if res.Results[1].Clone != 2 {
+		t.Errorf("the clone is not in the answer: %+v", res.Results[1])
 	}
 
 	if got := e.locations(
@@ -286,7 +286,7 @@ func TestAmasserWriteLocations(t *testing.T) {
 
 	// An empty text clears it.
 	_, res = write(ada, `{"items":[{"deckId":"`+claimed+`","location":""}]}`)
-	if res.Items[0].Result != "cleared" {
+	if res.Results[0].Result != "ok" {
 		t.Errorf("clear: %+v", res)
 	}
 
@@ -296,7 +296,7 @@ func TestAmasserWriteLocations(t *testing.T) {
 
 	// Another person cannot write on the deck of ada, or read it.
 	_, res = write(bob, `{"items":[{"deckId":"`+claimed+`","location":"Z9"}]}`)
-	if res.Items[0].Result != "unknown" {
+	if res.Results[0].Result != "unknown" {
 		t.Errorf("bob: %+v", res)
 	}
 
@@ -434,4 +434,69 @@ func TestAmasserLocationsPage(t *testing.T) {
 	); w.Code != http.StatusUnauthorized {
 		t.Errorf("signed out: %d", w.Code)
 	}
+}
+
+// The extension polls the route until the deck is claimed: unknown writes
+// nothing, the same text again is ok, and the route has its own limit.
+func TestAmasserLocationsPoll(t *testing.T) {
+	e := newTrackEnv(t)
+	deck := e.decks(1)[0]
+	body := `{"items":[{"deckId":"` + deck + `","location":"C1"}]}`
+
+	result := func() (int, string) {
+		code, out := e.ext(ada, http.MethodPut, "/api/amasser/locations", body)
+
+		var res locResult
+		_ = json.Unmarshal([]byte(out), &res)
+
+		if len(res.Results) == 1 {
+			return code, res.Results[0].Result
+		}
+
+		return code, ""
+	}
+
+	for range 3 {
+		if code, r := result(); code != http.StatusOK || r != "unknown" {
+			t.Fatalf("not claimed yet: %d %s", code, r)
+		}
+	}
+
+	if got := e.locations(ada, deck); got["location"] != "" {
+		t.Fatalf("a poll wrote: %v", got)
+	}
+
+	if err := e.store.SetMine(context.Background(), ada, deck, true); err != nil {
+		t.Fatal(err)
+	}
+
+	for range 2 {
+		if code, r := result(); code != http.StatusOK || r != "ok" {
+			t.Fatalf("claimed: %d %s", code, r)
+		}
+	}
+
+	// The limit is its own: the writes of the copies still pass.
+	limited := false
+
+	for range locateBurst + 10 {
+		if !e.srv.allowLocate(ada.ID) {
+			limited = true
+
+			break
+		}
+	}
+
+	if !limited {
+		t.Error("no limit on the location writes")
+	}
+
+	if code, _ := result(); code != http.StatusTooManyRequests {
+		t.Errorf("over the limit: %d", code)
+	}
+
+	if !e.srv.allow(ada.ID) {
+		t.Error("the polls used the write limit")
+	}
+
 }
