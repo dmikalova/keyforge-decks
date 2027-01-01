@@ -23,6 +23,12 @@ into the index in small batches, and only while a request is open. Searches run
 between the batches. Cloud Run stops the CPU after the last response, and an
 apply that stops in a batch keeps the index locked.
 
+**Registration date**:
+The time that a person registered the deck in Master Vault, from keyforge-data
+ADR 0017 (`deckindex.View.Registered`, the `registered` field and
+`sort:registered`). It is an estimate, and the site does not mark it as one.
+The pages show it to the hour, in the time zone of the person.
+
 **Query**:
 The text that describes a search. The query is the page state, and the URL
 holds it (`?q=`). The sidebar controls write terms to the query.

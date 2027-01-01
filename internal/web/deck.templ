@@ -378,10 +378,13 @@ templ bonusPip(b Bonus) {
 	</span>
 }
 
-// dataDate is the date of the newest data of the deck, as text. The
-// refresh button of the accolades asks the crawler for new data.
+// dataDate is the registration time of the deck, to the hour, in the time
+// zone of the person. The title has the date of the newest data. The refresh
+// button of the accolades asks the crawler for new data.
 templ dataDate(v DeckView) {
-	<span class="data-date" title={ "Data as of " + v.FetchedDate() + ", registered " + v.SeenDate() }>{ v.FetchedDate() }</span>
+	<span class="data-date" title={ "Registered " + v.RegisteredHour() + ". Data as of " + v.FetchedDate() }>
+		<time class="registered" datetime={ v.RegisteredStamp() } data-local-hour>{ v.RegisteredHour() }</time>
+	</span>
 }
 
 // Refresh is the refresh part of a deck page, and the request part of a

@@ -498,8 +498,16 @@ func (v DeckView) DecksOfKeyForgeURL() string { return decksOfKFBase + v.ID }
 // FetchedDate is the date of the deck's newest fetch.
 func (v DeckView) FetchedDate() string { return v.Fetched.Format(dateLayout) }
 
-// SeenDate is the date of the estimated registration of the deck.
+// SeenDate is the date of the registration of the deck.
 func (v DeckView) SeenDate() string { return v.Seen.Format(dateLayout) }
+
+// RegisteredHour is the registration time of the deck in UTC, to the hour.
+// It is the text of the page without a script. The script of the page shows
+// the same hour in the time zone of the person.
+func (v DeckView) RegisteredHour() string { return v.Seen.UTC().Format("2006-01-02 15:00") + " UTC" }
+
+// RegisteredStamp is the registration time for the datetime attribute.
+func (v DeckView) RegisteredStamp() string { return v.Seen.UTC().Format("2006-01-02T15:00Z") }
 
 // NewDeckView makes the deck page of a deck.
 func NewDeckView(c Chrome, d *deckindex.View, houseName func(string) string) DeckView {

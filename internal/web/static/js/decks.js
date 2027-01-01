@@ -771,3 +771,34 @@
     setTimeout(fix, 700);
   });
 })();
+
+// The registration time of a deck is in UTC in the page. Show the year, the
+// month, the day and the hour in the time zone of the person. A morph of the
+// results puts the UTC text back, so an observer shows the local time again.
+(() => {
+  const fmt = new Intl.DateTimeFormat("en-CA", {
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    hourCycle: "h23",
+  });
+  const show = (el) => {
+    const t = new Date(el.getAttribute("datetime"));
+    if (Number.isNaN(t.getTime())) return;
+    const p = Object.fromEntries(fmt.formatToParts(t).map((x) => [x.type, x.value]));
+    const text = `${p.year}-${p.month}-${p.day} ${p.hour}:00`;
+    if (el.textContent !== text) el.textContent = text;
+  };
+  const all = (root) => {
+    if (root.matches?.("time[data-local-hour]")) show(root);
+    root.querySelectorAll?.("time[data-local-hour]").forEach(show);
+  };
+  all(document);
+  new MutationObserver((ms) => {
+    for (const m of ms) {
+      const n = m.type === "characterData" ? m.target.parentElement : m.target;
+      if (n) all(n);
+    }
+  }).observe(document.documentElement, { childList: true, characterData: true, subtree: true });
+})();

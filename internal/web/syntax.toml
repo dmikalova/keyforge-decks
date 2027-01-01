@@ -201,7 +201,8 @@ examples = ["registered>=2019-06", "registered:2019-05..2019-08"]
 notes = """
 Matches on the registration time of the deck, in UTC. A value is a year, a
 month, a day or an hour (`2019-06-15T08`): `registered>=2019-06` is June 2019
-and later, and `registered:2019-06` is that month.
+and later, and `registered:2019-06` is that month. The pages show the time in
+your time zone, to the hour.
 """
 
 [[field]]
@@ -510,6 +511,10 @@ notes = "Sort by the set, in the set order."
 [[directive]]
 examples = ["sort:registered"]
 notes = "The newest registered deck first: the order without a `sort:`. `sort:seen` is the old name."
+
+[[directive]]
+examples = ["sort:-registered"]
+notes = "Turn the order around: the oldest registered deck first."
 
 [[directive]]
 examples = ["sort:keyword:poison", "sort:type:upgrade", "sort:rarity:uncommon", "sort:bonus:house"]
