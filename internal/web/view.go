@@ -29,6 +29,10 @@ var ViewGroups = []ViewGroup{
 	{"Layout", []ViewOption{
 		{"together", "Houses together", false},
 	}},
+	{"Registration time", []ViewOption{
+		{"clock12", "12-hour clock", false},
+		{"utc", "UTC time zone", false},
+	}},
 	{"Deck header", []ViewOption{
 		{"date", "Scan date", true},
 		{"decklist", "Deck list", true},

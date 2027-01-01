@@ -382,7 +382,7 @@ templ bonusPip(b Bonus) {
 // zone of the person. The title has the date of the newest data. The refresh
 // button of the accolades asks the crawler for new data.
 templ dataDate(v DeckView) {
-	<span class="data-date" title={ "Registered " + v.RegisteredHour() + ". Data as of " + v.FetchedDate() }>
+	<span class="data-date" title={ "Registered " + v.RegisteredFull() + ". Updated " + v.FetchedDate() }>
 		<time class="registered" datetime={ v.RegisteredStamp() } data-local-hour>{ v.RegisteredHour() }</time>
 	</span>
 }

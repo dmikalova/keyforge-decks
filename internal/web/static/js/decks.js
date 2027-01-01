@@ -772,30 +772,46 @@
   });
 })();
 
-// The registration time of a deck is in UTC in the page. Show the year, the
-// month, the day and the hour in the time zone of the person. A morph of the
-// results puts the UTC text back, so an observer shows the local time again.
+// The registration time of a deck is in UTC in the page ("2019-06-15 08h UTC").
+// Show the year, the month, the day and the hour with the display settings:
+// "2019-06-15 10h" in the time zone of the person, "2019-06-15 10am" with
+// v-clock12, and the UTC hour with " UTC" added with v-utc. A zone with a
+// half-hour or 45-minute offset shows the local hour that the time falls in
+// (the floor: 08:00 UTC is 13:30 in India, so 13h). A morph of the results
+// puts the UTC text back, so an observer writes the stamp again, and the
+// event kfview does it after a change of a setting.
 (() => {
-  const fmt = new Intl.DateTimeFormat("en-CA", {
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-    hourCycle: "h23",
-  });
+  const root = document.documentElement;
+  const mk = (timeZone) =>
+    new Intl.DateTimeFormat("en-CA", {
+      timeZone,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      hourCycle: "h23",
+    });
+  const zones = { local: mk(undefined), utc: mk("UTC") };
   const show = (el) => {
     const t = new Date(el.getAttribute("datetime"));
     if (Number.isNaN(t.getTime())) return;
-    const p = Object.fromEntries(fmt.formatToParts(t).map((x) => [x.type, x.value]));
-    const text = `${p.year}-${p.month}-${p.day} ${p.hour}:${p.minute}`;
+    const utc = root.classList.contains("v-utc");
+    const p = Object.fromEntries(
+      zones[utc ? "utc" : "local"].formatToParts(t).map((x) => [x.type, x.value]),
+    );
+    const h = Number(p.hour) % 24;
+    const hour = root.classList.contains("v-clock12")
+      ? `${h % 12 || 12}${h < 12 ? "am" : "pm"}`
+      : `${String(h).padStart(2, "0")}h`;
+    const text = `${p.year}-${p.month}-${p.day} ${hour}${utc ? " UTC" : ""}`;
     if (el.textContent !== text) el.textContent = text;
   };
-  const all = (root) => {
-    if (root.matches?.("time[data-local-hour]")) show(root);
-    root.querySelectorAll?.("time[data-local-hour]").forEach(show);
+  const all = (from) => {
+    if (from.matches?.("time[data-local-hour]")) show(from);
+    from.querySelectorAll?.("time[data-local-hour]").forEach(show);
   };
   all(document);
+  document.addEventListener("kfview", () => all(document));
   new MutationObserver((ms) => {
     for (const m of ms) {
       const n = m.type === "characterData" ? m.target.parentElement : m.target;

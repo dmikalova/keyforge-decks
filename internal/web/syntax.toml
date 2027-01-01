@@ -201,8 +201,9 @@ examples = ["registered>=2019-06", "registered:2019-05..2019-08"]
 notes = """
 Matches on the registration time of the deck, in UTC. A value is a year, a
 month, a day or an hour (`2019-06-15T08`): `registered>=2019-06` is June 2019
-and later, and `registered:2019-06` is that month. The pages show the time in
-your time zone, to the hour.
+and later, and `registered:2019-06` is that month. The pages show the hour of the
+registration, such as `2026-12-31 14h` or `2pm`, in your time zone. The Display
+menu (the eye) sets the 12-hour clock and UTC (`2026-12-31 14h UTC`).
 """
 
 [[field]]

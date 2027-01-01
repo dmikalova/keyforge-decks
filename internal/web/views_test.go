@@ -856,8 +856,11 @@ func TestCardAccolades(t *testing.T) {
 
 func TestRegisteredHour(t *testing.T) {
 	v := DeckView{Seen: time.Date(2019, 6, 15, 8, 42, 7, 0, time.UTC)}
-	if got := v.RegisteredHour(); got != "2019-06-15 08:00 UTC" {
+	if got := v.RegisteredHour(); got != "2019-06-15 08h UTC" {
 		t.Errorf("RegisteredHour = %q", got)
+	}
+	if got := v.RegisteredFull(); got != "2019-06-15 08:00 UTC" {
+		t.Errorf("RegisteredFull = %q", got)
 	}
 	if got := v.RegisteredStamp(); got != "2019-06-15T08:00Z" {
 		t.Errorf("RegisteredStamp = %q", got)

@@ -501,10 +501,15 @@ func (v DeckView) FetchedDate() string { return v.Fetched.Format(dateLayout) }
 // SeenDate is the date of the registration of the deck.
 func (v DeckView) SeenDate() string { return v.Seen.Format(dateLayout) }
 
-// RegisteredHour is the registration time of the deck in UTC, to the hour.
-// It is the text of the page without a script. The script of the page shows
-// the same hour in the time zone of the person.
-func (v DeckView) RegisteredHour() string { return v.Seen.UTC().Format("2006-01-02 15:00") + " UTC" }
+// RegisteredHour is the registration time of the deck in UTC, to the hour
+// ("2019-06-15 08h UTC"). It is the text of the page without a script. The
+// script of the page shows the hour with the display settings: the time zone
+// of the person and the 12-hour clock.
+func (v DeckView) RegisteredHour() string { return v.Seen.UTC().Format("2006-01-02 15h") + " UTC" }
+
+// RegisteredFull is the registration time of the deck in UTC, with the
+// minutes, for the hover text.
+func (v DeckView) RegisteredFull() string { return v.Seen.UTC().Format("2006-01-02 15:00") + " UTC" }
 
 // RegisteredStamp is the registration time for the datetime attribute.
 func (v DeckView) RegisteredStamp() string { return v.Seen.UTC().Format("2006-01-02T15:00Z") }

@@ -438,7 +438,7 @@ func TestDeckPage(t *testing.T) {
 		`<dl class="kf-cv-facts">`,
 		`style="background-image:url(/static/kfui/previews/decklist-blank.webp?v=`,
 		`<h2 class="mk-card-title"><a href="https://gallery.keyforge.cards/card/`,
-		"Data as of",
+		"Updated ",
 		"Refresh accolades",
 		"Accolades",
 		`class="house"`,

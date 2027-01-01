@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -185,7 +186,7 @@ func (c *checker) aboutDialog() {
 	c.jsClick(`#mk-menu [data-mk-open="mk-about"]`)
 
 	got := c.eval(
-		`(() => { const d = document.getElementById('mk-about'); if (!d.open) return 'closed'; const t = d.innerText; return ['Ghost Galaxy', 'The deck data comes from Master Vault', 'Privacy policy', 'Terms of use', 'Source code', 'Search examples'].filter(w => !t.includes(w)).join(',') || 'all' })()`,
+		`(() => { const d = document.getElementById('mk-about'); if (!d.open) return 'closed'; const t = d.innerText; return ['Ghost Galaxy', 'Privacy policy', 'Terms of use', 'Source code', 'Search examples'].filter(w => !t.includes(w)).join(',') || (d.querySelector('a[href="https://keyforge.cards/credits"]') ? 'all' : 'no credits link') })()`,
 	)
 	c.expect("About shows the credits, privacy, disclaimer and source", got == "all", got)
 	c.shot("about")
@@ -272,6 +273,27 @@ func (c *checker) modes() {
 		date := c.eval(
 			`getComputedStyle(document.querySelector('#decks .preview .data-date')).display`,
 		)
+		stamp := `document.querySelector('#decks .preview time.registered').textContent`
+		c.expect(
+			"the stamp is the hour with h",
+			regexp.MustCompile(`^\d{4}-\d\d-\d\d \d\dh$`).MatchString(c.eval(stamp)),
+			c.eval(stamp),
+		)
+		c.eval(
+			`(() => { document.querySelector('#view-menu input[data-token="clock12"]').click(); return '' })()`,
+		)
+		c.wait(200 * time.Millisecond)
+		c.expect(
+			"the 12-hour clock shows am or pm",
+			regexp.MustCompile(`^\d{4}-\d\d-\d\d (1[0-2]|[1-9])(am|pm)$`).
+				MatchString(c.eval(stamp)),
+			c.eval(stamp),
+		)
+		c.eval(
+			`(() => { document.querySelector('#view-menu input[data-token="utc"]').click(); return '' })()`,
+		)
+		c.wait(200 * time.Millisecond)
+		c.expect("UTC adds the zone", strings.HasSuffix(c.eval(stamp), "m UTC"), c.eval(stamp))
 		c.expect("turning off the scan date hides it", date == "none", date)
 		c.eval(
 			`(() => { document.querySelector('#view-menu [data-reset]').click(); document.getElementById('view-menu').close(); return '' })()`,

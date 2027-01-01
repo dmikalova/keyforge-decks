@@ -27,7 +27,12 @@ apply that stops in a batch keeps the index locked.
 The time that a person registered the deck in Master Vault, from keyforge-data
 ADR 0017 (`deckindex.View.Registered`, the `registered` field and
 `sort:registered`). It is an estimate, and the site does not mark it as one.
-The pages show it to the hour, in the time zone of the person.
+The pages show the hour only, as `2026-12-31 14h` (24-hour clock, the default) or
+`2026-12-31 2pm` (12-hour clock), in the time zone of the person. The Display menu
+sets the clock (12h or 24h) and the zone (local or UTC, which adds `UTC`). In a zone
+with a half-hour or 45-minute offset the stamp shows the local hour that the time
+falls in (the floor). The page without a script shows the 24-hour UTC form. The hover
+text has the full UTC time and "Updated <date>", the date of the newest data.
 
 **Query**:
 The text that describes a search. The query is the page state, and the URL
