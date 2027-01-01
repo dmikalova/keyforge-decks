@@ -1,121 +1,103 @@
-# Location as a detail, and the taken slots
+# Location is plain text (T-294)
 
-Design note for T-66 (location is an ordinary editable detail with hidden
-structure) and the server part of T-68 (taken slots of a box). The extension
-and the layout editor are not part of this repo.
+Design note. It replaces the first design of T-66 and T-68, which derived the
+Location from the copies and kept the taken slots on the site. The extension and
+its layout editor are not part of this repo.
 
-## What a copy holds today
+## The model
 
-`deck_copies` has, for each copy of a person: the copy ID (the code hash, or
-`deck:<deck ID>`), the hash, the deck ID, the slot (text such as `C123`), the
-status (pending, owned, claimed, invalid, error, clone), a `clone` flag, and a
-history of (time, slot, status) rows. There is **no link from a clone to its
-main copy**: the only link is the same deck ID. The site does not know the box
-layout: a slot is opaque text.
+The Location of a deck is an ordinary **text** that the person owns, like any
+detail: one value, editable on the deck page, searchable. **Nothing on the site
+knows the slot mechanism.** In the Amasser the slot mechanism is only a way to
+generate the text automatically; the extension **writes** the text, and the text
+is the only truth. Archivist data is imported as text the same way.
 
-## Part 1: Location as a detail (T-66)
+- Key `location`: the main text, labeled with the Location name of the person.
+- Key `location_clone_N` (N from 1): the text of a clone, labeled
+  `<label> (clone N)`. It shows on the deck page and the tile only while it has a
+  text. The keys stay reserved (`ErrFieldLocation`).
+- The value is one line of at most `MaxFieldText` characters. An empty text
+  removes the value (there is no "empty value" row).
+- Stored in `location_texts` (user, deck, field key, text), the table of the
+  first design, with the field key now `location` or `location_clone_N` and the
+  text the value. The column `base` is no longer used (written as ""). A detail
+  that the person named `location` before keeps that key and its own values, as
+  before.
+- `my.location` and `my.location_clone_N` search the text as any text detail:
+  `=` the text, `:` the start of the text, empty = any text, `!=` the complement
+  of `=`. `my.location` also finds a deck by the text of a clone, as before.
+  `my.location.status` still reads the status of a copy. There are no status
+  chips.
 
-Decisions of the user: the Location is an ordinary text detail that the person
-can edit. Its text is the slot of the main copy. Each clone has its own,
-separate field. The extension's copies are the source, and a manual edit wins
-until the copy changes.
+**Clone key.** A clone is keyed by its **ordinal**, stored on the copy
+(`deck_copies.clone_n`) and in the key of the text. The first write of a clone
+copy takes the smallest ordinal of the deck that no other clone copy holds and
+no text occupies. An ordinal never moves: deleting a clone leaves a gap and the
+other fields keep their keys, so a text never attaches to another clone. (The
+first design numbered clones by age and keyed texts by copy ID; the number
+changes when a clone goes.) The import names a clone by its ordinal.
 
-**Fields.** The deck has these location fields, all text:
+**What the copy routes do.** The site does not derive the text from copies; the
+copy write passes on what the extension says:
 
-- `location`, labeled with the Location name of the person: the slots of the
-  copies that are not clones, in slot order, joined by ", " (one copy in the
-  usual case).
-- `location_clone_1`, labeled `<label> (clone 1)`: the slot of the first clone.
-- `location_clone_2`, labeled `<label> (clone 2)`, and so on.
+- `PUT /api/amasser/copies/{copyId}` with a slot writes the slot as the text of
+  the deck: a main copy to `location`, a clone to its clone key. The last write
+  wins, so two main copies do not join. A cleared slot, a delete, or a copy that
+  moves to another deck removes the old text **only if it still equals the slot
+  of the copy** (a hand-edited text stays). A copy past `MaxLocationTexts`
+  saves without a text.
+- `PUT /api/amasser/locations` (the import) sets texts of decks that the person
+  has claimed (a mark) and that the index knows; another deck is reported as
+  `unknown` and nothing is written. Per item: `written`, `cleared` (empty text),
+  `unknown`, or `invalid`. At most 200 items.
+- `GET /api/amasser/locations?after=<deck ID>&limit=<n>` pages the texts (at most
+  500 decks a page, `next` is the last deck ID or null), so the extension
+  computes the taken slots from the text with its layout.
 
-A clone is a copy with the `clone` flag and a slot, on the deck. Clones are
-numbered by the time that the site first saw the copy (`deck_copies.created_at`),
-then by copy ID, so a clone keeps its number when it moves or when its history
-is trimmed to the newest 50 rows. A delete of a clone shifts the numbers of the
-clones after it. A deck with no clone has one field only. The keys
-are reserved: a person cannot name a detail `location` or `location_clone_N`
-(`ErrFieldLocation`). The search reads them as `my.location` and
-`my.location_clone_1`. The status of a copy has no search.
+A manual edit and the extension write the same value: the later write wins.
+There is no base or override rule.
 
-**Manual text.** A person edits the text of a location field like any detail.
-The store keeps it in `location_texts` (user, deck, owner, text, **base**). The
-owner is `location` for the main field and the ID of the copy for a clone, so
-the text stays with its copy when the numbers shift; the delete of a copy
-removes its text (the export shows the copy ID in `field`).
-The base is the derived text at the time of the edit. The rule: *the manual
-text wins while the derived text is still the base*. When the copy changes (a
-new slot, a delete, a clone that appears), the derived text is not the base any
-more, the manual text is ignored, and the derived text shows. An empty text
-removes the manual text. A deck without a copy has the derived text "", so a
-manual text there stays until a copy gets a slot.
+## What happens to the deployed pieces
 
-**Shown.** The "Show location" switch of the dialog shows the location fields
-as text boxes at the top of the details of the deck page, and as rows on the
-tile. They are no longer a separate chip list, and the status is no longer on
-the page.
+- `location_texts`: kept as the value store; rows migrated (below).
+- `deck_copies.clone_n`: new nullable column. `accounts.locations_plain`: new
+  boolean, default false, the migration marker.
+- The derived `Locations` and `SetLocationText`, and the manual/base rules: gone.
+  `Locations` and `SetLocationText` read and write the text.
+- `deck_copies.box`, `deck_copies.pos` and `taken_ranges`: **deprecated**, no
+  longer written or read. They are not dropped: the deploy guard refuses a
+  destructive plan. Drop them in a later release.
+- `GET /api/amasser/taken` and `POST /api/amasser/taken/rebuild`: **deprecated**.
+  They answer `{"boxes": {}}` and write nothing. Remove them after one release.
+- `box` and `pos` in the copy `PUT`: accepted and ignored (still both or none).
+  The copy `GET` and the export no longer return them.
 
-**Search.** `my.location`, and `my.location_clone_N`, match the text that the
-person sees (the manual text, or the derived text): `=` is the text, `:` is
-the start of the text (a box such as `B2`, a column such as `B`), an empty
-value is any text, and `!=` is the complement of `=` (see AGENTS.md).
+**Hazard.** An extension that still reads `GET /api/amasser/taken` sees no
+taken slot now, and may hand out a slot that is in use. The extension release
+must read `GET /api/amasser/locations` instead, before the routes are removed.
 
-## Part 2: taken slots (T-68, server part)
+## Migration (keeps every value)
 
-The extension asks which positions of a box are taken, without the site
-reading all the copies on each visit, and without the site knowing the layout.
+A schema change cannot move data, so the data moves lazily, once for each
+person, in one transaction under the row lock of the person, the first time a
+location read or write runs for them (`accounts.locations_plain` is false). It
+computes what the person **sees today** and stores it as plain text:
 
-**Input.** The copy `PUT` has two new optional fields, `box` (text, at most 16
-characters) and `pos` (a whole number, 0 to 99,999), that the extension
-computes with the layout v2 rule (slot = prefix + primary + secondary +
-zero-padded position + suffix). The site stores them and trusts them. A copy
-without them, or without a slot, is **not tracked**: old copies stay as they
-are.
+1. for each deck with copies: the slots of the copies that are not clones, in
+   slot order, joined by ", ", become `location`; each clone with a slot gets an
+   ordinal (age, then copy ID: the number on the page today) stored in
+   `clone_n`, and its slot becomes `location_clone_N`;
+2. a typed text replaces the derived text where it wins today (its base still
+   equals the derived text); a typed text for a deck without copies stays;
+3. the old rows of the person are replaced and the flag is set.
 
-**Table.** `taken_ranges` (user, box, lo, hi): disjoint, sorted ranges of
-taken positions, inclusive, with a gap between two ranges (`[0,14]` and
-`[16,59]` leave 15 free). The copy write updates it in the same transaction,
-under the row lock of the person (the account row that every write takes), so
-two writes of one person do not mix:
-
-- **save**: if the copy had a tracked (box, pos), release it, then take the
-  new one. Take = add the position, joining the ranges next to it. Release =
-  remove the position, splitting its range, unless another tracked copy of the
-  person is still on the position (two copies can share a position).
-- **delete**: release the position of the copy.
-- **slot cleared**, or `box`, `pos` not sent: release, and the copy is not tracked.
-
-**Limits.** At most 500 boxes for a person and 1,000 ranges in a box. A
-position that would pass a limit is not tracked: the copy is saved, with no box
-and no position, so the table never grows past the limits and the copy never
-fails because of it. The memory of a person is bounded: 500 × 1,000 ranges.
-
-A rebuild never drops a position: the input is bounded (at most `MaxCopies`
-copies, each with a position up to 99,999), so a rebuild can hold more than
-1,000 ranges in a box, for example after deletes split a range past the limit.
-The limits apply to the incremental takes only.
-
-**Routes** (extension token, no CORS, like the other `/api/amasser` routes):
-
-- `GET /api/amasser/taken` answers `{"boxes": {"A1": [[0,14],[16,59]]}}` (boxes
-  with no taken position are left out).
-- `POST /api/amasser/taken/rebuild` rebuilds the table of the person from
-  their tracked copies, for a repair. It answers the same body as the GET.
-
-**Migration.** Additive and safe on live data: nullable `box` and `pos` on
-`deck_copies` (with a check that both or none are set), and the new tables
-`taken_ranges` and `location_texts`. Old rows have no box, so they are not
-tracked. The deploy of the schema comes before the deploy of the code.
-
-**Runbook: a rollback.** Older code does not know `box` and `pos`, so while it
-runs, copy writes and deletes do not keep `taken_ranges` and the ranges can go
-stale. After a rollback, and again after the roll-forward, call `POST
-/api/amasser/taken/rebuild` (the extension does it for the person, or the
-person with the token). `location_texts` needs no repair: it is read with the
-copies each time.
+A typed text that a new slot already overrode is not shown today and is not
+kept: it is the only value that is dropped. A rollback to the release of the
+first design would misread the new rows (it expects copy IDs in `field`), so do
+not roll back past this release.
 
 **Runbook: a destructive schema plan.** The deploy guard refuses a plan that
 drops a table, a schema or a column, so it stops the whole deploy, also the
 additive changes in the same plan. Run `mage db:diff`, apply the plan by hand
-with `mage db:apply`, and start the workflow again. The schema of this feature
-(`box`, `pos`, `taken_ranges`, `location_texts`) was applied this way on
-2026-12-30, together with the drop of `accounts.view`.
+with `mage db:apply`, and start the workflow again. The plan of this release is
+additive.
