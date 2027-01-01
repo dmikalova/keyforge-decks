@@ -1827,6 +1827,12 @@ button.site-link {
   color: var(--muted);
 }
 
+.own-manage-body {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
 .own-manage-body .own-status:empty {
   display: none;
 }
@@ -2160,15 +2166,8 @@ button.site-link {
 }
 
 .view-menu-body fieldset {
-  margin: 0 0 0.75rem;
   padding: 0;
   border: 0;
-}
-
-.view-menu-body legend {
-  color: var(--on-surface-variant);
-  font-size: 0.8rem;
-  font-weight: 600;
 }
 
 .view-menu-body fieldset:not(.view-langs) {
@@ -2179,6 +2178,7 @@ button.site-link {
 
 .view-menu-body legend {
   width: 100%;
+  float: none;
 }
 
 .view-menu label {
@@ -2734,4 +2734,9 @@ button.site-link {
 /* A spinning refresh button is not dimmed like a disabled one. */
 .refresh-button.refresh-spin:disabled {
   opacity: 1;
+}
+
+/* The tag chips of the dialog line up with the rows under them. */
+.own-manage-body .tag-edit-list {
+  padding-left: 0;
 }

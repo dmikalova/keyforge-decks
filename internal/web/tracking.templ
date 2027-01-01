@@ -4,6 +4,7 @@ import (
 	"strconv"
 
 	"github.com/dmikalova/mklv-ui/icons"
+	"github.com/dmikalova/mklv-ui/layout"
 )
 
 // OwnColumn is the deck data of the reader of a deck page, in the third
@@ -52,15 +53,9 @@ templ OwnColumn(v OwnView) {
 				@OwnFields(v)
 			</div>
 			@OwnNote(v)
-			<dialog id="own-manage" class="mk-dialog own-manage" aria-labelledby="own-manage-title" data-sync>
-				<div class="mk-dialog-head">
-					<h2 id="own-manage-title">Notes settings</h2>
-					<button type="button" class="mk-icon-btn mk-close" data-mk-close aria-label="Close" title="Close (Esc)">
-						@icons.Close(icons.Size(16))
-					</button>
-				</div>
+		@layout.Dialog("own-manage", "Notes settings", layout.DialogOptions{Class: "own-manage", Attrs: templ.Attributes{"data-sync": true}}) {
 				@OwnManage(v)
-			</dialog>
+			}
 		}
 	</section>
 }
@@ -160,7 +155,7 @@ templ OwnFields(v OwnView) {
 // details of the reader from a deck page. A change replaces it, the
 // chips and the details.
 templ OwnManage(v OwnView) {
-	<div id="own-manage-body" class="mk-dialog-body own-manage-body">
+	<div id="own-manage-body" class="own-manage-body">
 		<p class="own-status" role="status">
 			if v.ManageErr != "" {
 				<span class="own-err">{ v.ManageErr }</span>
@@ -168,7 +163,7 @@ templ OwnManage(v OwnView) {
 				{ v.ManageSaved }
 			}
 		</p>
-		<section aria-labelledby="own-manage-tags">
+		<section class="mk-dialog-section" aria-labelledby="own-manage-tags">
 			<h3 id="own-manage-tags">Tags</h3>
 			for _, t := range v.AllTags {
 				@rowConfirm(v.tagEdit(t))
@@ -188,7 +183,7 @@ templ OwnManage(v OwnView) {
 				<button type="button" class="mk-button" data-on:click={ v.manageAction("tag") }>Add to this deck</button>
 			</div>
 		</section>
-		<section aria-labelledby="own-manage-fields">
+		<section class="mk-dialog-section" aria-labelledby="own-manage-fields">
 			<h3 id="own-manage-fields">Details</h3>
 			for _, f := range v.CustomFields() {
 				@rowConfirm(v.fieldEdit(f.Name, f.Label))

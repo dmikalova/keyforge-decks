@@ -104,16 +104,9 @@ templ eyeIcon() {
 // deck page show, and how the houses lie on a phone. view.js saves a change
 // at once, and the CSS applies it. A box shows its state from the cookie.
 templ viewMenu(c Chrome) {
-	<dialog id="view-menu" class="mk-dialog view-menu" aria-labelledby="view-menu-title" if c.Lang.Setting != nil && len(c.Lang.Setting.Languages) > 1 { data-mk-cookie={ c.Lang.Setting.CookieName() } data-mk-param={ c.Lang.Setting.ParamName() } data-mk-default={ c.Lang.Setting.DefaultCode() } } if c.Lang.Setting != nil && c.Lang.Setting.Domain != "" { data-mk-domain={ c.Lang.Setting.Domain } }>
-		<div class="mk-dialog-head">
-			<h2 id="view-menu-title">Display</h2>
-			<button type="button" class="mk-icon-btn mk-close" data-mk-close aria-label="Close" title="Close (Esc)">
-				@icons.Close(icons.Size(16))
-			</button>
-		</div>
-		<div class="mk-dialog-body view-menu-body">
+	@layout.Dialog("view-menu", "Display", layout.DialogOptions{Class: "view-menu", BodyClass: "view-menu-body", Attrs: langAttrs(c)}) {
 			for _, g := range ViewGroups {
-				<fieldset>
+				<fieldset class="mk-dialog-section">
 					<legend>{ g.Label }</legend>
 					for _, o := range g.Options {
 						<label>
@@ -127,7 +120,7 @@ templ viewMenu(c Chrome) {
 			// the dialog opens.
 			<div id="view-prefs" data-url="/prefs"></div>
 			if c.Lang.Setting != nil && len(c.Lang.Setting.Languages) > 1 {
-				<fieldset class="view-langs">
+				<fieldset class="view-langs mk-dialog-section">
 					<legend>Language</legend>
 					<div class="view-lang-list">
 						for _, l := range c.Lang.Setting.Languages {
@@ -139,8 +132,7 @@ templ viewMenu(c Chrome) {
 				</fieldset>
 			}
 			<button type="button" class="view-reset" data-reset>Reset</button>
-		</div>
-	</dialog>
+	}
 }
 
 // eyeOffIcon is the eye with a slash: the part is hidden.
