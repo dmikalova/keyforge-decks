@@ -224,7 +224,7 @@ func TestSearchPage(t *testing.T) {
 		`"@type":"SearchAction"`,
 		`"target":"https://decks.keyforge.cards/?q={search_term_string}"`,
 		"Ghost Galaxy",
-		"The deck data comes from Master Vault",
+		`href="https://keyforge.cards/credits"`,
 		// The count is a polite live region, and the skip link jumps to the
 		// results.
 		`<p id="count" class="count" role="status" aria-atomic="true">`,

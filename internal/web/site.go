@@ -37,17 +37,6 @@ var Site = func() *layout.Site {
 		Description: siteDescription,
 		Intro:       aboutText(),
 		Gate:        true,
-		Credits: []layout.Credit{
-			{
-				Text: "The deck data comes from Master Vault",
-				URL:  "https://www.keyforgegame.com/",
-			},
-			{
-				Text: "The deck index is built with keyforge-data",
-				URL:  "https://github.com/dmikalova/keyforge-data",
-			},
-			kfui.CreditDatastar,
-		},
 		// WithFeedback turns the form off when the server has no webhook.
 		Feedback: true,
 		Help: layout.Help{

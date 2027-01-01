@@ -1,5 +1,7 @@
 # keyforge-decks
 
+Part of [keyforge.cards](https://github.com/dmikalova/keyforge.cards).
+
 The KeyForge deck search at decks.keyforge.cards.
 
 - Go, templ, and Datastar. The page frame (the header, the menu and the
