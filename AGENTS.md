@@ -78,7 +78,8 @@ stub in `accountStubs` for a new live URL of a page.
   was writes nothing, so an edited text stays), and a cleared slot or a delete
   removes the text only if it still equals the slot. The main text is the slots of
   all the main copies of the deck joined by ", " (`deriveMain`): a copy that leaves
-  takes only its slot out, and only while the text is still what the slots gave. `PUT /api/amasser/locations`
+  takes only its slot out, and only while the text is made only of the slots that were
+  there (`madeOf`); over 32 characters the slot being saved comes first. `PUT /api/amasser/locations`
   takes `{"items": [{"deckId", "location", "clone"?}]}` (at most 200) for the import,
   writes the decks that the person has claimed, and answers `{"results": [{"deckId",
   "result"}]}`with`ok` (written, or cleared by an empty text; the same text again is
@@ -92,7 +93,7 @@ stub in `accountStubs` for a new live URL of a page.
   first design moves to plain text once for each person (`ensureLocations`, the flag
   `accounts.locations_plain`). The search reads `my.location=B215`, `my.location:B2` and
   `my.location_clone_1:D` (`tracking.MatchLocationTexts`: each ", " part of a text
-  matches, `my.location=C2` finds "C1, C2"; `my.location` also matches the clones); a detail that the person named `location` first keeps that key. Deprecated,
+  matches, and so does a run of parts (a slot can have ", " in it), `my.location=C2` finds "C1, C2"; `my.location` also matches the clones); a detail that the person named `location` first keeps that key. Deprecated,
   kept for one release: the `box` and `pos` of a copy `PUT` are ignored, and `GET
   /api/amasser/taken`and`POST .../taken/rebuild`answer`{"boxes": {}}` and write
   nothing (the columns `box`, `pos` and the table `taken_ranges` stay, unused).

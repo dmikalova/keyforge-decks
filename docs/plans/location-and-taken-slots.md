@@ -43,8 +43,9 @@ copy write passes on what the extension says:
 - `PUT /api/amasser/copies/{copyId}` with a slot writes the slot as the text of
   the deck: a clone to its clone key (the last write wins). A main copy is one
   of the places of the deck, so `location` is the slots of **all** the main copies
-  of the deck, in slot order, joined by ", " (the whole slots that fit 32
-  characters): C1 and then C2 on two copies gives "C1, C2", and the extension
+  of the deck, in slot order, joined by ", " (over 32 characters only whole
+  slots stay, and the slot being saved comes first, so a new copy is never the
+  one left out): C1 and then C2 on two copies gives "C1, C2", and the extension
   still sees C1 as taken. When a main copy changes or clears its slot, is
   deleted, or moves to another deck, the text is rebuilt from the slots that
   remain **only while it is still what the slots gave** (a hand-typed text
@@ -116,7 +117,10 @@ Rows that an instance of the first design writes during a rollout (keyed by a
 copy ID) are not read and do not count toward `MaxLocationTexts`.
 
 **Search.** `my.location=C2` matches a text "C1, C2": each ", " part of a text
-matches by itself, and so does the whole text. `:` is the start of a place. A rollback to the release of the
+matches by itself, and so does any run of consecutive parts (a slot can have a
+", " in it, so `my.location="Box 1, row 2"` finds "Box 1, row 2, C3"; it also
+finds the texts of two copies at "Box 1" and "row 2"). `:` is the start of a
+place or of a run. A rollback to the release of the
 first design would misread the new rows (it expects copy IDs in `field`), so do
 not roll back past this release.
 
