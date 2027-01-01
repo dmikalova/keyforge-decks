@@ -4,13 +4,16 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/dmikalova/keyforge-data/deckdb"
+	"github.com/dmikalova/mklv-ui/gate"
 	"github.com/google/uuid"
 
+	"github.com/dmikalova/keyforge-decks/internal/refresh"
 	"github.com/dmikalova/keyforge-decks/internal/tracking"
 )
 
@@ -299,4 +302,106 @@ func (fullStore) WriteLocations(
 	}
 
 	return out, nil
+}
+
+// blockingQueue holds each Enqueue until release is closed.
+type blockingQueue struct {
+	refresh.Queue
+	started chan string
+	release chan struct{}
+}
+
+func (q blockingQueue) Enqueue(
+	ctx context.Context,
+	id string,
+	priority int,
+) (deckdb.Request, error) {
+	q.started <- id
+
+	select {
+	case <-q.release:
+	case <-ctx.Done():
+		return deckdb.Request{}, ctx.Err()
+	}
+
+	return q.Queue.Enqueue(ctx, id, priority)
+}
+
+// The answer of POST /api/amasser/mine goes out before the queue calls: the
+// extension does not wait for them. A real server, because a recorder cannot
+// tell when the client gets the answer.
+func TestMineAnswersBeforeTheQueue(t *testing.T) {
+	e := newTrackEnv(t)
+	q := blockingQueue{Queue: e.queue, started: make(chan string, 1), release: make(chan struct{})}
+	e.srv.queue = q
+
+	released := false
+	release := func() {
+		if !released {
+			released = true
+
+			close(q.release)
+		}
+	}
+
+	t.Cleanup(release)
+
+	ts := httptest.NewServer(e.h)
+	t.Cleanup(ts.Close)
+
+	id := uuid.NewString()
+
+	req, err := http.NewRequest(http.MethodPost, ts.URL+"/api/amasser/mine",
+		strings.NewReader(`{"ids":["`+id+`"]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	req.Header.Set("X-Forwarded-For", "203.0.113.9")
+	req.AddCookie(&http.Cookie{Name: gate.Cookie, Value: "1"})
+	req.Header.Set("Authorization", "Bearer "+e.token(ada))
+	req.Header.Set("Origin", "chrome-extension://abcdefghijklmnop")
+	req.Header.Set("Content-Type", "application/json")
+
+	hc := &http.Client{Timeout: 5 * time.Second}
+
+	resp, err := hc.Do(req)
+	if err != nil {
+		t.Fatalf("no answer while the queue is blocked: %v", err)
+	}
+
+	_ = resp.Body.Close()
+
+	if resp.StatusCode != http.StatusNoContent {
+		t.Fatalf("status %d", resp.StatusCode)
+	}
+
+	// The queue is called (after the answer), and waits for the release.
+	select {
+	case got := <-q.started:
+		if got != id {
+			t.Errorf("queued %s", got)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("the queue was not called")
+	}
+
+	if _, ok := e.queued(id); ok {
+		t.Error("queued before the release")
+	}
+
+	release()
+
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		if _, ok := e.queued(id); ok {
+			break
+		}
+
+		if time.Now().After(deadline) {
+			t.Fatal("not queued after the release")
+		}
+
+		time.Sleep(10 * time.Millisecond)
+	}
 }
