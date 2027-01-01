@@ -23,7 +23,7 @@ title = "Search examples"
 [[section]]
 text = """
 Use the search bar to filter KeyForge decks by their attributes, such as set,
-house, name, cards, accolades and more. A deck ID or a Master Vault or Decks
+houses, name, cards, accolades and more. A deck ID or a Master Vault or Decks
 of KeyForge link opens the deck. A click on a value in the sidebar also adds
 it to the search.
 """
@@ -37,11 +37,11 @@ columns = ["Example", "Notes"]
 rows = "example"
 
 [[example]]
-examples = ["ooze"]
-notes = "A search across the deck name."
+examples = ["betteus"]
+notes = "A fuzzy search across the deck name."
 
 [[example]]
-examples = ['"the big ooze"']
+examples = ['"wild century kjell"']
 notes = "Use quotes for an exact search."
 
 [[example]]
@@ -53,15 +53,19 @@ examples = ["house:unfathomable"]
 notes = "Search for decks with a house."
 
 [[example]]
-examples = ['card("library access")']
+examples = ['card(name:"library access")']
 notes = "Search for decks with a card."
 
 [[example]]
-examples = ["accolade:champion"]
-notes = "Search for decks with an accolade."
+examples = ['pod(bonus:house>6)']
+notes = "Search for pods that meet the specified condition."
 
 [[example]]
-examples = ["house:brobnar and house:saurian"]
+examples = ['card(n:"library" and bonus:damage>2)']
+notes = "Card and pod searches can include compound queries with multiple conditions."
+
+[[example]]
+examples = ["set:dt and house:saurian"]
 notes = "Use `and` to search for decks that match both terms."
 
 [[example]]
@@ -77,14 +81,14 @@ examples = ["(house:mars or house:untamed) and r:uncommon>=10"]
 notes = "Use parentheses to group terms together."
 
 [[example]]
-examples = ["h:ek k:hea"]
+examples = ["h:ek k:capt"]
 notes = "The start of a field name or a value is enough. The search bar writes it out in full."
 
 # ---------------------------------------------------------------------------
 
 [[section]]
 title = "Fields"
-text = "Fields search for decks by one attribute. Most fields have a short alias."
+text = "Fields search for decks by an attribute."
 columns = ["Example", "Notes"]
 rows = "field"
 sortable = true
@@ -111,43 +115,12 @@ notes = "Matches on the deck name. A bare word searches it too."
 name = "card"
 alias = "c"
 examples = ['card("auction off")', 'c("hire on")>=2']
-notes = "Matches on a card query in parentheses. A number counts the copies. See Inside card()."
+notes = "Matches on a card query in parentheses. See Inside card()."
 
 [[field]]
 name = "pod"
 examples = ["pod(en:power)"]
-notes = "Matches on one house of the deck. See Inside pod()."
-
-[[field]]
-name = "prophecy"
-examples = ['prophecy("forge ahead" and "stars aligned")']
-notes = """
-Matches on the two prophecies of one card. Master Vault gives the prophecy
-order one deck at a time, so some decks do not match yet.
-"""
-
-[[field]]
-name = "registered"
-examples = ["registered>=2019-06", "registered:2019-05..2019-08"]
-notes = """
-Matches on the registration time of the deck, in UTC. A value is a year, a
-month, a day or an hour (`2019-06-15T08`): `registered>=2019-06` is June 2019
-and later, and `registered:2019-06` is that month.
-"""
-
-[[field]]
-name = "packet"
-examples = ['packet:"capture chaos"', "packet:leader"]
-notes = """
-Matches on a Menagerie packet. A group name, such as Leader, matches each
-packet of the group.
-"""
-
-[[field]]
-name = "accolade"
-alias = "acc"
-examples = ["accolade:contender", "acc>=2"]
-notes = "Matches on an accolade name. A number counts the accolades."
+notes = "Matches on one house pod of the deck. See Inside pod()."
 
 [[field]]
 name = "type"
@@ -177,8 +150,7 @@ notes = "Counts the cards with a trait."
 name = "counter"
 examples = ["counter:time>=3", "counter:"]
 notes = """
-Counts the cards that name a counter type, such as doom or time. A bare
-counter: matches a deck with any counter type.
+Counts the cards that name a counter type, such as doom or time.
 """
 
 [[field]]
@@ -208,17 +180,36 @@ notes = "Matches on the armor of all creatures."
 [[field]]
 name = "user"
 examples = ["user:ada", "user:me"]
-notes = "Matches the decks that a player marked as theirs, if the player shares them."
+notes = "Matches the decks that a player marked as theirs, if shared."
 
 [[field]]
-name = "my.tag"
-examples = ["my.tag:sealed", "-my.tag:traded"]
-notes = "Matches on your private tags. Add them on a deck page."
+name = "accolade"
+alias = "acc"
+examples = ["accolade:contender", "acc>=2"]
+notes = "Matches on an accolade name."
 
 [[field]]
-name = "my.note"
-examples = ["my.note:trade", 'my.note:"store champs"']
-notes = "Matches on your private note. Write it on a deck page."
+name = "prophecy"
+examples = ['prophecy("forge ahead" and "stars aligned")']
+notes = """
+Matches on the two prophecies of one card.
+"""
+
+[[field]]
+name = "registered"
+examples = ["registered>=2019-06", "registered:2019-05..2019-08"]
+notes = """
+Matches on the registration time of the deck, in UTC. A value is a year, a
+month, a day or an hour (`2019-06-15T08`): `registered>=2019-06` is June 2019
+and later, and `registered:2019-06` is that month.
+"""
+
+[[field]]
+name = "packet"
+examples = ['packet:"capture chaos"', "packet:leader"]
+notes = """
+Matches on a Menagerie packet.
+"""
 
 # ---------------------------------------------------------------------------
 
@@ -226,7 +217,7 @@ notes = "Matches on your private note. Write it on a deck page."
 title = "Inside card()"
 text = """
 A card query matches one copy in the deck. All of its terms apply to the same
-copy. A number after it counts the copies.
+copy.
 """
 columns = ["Example", "Notes"]
 rows = "card"
@@ -325,9 +316,7 @@ notes = "Matches the bonus icons of the copy in this order. Other icons can be b
 title = "Inside pod()"
 text = """
 A pod is the copies in one house of the deck. `pod()` matches a deck with a
-pod that meets all of its terms. A number field is the total of the pod, and a
-count field counts its cards. Each other field of `card()` means that a card
-of the pod has it.
+pod that meets all of its terms.
 """
 columns = ["Example", "Notes"]
 rows = "pod"
@@ -557,28 +546,22 @@ nohints = true
 rows = "detail"
 
 [[detail]]
-examples = ["my.wins>=3"]
-notes = "Compare a number detail."
+name = "my.note"
+examples = ["my.note:trade", 'my.note:"store champs"']
+notes = "Matches on your private note. Write it on a deck page."
+
+[[detail]]
+name = "my.tag"
+examples = ["my.tag:sealed", "-my.tag:traded"]
+notes = "Matches on your private tags. Add them on a deck page."
+
+[[detail]]
+examples = ["my.detail_name:example", "my.wins>=3"]
+notes = "Matches on your private details field."
 
 [[detail]]
 examples = ['my.location:"box 3"']
-notes = "Matches on a text detail."
-
-[[detail]]
-examples = ["my.location=B215", "my.location:B2"]
-notes = "The Location detail: the slot of a copy that the Amasser extension scanned, or the text that you typed. A slot, or a box or a column."
-
-[[detail]]
-examples = ["my.location_clone_1=D312"]
-notes = "The Location detail of a clone, which has its own text: location_clone_1, location_clone_2 and so on."
-
-[[detail]]
-examples = ["my.wins!=3"]
-notes = "Each deck without that value, a deck without a value too. The same as -my.wins=3."
-
-[[detail]]
-examples = ["my.event:"]
-notes = "The deck has a value for the detail."
+notes = "Matches on the location of your copy."
 
 # ---------------------------------------------------------------------------
 
@@ -613,8 +596,8 @@ examples = ["k:skirmish:4", "k:skirmish>=4"]
 notes = "On a count, `:` means that many or more."
 
 [[operator]]
-examples = ["accolade:"]
-notes = "A field with no value matches each deck that has any value for it."
+examples = ["accolade:", "acc>0"]
+notes = "A field with no value matches each deck that has any value for it with a minimum of 1."
 
 [[operator]]
 examples = ["k:ste r:com"]
