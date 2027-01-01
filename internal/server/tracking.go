@@ -1191,7 +1191,7 @@ func (s *Server) prefsView(w http.ResponseWriter, r *http.Request) {
 	p, err := s.track.store.Prefs(ctx, u.ID)
 	if err != nil {
 		s.log.Warn("read the settings", "error", err)
-		w.WriteHeader(http.StatusNoContent)
+		w.WriteHeader(http.StatusServiceUnavailable)
 
 		return
 	}

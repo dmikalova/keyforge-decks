@@ -2616,7 +2616,6 @@ button.site-link {
 /* The accolades heading has the refresh button at the right, a circle. While
    a refresh is queued the arrows turn. */
 .accolades-head {
-  flex-wrap: nowrap;
   justify-content: space-between;
 }
 
@@ -2739,4 +2738,13 @@ button.site-link {
 /* The tag chips of the dialog line up with the rows under them. */
 .own-manage-body .tag-edit-list {
   padding-left: 0;
+}
+
+/* With reduced motion the queued refresh does not turn: its arrows stay and
+   the button has the primary color instead. */
+@media (prefers-reduced-motion: reduce) {
+  .refresh-button.refresh-spin:disabled {
+    border-color: var(--primary);
+    color: var(--primary);
+  }
 }

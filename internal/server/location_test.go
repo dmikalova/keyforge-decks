@@ -604,3 +604,33 @@ func TestOrderSaveNeedsTheOldOrder(t *testing.T) {
 		t.Errorf("the order changed: %v", got)
 	}
 }
+
+func TestPrefsEndpoint(t *testing.T) {
+	e := newTrackEnv(t)
+
+	if w := e.as(
+		nil,
+		http.MethodPost,
+		"/prefs?name=tags&show=0",
+		"",
+	); w.Code != http.StatusUnauthorized {
+		t.Errorf("signed out: %d", w.Code)
+	}
+
+	if w := e.as(
+		&ada,
+		http.MethodPost,
+		"/prefs?name=tags&show=0",
+		"",
+	); w.Code != http.StatusNoContent {
+		t.Fatalf("save: %d %s", w.Code, w.Body)
+	}
+
+	got := e.as(&ada, http.MethodGet, "/prefs", "").Body.String()
+	expectContains(t, "tags off", got, `data-pref="mine" checked`, `data-pref="notes" checked`)
+	notContains(t, "tags off", got, `data-pref="tags" checked`)
+
+	// The other person is not touched.
+	expectContains(t, "bob", e.as(&bob, http.MethodGet, "/prefs", "").Body.String(),
+		`data-pref="tags" checked`)
+}

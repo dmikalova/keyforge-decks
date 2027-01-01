@@ -51,7 +51,8 @@
 
     sync();
     document.addEventListener("kfview", sync);
-    menu.addEventListener("change", () => {
+    menu.addEventListener("change", (e) => {
+      if (!e.target.matches?.("[data-token]")) return;
       const tokens = boxes
         .filter((b) => (off(b) ? !b.checked : b.checked))
         .map((b) => b.dataset.token);
@@ -92,9 +93,11 @@
     if (!part) return;
     try {
       const r = await fetch(part.dataset.url, { credentials: "same-origin" });
-      part.innerHTML = r.status === 200 ? await r.text() : "";
+      if (r.status === 200) part.innerHTML = await r.text();
+      else if (r.status === 204) part.innerHTML = "";
+      else part.innerHTML = '<p class="hint" role="status">Could not load your settings.</p>';
     } catch {
-      part.innerHTML = "";
+      part.innerHTML = '<p class="hint" role="status">Could not load your settings.</p>';
     }
   });
 
@@ -106,7 +109,8 @@
   document.addEventListener("change", async (e) => {
     const box = e.target.closest?.("input[data-pref]");
     if (!box) return;
-    box.disabled = true;
+    const all = [...box.closest("fieldset").querySelectorAll("input[data-pref]")];
+    for (const b of all) b.disabled = true;
     try {
       const r = await fetch(
         `/prefs?name=${encodeURIComponent(box.dataset.pref)}&show=${box.checked ? 1 : 0}`,
@@ -122,6 +126,6 @@
       box.checked = !box.checked;
       say(box, "The setting did not save. Check the connection.");
     }
-    box.disabled = false;
+    for (const b of all) b.disabled = false;
   });
 })();
