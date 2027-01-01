@@ -1,52 +1,33 @@
 package tracking
 
 import (
-	"cmp"
 	"context"
+	"maps"
 	"slices"
 )
 
-// locationsOf returns the location fields of the decks of a person: the decks
-// of deckIDs, or all the decks with a copy or a manual text when deckIDs is
-// nil. The caller holds the lock.
+// locationsOf returns the location texts of the decks of deckIDs, or of all
+// the decks with a text when deckIDs is nil. The caller holds the lock.
 func locationsOf(mp *memPerson, deckIDs []string) map[string][]LocationText {
-	byDeck := map[string][]Copy{}
-
-	for _, c := range mp.copies {
-		if c.DeckID != "" {
-			byDeck[c.DeckID] = append(byDeck[c.DeckID], c)
-		}
-	}
+	out := map[string][]LocationText{}
 
 	if deckIDs == nil {
-		for d := range mp.locTexts {
-			if _, ok := byDeck[d]; !ok {
-				byDeck[d] = nil
-			}
+		for d, texts := range mp.locTexts {
+			out[d] = locationList(texts)
 		}
-	} else {
-		for _, d := range deckIDs {
-			if _, ok := byDeck[d]; !ok {
-				byDeck[d] = nil
-			}
-		}
+
+		return out
 	}
 
-	out := make(map[string][]LocationText, len(byDeck))
-
-	for d, cs := range byDeck {
-		if deckIDs != nil && !slices.Contains(deckIDs, d) {
-			continue
-		}
-
-		out[d] = DeckLocations(cs, mp.locTexts[d])
+	for _, d := range deckIDs {
+		out[d] = locationList(mp.locTexts[d])
 	}
 
 	return out
 }
 
-// Locations returns the location fields of a person on a list of decks.
-// Each deck is in the map, with the location field first.
+// Locations returns the location texts of a person on a list of decks. Each
+// deck is in the map, with the field location first.
 func (m *Memory) Locations(
 	_ context.Context,
 	userID string,
@@ -69,17 +50,63 @@ func (m *Memory) Locations(
 
 	out := make(map[string][]LocationText, len(deckIDs))
 	for _, d := range deckIDs {
-		out[d] = DeckLocations(nil, nil)
+		out[d] = locationList(nil)
 	}
 
 	return out, nil
 }
 
-// SetLocationText keeps the text that a person typed in a location field of
-// a deck. An empty text, or the text that the copies give, removes it.
+// setText keeps the text of a key of a deck; an empty text removes it. It
+// reports false when a new text would pass MaxLocationTexts.
+func (mp *memPerson) setText(deck, key, text string) bool {
+	if text == "" {
+		delete(mp.locTexts[deck], key)
+
+		if len(mp.locTexts[deck]) == 0 {
+			delete(mp.locTexts, deck)
+		}
+
+		return true
+	}
+
+	if _, have := mp.locTexts[deck][key]; !have && mp.countTexts() >= MaxLocationTexts {
+		return false
+	}
+
+	if mp.locTexts[deck] == nil {
+		mp.locTexts[deck] = map[string]string{}
+	}
+
+	mp.locTexts[deck][key] = text
+
+	return true
+}
+
+func (mp *memPerson) countTexts() int {
+	n := 0
+	for _, m := range mp.locTexts {
+		n += len(m)
+	}
+
+	return n
+}
+
+// clearText removes the text of a key of a deck if it is still text.
+func (mp *memPerson) clearText(deck, key, text string) {
+	if mp.locTexts[deck][key] == text {
+		mp.setText(deck, key, "")
+	}
+}
+
+// SetLocationText keeps the text that a person typed in a location field of a
+// deck; an empty text removes it. A clone field must have a text already.
 func (m *Memory) SetLocationText(_ context.Context, p Person, deckID, key, text string) error {
 	if err := checkIDs(p.ID, deckID); err != nil {
 		return err
+	}
+
+	if !IsLocationKey(key) {
+		return ErrNoField
 	}
 
 	text, err := checkLocationText(text)
@@ -92,88 +119,162 @@ func (m *Memory) SetLocationText(_ context.Context, p Person, deckID, key, text 
 
 	mp := m.person(p)
 
-	var copies []Copy
-
-	for _, c := range mp.copies {
-		if c.DeckID == deckID {
-			copies = append(copies, c)
-		}
-	}
-
-	base, owner, ok := derivedText(copies, key)
-	if !ok {
+	if _, have := mp.locTexts[deckID][key]; key != LocationKey && !have {
 		return ErrNoField
 	}
 
-	if text == "" || text == base {
-		delete(mp.locTexts[deckID], owner)
-
-		if len(mp.locTexts[deckID]) == 0 {
-			delete(mp.locTexts, deckID)
-		}
-
-		return nil
+	if !mp.setText(deckID, key, text) {
+		return ErrTooManyFld
 	}
-
-	if mp.locTexts[deckID] == nil {
-		if n := countLocTexts(mp); n >= MaxLocationTexts {
-			return ErrTooManyFld
-		}
-
-		mp.locTexts[deckID] = map[string]LocOverride{}
-	}
-
-	mp.locTexts[deckID][owner] = LocOverride{Body: text, Base: base}
 
 	return nil
 }
 
-func countLocTexts(mp *memPerson) int {
-	n := 0
-	for _, m := range mp.locTexts {
-		n += len(m)
+// WriteLocations sets the location texts of decks that the person has claimed.
+// The outcome of each item is in the answer, in the order of items.
+func (m *Memory) WriteLocations(
+	_ context.Context,
+	p Person,
+	items []LocationItem,
+) ([]LocationOutcome, error) {
+	if err := checkIDs(p.ID); err != nil {
+		return nil, err
 	}
 
-	return n
-}
+	m.mu.Lock()
+	defer m.mu.Unlock()
 
-// derivedText returns the text that the copies give for a location key, and
-// the owner that keeps a typed text for it (location, or the ID of the copy
-// of a clone). It is false for a key that the deck does not have.
-func derivedText(copies []Copy, key string) (text, owner string, ok bool) {
-	if !IsLocationKey(key) {
-		return "", "", false
-	}
+	mp := m.person(p)
+	out := make([]LocationOutcome, len(items))
 
-	for _, l := range DeckLocations(copies, nil) {
-		if l.Key == key {
-			return l.Text, cmp.Or(l.CopyID, LocationKey), true
+	for i, it := range items {
+		key, text, ok := CheckLocationItem(it)
+
+		switch {
+		case !ok:
+			out[i] = LocationInvalid
+		default:
+			if _, claimed := mp.mine[it.DeckID]; !claimed {
+				out[i] = LocationUnknown
+
+				continue
+			}
+
+			if !mp.setText(it.DeckID, key, text) {
+				return out, ErrTooManyFld
+			}
+
+			out[i] = LocationWritten
+			if text == "" {
+				out[i] = LocationCleared
+			}
 		}
 	}
 
-	return "", "", false
+	return out, nil
 }
 
-// memExportLocationTexts lists the manual location texts for the export.
+// LocationTexts returns a page of the location texts of a person, by deck ID:
+// at most limit decks with a text, after the deck ID after.
+func (m *Memory) LocationTexts(
+	_ context.Context,
+	userID, after string,
+	limit int,
+) ([]DeckTexts, error) {
+	if err := checkIDs(userID); err != nil {
+		return nil, err
+	}
+
+	if limit < 1 || (after != "" && !ValidID(after)) {
+		return nil, ErrBadID
+	}
+
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	mp := m.people[userID]
+	if mp == nil {
+		return []DeckTexts{}, nil
+	}
+
+	out := []DeckTexts{}
+
+	for _, d := range slices.Sorted(maps.Keys(mp.locTexts)) {
+		if d <= after || len(out) == limit {
+			continue
+		}
+
+		out = append(out, deckTexts(d, mp.locTexts[d]))
+	}
+
+	return out, nil
+}
+
+// deckTexts makes the page entry of a deck from its texts by key.
+func deckTexts(deck string, texts map[string]string) DeckTexts {
+	dt := DeckTexts{DeckID: deck, Location: texts[LocationKey]}
+
+	for _, l := range locationList(texts)[1:] {
+		dt.Clones = append(dt.Clones, CloneText{Clone: CloneNumber(l.Key), Text: l.Text})
+	}
+
+	return dt
+}
+
+// memExportLocationTexts lists the location texts for the export.
 func memExportLocationTexts(mp *memPerson) []ExportLocationText {
 	out := []ExportLocationText{}
 
-	for _, d := range slices.Sorted(mapsKeysOf(mp.locTexts)) {
-		for _, k := range slices.Sorted(mapsKeysOf(mp.locTexts[d])) {
-			o := mp.locTexts[d][k]
-			out = append(out, ExportLocationText{DeckID: d, Field: k, Body: o.Body, Base: o.Base})
+	for _, d := range slices.Sorted(maps.Keys(mp.locTexts)) {
+		for _, k := range slices.Sorted(maps.Keys(mp.locTexts[d])) {
+			out = append(out, ExportLocationText{DeckID: d, Field: k, Body: mp.locTexts[d][k]})
 		}
 	}
 
 	return out
 }
 
-func mapsKeysOf[V any](m map[string]V) func(yield func(string) bool) {
-	return func(yield func(string) bool) {
-		for k := range m {
-			if !yield(k) {
-				return
-			}
+// memTexts is the textOps of a person in memory.
+type memTexts struct{ mp *memPerson }
+
+func (t memTexts) clear(deck, key, text string) error {
+	t.mp.clearText(deck, key, text)
+
+	return nil
+}
+
+func (t memTexts) set(deck, key, text string) error {
+	t.mp.setText(deck, key, text)
+
+	return nil
+}
+
+// freeOrdinal returns the smallest clone ordinal of a deck that no other copy
+// holds and no text has, or 0 if all MaxClones are taken.
+func (t memTexts) freeOrdinal(deck, copyID string) (int, error) {
+	used := map[int]bool{}
+
+	for id, o := range t.mp.copies {
+		if id != copyID && o.DeckID == deck && o.CloneN > 0 {
+			used[o.CloneN] = true
+		}
+	}
+
+	for n := 1; n <= MaxClones; n++ {
+		if _, has := t.mp.locTexts[deck][CloneKey(n)]; !used[n] && !has {
+			return n, nil
+		}
+	}
+
+	return 0, nil
+}
+
+// removeCopyText removes the text of a copy that is deleted, if it is still
+// the slot of the copy.
+func (mp *memPerson) removeCopyText(old Copy) {
+	if old.DeckID != "" && old.Slot != "" {
+		if key := copyKey(old); key != "" {
+			mp.clearText(old.DeckID, key, old.Slot)
 		}
 	}
 }

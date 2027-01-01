@@ -1,7 +1,6 @@
 package tracking
 
 import (
-	"cmp"
 	"slices"
 	"strconv"
 	"strings"
@@ -9,15 +8,19 @@ import (
 	"unicode/utf8"
 )
 
-// The location fields of a deck (docs/plans/location-and-taken-slots.md): the
-// text of the main copy under the key "location", and the text of each clone
-// under "location_clone_1", "location_clone_2" and so on.
+// The location texts of a deck (docs/plans/location-and-taken-slots.md): a
+// plain text under the key "location", and the text of each clone under
+// "location_clone_1", "location_clone_2" and so on. The extension writes the
+// texts, and the site knows nothing of the slot that made one.
 const locationCloneKey = "location_clone_"
 
-// CloneKey is the key of the location field of the n-th clone, from 1.
+// MaxClones is the most clone texts of one deck: the largest clone ordinal.
+const MaxClones = 50
+
+// CloneKey is the key of the location text of the clone with ordinal n, from 1.
 func CloneKey(n int) string { return locationCloneKey + strconv.Itoa(n) }
 
-// IsLocationKey reports whether key is the key of a location field: location,
+// IsLocationKey reports whether key is the key of a location text: location,
 // or location_clone_ and a number from 1. A detail cannot have such a name.
 func IsLocationKey(key string) bool {
 	if key == LocationKey {
@@ -34,73 +37,103 @@ func IsLocationKey(key string) bool {
 	return err == nil && n > 0 && rest == strconv.Itoa(n)
 }
 
-// LocationText is one location field of a deck as the person sees it.
+// CloneNumber returns the ordinal of a clone key (location_clone_2 is 2), or
+// 0 for another key.
+func CloneNumber(key string) int {
+	rest, ok := strings.CutPrefix(key, locationCloneKey)
+	if !ok || !IsLocationKey(key) {
+		return 0
+	}
+
+	n, _ := strconv.Atoi(rest)
+
+	return n
+}
+
+// LocationText is one location text of a deck.
 type LocationText struct {
 	// Key is location or location_clone_N.
 	Key string
-	// Text is the text that shows: the manual text, or else the slots of the
-	// copies. It is empty for a deck without a slot.
+	// Text is the text. It is empty for the field location of a deck without a
+	// text; a clone field is only there with a text.
 	Text string
-	// Manual is true when Text is the text that the person typed.
-	Manual bool
-	// CopyID is the copy of a clone field. It is empty for the field location.
-	CopyID string
-	// Parts are the texts that a search matches: each slot of the main copies,
-	// the slot of a clone, or the manual text.
-	Parts []string
 }
 
-// LocOverride is the manual text of a location field. Base is the text that
-// the copies gave when the person typed it. The text of the field location is
-// kept under the owner "location", and the text of a clone under the ID of
-// its copy: it stays with its copy when the numbers of the clones change.
-type LocOverride struct {
-	Body string
-	Base string
+// LocationOutcome is what a write of a location text did.
+type LocationOutcome string
+
+// The outcomes of WriteLocations, one for each item.
+const (
+	// LocationWritten is a text that was set.
+	LocationWritten LocationOutcome = "written"
+	// LocationCleared is an empty text that removed the text.
+	LocationCleared LocationOutcome = "cleared"
+	// LocationUnknown is a deck that the person has not claimed: nothing was written.
+	LocationUnknown LocationOutcome = "unknown"
+	// LocationInvalid is an item that is not valid: nothing was written.
+	LocationInvalid LocationOutcome = "invalid"
+)
+
+// LocationItem is one text to write: the text of a deck for the main field
+// (Clone 0) or for the clone with ordinal Clone. An empty Text removes it.
+type LocationItem struct {
+	DeckID string
+	Clone  int
+	Text   string
 }
 
-// DeckLocations returns the location fields of a deck from its copies, with
-// the manual texts applied (overrides, by owner: location, or a copy ID). The
-// clones are numbered by Created, then by copy ID. The first field is always location. A copy
-// without a slot, or a copy that is not of the deck, is not in it. The rule of
-// a manual text: it wins while the text of the copies is still its Base.
-func DeckLocations(copies []Copy, overrides map[string]LocOverride) []LocationText {
-	var mains, clones []Copy
+// DeckTexts are the location texts of one deck, for a page of all of them.
+type DeckTexts struct {
+	DeckID   string
+	Location string
+	// Clones are the texts of the clones, by ordinal.
+	Clones []CloneText
+}
 
-	for _, c := range copies {
-		switch {
-		case c.Slot == "":
-		case c.Clone:
-			clones = append(clones, c)
-		default:
-			mains = append(mains, c)
+// CloneText is the text of the clone with ordinal Clone.
+type CloneText struct {
+	Clone int
+	Text  string
+}
+
+// CheckLocationItem returns the key and the text of an item, or false if the
+// item is not valid: a deck ID, a clone ordinal of 0 to MaxClones, and a text
+// of the detail rules.
+func CheckLocationItem(it LocationItem) (key, text string, ok bool) {
+	if !ValidID(it.DeckID) || it.Clone < 0 || it.Clone > MaxClones {
+		return "", "", false
+	}
+
+	text, err := checkLocationText(it.Text)
+	if err != nil {
+		return "", "", false
+	}
+
+	key = LocationKey
+	if it.Clone > 0 {
+		key = CloneKey(it.Clone)
+	}
+
+	return key, text, true
+}
+
+// locationList makes the location texts of a deck from its texts by key: the
+// field location first, then each clone with a text by ordinal.
+func locationList(texts map[string]string) []LocationText {
+	out := []LocationText{{Key: LocationKey, Text: texts[LocationKey]}}
+
+	var clones []int
+
+	for k, t := range texts {
+		if n := CloneNumber(k); n > 0 && t != "" {
+			clones = append(clones, n)
 		}
 	}
 
-	slices.SortFunc(mains, func(a, b Copy) int {
-		return cmp.Or(cmp.Compare(a.Slot, b.Slot), cmp.Compare(a.ID, b.ID))
-	})
-	slices.SortFunc(clones, func(a, b Copy) int {
-		return cmp.Or(cmp.Compare(a.Created, b.Created), cmp.Compare(a.ID, b.ID))
-	})
+	slices.Sort(clones)
 
-	var parts []string
-	for _, c := range mains {
-		parts = append(parts, c.Slot)
-	}
-
-	out := []LocationText{{Key: LocationKey, Text: strings.Join(parts, ", "), Parts: parts}}
-
-	for i, c := range clones {
-		out = append(out, LocationText{
-			Key: CloneKey(i + 1), Text: c.Slot, CopyID: c.ID, Parts: []string{c.Slot},
-		})
-	}
-
-	for i, l := range out {
-		if o, ok := overrides[cmp.Or(l.CopyID, LocationKey)]; ok && o.Base == l.Text {
-			out[i].Text, out[i].Manual, out[i].Parts = o.Body, true, []string{o.Body}
-		}
+	for _, n := range clones {
+		out = append(out, LocationText{Key: CloneKey(n), Text: texts[CloneKey(n)]})
 	}
 
 	return out
@@ -117,9 +150,12 @@ func checkLocationText(text string) (string, error) {
 	return t, nil
 }
 
+// CheckLocationText is checkLocationText for the pages and the routes.
+func CheckLocationText(text string) (string, error) { return checkLocationText(text) }
+
 // MatchLocationTexts returns the decks that have a location text that a
 // my.location term matches. key is the field of the term: location matches
-// the main copies and the clones, and location_clone_N one clone. = is the
+// the main text and the clones, and location_clone_N one clone. = is the
 // text, : is the start of the text (a box such as B2, or a column such as B),
 // and an empty value is any text. != is the same set as =, as for the other
 // my. terms (the index complements it). The compare ignores case.
@@ -143,35 +179,88 @@ func locationHas(ls []LocationText, key, op, want string) bool {
 			continue
 		}
 
-		for _, p := range l.Parts {
-			part := strings.ToLower(p)
+		text := strings.ToLower(l.Text)
 
-			switch {
-			case part == "":
-			case want == "":
-				return true
-			case op == "=" || op == "!=":
-				if part == want {
-					return true
-				}
-			case strings.HasPrefix(part, want):
+		switch {
+		case text == "":
+		case want == "":
+			return true
+		case op == "=" || op == "!=":
+			if text == want {
 				return true
 			}
+		case strings.HasPrefix(text, want):
+			return true
 		}
 	}
 
 	return false
 }
 
-// CloneNumber returns the number of a clone key (location_clone_2 is 2), or
-// 0 for another key.
-func CloneNumber(key string) int {
-	rest, ok := strings.CutPrefix(key, locationCloneKey)
-	if !ok || !IsLocationKey(key) {
-		return 0
+// textOps are the changes of the location texts that a copy write makes. The
+// stores implement them.
+type textOps interface {
+	// clear removes the text of a key of a deck if it is still text.
+	clear(deck, key, text string) error
+	// set keeps the text of a key of a deck. Past MaxLocationTexts it keeps
+	// nothing and is no error: the copy saves without a text.
+	set(deck, key, text string) error
+	// freeOrdinal returns the smallest clone ordinal of a deck that no other
+	// copy holds and no text has, or 0 if all MaxClones are taken.
+	freeOrdinal(deck, copyID string) (int, error)
+}
+
+// moveCopyText keeps the location text for a copy write (the copy was old, if
+// have, and is c now): when the copy moved, the text of the old place goes if
+// it is still the slot, and a new slot is the text of the new place. A write
+// that leaves the copy where it was writes no text, so a text that the person
+// edited stays. It sets c.CloneN: the ordinal stays while the copy stays a
+// clone of the same deck, and a new one takes the first free ordinal.
+func moveCopyText(ops textOps, old Copy, have bool, c *Copy) error {
+	sameSpot := have && old.DeckID == c.DeckID && old.Clone == c.Clone
+
+	c.CloneN = 0
+	if c.Clone && sameSpot {
+		c.CloneN = old.CloneN
 	}
 
-	n, _ := strconv.Atoi(rest)
+	if have && old.DeckID != "" && old.Slot != "" && (!sameSpot || old.Slot != c.Slot) {
+		if key := copyKey(old); key != "" {
+			if err := ops.clear(old.DeckID, key, old.Slot); err != nil {
+				return err
+			}
+		}
+	}
 
-	return n
+	if c.DeckID == "" || c.Slot == "" || (sameSpot && old.Slot == c.Slot) {
+		return nil
+	}
+
+	if c.Clone && c.CloneN == 0 {
+		n, err := ops.freeOrdinal(c.DeckID, c.ID)
+		if err != nil {
+			return err
+		}
+
+		c.CloneN = n
+	}
+
+	if key := copyKey(*c); key != "" {
+		return ops.set(c.DeckID, key, c.Slot)
+	}
+
+	return nil
+}
+
+// copyKey is the location key of the text of a copy: location, or the clone
+// key of its ordinal, or "" for a clone without an ordinal.
+func copyKey(c Copy) string {
+	switch {
+	case !c.Clone:
+		return LocationKey
+	case c.CloneN > 0:
+		return CloneKey(c.CloneN)
+	}
+
+	return ""
 }

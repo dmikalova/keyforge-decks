@@ -13,16 +13,19 @@ func (s *Postgres) readPage(ctx context.Context, userID string, deckIDs []string
 		return Page{}, err
 	}
 
+	if err := s.ensureLocations(ctx, userID); err != nil {
+		return Page{}, err
+	}
+
 	// A nil list means all the decks to the location queries.
 	if deckIDs == nil {
 		deckIDs = []string{}
 	}
 
 	var (
-		p      Page
-		copies map[string][]Copy
-		texts  map[string]map[string]LocOverride
-		b      pgx.Batch
+		p     Page
+		texts map[string]map[string]string
+		b     pgx.Batch
 	)
 
 	b.Queue(prefsSQL, userID).QueryRow(func(row pgx.Row) (err error) {
@@ -58,11 +61,6 @@ func (s *Postgres) readPage(ctx context.Context, userID string, deckIDs []string
 
 			return err
 		})
-		b.Queue(locationCopiesSQL, userID, deckIDs, false).Query(func(rows pgx.Rows) (err error) {
-			copies, err = scanLocationCopies(rows)
-
-			return err
-		})
 		b.Queue(locationTextsSQL, userID, deckIDs, false).Query(func(rows pgx.Rows) (err error) {
 			texts, err = scanLocationTexts(rows)
 
@@ -74,7 +72,7 @@ func (s *Postgres) readPage(ctx context.Context, userID string, deckIDs []string
 		return Page{}, wrap("read the page", err)
 	}
 
-	p.Locations = joinLocations(deckIDs, copies, texts)
+	p.Locations = joinTexts(deckIDs, texts)
 
 	return p, nil
 }

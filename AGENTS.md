@@ -69,26 +69,26 @@ stub in `accountStubs` for a new live URL of a page.
   deck of the copy with that hash, or 404. There is no hash table shared by
   all people. The site never gets a scan code, and the code cannot be made
   from the hash. Only the person reads the copies, they are in the data
-  export and go with the account. The Location field of a deck is a text
-  detail, made by `tracking.DeckLocations` from the copies: the slots of the
-  copies that are not clones (key `location`), and one field for each clone
-  (`location_clone_1`, `location_clone_2`, by `deck_copies.created_at`, so a trim of the
-  history does not renumber them).
-  A text that the person types is in `location_texts`, kept for `location` or for the
-  copy ID of a clone, with the text that the
-  copies gave then (its base), and it wins while the copies still give that
-  base (`Store.Locations`, `Store.SetLocationText`). The search reads the
-  effective text as `my.location=B215`, `my.location:B2` and `my.location_clone_1:D`
-  (`tracking.MatchLocationTexts`; `my.location` also matches the clones); a
-  detail that the person named `location` first keeps that key.
-  The copy `PUT` takes an optional `box` and `pos` (both or none, from the layout
-  of the extension), and the copy writes keep the taken positions of each box
-  as ranges in `taken_ranges`, with no read of all the copies:
-  `GET /api/amasser/taken` answers `{"boxes": {"A1": [[0,14],[16,59]]}}`, and
-  `POST /api/amasser/taken/rebuild` makes them again from the copies. A copy
-  past a limit (`MaxTakenBoxes`, `MaxTakenRanges`) is saved and not tracked (a rebuild
-  never drops a position, so it can pass the limits)
-  (docs/plans/location-and-taken-slots.md).
+  export and go with the account. The Location of a deck is a plain text
+  (T-294, docs/plans/location-and-taken-slots.md): `location_texts` keeps one line
+  for the key `location` and one for each clone, `location_clone_N` (N is the
+  ordinal in `deck_copies.clone_n`, and it never moves). The site knows nothing of
+  the slot mechanism: the extension writes the text. A copy `PUT` with a new slot
+  writes it as the text of the deck (`tracking.moveCopyText`; a copy saved as it
+  was writes nothing, so an edited text stays), and a cleared slot or a delete
+  removes the text only if it still equals the slot. `PUT /api/amasser/locations`
+  takes `{"items": [{"deckId", "location", "clone"?}]}` (at most 200) for the import,
+  writes the decks that the person has claimed, and answers `written`, `cleared`,
+  `unknown` or `invalid` for each item; `GET /api/amasser/locations?after=&limit=`
+  pages the texts (`{"items": [{"deckId", "location", "clones": [{"clone", "location"}]}],
+  "next"}`), so the extension computes the taken slots from the text. The data of the
+  first design moves to plain text once for each person (`ensureLocations`, the flag
+  `accounts.locations_plain`). The search reads `my.location=B215`, `my.location:B2` and
+  `my.location_clone_1:D` (`tracking.MatchLocationTexts`; `my.location` also matches the
+  clones); a detail that the person named `location` first keeps that key. Deprecated,
+  kept for one release: the `box` and `pos` of a copy `PUT` are ignored, and `GET
+  /api/amasser/taken`and`POST .../taken/rebuild`answer`{"boxes": {}}` and write
+  nothing (the columns `box`, `pos` and the table `taken_ranges` stay, unused).
   The KF Cards Discord bot reads `GET /api/search?q=&limit=` (at most 25
   decks, through `Server.searchWith` with no user) and `GET /api/complete`
   (the fields of the query language) in `api.go`. These are anonymous and

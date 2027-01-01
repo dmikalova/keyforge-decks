@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"sync"
 	"time"
 
 	"github.com/dmikalova/keyforge-data/deckindex"
@@ -18,6 +19,9 @@ import (
 // db/schema.hcl before the deploy.
 type Postgres struct {
 	pool *pgxpool.Pool
+	// plain has the people whose location texts are plain texts already
+	// (ensureLocations).
+	plain sync.Map
 }
 
 // Open connects to the keyforge_decks schema through the transaction pooler
@@ -592,6 +596,10 @@ func (s *Postgres) Export(ctx context.Context, userID string) (Export, error) {
 		return Export{}, err
 	}
 
+	if err := s.ensureLocations(ctx, userID); err != nil {
+		return Export{}, err
+	}
+
 	out := emptyExport()
 
 	err := pgx.BeginTxFunc(
@@ -682,12 +690,12 @@ func (s *Postgres) Export(ctx context.Context, userID string) (Export, error) {
 			}
 
 			if out.LocationTexts, err = exportRows(ctx, tx, `
-			SELECT deck_id::text, field, body, base, updated_at
+			SELECT deck_id::text, field, body, updated_at
 			FROM keyforge_decks.location_texts
 			WHERE user_id = $1 ORDER BY deck_id, field`, userID,
 				func(r pgx.CollectableRow) (ExportLocationText, error) {
 					var v ExportLocationText
-					err := r.Scan(&v.DeckID, &v.Field, &v.Body, &v.Base, &v.UpdatedAt)
+					err := r.Scan(&v.DeckID, &v.Field, &v.Body, &v.UpdatedAt)
 
 					return v, err
 				}); err != nil {

@@ -51,14 +51,12 @@ type Copy struct {
 	Slot   string
 	Status string
 	Clone  bool
-	// Box and Pos are the box and the position of the slot that the extension
-	// computed. A copy with a slot and a Box is tracked in the taken slots. An
-	// empty Box is not tracked.
-	Box string
-	Pos int
-	// Created orders the copies by the time that the site first saw them. It
-	// is set by the store, and never trimmed as the history is. A write ignores
-	// the value that the caller gives.
+	// CloneN is the ordinal of the clone text of the copy (location_clone_N),
+	// or 0. The store sets it on a write: a value that the caller gives is
+	// ignored.
+	CloneN int
+	// Created is the time that the site first saw the copy. It is only read
+	// for the one-off migration to plain text (legacyLocations).
 	Created int64
 	History []CopyRow
 }
@@ -125,19 +123,6 @@ func checkCopy(c Copy) (Copy, error) {
 
 	if !slices.Contains(copyStatuses, c.Status) || !validSlot(c.Slot) {
 		return Copy{}, ErrBadCopy
-	}
-
-	// A copy without a slot is not on a position.
-	if c.Slot == "" {
-		c.Box, c.Pos = "", 0
-	}
-
-	if c.Box != "" && (!validBox(c.Box) || c.Pos < 0 || c.Pos > MaxPos) {
-		return Copy{}, ErrBadCopy
-	}
-
-	if c.Box == "" {
-		c.Pos = 0
 	}
 
 	for _, r := range c.History {

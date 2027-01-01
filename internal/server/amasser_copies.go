@@ -2,7 +2,6 @@ package server
 
 import (
 	"context"
-	"maps"
 	"net/http"
 	"strconv"
 
@@ -29,6 +28,8 @@ func (s *Server) amasserCopyRoutes(mux *http.ServeMux) {
 	mux.Handle("DELETE /api/amasser/copies/{copyID}", api(s.amasserDeleteCopy))
 	mux.Handle("GET /api/amasser/taken", api(s.amasserTaken))
 	mux.Handle("POST /api/amasser/taken/rebuild", api(s.amasserRebuildTaken))
+	mux.Handle("GET /api/amasser/locations", api(s.amasserLocations))
+	mux.Handle("PUT /api/amasser/locations", api(s.amasserWriteLocations))
 }
 
 // amasserHash answers {"deckId": "..."} when the person has a copy of a deck with
@@ -78,8 +79,8 @@ type amasserCopy struct {
 	Slot   *string `json:"slot"`
 	Status string  `json:"status"`
 	Clone  bool    `json:"clone"`
-	// Box and Pos are the box and the position of the slot, from the layout of
-	// the extension. Both or none. They feed the taken slots.
+	// Box and Pos are accepted and ignored (both or none): they fed the taken
+	// slots, which the site no longer keeps.
 	Box     *string             `json:"box,omitempty"`
 	Pos     *int                `json:"pos,omitempty"`
 	History []amasserHistoryRow `json:"history"`
@@ -163,11 +164,6 @@ func (s *Server) amasserCopies(w http.ResponseWriter, r *http.Request) {
 			Status: c.Status, Clone: c.Clone, History: make([]amasserHistoryRow, 0, len(c.History)),
 		}
 
-		if c.Box != "" {
-			box, pos := c.Box, c.Pos
-			ac.Box, ac.Pos = &box, &pos
-		}
-
 		for _, h := range c.History {
 			ac.History = append(
 				ac.History,
@@ -210,10 +206,7 @@ func (s *Server) amasserSetCopy(w http.ResponseWriter, r *http.Request) {
 
 	c := tracking.Copy{
 		ID: id, Hash: orEmpty(body.Hash), DeckID: orEmpty(body.DeckID), Slot: orEmpty(body.Slot),
-		Status: body.Status, Clone: body.Clone, Box: orEmpty(body.Box),
-	}
-	if body.Pos != nil {
-		c.Pos = *body.Pos
+		Status: body.Status, Clone: body.Clone,
 	}
 
 	for _, h := range body.History {
@@ -262,18 +255,10 @@ func (s *Server) amasserDeleteCopy(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-// takenBody is the answer of the taken slots: the ranges of each box, both
-// ends included, with a gap between two ranges.
-func takenBody(t tracking.Taken) map[string]any {
-	boxes := make(map[string][]tracking.Range, len(t))
-	maps.Copy(boxes, t)
-
-	return map[string]any{"boxes": boxes}
-}
-
-// amasserTaken answers {"boxes": {"A1": [[0,14],[16,59]]}}: the taken positions
-// of the boxes of the person. The copy writes keep them, so this reads a small
-// table and not the copies.
+// amasserTaken answers {"boxes": {}}. The taken slots are deprecated: the
+// extension computes them from the location texts (GET /api/amasser/locations),
+// and the site no longer keeps them. The route stays for one release, so an
+// extension that still asks gets an answer. Remove it after that release.
 func (s *Server) amasserTaken(w http.ResponseWriter, r *http.Request) {
 	u, ok := s.apiPerson(w, r)
 	if !ok {
@@ -287,21 +272,11 @@ func (s *Server) amasserTaken(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	ctx, cancel := context.WithTimeout(r.Context(), trackTimeout)
-	defer cancel()
-
-	t, err := s.track.store.Taken(ctx, u.ID)
-	if err != nil {
-		s.amasserFail(w, "read the taken slots", err)
-
-		return
-	}
-
-	writeJSON(w, http.StatusOK, takenBody(t))
+	w.Header().Set("Deprecation", "true")
+	writeJSON(w, http.StatusOK, map[string]any{"boxes": map[string]any{}})
 }
 
-// amasserRebuildTaken makes the taken slots of the person again from their
-// copies, for a repair, and answers like the GET. It counts as a write.
+// amasserRebuildTaken answers like amasserTaken and writes nothing: deprecated.
 func (s *Server) amasserRebuildTaken(w http.ResponseWriter, r *http.Request) {
 	u, ok := s.apiPerson(w, r)
 	if !ok {
@@ -312,15 +287,6 @@ func (s *Server) amasserRebuildTaken(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	ctx, cancel := context.WithTimeout(r.Context(), trackTimeout)
-	defer cancel()
-
-	t, err := s.track.store.RebuildTaken(ctx, u.ID)
-	if err != nil {
-		s.amasserFail(w, "rebuild the taken slots", err)
-
-		return
-	}
-
-	writeJSON(w, http.StatusOK, takenBody(t))
+	w.Header().Set("Deprecation", "true")
+	writeJSON(w, http.StatusOK, map[string]any{"boxes": map[string]any{}})
 }

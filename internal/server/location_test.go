@@ -93,12 +93,12 @@ func TestBuiltInFieldToggles(t *testing.T) {
 		"location on",
 		body,
 		`id="own-field-location"`,
-		`value="A100, B215"`,
+		`value="A100"`,
 		`id="own-field-location_clone_1"`,
 		`value="D312"`,
 		`title="Location (clone 1)"`,
 	)
-	expectContains(t, "location persists", page(&ada), `value="A100, B215"`, `value="D312"`)
+	expectContains(t, "location persists", page(&ada), `value="A100"`, `value="D312"`)
 
 	// A text that the reader types is saved, and nothing comes back: the box can
 	// still have the reader typing in it. The clone box stays as it was.

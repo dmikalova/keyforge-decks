@@ -201,11 +201,6 @@ type Store interface {
 	SetCopy(ctx context.Context, p Person, c Copy) error
 	// DeleteCopy removes a copy of a person. A copy that is not there is no error.
 	DeleteCopy(ctx context.Context, userID, copyID string) error
-	// Taken returns the taken positions of the boxes of a person.
-	Taken(ctx context.Context, userID string) (Taken, error)
-	// RebuildTaken makes the taken positions of a person again from their
-	// tracked copies, and returns them. It is a repair.
-	RebuildTaken(ctx context.Context, userID string) (Taken, error)
 	// Prefs returns the deck page settings of a person, or the default.
 	Prefs(ctx context.Context, userID string) (ViewPrefs, error)
 	// SetPref shows or hides one built-in field of the deck page (PrefNotes,
@@ -218,19 +213,26 @@ type Store interface {
 	// SetRecordLabel gives the win rate field a name. An empty name is the
 	// default. It writes that setting only.
 	SetRecordLabel(ctx context.Context, p Person, label string) error
-	// Locations returns the location fields of a person on a list of decks,
-	// by deck: the field Location first, then a field for each clone. The text
-	// is the text the person typed while the copies stay as they were, else
-	// the slots of the copies. Each deck is in the map.
+	// Locations returns the location texts of a person on a list of decks, by
+	// deck: the field location first, then a field for each clone that has a
+	// text. Each deck is in the map.
 	Locations(
 		ctx context.Context,
 		userID string,
 		deckIDs []string,
 	) (map[string][]LocationText, error)
 	// SetLocationText keeps the text that a person typed in a location field
-	// of a deck. An empty text, or the text that the copies give, goes back
-	// to the copies. ErrNoField is for a key that the deck does not have.
+	// of a deck. An empty text removes it. ErrNoField is for a clone key
+	// without a text.
 	SetLocationText(ctx context.Context, p Person, deckID, key, text string) error
+	// WriteLocations sets the location texts of decks that the person has
+	// claimed (a mark), for the import of the extension: one outcome for each
+	// item, in order. A deck that is not claimed is LocationUnknown and gets
+	// no text.
+	WriteLocations(ctx context.Context, p Person, items []LocationItem) ([]LocationOutcome, error)
+	// LocationTexts returns a page of the location texts of a person: at most
+	// limit decks with a text, in deck ID order, after the deck ID after.
+	LocationTexts(ctx context.Context, userID, after string, limit int) ([]DeckTexts, error)
 	// Export returns all the data of a person.
 	Export(ctx context.Context, userID string) (Export, error)
 	// Delete removes all the data of a person.

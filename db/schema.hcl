@@ -40,6 +40,14 @@ table "accounts" {
     default = false
   }
 
+  // False until the location texts of the person are plain texts: the first
+  // read or write moves the data of the first design and sets it (T-294).
+  column "locations_plain" {
+    type    = boolean
+    null    = false
+    default = false
+  }
+
   column "created_at" {
     type    = timestamptz
     null    = false
@@ -446,8 +454,15 @@ table "deck_copies" {
     default = false
   }
 
-  // The box and the position that the extension computed from the slot, for
-  // the taken slots. NULL for a copy that is not tracked.
+  // The ordinal of the clone text of the copy: location_clone_<clone_n>. NULL
+  // for a copy that is not a clone, or has none.
+  column "clone_n" {
+    type = integer
+    null = true
+  }
+
+  // Deprecated (T-294): box, pos and the table taken_ranges are no longer
+  // written or read. Drop them in a later release.
   column "box" {
     type = text
     null = true
@@ -507,6 +522,10 @@ table "deck_copies" {
     expr = "(box IS NULL) = (pos IS NULL) AND (box IS NULL OR (char_length(box) BETWEEN 1 AND 16 AND pos BETWEEN 0 AND 99999))"
   }
 
+  check "deck_copies_clone_n" {
+    expr = "clone_n IS NULL OR clone_n BETWEEN 1 AND 50"
+  }
+
   check "deck_copies_slot" {
     expr = "slot IS NULL OR char_length(slot) BETWEEN 1 AND 32"
   }
@@ -516,6 +535,7 @@ table "deck_copies" {
   }
 }
 
+// Deprecated (T-294): no longer written or read. Drop it in a later release.
 // The taken positions of a box of a person, as sorted ranges with a gap
 // between two of them, both ends included. The copy writes keep it, from the
 // box and the position of the copies (docs/plans/location-and-taken-slots.md).
@@ -557,11 +577,10 @@ table "taken_ranges" {
   }
 }
 
-// The text that a person typed in a location field of a deck: field is the
-// owner of the text, location or the ID of the copy of a clone (so the text stays
-// with its copy when the numbers of the clones change). base is the text that the copies gave then:
-// the text shows only while the copies still give that base
-// (docs/plans/location-and-taken-slots.md).
+// The location texts of a person: plain text, one line, like a detail value.
+// field is location, or location_clone_<N> for the clone with ordinal N. base is
+// not used any more and is written as ''. The extension and the person write the
+// text (docs/plans/location-and-taken-slots.md).
 table "location_texts" {
   schema = schema.keyforge_decks
 

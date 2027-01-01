@@ -40,10 +40,8 @@ type memPerson struct {
 	prefs    *ViewPrefs
 	// copies maps a copy ID to the copy of the person.
 	copies map[string]Copy
-	// locTexts maps a deck and a location key to the text that the person typed.
-	locTexts map[string]map[string]LocOverride
-	// taken is the taken positions of each box, kept by the copy writes.
-	taken Taken
+	// locTexts maps a deck and a location key to its text.
+	locTexts map[string]map[string]string
 	// fields maps the key of a custom field to the field, and values maps
 	// a field key to the values by deck.
 	fields map[string]Field
@@ -67,7 +65,7 @@ func (m *Memory) person(p Person) *memPerson {
 			fields:   map[string]Field{},
 			values:   map[string]map[string]FieldValue{},
 			copies:   map[string]Copy{},
-			locTexts: map[string]map[string]LocOverride{},
+			locTexts: map[string]map[string]string{},
 		}
 		m.people[p.ID] = mp
 	}
@@ -501,7 +499,7 @@ func (m *Memory) Export(_ context.Context, userID string) (Export, error) {
 		c := mp.copies[id]
 		ec := ExportCopy{
 			CopyID: id, Hash: c.Hash, DeckID: c.DeckID, Slot: c.Slot, Status: c.Status,
-			Clone: c.Clone, Box: c.Box, Pos: c.Pos, History: []ExportCopyRow{},
+			Clone: c.Clone, History: []ExportCopyRow{},
 		}
 
 		for _, r := range c.History {
