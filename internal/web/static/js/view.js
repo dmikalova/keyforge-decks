@@ -86,9 +86,10 @@
 // and loads the page again, so the deck page and the previews show or leave
 // out the part.
 (() => {
-  // The switches load when the dialog opens, so a page makes no read of them.
-  document.addEventListener("click", async (e) => {
-    if (!e.target.closest?.("#view-btn")) return;
+  // The switches load when the dialog opens (also when a reload opens it again
+  // from the URL), so a page makes no read of them.
+  document.addEventListener("mklv:open", async (e) => {
+    if (e.detail?.id !== "view-menu") return;
     const part = document.getElementById("view-prefs");
     if (!part) return;
     try {
@@ -117,10 +118,6 @@
         { method: "POST", credentials: "same-origin" },
       );
       if (r.ok) {
-        // The page loads again; the dialog opens again with it.
-        try {
-          sessionStorage.setItem("kf-reopen-view", "1");
-        } catch {}
         location.reload();
         return;
       }
@@ -132,20 +129,4 @@
     }
     for (const b of all) b.disabled = false;
   });
-})();
-
-// After a change of the account switches the page loaded again: open the
-// Display dialog where the reader left it.
-(() => {
-  const reopen = () => {
-    let on = false;
-    try {
-      on = sessionStorage.getItem("kf-reopen-view") === "1";
-      sessionStorage.removeItem("kf-reopen-view");
-    } catch {}
-    if (on) document.getElementById("view-btn")?.click();
-  };
-  if (document.readyState === "loading")
-    document.addEventListener("DOMContentLoaded", reopen, { once: true });
-  else reopen();
 })();
