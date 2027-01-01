@@ -2,9 +2,6 @@
 // Datastar does the rest. The card peek is peek.js of mklv-ui, and the
 // mklv-ui frame (ui.js) has the menu, the dialogs and the keys / ? t Esc.
 (() => {
-  // The server asks for this cookie on a query page (gate.go).
-  document.cookie = "kf_decks_js=1; path=/; max-age=31536000; samesite=lax";
-
   // A page without the site markup, such as the 404 page, needs nothing.
   if (!document.getElementById("decks-js")) return;
 

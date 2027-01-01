@@ -23,6 +23,7 @@ import (
 	"github.com/dmikalova/login/client"
 	"github.com/dmikalova/login/idtoken"
 	"github.com/dmikalova/mklv-ui/feedback"
+	"github.com/dmikalova/mklv-ui/gate"
 	"github.com/dmikalova/mklv-ui/httpx"
 	"github.com/dmikalova/mklv-ui/ratelimit"
 	"github.com/dmikalova/mklv-ui/robots"
@@ -284,7 +285,7 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("GET "+web.OverlayPath, web.OverlayHandler())
 	mux.Handle("GET "+web.LegacyOverlayPath, web.OverlayHandler())
 
-	mux.HandleFunc("GET "+gateRedirectPath, gateRedirect)
+	mux.Handle("GET "+gate.RedirectPath, gate.Redirect(gateConfig))
 	mux.HandleFunc("GET /api/search", s.apiSearch)
 	mux.HandleFunc("GET /api/complete", s.apiComplete)
 
@@ -300,7 +301,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /", s.notFound)
 
 	h := httpx.Headers(
-		httpx.TrimSlash(gate(s.kick(mux))),
+		httpx.TrimSlash(gate.Wrap(s.kick(mux), gateConfig)),
 		httpx.WithFunc("X-Robots-Tag", func(r *http.Request) string {
 			return robots.Tag(r, noIndex...)
 		}),

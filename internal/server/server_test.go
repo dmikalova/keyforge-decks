@@ -18,6 +18,7 @@ import (
 
 	"github.com/dmikalova/keyforge-data/deckdb"
 	"github.com/dmikalova/keyforge-data/deckindex"
+	"github.com/dmikalova/mklv-ui/gate"
 	"github.com/dmikalova/mklv-ui/ratelimit"
 
 	"github.com/dmikalova/keyforge-decks/internal/catalog"
@@ -115,7 +116,7 @@ func (e *env) do(method, target string, body io.Reader) *httptest.ResponseRecord
 
 	r := httptest.NewRequest(method, target, body)
 	r.Header.Set("X-Forwarded-For", "203.0.113.9")
-	r.AddCookie(&http.Cookie{Name: gateCookie, Value: "1"})
+	r.AddCookie(&http.Cookie{Name: gate.Cookie, Value: "1"})
 
 	w := httptest.NewRecorder()
 	e.h.ServeHTTP(w, r)

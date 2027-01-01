@@ -36,6 +36,7 @@ var Site = func() *layout.Site {
 		Title:       siteTitle,
 		Description: siteDescription,
 		Intro:       aboutText(),
+		Gate:        true,
 		Credits: []layout.Credit{
 			{
 				Text: "The deck data comes from Master Vault",

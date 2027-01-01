@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/dmikalova/login/client"
+	"github.com/dmikalova/mklv-ui/gate"
 )
 
 const (
@@ -44,7 +45,7 @@ func TestGate(t *testing.T) {
 		{"no agent", search, "", "", true},
 		{"sort", "/?sort=name", chromeAgent, "", true},
 		{"deck with a query", deck + "?q=type%3Acreature", chromeAgent, "", true},
-		{"script cookie", search, chromeAgent, gateCookie, false},
+		{"script cookie", search, chromeAgent, gate.Cookie, false},
 		{"session cookie", search, chromeAgent, client.CookieName, false},
 		{"home", "/", chromeAgent, "", false},
 		{"empty query", "/?q=", chromeAgent, "", false},
@@ -60,7 +61,7 @@ func TestGate(t *testing.T) {
 		}
 
 		if c.gated && (w.Header().Get("Cache-Control") != "no-store" ||
-			!bytes.Contains(w.Body.Bytes(), []byte(gateCookie+"=1"))) {
+			!bytes.Contains(w.Body.Bytes(), []byte(gate.Cookie+"=1"))) {
 			t.Errorf("%s: a cache can keep the page, or it sets no cookie", c.name)
 		}
 	}
@@ -82,7 +83,7 @@ func TestGate(t *testing.T) {
 // to a path on the site.
 func TestGateRedirectPage(t *testing.T) {
 	e := newEnv(t, Options{})
-	r := httptest.NewRequest(http.MethodGet, gateRedirectPath, nil)
+	r := httptest.NewRequest(http.MethodGet, gate.RedirectPath, nil)
 	r.Header.Set("User-Agent", chromeAgent)
 
 	w := httptest.NewRecorder()
@@ -100,7 +101,7 @@ func TestGateRedirectPage(t *testing.T) {
 		t.Error("the page must set no cookie from the server, or the edge would cache it")
 	}
 
-	for _, want := range []string{gateCookie, "location.hash", "location.replace"} {
+	for _, want := range []string{gate.Cookie, "location.hash", "location.replace"} {
 		if !bytes.Contains(w.Body.Bytes(), []byte(want)) {
 			t.Errorf("page lacks %q", want)
 		}
