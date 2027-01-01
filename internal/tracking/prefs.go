@@ -141,6 +141,10 @@ func CheckLabel(label string) (string, error) {
 // LocationKey is the search key of the Location field: my.location.
 const LocationKey = "location"
 
+// WinRateKey is the search key that the name of the built-in win rate gives.
+// It has no search yet, and a detail cannot take it.
+const WinRateKey = "win_rate"
+
 // LocationStatusKey is the search key of the status of a copy:
 // my.location.status. It is always the copy status, even when the person has
 // a detail named location.

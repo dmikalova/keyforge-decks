@@ -490,6 +490,7 @@ func (s *Server) changeError(err error) string {
 		tracking.ErrFieldName, tracking.ErrFieldKind, tracking.ErrFieldExists,
 		tracking.ErrNoField, tracking.ErrTooManyFld, tracking.ErrFieldNumber,
 		tracking.ErrFieldText, tracking.ErrFieldConvert, tracking.ErrBadLabel, tracking.ErrNoPref, tracking.ErrFieldLocation,
+		tracking.ErrFieldWinRate,
 	} {
 		if errors.Is(err, known) {
 			return capitalize(known.Error()) + "."

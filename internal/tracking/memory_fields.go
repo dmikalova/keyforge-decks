@@ -55,9 +55,8 @@ func (m *Memory) AddField(_ context.Context, p Person, name, kind string) error 
 		return ErrFieldExists
 	}
 
-	// A new detail cannot take my.location from the built-in field.
-	if IsLocationKey(key) {
-		return ErrFieldLocation
+	if err := CheckNewKey(key); err != nil {
+		return err
 	}
 
 	if len(mp.fields) >= MaxFields {
@@ -83,8 +82,8 @@ func (m *Memory) RenameField(_ context.Context, userID, name, to string) error {
 	from := fieldKey(name)
 
 	// Check the name before the lookup, as Postgres does.
-	if IsLocationKey(key) && from != key {
-		return ErrFieldLocation
+	if err := CheckNewKey(key); err != nil && from != key {
+		return err
 	}
 
 	m.mu.Lock()

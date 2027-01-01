@@ -96,8 +96,8 @@ func (s *Server) editField(ctx context.Context, userID, field, to, kind string) 
 			return "", err
 		}
 
-		if key != field && tracking.IsLocationKey(key) {
-			return "", tracking.ErrFieldLocation
+		if err := tracking.CheckNewKey(key); err != nil && key != field {
+			return "", err
 		}
 
 		if key != field &&

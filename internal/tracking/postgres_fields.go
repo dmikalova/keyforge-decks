@@ -67,9 +67,8 @@ func (s *Postgres) AddField(ctx context.Context, p Person, name, kind string) er
 	return s.write(ctx, p, func(tx pgx.Tx) error {
 		var count int
 
-		// A new detail cannot take my.location from the built-in field. A person
-		// who has that detail keeps it.
-		if IsLocationKey(n) {
+		// A person who has a detail with the key of a built-in one keeps it.
+		if taken := CheckNewKey(n); taken != nil {
 			var has bool
 
 			const h = `SELECT EXISTS (SELECT 1 FROM keyforge_decks.fields
@@ -82,7 +81,7 @@ func (s *Postgres) AddField(ctx context.Context, p Person, name, kind string) er
 				return ErrFieldExists
 			}
 
-			return ErrFieldLocation
+			return taken
 		}
 
 		const c = `SELECT count(*) FROM keyforge_decks.fields WHERE user_id = $1`
@@ -122,8 +121,8 @@ func (s *Postgres) RenameField(ctx context.Context, userID, name, to string) err
 
 	from := fieldKey(name)
 
-	if IsLocationKey(n) && from != n {
-		return ErrFieldLocation
+	if err := CheckNewKey(n); err != nil && from != n {
+		return err
 	}
 
 	const q = `UPDATE keyforge_decks.fields SET name = $3, label = $4

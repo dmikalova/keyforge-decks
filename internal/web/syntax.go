@@ -2,6 +2,7 @@ package web
 
 import (
 	_ "embed"
+	"slices"
 	"strings"
 
 	"github.com/dmikalova/keyforge-ui/searchdoc"
@@ -61,11 +62,16 @@ func SyntaxRows(table string) [][]string {
 	return out
 }
 
-// SyntaxFields returns the field names of the field table.
+// SyntaxFields returns the field names of the field table, and of the detail
+// table, which has the my. fields of the schema.
 func SyntaxFields() []string {
-	out := make([]string, 0, len(syntaxDoc.Fields()))
-	for _, f := range syntaxDoc.Fields() {
-		out = append(out, f.Name)
+	rows := slices.Concat(syntaxDoc.Fields(), syntaxDoc.Rows("detail"))
+	out := make([]string, 0, len(rows))
+
+	for _, r := range rows {
+		if r.Name != "" {
+			out = append(out, r.Name)
+		}
 	}
 
 	return out

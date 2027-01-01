@@ -25,6 +25,9 @@ func TestCustomFields(t *testing.T) {
 	body = e.acct(&ada, `{"op":"addfield","field":"tags","kind":"text"}`).Body.String()
 	expectContains(t, "reserved name", body, "A detail name has")
 
+	body = e.acct(&ada, `{"op":"addfield","field":"Win rate","kind":"number"}`).Body.String()
+	expectContains(t, "win rate name", body, "Win rate is the name of the built-in win rate")
+
 	// The search bar completes the fields of the reader, and only of them.
 	home := e.as(&ada, http.MethodGet, "/", "")
 	expectContains(

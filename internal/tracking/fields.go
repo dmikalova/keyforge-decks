@@ -38,6 +38,10 @@ var (
 	ErrFieldLocation = errors.New(
 		"location is the name of the built-in location field: pick another name",
 	)
+	// ErrFieldWinRate is the name of the built-in win rate, for a new detail.
+	ErrFieldWinRate = errors.New(
+		"win rate is the name of the built-in win rate: pick another name",
+	)
 	ErrFieldExists = errors.New("you have a detail with that name")
 	ErrNoField     = errors.New("you have no detail with that name")
 	ErrTooManyFld  = errors.New("you have the most details: delete a detail first")
@@ -102,6 +106,20 @@ func FieldLabel(name string) (label, key string, err error) {
 	}
 
 	return label, key, nil
+}
+
+// CheckNewKey returns an error for the key of a built-in detail (a location
+// field or the win rate), which a new or renamed detail cannot take.
+// FieldLabel refuses the keys of the tags and the note.
+func CheckNewKey(key string) error {
+	switch {
+	case IsLocationKey(key):
+		return ErrFieldLocation
+	case key == WinRateKey:
+		return ErrFieldWinRate
+	}
+
+	return nil
 }
 
 // fieldKey returns the search key of a field that a request names, by its

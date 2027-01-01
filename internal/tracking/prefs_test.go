@@ -323,6 +323,37 @@ func TestPrefsConcurrent(t *testing.T) {
 	}
 }
 
+func TestBuiltinDetailNames(t *testing.T) {
+	builtin := map[string]error{
+		"Tag": tracking.ErrFieldName, "my.tags": tracking.ErrFieldName,
+		"Note": tracking.ErrFieldName, " NOTES ": tracking.ErrFieldName,
+		"Location": tracking.ErrFieldLocation, "Location clone 1": tracking.ErrFieldLocation,
+		"Win rate": tracking.ErrFieldWinRate, "my.win_rate": tracking.ErrFieldWinRate,
+		" WIN  RATE %": tracking.ErrFieldWinRate,
+	}
+
+	for kind, s := range stores(t) {
+		t.Run(kind, func(t *testing.T) {
+			ctx := context.Background()
+			ada := person("Ada")
+
+			must(t, s.AddField(ctx, ada, "Spot", tracking.KindText))
+
+			for name, want := range builtin {
+				if err := s.AddField(ctx, ada, name, tracking.KindNumber); !errors.Is(err, want) {
+					t.Errorf("add %q = %v, want %v", name, err, want)
+				}
+
+				if err := s.RenameField(ctx, ada.ID, "spot", name); !errors.Is(err, want) {
+					t.Errorf("rename to %q = %v, want %v", name, err, want)
+				}
+			}
+
+			must(t, s.AddField(ctx, ada, "Win rate at home", tracking.KindNumber))
+		})
+	}
+}
+
 func TestLocationDetailName(t *testing.T) {
 	for kind, s := range stores(t) {
 		t.Run(kind, func(t *testing.T) {
