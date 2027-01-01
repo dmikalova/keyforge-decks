@@ -57,6 +57,7 @@ type FieldCount struct {
 type Prefs struct {
 	Mine, Notes, Tags, Details, Record, Location bool
 	LocationLabel                                string
+	RecordLabel                                  string
 }
 
 // ShownFields returns the fields that the reader shows: the location fields
@@ -467,7 +468,7 @@ type DetailRow struct {
 
 // CanRename reports whether the row has an edit: a detail has its name and
 // kind, and the Location field has its name. The win rate has neither.
-func (r DetailRow) CanRename() bool { return r.Builtin != "record" }
+func (r DetailRow) CanRename() bool { return true }
 
 // recordKey is the key of the win rate row in the order of the details. A
 // detail name never has a colon.
@@ -482,6 +483,11 @@ func (v OwnView) DetailRows() []DetailRow {
 		label = "Location"
 	}
 
+	record := v.Prefs.RecordLabel
+	if record == "" {
+		record = "Win rate"
+	}
+
 	rows := []DetailRow{
 		{
 			Key:     "location",
@@ -493,7 +499,7 @@ func (v OwnView) DetailRows() []DetailRow {
 		{
 			Key:     recordKey,
 			Name:    "record",
-			Label:   "Win rate",
+			Label:   record,
 			Number:  true,
 			Builtin: "record",
 			On:      v.Prefs.Record,
@@ -563,6 +569,9 @@ func (v OwnView) detailEdit(r DetailRow) itemEdit {
 	e := itemEdit{Key: "builtin:" + r.Builtin, Name: r.Label, What: "detail " + r.Label}
 	if r.Builtin == "location" {
 		e.Rename = "@post('" + v.manageBase() + "op=locationlabel&to=' + " + renameTo + ")"
+	}
+	if r.Builtin == "record" {
+		e.Rename = "@post('" + v.manageBase() + "op=recordlabel&to=' + " + renameTo + ")"
 	}
 
 	return e
@@ -635,4 +644,14 @@ func mineTitle(mine bool) string {
 	}
 
 	return "Click to mark this deck as yours"
+}
+
+// builtinKind is the kind that the edit of a built-in detail shows in its
+// kind box: the kind does not change.
+func builtinKind(builtin string) string {
+	if builtin == "record" {
+		return "Win rate"
+	}
+
+	return "Location"
 }

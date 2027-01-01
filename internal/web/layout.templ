@@ -153,8 +153,8 @@ templ ViewPrefs(p Prefs) {
 // that the reader shows or hides (a setting of the account, not of the
 // browser). view.js posts a change to /prefs and loads the page again.
 templ viewPref(name, label string, on bool) {
-	<label class="mk-switch">
-		<input type="checkbox" role="switch" data-pref={ name } checked?={ on }/>
-		<span>{ label }</span>
+	<label>
+		<input type="checkbox" data-pref={ name } checked?={ on }/>
+		{ label }
 	</label>
 }

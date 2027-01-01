@@ -72,3 +72,30 @@ func (m *Memory) SetLocationLabel(_ context.Context, p Person, label string) err
 
 	return nil
 }
+
+// SetRecordLabel gives the win rate field a name.
+func (m *Memory) SetRecordLabel(_ context.Context, p Person, label string) error {
+	if err := checkIDs(p.ID); err != nil {
+		return err
+	}
+
+	label, err := CheckRecordLabel(label)
+	if err != nil {
+		return err
+	}
+
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	mp := m.person(p)
+
+	cur := DefaultPrefs()
+	if mp.prefs != nil {
+		cur = *mp.prefs
+	}
+
+	cur.RecordLabel = label
+	mp.prefs = &cur
+
+	return nil
+}

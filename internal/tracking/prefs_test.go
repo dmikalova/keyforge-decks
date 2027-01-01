@@ -42,7 +42,7 @@ func TestPrefs(t *testing.T) {
 			must(t, s.SetPref(ctx, bob, tracking.PrefRecord, true))
 
 			if b, _ := s.Prefs(ctx, bob.ID); b != (tracking.ViewPrefs{
-				Notes: true, Tags: true, Record: true, LocationLabel: "Shelf",
+				Notes: true, Tags: true, Record: true, LocationLabel: "Shelf", RecordLabel: "Win rate",
 			}) {
 				t.Errorf("bob = %+v", b)
 			}
@@ -97,6 +97,18 @@ func TestPrefs(t *testing.T) {
 
 			if err := s.SetLocationLabel(ctx, ada, "a\nb"); !errors.Is(err, tracking.ErrBadLabel) {
 				t.Errorf("a name with a line break: %v", err)
+			}
+
+			must(t, s.SetRecordLabel(ctx, ada, " Rate "))
+
+			if got, _ = s.Prefs(ctx, ada.ID); got.RecordLabel != "Rate" {
+				t.Errorf("record label = %q", got.RecordLabel)
+			}
+
+			must(t, s.SetRecordLabel(ctx, ada, ""))
+
+			if got, _ = s.Prefs(ctx, ada.ID); got.RecordLabel != "Win rate" {
+				t.Errorf("empty record label = %q", got.RecordLabel)
 			}
 
 			ex, err := s.Export(ctx, ada.ID)

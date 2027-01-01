@@ -14,6 +14,10 @@ const MaxLocationLabel = 32
 // renames it.
 const DefaultLocationLabel = "Location"
 
+// DefaultRecordLabel is the name of the win rate field until the person
+// gives it another.
+const DefaultRecordLabel = "Win rate"
+
 // ErrBadLabel is a name of the Location field that is empty, long or has a
 // control character.
 var ErrBadLabel = errors.New("the name of the field has 1 to 32 characters")
@@ -63,6 +67,7 @@ type ViewPrefs struct {
 	Tags          bool
 	Details       bool // the custom details
 	LocationLabel string
+	RecordLabel   string
 }
 
 // DefaultPrefs shows the Mine button, the notes, the tags and the details,
@@ -70,6 +75,7 @@ type ViewPrefs struct {
 func DefaultPrefs() ViewPrefs {
 	return ViewPrefs{
 		Mine: true, Notes: true, Tags: true, Details: true, LocationLabel: DefaultLocationLabel,
+		RecordLabel: DefaultRecordLabel,
 	}
 }
 
@@ -119,10 +125,15 @@ func (p ViewPrefs) Shown(name string) bool {
 // CheckLabel returns the name of the Location field to keep: trimmed, one
 // line, 1 to MaxLocationLabel characters. An empty name goes back to the
 // default.
-func CheckLabel(label string) (string, error) {
+func CheckLabel(label string) (string, error) { return checkLabel(label, DefaultLocationLabel) }
+
+// CheckRecordLabel is CheckLabel for the win rate field.
+func CheckRecordLabel(label string) (string, error) { return checkLabel(label, DefaultRecordLabel) }
+
+func checkLabel(label, def string) (string, error) {
 	label = strings.TrimSpace(label)
 	if label == "" {
-		return DefaultLocationLabel, nil
+		return def, nil
 	}
 
 	if utf8.RuneCountInString(label) > MaxLocationLabel || !utf8.ValidString(label) {
@@ -148,7 +159,7 @@ const WinRateKey = "win_rate"
 func exportPrefs(v ViewPrefs) *ExportPrefs {
 	return &ExportPrefs{
 		Mine: v.Mine, Notes: v.Notes, Tags: v.Tags, Details: v.Details, Record: v.Record,
-		Location: v.Location, LocationLabel: v.LocationLabel,
+		Location: v.Location, LocationLabel: v.LocationLabel, RecordLabel: v.RecordLabel,
 	}
 }
 
@@ -167,4 +178,5 @@ type ExportPrefs struct {
 	Record        bool   `json:"record"`
 	Location      bool   `json:"location"`
 	LocationLabel string `json:"location_label"`
+	RecordLabel   string `json:"record_label"`
 }

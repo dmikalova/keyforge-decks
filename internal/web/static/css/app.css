@@ -1749,7 +1749,15 @@ button.site-link {
   margin: 0;
 }
 
-.hint,
+.hint {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.hint:empty {
+  display: none;
+}
+
 /* Each person who claimed the deck is a chip: the avatar and the user
    name. The chip links to the person's decks. */
 .owner-chip {
@@ -2648,9 +2656,10 @@ button.site-link {
   background: none;
 }
 
+/* The arrows of the icon run counterclockwise: the spin follows them. */
 @keyframes spin {
   to {
-    transform: rotate(360deg);
+    transform: rotate(-360deg);
   }
 }
 
@@ -2746,7 +2755,7 @@ button.site-link {
 }
 
 /* The tag chips of the dialog line up with the rows under them. */
-.own-manage-body .tag-edit-list {
+.mk-dialog-body .mk-dialog-section > ul.tag-edit-list.tag-edit-list {
   padding-left: 0;
 }
 

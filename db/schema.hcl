@@ -739,6 +739,12 @@ table "view_prefs" {
     default = "Location"
   }
 
+  column "record_label" {
+    type    = text
+    null    = false
+    default = "Win rate"
+  }
+
   column "updated_at" {
     type    = timestamptz
     null    = false
@@ -757,6 +763,10 @@ table "view_prefs" {
 
   check "view_prefs_label" {
     expr = "char_length(location_label) BETWEEN 1 AND 32"
+  }
+
+  check "view_prefs_record_label" {
+    expr = "char_length(record_label) BETWEEN 1 AND 32"
   }
 }
 

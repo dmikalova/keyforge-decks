@@ -308,6 +308,8 @@ func (s *Server) applyManage(
 		return s.setPref(ctx, p, q.Get("name"), q.Get("show") == "1")
 	case "locationlabel":
 		return s.setLocationLabel(ctx, p, q.Get("to"))
+	case "recordlabel":
+		return "Saved.", st.SetRecordLabel(ctx, p, q.Get("to"))
 	case "order":
 		return s.setOrder(ctx, p, q.Get("kind"), strings.Split(q.Get("keys"), "\n"))
 	}
@@ -319,6 +321,6 @@ func (s *Server) applyManage(
 func viewPrefs(p tracking.ViewPrefs) web.Prefs {
 	return web.Prefs{
 		Mine: p.Mine, Notes: p.Notes, Tags: p.Tags, Details: p.Details, Record: p.Record,
-		Location: p.Location, LocationLabel: p.LocationLabel,
+		Location: p.Location, LocationLabel: p.LocationLabel, RecordLabel: p.RecordLabel,
 	}
 }

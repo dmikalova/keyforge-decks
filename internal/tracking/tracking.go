@@ -215,6 +215,9 @@ type Store interface {
 	// SetLocationLabel gives the Location field a name. An empty name is the
 	// default. It writes that setting only.
 	SetLocationLabel(ctx context.Context, p Person, label string) error
+	// SetRecordLabel gives the win rate field a name. An empty name is the
+	// default. It writes that setting only.
+	SetRecordLabel(ctx context.Context, p Person, label string) error
 	// Locations returns the location fields of a person on a list of decks,
 	// by deck: the field Location first, then a field for each clone. The text
 	// is the text the person typed while the copies stay as they were, else

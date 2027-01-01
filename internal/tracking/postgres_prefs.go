@@ -17,7 +17,7 @@ func (s *Postgres) Prefs(ctx context.Context, userID string) (ViewPrefs, error) 
 }
 
 // prefsSQL reads the deck page settings of a person ($1).
-const prefsSQL = `SELECT mine, notes, tags, details, record, location, location_label
+const prefsSQL = `SELECT mine, notes, tags, details, record, location, location_label, record_label
 	FROM keyforge_decks.view_prefs WHERE user_id = $1::uuid`
 
 // readPrefs reads the deck page settings of a person with db.
@@ -33,7 +33,16 @@ func scanPrefs(row pgx.Row) (ViewPrefs, error) {
 	var v ViewPrefs
 
 	err := row.
-		Scan(&v.Mine, &v.Notes, &v.Tags, &v.Details, &v.Record, &v.Location, &v.LocationLabel)
+		Scan(
+			&v.Mine,
+			&v.Notes,
+			&v.Tags,
+			&v.Details,
+			&v.Record,
+			&v.Location,
+			&v.LocationLabel,
+			&v.RecordLabel,
+		)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return DefaultPrefs(), nil
 	}
@@ -82,6 +91,28 @@ func (s *Postgres) SetLocationLabel(ctx context.Context, p Person, label string)
 		const q = `INSERT INTO keyforge_decks.view_prefs (user_id, location_label)
 			VALUES ($1::uuid, $2)
 			ON CONFLICT (user_id) DO UPDATE SET location_label = EXCLUDED.location_label,
+				updated_at = now()`
+		_, err := tx.Exec(ctx, q, p.ID, label)
+
+		return wrap("keep the deck page setting", err)
+	})
+}
+
+// SetRecordLabel gives the win rate field a name. It writes that column only.
+func (s *Postgres) SetRecordLabel(ctx context.Context, p Person, label string) error {
+	if err := checkIDs(p.ID); err != nil {
+		return err
+	}
+
+	label, err := CheckRecordLabel(label)
+	if err != nil {
+		return err
+	}
+
+	return s.write(ctx, p, func(tx pgx.Tx) error {
+		const q = `INSERT INTO keyforge_decks.view_prefs (user_id, record_label)
+			VALUES ($1::uuid, $2)
+			ON CONFLICT (user_id) DO UPDATE SET record_label = EXCLUDED.record_label,
 				updated_at = now()`
 		_, err := tx.Exec(ctx, q, p.ID, label)
 

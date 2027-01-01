@@ -180,7 +180,7 @@ templ OwnManage(v OwnView) {
 					<input id="own-tag" type="text" maxlength={ itoa(MaxTagLen) } placeholder=" " autocomplete="off" data-bind:own-tag data-on:keydown={ "evt.key === 'Enter' && (evt.preventDefault(), " + v.manageAction("tag") + ")" }/>
 					<label for="own-tag">New tag</label>
 				</div>
-				<button type="button" class="mk-button" data-on:click={ v.manageAction("tag") }>Add to this deck</button>
+				<button type="button" class="mk-button" data-on:click={ v.manageAction("tag") }>Add tag</button>
 			</div>
 		</section>
 		<section class="mk-dialog-section" aria-labelledby="own-manage-fields">
@@ -238,10 +238,16 @@ templ detailRow(v OwnView, r DetailRow) {
 	<span class="row-rename" style="display:none" data-show={ e.editing() }>
 			<input id={ e.InputID() } type="text" aria-label={ "New name of the " + e.What } autocomplete="off" data-bind:row-to data-on:keydown={ e.keys() }/>
 		
-		<select aria-label={ "Kind of the " + e.What } disabled?={ r.Builtin != "" } data-bind:row-kind>
-			<option value="text" selected?={ !r.Number }>Text</option>
-			<option value="number" selected?={ r.Number }>Numeric</option>
-		</select>
+		if r.Builtin != "" {
+			<select aria-label={ "Kind of the " + e.What } disabled>
+				<option selected>{ builtinKind(r.Builtin) }</option>
+			</select>
+		} else {
+			<select aria-label={ "Kind of the " + e.What } data-bind:row-kind>
+				<option value="text" selected?={ !r.Number }>Text</option>
+				<option value="number" selected?={ r.Number }>Numeric</option>
+			</select>
+		}
 		<button type="button" class="mk-button" data-on:click={ e.save() }>Save</button>
 		<button type="button" class="mk-button" data-on:click="$rowEdit = ''">Cancel</button>
 	</span>
