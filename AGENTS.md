@@ -250,9 +250,10 @@ stub in `accountStubs` for a new live URL of a page.
   notes, the tags and the details (shown by default), the wins, losses and
   rate, and the Location fields (hidden by default: a text box for the main
   copy and one for each clone, in the details), and the name of the Location
-  field. The Notes settings dialog (the gear) has the sections My decks,
-  Tags, Details and Notes, with a switch in each (`op=pref`, `op=locationlabel`
-  of `/d/{id}/manage`; each switch writes its own column). The list of details
+  field. The switches for Mine, tags, details and notes are in the Display dialog (the
+  eye): view.js loads them from `GET /prefs` and posts `POST /prefs`, then
+  reloads. The Notes settings dialog (the gear) has the sections Tags and
+  Details (`op=locationlabel` of `/d/{id}/manage`). The list of details
   also has the built-in Location and Win rate as rows (`DetailRow`): the edit
   of Location sets its name, and an eye shows or hides a built-in row instead of
   a delete. The edit of a detail sets its name and kind (`op=editfield`,
