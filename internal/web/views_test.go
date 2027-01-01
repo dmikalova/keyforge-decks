@@ -723,7 +723,7 @@ func TestPreviewBonusRows(t *testing.T) {
 	}
 
 	wantQ := []string{
-		"amber>=9 and bonus:amber>=3", "bonus:capture>=1", "bonus:draw>=2",
+		"amber>=12", "bonus:capture>=1", "bonus:draw>=2",
 		"bonus:brobnar>=1", "bonus:mars>=1",
 	}
 	if !slices.Equal(queries, wantQ) {
@@ -762,7 +762,7 @@ func TestBonusStats(t *testing.T) {
 	}
 
 	want := []string{
-		"Æmber=10 field= pip=true",
+		"Æmber=10 field=amber pip=true",
 		"Capture=2 field=bonus:capture pip=true",
 		"Enhanced=3 field=bonus pip=false",
 	}
@@ -780,13 +780,14 @@ func TestBonusStats(t *testing.T) {
 		return 40, true
 	})
 
-	if b := plain.BonusList(); len(b) != 1 || b[0].Field != statAember || !b[0].HasShare ||
+	if b := plain.BonusList(); len(b) != 1 || b[0].Field != deckindex.FieldAmber ||
+		!b[0].HasShare ||
 		b[0].Share != 40 {
 		t.Errorf("the æmber row of a deck without enhancements = %+v", b)
 	}
 
-	if !slices.Contains(asked, statAember+"=9") {
-		t.Errorf("SetShares asked %v, want the printed æmber", asked)
+	if !slices.Contains(asked, deckindex.FieldAmber+"=9") {
+		t.Errorf("SetShares asked %v, want the total æmber", asked)
 	}
 }
 

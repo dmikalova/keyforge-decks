@@ -31,7 +31,7 @@ var completeDocs = map[string]string{
 	"pod":      "One house of the deck: pod(power>=40)",
 	"type":     "Cards of a type: type:creature>=20",
 	"rarity":   "Cards of a rarity: rarity:rare>=3",
-	"bonus":    "Bonus icons: bonus:draw>=3",
+	"bonus":    "Bonus icons: bonus:draw>=3, bonus:order:draw,capture",
 	"keyword":  "Cards with a keyword: keyword:elusive>=3",
 	"trait":    "Cards with a trait: trait:knight>=4",
 	"counter":  "Cards with a counter type: counter:doom, counter:",
@@ -42,7 +42,7 @@ var completeDocs = map[string]string{
 	"prophecy": "Prophecy card by its two sides",
 	"sort":     "Sort key; sort:-key turns the order",
 	"limit":    "Most results: limit:10",
-	"amber":    "Printed æmber of all cards",
+	"amber":    "Æmber of all cards; amber:printed without the bonus icons",
 	"power":    "Power of all creatures",
 	"armor":    "Armor of all creatures",
 }
@@ -106,9 +106,14 @@ func NewCompletions(
 			cf.Sub = true
 		case f.Kind == query.KindNumber:
 			cf.Num = true
+			cf.Values, cf.NumKeys = f.Parts, f.Parts
 		case f.Kind == query.KindKeyed:
 			keys := canonKeys(f)
 			cf.Values, cf.NumKeys = keys, keys
+
+			if f.Ordered != "" {
+				cf.Values = append(slices.Clone(keys), f.Ordered)
+			}
 		case f.Kind == query.KindEnum || f.Kind == query.KindFlag:
 			cf.Values, cf.List = f.Values, true
 		case f.Kind == query.KindDirective:

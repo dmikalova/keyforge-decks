@@ -4,6 +4,7 @@ import (
 	"strconv"
 
 	"github.com/dmikalova/keyforge-ui/cardview"
+	"github.com/dmikalova/mklv-ui/icons"
 
 	"github.com/dmikalova/keyforge-decks/internal/cards"
 )
@@ -390,7 +391,10 @@ templ Refresh(r RefreshView) {
 		id="refresh"
 		class={ "refresh", "refresh-" + r.State }
 		if r.State == RefreshQueued {
-			data-on-interval__duration.3s={ "@get('" + r.Poll + "')" }
+			// A poll waits for the answer of the last one: a new request
+			// cancels an open one.
+			data-indicator:_polling
+			data-on-interval__duration.3s={ "$_polling || @get('" + r.Poll + "')" }
 		}
 		if r.State == RefreshRetry {
 			{ r.retryAttrs()... }
@@ -403,7 +407,7 @@ templ Refresh(r RefreshView) {
 				</button>
 			case RefreshQueued:
 				if r.Missing {
-					@hourglass()
+					@icons.Hourglass(icons.Class("hourglass"), icons.Size(22))
 					<span>This deck is not indexed yet. It is queued: the page opens the deck when the crawler fetches it.</span>
 				} else {
 					// The button stays and its arrows turn until the page reloads with
@@ -424,7 +428,7 @@ templ Refresh(r RefreshView) {
 			case RefreshSlow:
 				<span>The request is still queued. Come back later: the crawler fetches it soon.</span>
 			case RefreshRetry:
-				@hourglass()
+				@icons.Hourglass(icons.Class("hourglass"), icons.Size(22))
 				<span>The request did not go through yet. The page tries again.</span>
 			case RefreshError:
 				<span>The request did not go through. Try again later.</span>

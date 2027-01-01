@@ -940,19 +940,19 @@ func TestRefreshRetriesDatabase(t *testing.T) {
 
 	body := e.do(http.MethodPost, "/d/"+id+"/refresh", nil).Body.String()
 	expectContains(t, "first try", body, "refresh-retry", "tries again",
-		"data-on-interval__duration.3s", "/d/"+id+"/retry?since="+since+"&amp;attempt=2")
+		"data-init__delay.3s", "/d/"+id+"/retry?since="+since+"&amp;attempt=2")
 
 	body = e.do(http.MethodPost, "/d/"+id+"/retry?since="+since+"&attempt=2", nil).Body.String()
-	expectContains(t, "second try", body, "data-on-interval__duration.6s", "attempt=3")
+	expectContains(t, "second try", body, "data-init__delay.6s", "attempt=3")
 
 	body = e.do(http.MethodPost, "/d/"+id+"/retry?since="+since+"&attempt=9", nil).Body.String()
-	expectContains(t, "late try", body, "data-on-interval__duration.60s")
+	expectContains(t, "late try", body, "data-init__delay.60s")
 
 	last := "/d/" + id + "/retry?since=" + since + "&attempt=" + strconv.Itoa(maxRetries)
 	body = e.do(http.MethodPost, last, nil).Body.String()
 	expectContains(t, "last try", body, "refresh-error", "Try again later")
 
-	if strings.Contains(body, "data-on-interval") {
+	if strings.Contains(body, "data-init") || strings.Contains(body, "data-on-interval") {
 		t.Errorf("the last try polls: %s", body)
 	}
 

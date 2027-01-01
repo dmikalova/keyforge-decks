@@ -185,13 +185,13 @@ counter: matches a deck with any counter type.
 name = "bonus"
 alias = "b"
 examples = ["bonus:draw>=3", "b:house>=4", "bonus>=10"]
-notes = "Counts the bonus icons of a kind, or of all kinds."
+notes = "Counts the added bonus icons of a kind, or of all kinds."
 
 [[field]]
 name = "amber"
 alias = "a"
-examples = ["amber>=12", "a:10..14"]
-notes = "Matches on the printed Æmber of all cards."
+examples = ["amber>=12", "a:10..14", "amber:printed>=8"]
+notes = "Counts the Æmber of all cards, printed and added. `amber:printed` counts only the printed Æmber."
 
 [[field]]
 name = "power"
@@ -300,8 +300,8 @@ examples = ["card(ar>=2)"]
 notes = "Matches on the printed armor."
 
 [[card]]
-examples = ["card(amber:4)"]
-notes = "Matches on the printed Æmber."
+examples = ["card(amber:4)", "card(amber:printed>=2)"]
+notes = "Counts the Æmber of the copy, printed and added, or only the printed Æmber."
 
 [[card]]
 examples = ["card(en:discard)"]
@@ -316,12 +316,8 @@ examples = ['card("whirlpool" bonus:damage)', "card(bonus:capture>=2)"]
 notes = "Matches on the bonus icons of the copy."
 
 [[card]]
-examples = ['card(bonusorder:"capture,draw")', 'card(bonusorder:"house,amber")']
-notes = "Matches the bonus icons of the copy in order, and no other icons."
-
-[[card]]
-examples = ["card(icons:amber>=2)"]
-notes = "Counts the printed and the bonus Æmber of the copy."
+examples = ["card(bonus:order:capture,draw)", "card(bonus:order:house,amber)"]
+notes = "Matches the bonus icons of the copy in this order. Other icons can be between them."
 
 # ---------------------------------------------------------------------------
 
@@ -346,15 +342,11 @@ notes = "The total armor of the pod."
 
 [[pod]]
 examples = ["pod(a>=9)"]
-notes = "The total printed Æmber of the pod."
+notes = "The total Æmber of the pod, printed and added."
 
 [[pod]]
 examples = ["pod(bonus:amber>=4)"]
 notes = "Counts the bonus icons of the pod."
-
-[[pod]]
-examples = ["pod(icons:draw>=4)"]
-notes = "Counts the printed and the bonus icons of the pod."
 
 [[pod]]
 examples = ["pod(type:creature>=9)"]

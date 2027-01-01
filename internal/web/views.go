@@ -125,8 +125,10 @@ var sortLabels = map[string]string{
 	"accolades":  "Accolades",
 	"aember":     "Æmber",
 	"power":      "Power",
-	"armor":      "Armor",
 	"icons":      "Bonus icons",
+
+	"amber:printed": "Printed Æmber",
+	"armor":         "Armor",
 }
 
 // SortChip is one chip of the sort panel. A click cycles the key: the key
@@ -692,7 +694,7 @@ func numberKey(n string) string {
 // statQueries are the query fields of the stats that the canonical query
 // form names in another way (keyforge-data ADR 0015).
 var statQueries = map[string]string{
-	statAember:    "amber",
+	statAember:    "amber:printed",
 	statMavericks: "card(is:maverick)",
 	statLegacies:  "card(is:legacy)",
 	statUniques:   "card(is:unique)",
@@ -1094,10 +1096,12 @@ func RetryURL(id string, since time.Time, attempt int) string {
 		"&attempt=" + strconv.Itoa(attempt)
 }
 
-// retryAttrs are the attributes that post the retry after its wait.
+// retryAttrs are the attributes that post the retry once after its wait. The
+// answer has the next try. An interval would cancel a slow request with the
+// next one, so the page would repeat one try and never see an answer.
 func (r RefreshView) retryAttrs() templ.Attributes {
 	return templ.Attributes{
-		"data-on-interval__duration." + strconv.Itoa(r.RetryIn) + "s": "@post('" + r.Retry + "')",
+		"data-init__delay." + strconv.Itoa(r.RetryIn) + "s": "@post('" + r.Retry + "')",
 	}
 }
 
@@ -1231,8 +1235,7 @@ type BonusRow struct {
 	Split string
 	// Query is the search for the decks with at least this many icons.
 	Query string
-	// Field is the search field of the count, for its share, or "" when
-	// no one field counts it: the æmber row of an enhanced deck.
+	// Field is the search field of the count, for its share.
 	Field string
 }
 
@@ -1265,16 +1268,11 @@ func (v DeckView) BonusRows() []BonusRow {
 		delete(enhanced, k+"/"+bonusLabels[k])
 
 		if k == "aember" {
-			q, field := atLeast(StatQuery(statAember), printed), statAember
-			if b.N > 0 {
-				q += " and " + atLeast("bonus:"+bonusKey(k), b.N)
-				field = ""
-			}
-
+			n := printed + b.N
 			out = append(out, BonusRow{
-				Bonus: NewBonus(k, nil), N: printed + b.N,
+				Bonus: NewBonus(k, nil), N: n,
 				Split: itoa(printed) + " printed, " + itoa(b.N) + " enhanced",
-				Query: q, Field: field,
+				Query: atLeast(deckindex.FieldAmber, n), Field: deckindex.FieldAmber,
 			})
 		} else if ok {
 			out = append(out, enhancedRow(b))
@@ -1425,8 +1423,20 @@ func (v DeckView) HasRows() bool {
 // from the index.
 func ShareFields() []string {
 	out := []string{
-		statCreatures, statActions, statArtifacts, statUpgrades, statAember, statPower,
-		statArmor, statMavericks, statLegacies, statUniques, statAnomalies, statEnhanced, "bonus",
+		statCreatures,
+		statActions,
+		statArtifacts,
+		statUpgrades,
+		statAember,
+		deckindex.FieldAmber,
+		statPower,
+		statArmor,
+		statMavericks,
+		statLegacies,
+		statUniques,
+		statAnomalies,
+		statEnhanced,
+		"bonus",
 	}
 
 	for _, a := range derive.Abilities {
