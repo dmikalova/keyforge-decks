@@ -803,3 +803,39 @@
     }
   }).observe(document.documentElement, { childList: true, characterData: true, subtree: true });
 })();
+
+// The next batch of decks loads when the sentinel at the end of the list is
+// near the screen. The sentinel reaches --ahead up over the last decks (see
+// .sentinel). --ahead is 0 until the reader scrolls, then one screen, and grows with the speed of the
+// scroll: a fast reader covers more distance while a batch loads, so the
+// batch must start earlier. The distance is the speed times the time a batch
+// takes, with a limit of six screens.
+(() => {
+  const LOAD_MS = 1200;
+  const MAX_SCREENS = 6;
+  const root = document.documentElement;
+  let lastY = window.scrollY;
+  let lastT = performance.now();
+  let speed = 0; // px per ms, smoothed
+  let ahead = 0;
+  window.addEventListener(
+    "scroll",
+    () => {
+      const now = performance.now();
+      const dt = now - lastT;
+      if (dt < 16) return;
+      const v = Math.abs(window.scrollY - lastY) / dt;
+      speed = speed * 0.6 + v * 0.4;
+      lastY = window.scrollY;
+      lastT = now;
+      const vh = window.innerHeight;
+      const next = Math.round(Math.min(Math.max(vh, speed * LOAD_MS), vh * MAX_SCREENS));
+      // Grow at once, shrink only by half or more: a change moves the box.
+      if (next > ahead || next < ahead / 2) {
+        ahead = next;
+        root.style.setProperty("--ahead", `${ahead}px`);
+      }
+    },
+    { passive: true },
+  );
+})();

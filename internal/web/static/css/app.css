@@ -762,12 +762,18 @@ main {
 }
 
 .sentinel {
-  padding: 1rem;
+  /* The box reaches --ahead up over the last decks, so the batch loads
+     before the reader gets to the end. decks.js sets --ahead (0 until the first scroll) from the speed
+     of the scroll. The negative margin keeps the layout as it was. */
+  margin-top: calc(-1 * var(--ahead, 0px));
+  padding: calc(var(--ahead, 0px) + 1rem) 1rem 1rem;
   text-align: center;
+  pointer-events: none;
 }
 
 .sentinel .more {
   color: var(--muted);
+  pointer-events: auto;
 }
 
 /* The text of a query without results, as in the card gallery. */
