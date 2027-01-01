@@ -59,12 +59,15 @@ func TestBuiltInFieldToggles(t *testing.T) {
 	// The dialog has a section for My decks, Tags and Details, with a switch for
 	// each field. The defaults: mine, notes, tags and details on.
 	expectContains(t, "dialog", got,
-		">My decks</h3>", ">Tags</h3>", ">Details</h3>", ">Notes</h3>",
-		"Show mine", "Show notes", "Show tags", "Show details",
+		">Tags</h3>", ">Details</h3>",
 		"Show Location on the deck page", "Show Win rate on the deck page")
 
+	// The switches of mine, notes, tags and details are in the Display dialog.
+	notContains(t, "dialog", got, "Show mine", "Show notes", ">My decks</h3>")
+
+	prefs := e.as(&ada, http.MethodGet, "/prefs", "").Body.String()
 	for _, on := range []string{"mine", "notes", "tags", "details"} {
-		expectContains(t, on+" on", got, `name="`+on+`" checked`)
+		expectContains(t, on+" on", prefs, `data-pref="`+on+`" checked`)
 	}
 
 	for _, off := range []string{"record", "location"} {
@@ -175,7 +178,7 @@ func TestMineAndDetailsSwitches(t *testing.T) {
 	e.change(&ada, id, "op=mark", `{}`)
 
 	got := page(&ada)
-	expectContains(t, "defaults", got, `class="own-chip own-mine"`, `id="own-field-wins"`,
+	expectContains(t, "defaults", got, `id="own-field-wins"`,
 		`id="deck-mine"`, `class="preview-mine"`)
 	expectContains(
 		t,
@@ -185,13 +188,22 @@ func TestMineAndDetailsSwitches(t *testing.T) {
 		`class="preview-row preview-details"`,
 	)
 
+	// The Display dialog posts the switch to /prefs.
+	if w := e.as(
+		&ada,
+		http.MethodPost,
+		"/prefs?name=bogus&show=0",
+		"",
+	); w.Code != http.StatusBadRequest {
+		t.Errorf("an unknown setting: %d", w.Code)
+	}
+
 	// Hide Mine: no button and no star, the gear stays to open the dialog.
 	body := e.manage(&ada, id, "op=pref&name=mine&show=0")
-	notContains(t, "mine hidden", body, `class="own-chip own-mine"`, `class="preview-mine"`)
+	notContains(t, "mine hidden", body, `class="preview-mine"`)
 	expectContains(t, "the place of the title button stays", body, `id="deck-mine"`)
 	expectContains(t, "gear", body, "own-gear")
-	notContains(t, "mine hidden page", page(&ada), `class="own-chip own-mine"`,
-		`class="preview-mine"`)
+	notContains(t, "mine hidden page", page(&ada), `class="preview-mine"`)
 	notContains(t, "star", e.search(&ada, "is:mine"), `class="preview-mine"`)
 	expectContains(t, "details stay", page(&ada), `id="own-field-wins"`)
 
@@ -214,11 +226,11 @@ func TestMineAndDetailsSwitches(t *testing.T) {
 	// Show both again.
 	e.manage(&ada, id, "op=pref&name=mine&show=1")
 	e.manage(&ada, id, "op=pref&name=details&show=1")
-	expectContains(t, "back", page(&ada), `class="own-chip own-mine"`, `id="own-field-wins"`)
+	expectContains(t, "back", page(&ada), `class="preview-mine`, `id="own-field-wins"`)
 
 	// The other person is not touched.
 	e.manage(&ada, id, "op=pref&name=mine&show=0")
-	expectContains(t, "bob", page(&bob), `class="own-chip own-mine"`)
+	expectContains(t, "bob", page(&bob), `class="preview-mine`)
 }
 
 func TestLocationTerms(t *testing.T) {

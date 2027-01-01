@@ -231,7 +231,7 @@ templ accoladeList(v DeckView) {
 			@Refresh(v.Refresh)
 		</div>
 		if len(v.Accolades) == 0 {
-			<p class="hint">No accolades.</p>
+			<p class="accolades-none">No accolades</p>
 		}
 		<ul>
 			for _, a := range v.Accolades {
@@ -257,13 +257,13 @@ templ houseCards(h HouseGroup) {
 			if h.Icon.URL != "" {
 				@icon(h.Icon)
 			}
-			{ h.Name }
+			<span class="house-name">{ h.Name }</span>
 		} else {
 			<a class="chip house-chip" href={ templ.SafeURL(HouseURL(h.Slug)) } title={ "The decks with " + h.Name }>
 				if h.Icon.URL != "" {
 					@icon(h.Icon)
 				}
-				{ h.Name }
+				<span class="house-name">{ h.Name }</span>
 			</a>
 		}
 	</h2>
@@ -398,15 +398,20 @@ templ Refresh(r RefreshView) {
 	>
 		switch r.State {
 			case RefreshIdle:
-				<button type="button" class="icon-button" data-on:click={ "@post('/d/" + r.ID + "/refresh')" } title="Refresh the accolades: ask the crawler to fetch the deck again" aria-label="Refresh accolades">
+				<button type="button" class="mk-icon-btn refresh-button" data-on:click={ "@post('/d/" + r.ID + "/refresh')" } title="Refresh the accolades: ask the crawler to fetch the deck again" aria-label="Refresh accolades">
 					@refreshIcon()
 				</button>
 			case RefreshQueued:
-				@hourglass()
 				if r.Missing {
+					@hourglass()
 					<span>This deck is not indexed yet. It is queued: the page opens the deck when the crawler fetches it.</span>
 				} else {
-					<span>Refresh queued. The page reloads when the new data arrives.</span>
+					// The button stays and its arrows turn until the page reloads with
+					// the new data.
+					<button type="button" class="mk-icon-btn refresh-button refresh-spin" disabled aria-label="Refreshing the accolades" title="Refresh queued. The page reloads when the new data arrives.">
+						@refreshIcon()
+					</button>
+					<span class="mk-sr" role="status">Refresh queued. The page reloads when the new data arrives.</span>
 				}
 			case RefreshTooSoon:
 				<span>This deck was refreshed in the last 24 hours.</span>

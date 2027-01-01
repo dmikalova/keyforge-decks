@@ -717,6 +717,7 @@ main {
 
 .preview-detail-name {
   color: var(--muted);
+  font-weight: 700;
 }
 
 @media (width <= 720px) {
@@ -968,7 +969,10 @@ button.site-link {
 /* The date of the data, as text. */
 .data-date {
   padding: 0.25rem 0.5rem;
-  color: var(--muted);
+  color: var(--on-surface);
+  font-family: var(--mk-font-heading);
+  font-weight: var(--mk-font-heading-weight, 400);
+  font-size: 0.95rem;
   font-variant-numeric: tabular-nums;
 }
 
@@ -2136,7 +2140,6 @@ button.site-link {
 .v-no-decklist .decklist-toggle,
 .v-no-mv .site-mv,
 .v-no-dok .site-dok,
-.v-no-notes .own-note-wrap,
 .v-no-rulings .deck-rulings,
 .v-no-accolades .accolades {
   display: none;
@@ -2597,11 +2600,6 @@ button.site-link {
   border-width: 1px;
 }
 
-/* The name of a detail is bold. */
-.field-list label {
-  font-weight: 700;
-}
-
 /* On a phone, the heading of a filter column has the page color, and the
    counts keep a gap to the scroll bar of the column. */
 @media (max-width: 720px) {
@@ -2612,4 +2610,115 @@ button.site-link {
   .mk-facets-strip > .mk-facet {
     padding-right: 0.9rem;
   }
+}
+
+/* The accolades heading has the refresh button at the right, a circle. While
+   a refresh is queued the arrows turn. */
+.accolades-head {
+  flex-wrap: nowrap;
+  justify-content: space-between;
+}
+
+.accolades-head #refresh {
+  margin-left: auto;
+  min-height: 0;
+}
+
+.refresh-button {
+  width: 2rem;
+  height: 2rem;
+}
+
+.refresh-spin {
+  opacity: 1;
+}
+
+.accolades-head .refresh-queued:not(:has(.hourglass)) {
+  padding: 0;
+  background: none;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.refresh-spin .refresh-icon {
+  animation: spin 1s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .refresh-spin .refresh-icon {
+    animation: none;
+  }
+}
+
+/* No accolades: a chip with the text centered. */
+.accolades-none {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 28px;
+  margin: 0.5rem 0 0;
+  padding: 0 0.75rem;
+  border: 1px solid var(--outline-variant);
+  border-radius: 999px;
+  color: var(--muted);
+  font-size: 0.9rem;
+  line-height: 1;
+}
+
+/* The Mine button is in the title bar, so the gear and the save state of the
+   tags sit at the right end of the Notes heading line. */
+.deck-own {
+  position: relative;
+}
+
+.deck-own > h2 {
+  display: flex;
+  align-items: center;
+  min-height: 2rem;
+  margin: 0;
+}
+
+.deck-own .own-top {
+  position: absolute;
+  top: 0;
+  right: 0;
+  height: 2rem;
+}
+
+.deck-own .own-sync-slot {
+  margin-left: auto;
+}
+
+/* The labels of the details and the note stay up, empty or not: the name is
+   always at the top edge of the box. */
+.field-list .mk-float > :is(input, textarea):placeholder-shown:not(:focus) + label,
+.own-note .mk-float > :is(input, textarea):placeholder-shown:not(:focus) + label {
+  top: 0;
+  font-size: 0.75rem;
+  background: linear-gradient(
+    var(--mk-float-bg, var(--surface)) 50%,
+    var(--surface-container-high) 50%
+  );
+}
+
+/* A long house name is cut on one line, as in a deck preview, so the rows of
+   the cards of the houses stay level. */
+.house h2 {
+  min-width: 0;
+  white-space: nowrap;
+}
+
+.house h2 .house-chip {
+  min-width: 0;
+  overflow: hidden;
+}
+
+.house-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }

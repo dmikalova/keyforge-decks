@@ -439,8 +439,12 @@ func (c *checker) deck() {
 
 	if c.jsClick("#refresh button") {
 		c.wait(1200 * time.Millisecond)
-		c.expect("refresh shows the hourglass", c.count("#refresh .hourglass") == 1,
-			c.text("#refresh"))
+		c.expect(
+			"refresh turns the arrows of its button",
+			c.count("#refresh button.refresh-spin .refresh-icon") == 1 &&
+				c.count("#refresh .hourglass") == 0,
+			c.text("#refresh"),
+		)
 	}
 
 	c.anchorClearsTitle()

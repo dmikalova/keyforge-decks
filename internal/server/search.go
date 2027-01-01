@@ -324,6 +324,11 @@ func setSlug(x *deckindex.Index, code string) string {
 
 // errorView splits the query at a parse error.
 func errorView(q string, err error) *web.ErrorView {
+	// A pasted link to a deck is not a query: Enter opens the deck.
+	if _, ok := deckIDOf(q); ok {
+		return &web.ErrorView{Msg: "Press Enter to go to this deck"}
+	}
+
 	var qe *query.Error
 	if !errors.As(err, &qe) {
 		return &web.ErrorView{Msg: capitalize(err.Error())}

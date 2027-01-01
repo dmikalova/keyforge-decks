@@ -32,24 +32,20 @@ func (c *checker) tracking() {
 	c.expect("the deck data column is in the page", c.count("#deck-own #own-note") == 1,
 		c.text(".deck-info"))
 
-	if c.eval(
-		`document.querySelector('#deck-own .own-mine').getAttribute('aria-pressed')`,
-	) != "true" {
-		c.jsClick("#deck-own .own-mine")
-	}
-
-	c.waitFor("the Mine chip turns on",
-		`document.querySelector('#deck-own .own-mine')?.getAttribute('aria-pressed') === 'true'`)
-
 	const titleMine = `document.querySelector('.deck-title .preview-mine')?.getAttribute('aria-pressed')`
 
-	c.waitFor("the title button turns on with the chip", titleMine+` === 'true'`)
+	// The Mine button is in the title bar only: the notes column has no chip.
+	c.expect("the notes column has no Mine chip", c.count("#deck-own .own-mine") == 0, "")
+
+	if c.eval(titleMine) != "true" {
+		c.click(".deck-title .preview-mine")
+	}
+
+	c.waitFor("the title button turns on", titleMine+` === 'true'`)
 	c.click(".deck-title .preview-mine")
-	c.waitFor("the title button turns the chip off", titleMine+` === 'false' && `+
-		`document.querySelector('#deck-own .own-mine')?.getAttribute('aria-pressed') === 'false'`)
+	c.waitFor("the title button turns off", titleMine+` === 'false'`)
 	c.click(".deck-title .preview-mine")
-	c.waitFor("the title button turns the chip on", titleMine+` === 'true' && `+
-		`document.querySelector('#deck-own .own-mine')?.getAttribute('aria-pressed') === 'true'`)
+	c.waitFor("the title button turns on again", titleMine+` === 'true'`)
 
 	c.jsClick("#deck-own .own-gear")
 	c.waitFor("the gear opens the dialog", `document.getElementById('own-manage')?.open === true`)
@@ -421,7 +417,7 @@ func (c *checker) reorder(deck string) {
 	}).join())()`)
 	c.expect(
 		"each section of the dialog has the same space under its heading",
-		strings.Count(gaps, ",") == 3 && len(map[string]bool{strings.ReplaceAll(gaps, ",", "|"): true}) == 1 &&
+		strings.Count(gaps, ",") == 1 &&
 			allSame(strings.Split(gaps, ",")),
 		gaps,
 	)

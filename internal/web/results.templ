@@ -77,9 +77,7 @@ templ ResultsView(r Results) {
 templ deckCount(r Results) {
 	<div class="count-row">
 		<p id="count" class="count" role="status" aria-atomic="true">
-		if r.Err == nil {
-			<strong>{ commas(r.Total) }</strong> { plural(r.Total, "deck", "decks") }
-		}
+		<strong>{ commas(r.Total) }</strong> { plural(r.Total, "deck", "decks") }
 		</p>
 		if len(r.Controls.Mine) > 0 {
 			<a id="my-decks" class="my-decks" href={ templ.SafeURL(MyDecksURL) } data-mk-signed-in>

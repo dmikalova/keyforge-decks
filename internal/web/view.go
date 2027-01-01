@@ -49,7 +49,6 @@ var ViewGroups = []ViewGroup{
 		{"keywords", "Keywords", true},
 	}},
 	{"Deck page", []ViewOption{
-		{"notes", "Notes", true},
 		{"rulings", "Rulings", true},
 		{"accolades", "Accolades", true},
 	}},

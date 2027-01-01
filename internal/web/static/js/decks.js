@@ -747,3 +747,31 @@
     }
   });
 })();
+
+// A "Same as" link of a ruling jumps to the ruling it names. The sticky deck
+// name and the header must not cover the ruling when the jump ends, so the
+// script moves the page up by what the bars cover (the CSS scroll margin
+// alone is not enough when the layout changes while the page scrolls).
+(() => {
+  document.addEventListener("click", (e) => {
+    const a = e.target.closest?.(".deck-rulings a[href^='#']");
+    if (!a) return;
+    const target = document.getElementById(decodeURIComponent(a.hash.slice(1)));
+    if (!target) return;
+    let done = false;
+    const fix = () => {
+      if (done) return;
+      done = true;
+      const bar = document.querySelector(".deck > .deck-title");
+      const header = document.getElementById("mk-header");
+      const covered = Math.max(
+        bar ? bar.getBoundingClientRect().bottom : 0,
+        header ? header.getBoundingClientRect().bottom : 0,
+      );
+      const gap = target.getBoundingClientRect().top - covered - 12;
+      if (gap < 0) window.scrollBy({ top: gap, behavior: "instant" });
+    };
+    window.addEventListener("scrollend", fix, { once: true });
+    setTimeout(fix, 700);
+  });
+})();

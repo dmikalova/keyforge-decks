@@ -8,7 +8,7 @@ import (
 
 // OwnColumn is the deck data of the reader of a deck page, in the third
 // column under the deck list: the owner badge, which every reader sees,
-// and for a signed-in reader the Mine chip, the tag chips, the
+// and for a signed-in reader the tag chips, the
 // details and the note. A gear opens the dialog that manages the tags
 // and the details. The server renders it with the page, so the page does not
 // move when it loads.
@@ -91,25 +91,15 @@ templ OwnNote(v OwnView) {
 	</div>
 }
 
-// OwnChips are the chips of the reader on a deck: the Mine chip and the
-// gear on the first line, then each tag of the reader, on for a tag of the
+// OwnChips are the chips of the reader on a deck: the gear on the first
+// line, then each tag of the reader, on for a tag of the
 // deck. A change replaces them.
 templ OwnChips(v OwnView) {
 	<div id="own-chips" class="own-chips">
 		<div class="own-top">
-			if v.Mine && v.Prefs.Mine {
-				<button type="button" class="own-chip own-mine" aria-pressed="true" title="Remove this deck from your decks" data-on:click={ v.action("unmark") }>
-					@mineIcon()
-					Mine
-				</button>
-			} else if v.Prefs.Mine {
-				<button type="button" class="own-chip own-mine" aria-pressed="false" title="Mark this deck as yours" data-on:click={ v.action("mark") }>
-					@mineIcon()
-					Mine
-				</button>
-			}
-			// The save state of the tags and of Mine, left of the gear, in a place
-			// that stays, so the page does not move.
+			// The save state of the tags, left of the gear. The row sits in the line
+			// of the Notes heading (app.css), in a place that stays, so the page does
+			// not move.
 			<span class="own-sync-slot"></span>
 			<button type="button" class="mk-icon-btn mk-small own-gear" data-mk-open="own-manage" aria-label="Notes settings" title="Notes settings">
 				@icons.Gear()
@@ -178,20 +168,11 @@ templ OwnManage(v OwnView) {
 				{ v.ManageSaved }
 			}
 		</p>
-		<section aria-labelledby="own-manage-show">
-			<h3 id="own-manage-show">My decks</h3>
-			<ul class="own-prefs" aria-label="My decks on the deck page and the tiles">
-				@prefSwitch(v, "mine", "Show mine", v.Prefs.Mine, "")
-			</ul>
-		</section>
 		<section aria-labelledby="own-manage-tags">
 			<h3 id="own-manage-tags">Tags</h3>
 			for _, t := range v.AllTags {
 				@rowConfirm(v.tagEdit(t))
 			}
-			<ul class="own-prefs" aria-label="Tags on the deck page and the tiles">
-				@prefSwitch(v, "tags", "Show tags", v.Prefs.Tags, "")
-			</ul>
 			if len(v.AllTags) > 0 {
 				<ul class="tag-edit-list" aria-label="Your tags" data-reorder data-on:reorder={ v.orderAction("tag") }>
 					for _, t := range v.AllTags {
@@ -212,9 +193,6 @@ templ OwnManage(v OwnView) {
 			for _, f := range v.CustomFields() {
 				@rowConfirm(v.fieldEdit(f.Name, f.Label))
 			}
-			<ul class="own-prefs" aria-label="Details on the deck page and the tiles">
-				@prefSwitch(v, "details", "Show details", v.Prefs.Details, "")
-			</ul>
 			<ul class="mk-list" aria-label="Your details" data-reorder data-on:reorder={ v.orderAction("field") }>
 				for _, r := range v.DetailRows() {
 					<li data-key={ r.Key }>
@@ -224,12 +202,6 @@ templ OwnManage(v OwnView) {
 				}
 			</ul>
 			@fieldAdd("own-new-detail", v.addFieldAction())
-		</section>
-		<section aria-labelledby="own-manage-notes">
-			<h3 id="own-manage-notes">Notes</h3>
-			<ul class="own-prefs" aria-label="Notes on the deck page and the tiles">
-				@prefSwitch(v, "notes", "Show notes", v.Prefs.Notes, "")
-			</ul>
 		</section>
 	</div>
 }

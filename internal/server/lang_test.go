@@ -53,7 +53,7 @@ func TestDeckPageInGerman(t *testing.T) {
 		`images/cards/de/test/001.webp`,
 		`hreflang="de"`,
 		`hreflang="x-default"`,
-		`id="mk-lang"`,
+		`data-mk-lang="de"`,
 		`lang=de`,
 	)
 

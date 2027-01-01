@@ -176,6 +176,8 @@ func (s *Server) trackRoutes(mux *http.ServeMux) {
 	mux.Handle("POST /d/{id}/own", writes(s.ownChange))
 	mux.Handle("POST /d/{id}/note", writes(s.noteSave))
 	mux.Handle("POST /d/{id}/star", writes(s.starChange))
+	mux.Handle("GET /prefs", s.withUser(s.prefsView))
+	mux.Handle("POST /prefs", writes(s.prefChange))
 	mux.Handle("POST /d/{id}/field", writes(s.fieldChange))
 	mux.Handle("POST /d/{id}/manage", writes(s.manageChange))
 	mux.Handle(
@@ -1125,4 +1127,74 @@ func (s *Server) starChange(w http.ResponseWriter, r *http.Request) {
 	default:
 		w.WriteHeader(http.StatusNoContent)
 	}
+}
+
+// prefChange shows or hides a part of the deck pages from the Display
+// dialog: name is a pref of tracking (mine, tags, details, notes), show is 1
+// or 0. It answers 204, or a short text with an error status.
+func (s *Server) prefChange(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "private, no-store")
+
+	u := person(r.Context())
+	if u == nil || !s.trackOn() {
+		plainError(w, http.StatusUnauthorized, "Sign in again to save the setting.")
+
+		return
+	}
+
+	name := r.URL.Query().Get("name")
+	if name != tracking.PrefMine && name != tracking.PrefTags &&
+		name != tracking.PrefDetails && name != tracking.PrefNotes {
+		plainError(w, http.StatusBadRequest, "Unknown setting.")
+
+		return
+	}
+
+	if !s.allow(u.ID) {
+		plainError(w, http.StatusTooManyRequests, capitalize(errWriteLimit.Error())+".")
+
+		return
+	}
+
+	ctx, cancel := context.WithTimeout(r.Context(), trackTimeout)
+	defer cancel()
+
+	if err := s.track.store.SetPref(
+		ctx,
+		personOf(u),
+		name,
+		r.URL.Query().Get("show") == "1",
+	); err != nil {
+		plainError(w, http.StatusConflict, s.changeError(err))
+
+		return
+	}
+
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// prefsView answers the switches of the account for the Display dialog, as
+// an HTML part, or 204 for a reader without a session.
+func (s *Server) prefsView(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "private, no-store")
+
+	u := person(r.Context())
+	if u == nil || !s.trackOn() {
+		w.WriteHeader(http.StatusNoContent)
+
+		return
+	}
+
+	ctx, cancel := context.WithTimeout(r.Context(), trackTimeout)
+	defer cancel()
+
+	p, err := s.track.store.Prefs(ctx, u.ID)
+	if err != nil {
+		s.log.Warn("read the settings", "error", err)
+		w.WriteHeader(http.StatusNoContent)
+
+		return
+	}
+
+	s.render(w, r, http.StatusOK, web.ViewPrefs(viewPrefs(p)))
 }

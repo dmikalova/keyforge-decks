@@ -79,3 +79,44 @@
     document.addEventListener("DOMContentLoaded", wire, { once: true });
   } else wire();
 })();
+
+// The switches of the account in the Display dialog (Show Mine, tags, details
+// and notes) are settings of the signed-in reader. A change posts to /prefs
+// and loads the page again, so the deck page and the previews show or leave
+// out the part.
+(() => {
+  // The switches load when the dialog opens, so a page makes no read of them.
+  document.addEventListener("click", async (e) => {
+    if (!e.target.closest?.("#view-btn")) return;
+    const part = document.getElementById("view-prefs");
+    if (!part) return;
+    try {
+      const r = await fetch(part.dataset.url, { credentials: "same-origin" });
+      part.innerHTML = r.status === 200 ? await r.text() : "";
+    } catch {
+      part.innerHTML = "";
+    }
+  });
+
+  document.addEventListener("change", async (e) => {
+    const box = e.target.closest?.("input[data-pref]");
+    if (!box) return;
+    box.disabled = true;
+    try {
+      const r = await fetch(
+        `/prefs?name=${encodeURIComponent(box.dataset.pref)}&show=${box.checked ? 1 : 0}`,
+        { method: "POST", credentials: "same-origin" },
+      );
+      if (r.ok) {
+        location.reload();
+        return;
+      }
+      box.checked = !box.checked;
+      box.title = (await r.text()).trim() || "The setting did not save. Try again.";
+    } catch {
+      box.checked = !box.checked;
+      box.title = "The setting did not save. Check the connection.";
+    }
+    box.disabled = false;
+  });
+})();

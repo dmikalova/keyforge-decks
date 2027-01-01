@@ -199,7 +199,13 @@ func TestOwnChanges(t *testing.T) {
 	other := e.firstDeck("sort:name")
 
 	body := e.change(&ada, id, "op=mark", `{}`)
-	expectContains(t, "mark", body, `aria-pressed="true" title="Remove this deck from your decks"`)
+	expectContains(
+		t,
+		"mark",
+		body,
+		`aria-pressed="true"`,
+		`title="Yours: click to remove this deck from your decks"`,
+	)
 
 	e.note(&ada, id, "Trade at the Store Champs")
 

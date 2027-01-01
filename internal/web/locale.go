@@ -19,18 +19,11 @@ type Lang struct {
 	Cards *card.Localized
 }
 
-// site returns the frame of a page: Site with the feedback form on or off,
-// and the language setting of the request.
+// site returns the frame of a page: Site with the feedback form on or off.
+// The language choice is in the Display dialog, so the menu has no Language
+// item and the frame has no language dialog.
 func (c Chrome) site() *layout.Site {
-	s := WithFeedback(c.Feedback)
-	if c.Lang.Setting == nil {
-		return s
-	}
-
-	out := *s
-	out.Language = c.Lang.Setting
-
-	return &out
+	return WithFeedback(c.Feedback)
 }
 
 // localize sets the language of a page: the lang attribute, the canonical

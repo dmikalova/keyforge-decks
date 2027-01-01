@@ -123,6 +123,9 @@ templ viewMenu(c Chrome) {
 					}
 				</fieldset>
 			}
+			// view.js loads the switches of a signed-in reader into this part when
+			// the dialog opens.
+			<div id="view-prefs" data-url="/prefs"></div>
 			if c.Lang.Setting != nil && len(c.Lang.Setting.Languages) > 1 {
 				<fieldset class="view-langs">
 					<legend>Language</legend>
@@ -147,4 +150,27 @@ templ eyeOffIcon() {
 		<path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"></path>
 		<path d="M3 3l18 18"></path>
 	</svg>
+}
+
+// ViewPrefs are the switches of the account in the Display dialog: a part of
+// the deck pages that the signed-in reader shows or hides. view.js loads
+// them from /prefs when the dialog opens.
+templ ViewPrefs(p Prefs) {
+	<fieldset class="view-prefs">
+		<legend>My decks and notes</legend>
+		@viewPref("mine", "Show Mine", p.Mine)
+		@viewPref("tags", "Show tags", p.Tags)
+		@viewPref("details", "Show details", p.Details)
+		@viewPref("notes", "Show notes", p.Notes)
+	</fieldset>
+}
+
+// viewPref is a switch of the Display dialog for a part of the deck pages
+// that the reader shows or hides (a setting of the account, not of the
+// browser). view.js posts a change to /prefs and loads the page again.
+templ viewPref(name, label string, on bool) {
+	<label class="mk-switch">
+		<input type="checkbox" role="switch" data-pref={ name } checked?={ on }/>
+		<span>{ label }</span>
+	</label>
 }
