@@ -52,7 +52,7 @@
     sync();
     document.addEventListener("kfview", sync);
     menu.addEventListener("change", (e) => {
-      if (!e.target.matches?.("[data-token]")) return;
+      if (e.target !== menu && !e.target.matches?.("[data-token]")) return;
       const tokens = boxes
         .filter((b) => (off(b) ? !b.checked : b.checked))
         .map((b) => b.dataset.token);

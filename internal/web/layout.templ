@@ -148,7 +148,7 @@ templ eyeOffIcon() {
 // the deck pages that the signed-in reader shows or hides. view.js loads
 // them from /prefs when the dialog opens.
 templ ViewPrefs(p Prefs) {
-	<fieldset class="view-prefs">
+	<fieldset class="view-prefs mk-dialog-section">
 		<legend>My decks and notes</legend>
 		@viewPref("mine", "Show Mine", p.Mine)
 		@viewPref("tags", "Show tags", p.Tags)
