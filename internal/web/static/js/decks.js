@@ -781,13 +781,14 @@
     month: "2-digit",
     day: "2-digit",
     hour: "2-digit",
+    minute: "2-digit",
     hourCycle: "h23",
   });
   const show = (el) => {
     const t = new Date(el.getAttribute("datetime"));
     if (Number.isNaN(t.getTime())) return;
     const p = Object.fromEntries(fmt.formatToParts(t).map((x) => [x.type, x.value]));
-    const text = `${p.year}-${p.month}-${p.day} ${p.hour}:00`;
+    const text = `${p.year}-${p.month}-${p.day} ${p.hour}:${p.minute}`;
     if (el.textContent !== text) el.textContent = text;
   };
   const all = (root) => {
