@@ -190,12 +190,40 @@ func locationHas(ls []LocationText, key, op, want string) bool {
 			return true
 		}
 
-		// The text is a list of places: each ", " part matches by itself, as a
-		// slot of a copy did, and so does the whole text.
-		for _, part := range append(strings.Split(text, ", "), text) {
-			if part == want || (op != "=" && op != "!=" && strings.HasPrefix(part, want)) {
+		if placesMatch(text, op, want) {
+			return true
+		}
+	}
+
+	return false
+}
+
+// placesMatch tells whether the text, a list of places joined by ", ", has
+// a run of consecutive places that want equals (= and !=), or a place from
+// which the text starts with want (:). A run and not a single part, because a
+// slot can have a ", " inside it (Box 1, row 2): the parts of the text are
+// not the slots, so a want of one slot must match the parts that make it.
+func placesMatch(text, op, want string) bool {
+	parts := strings.Split(text, ", ")
+
+	for i := range parts {
+		if op != "=" && op != "!=" {
+			if strings.HasPrefix(strings.Join(parts[i:], ", "), want) {
 				return true
 			}
+
+			continue
+		}
+
+		run := ""
+
+		for j := i; j < len(parts) && len(run) <= len(want); j++ {
+			run += parts[j]
+			if run == want {
+				return true
+			}
+
+			run += ", "
 		}
 	}
 
@@ -262,7 +290,7 @@ func moveCopyText(ops textOps, old Copy, have bool, c *Copy) error {
 			return err
 		}
 
-		return ops.set(c.DeckID, LocationKey, deriveMain(append(others, *c)))
+		return ops.set(c.DeckID, LocationKey, deriveMain(append(others, *c), c.ID))
 	}
 
 	if key := copyKey(*c); key != "" {
@@ -301,17 +329,63 @@ func dropCopyText(ops textOps, old Copy) error {
 		return err
 	}
 
-	if text == "" || text != deriveMain(append(slices.Clone(others), old)) {
+	// The text is still what the slots gave when it is made only of slots of
+	// the deck that were there (the others and this copy) and has this one. The
+	// text of a longer join has only the slots that fit, so it cannot be
+	// compared with the whole join.
+	slots := []string{}
+	for _, o := range others {
+		slots = append(slots, o.Slot)
+	}
+
+	if text == "" || !madeOf(text, append(slots, old.Slot), old.Slot) {
 		return nil
 	}
 
-	return ops.set(old.DeckID, LocationKey, deriveMain(others))
+	return ops.set(old.DeckID, LocationKey, deriveMain(others, ""))
+}
+
+// madeOf tells whether text is a list of some of the slots joined by ", ", with
+// must among them. (A slot can have a ", " inside it, so the text is read by the
+// slots and not by its parts.)
+func madeOf(text string, slots []string, must string) bool {
+	if text == "" {
+		return must == ""
+	}
+
+	for _, s := range slots {
+		rest, ok := strings.CutPrefix(text, s)
+		if !ok {
+			continue
+		}
+
+		next := must
+		if s == must {
+			next = ""
+		}
+
+		if rest == "" {
+			if next == "" {
+				return true
+			}
+
+			continue
+		}
+
+		if rest, ok = strings.CutPrefix(rest, ", "); ok && madeOf(rest, slots, next) {
+			return true
+		}
+	}
+
+	return false
 }
 
 // deriveMain is the main text that the slots of the main copies of a deck
-// give: the slots in slot order (then copy ID), joined by ", ", the whole slots
-// that fit MaxFieldText.
-func deriveMain(copies []Copy) string {
+// give: the slots in slot order (then copy ID), joined by ", ". When the join
+// is over MaxFieldText only whole slots that fit stay, and the slot of the copy
+// first (the one that is being saved) comes first, so that it is never the
+// one that is left out; the others follow in order.
+func deriveMain(copies []Copy, first string) string {
 	sorted := slices.Clone(copies)
 	slices.SortFunc(sorted, func(a, b Copy) int {
 		return cmp.Or(cmp.Compare(a.Slot, b.Slot), cmp.Compare(a.ID, b.ID))
@@ -320,6 +394,24 @@ func deriveMain(copies []Copy) string {
 	slots := make([]string, 0, len(sorted))
 	for _, c := range sorted {
 		slots = append(slots, c.Slot)
+	}
+
+	if text, kept := joinSlots(slots); kept == len(slots) || first == "" {
+		return text
+	}
+
+	slots = slots[:0]
+
+	for _, c := range sorted {
+		if c.ID == first {
+			slots = append(slots, c.Slot)
+		}
+	}
+
+	for _, c := range sorted {
+		if c.ID != first {
+			slots = append(slots, c.Slot)
+		}
 	}
 
 	text, _ := joinSlots(slots)

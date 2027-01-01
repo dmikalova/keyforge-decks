@@ -6,6 +6,8 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/dmikalova/keyforge-data/deckindex"
+	"github.com/dmikalova/keyforge-data/query"
 	"github.com/google/uuid"
 
 	"github.com/dmikalova/keyforge-decks/internal/tracking"
@@ -87,7 +89,7 @@ func TestMainCopiesShareTheText(t *testing.T) {
 				must(t, s.SetCopy(ctx, ada, cp))
 			}
 
-			if got := locOf(t, s, ada.ID, d3)["location"]; got != "AAAAAAAA1, AAAAAAAA2, AAAAAAAA3" {
+			if got := locOf(t, s, ada.ID, d3)["location"]; got != "AAAAAAAA4, AAAAAAAA1, AAAAAAAA2" {
 				t.Errorf("a long join: %q", got)
 			}
 
@@ -97,6 +99,102 @@ func TestMainCopiesShareTheText(t *testing.T) {
 				t.Errorf("a long join after a delete: %q", got)
 			}
 		})
+	}
+}
+
+// When the slots do not all fit the text, the slot that is being saved is in
+// it: a new copy is never the one that is left out.
+func TestNewSlotIsNotLeftOut(t *testing.T) {
+	for kind, s := range stores(t) {
+		t.Run(kind, func(t *testing.T) {
+			ctx := context.Background()
+			ada := person("Ada")
+			d1 := uuid.NewString()
+
+			a := copyOf(d1, "Shelf A - Box 01 - Row 1", false)
+			b := copyOf(d1, "Shelf B - Box 02", false)
+
+			must(t, s.SetCopy(ctx, ada, a))
+			must(t, s.SetCopy(ctx, ada, b))
+
+			if got := locOf(t, s, ada.ID, d1)["location"]; got != "Shelf B - Box 02" {
+				t.Fatalf("new slot: %q", got)
+			}
+
+			ids, err := s.Match(ctx, ada.ID, deckindex.UserTerm{
+				Field: "my.location", Op: query.OpEq, Value: "Shelf B - Box 02",
+			})
+			must(t, err)
+
+			if !slices.Equal(ids, []string{d1}) {
+				t.Errorf("my.location finds %v", ids)
+			}
+
+			// A leaves: the text is still B's (A was not in it). B leaves: no text.
+			must(t, s.DeleteCopy(ctx, ada.ID, a.ID))
+
+			if got := locOf(t, s, ada.ID, d1)["location"]; got != "Shelf B - Box 02" {
+				t.Errorf("A left: %q", got)
+			}
+
+			// A comes back first and B is saved again at a new slot: B first.
+			must(t, s.SetCopy(ctx, ada, a))
+
+			b.Slot = "Shelf C - Box 03"
+			must(t, s.SetCopy(ctx, ada, b))
+
+			if got := locOf(t, s, ada.ID, d1)["location"]; got != "Shelf C - Box 03" {
+				t.Errorf("B moved: %q", got)
+			}
+
+			// B leaves while the text is made of its slot only: A's slot returns.
+			must(t, s.DeleteCopy(ctx, ada.ID, b.ID))
+
+			if got := locOf(t, s, ada.ID, d1)["location"]; got != "Shelf A - Box 01 - Row 1" {
+				t.Errorf("B left: %q", got)
+			}
+
+			// A text that the person typed with the slot in it stays.
+			must(t, s.SetLocationText(ctx, ada, d1, "location", "Shelf A - Box 01, mine"))
+			must(t, s.DeleteCopy(ctx, ada.ID, a.ID))
+
+			if got := locOf(t, s, ada.ID, d1)["location"]; got != "Shelf A - Box 01, mine" {
+				t.Errorf("a typed text: %q", got)
+			}
+		})
+	}
+}
+
+// A slot can have ", " in it: the text of such a slot is found by the whole
+// slot, and a part of it is still a place.
+func TestMatchSlotWithComma(t *testing.T) {
+	byDeck := map[string][]tracking.LocationText{
+		"d1": {{Key: "location", Text: "Box 1, row 2, C3"}},
+	}
+
+	cases := []struct {
+		op, want string
+		found    bool
+	}{
+		{"=", "Box 1, row 2", true},
+		{"=", "row 2, C3", true},
+		{"=", "Box 1, row 2, C3", true},
+		{"=", "Box 1", true},
+		{"=", "C3", true},
+		{"=", "Box 1, C3", false},
+		{"=", "Box 1, row", false},
+		{":", "Box 1, ro", true},
+		{":", "row 2, C", true},
+		{":", "Box 1, row 2, C3, x", false},
+		{":", "C", true},
+		{":", "1, row", false},
+	}
+
+	for _, c := range cases {
+		got := tracking.MatchLocationTexts(byDeck, "location", c.op, c.want)
+		if (len(got) == 1) != c.found {
+			t.Errorf("%s %q = %v, want found %v", c.op, c.want, got, c.found)
+		}
 	}
 }
 
