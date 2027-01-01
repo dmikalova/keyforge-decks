@@ -824,14 +824,24 @@
       const now = performance.now();
       const dt = now - lastT;
       if (dt < 16) return;
-      const v = Math.abs(window.scrollY - lastY) / dt;
-      speed = speed * 0.6 + v * 0.4;
+      const dy = Math.abs(window.scrollY - lastY);
+      // A jump of the page itself (a new result list is shorter) is not a
+      // fast reader: ignore a step of more than two screens. After a pause,
+      // the old speed is stale.
+      if (dy > window.innerHeight * 2) {
+        lastY = window.scrollY;
+        lastT = now;
+        return;
+      }
+      const v = dy / dt;
+      speed = dt > 250 ? v : speed * 0.6 + v * 0.4;
       lastY = window.scrollY;
       lastT = now;
       const vh = window.innerHeight;
-      const next = Math.round(Math.min(Math.max(vh, speed * LOAD_MS), vh * MAX_SCREENS));
-      // Grow at once, shrink only by half or more: a change moves the box.
-      if (next > ahead || next < ahead / 2) {
+      const screens = Math.min(Math.max(1, Math.ceil((speed * LOAD_MS) / vh)), MAX_SCREENS);
+      const next = screens * vh;
+      // Whole screens: at most six values, so few style passes.
+      if (next !== ahead) {
         ahead = next;
         root.style.setProperty("--ahead", `${ahead}px`);
       }
