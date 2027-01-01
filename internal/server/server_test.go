@@ -407,7 +407,7 @@ func TestLive(t *testing.T) {
 	body = e.live("/results?op=sort&key=random", "house:mars sort:name order:asc")
 	expectContains(t, "sort", body, `"q":"house:mars sort:random(42)"`)
 
-	body = e.live("/results?op=sort&key=seen", "house:mars sort:name")
+	body = e.live("/results?op=sort&key=registered", "house:mars sort:name")
 	expectContains(t, "default sort", body, `"q":"house:mars"`)
 
 	if w := e.get("/results?op=type&datastar=not-json"); w.Code != http.StatusBadRequest {

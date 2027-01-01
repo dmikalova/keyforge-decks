@@ -137,7 +137,7 @@ func sortTitle(c SortChip) string {
 		return "Sort by " + c.Label
 	case c.Turned:
 		return "Show the newest decks first"
-	case c.Key == "seen":
+	case c.Key == "registered":
 		return "Show the oldest decks first"
 	}
 

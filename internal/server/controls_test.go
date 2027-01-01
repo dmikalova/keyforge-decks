@@ -158,7 +158,7 @@ func TestLiveControls(t *testing.T) {
 		"/results?op=range&field=power&min=50&max=":                  `"q":"power\u003e=50"`,
 		"/results?op=card&name=bumpsy&copies=2":                      `"q":"card(\"bumpsy\")\u003e=2"`,
 		"/results?op=drop&term=" + url.QueryEscape(`card("bumpsy")`): `"q":""`,
-		"/results?op=sort&key=seen":                                  `"q":"sort:-seen"`,
+		"/results?op=sort&key=registered":                            `"q":"sort:-registered"`,
 	}
 
 	for target, want := range cases {

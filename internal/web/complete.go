@@ -125,12 +125,12 @@ func NewCompletions(
 }
 
 // directiveValues drops the old sort keys that the canonical form
-// rewrites: podbonus:<icon> is pod().bonus:<icon>.
+// rewrites: podbonus:<icon> is pod().bonus:<icon>, and seen is registered.
 func directiveValues(values []string) []string {
 	out := make([]string, 0, len(values))
 
 	for _, v := range values {
-		if !strings.HasPrefix(v, "podbonus:") {
+		if !strings.HasPrefix(v, "podbonus:") && v != "seen" {
 			out = append(out, v)
 		}
 	}
