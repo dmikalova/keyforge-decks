@@ -2722,3 +2722,15 @@ button.site-link {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+
+/* The gear row is placed from the notes part, not from the part of the
+   chips, so it sits in the line of the Notes heading. The save state shows in
+   the slot beside the gear. */
+.deck-own .own-sync {
+  position: static;
+}
+
+/* A spinning refresh button is not dimmed like a disabled one. */
+.refresh-button.refresh-spin:disabled {
+  opacity: 1;
+}

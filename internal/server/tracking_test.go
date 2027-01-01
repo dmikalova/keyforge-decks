@@ -163,7 +163,7 @@ func TestOwnSignedOut(t *testing.T) {
 	id := e.firstDeck("")
 
 	body := e.as(nil, http.MethodGet, e.deckPath(id), "").Body.String()
-	if strings.Contains(body, `class="own-chip own-mine"`) ||
+	if strings.Contains(body, `class="preview-mine"`) ||
 		strings.Contains(body, `id="own-note"`) ||
 		strings.Contains(body, "to mark this deck as yours") {
 		t.Error("the signed-out deck page has the Mine chip, the note box or the sign-in line")

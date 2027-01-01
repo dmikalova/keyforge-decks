@@ -98,6 +98,11 @@
     }
   });
 
+  const say = (box, msg) => {
+    const p = box.closest("fieldset")?.querySelector("[role=status]");
+    if (p) p.textContent = msg;
+  };
+
   document.addEventListener("change", async (e) => {
     const box = e.target.closest?.("input[data-pref]");
     if (!box) return;
@@ -112,10 +117,10 @@
         return;
       }
       box.checked = !box.checked;
-      box.title = (await r.text()).trim() || "The setting did not save. Try again.";
+      say(box, (await r.text()).trim() || "The setting did not save. Try again.");
     } catch {
       box.checked = !box.checked;
-      box.title = "The setting did not save. Check the connection.";
+      say(box, "The setting did not save. Check the connection.");
     }
     box.disabled = false;
   });
