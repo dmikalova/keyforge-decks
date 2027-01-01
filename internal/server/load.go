@@ -12,14 +12,20 @@ import (
 	"github.com/dmikalova/keyforge-decks/internal/tracking"
 )
 
-// loadsPerHour is the most unknown decks that the claims of one person queue
-// in one UTC hour. A claim past it still counts as a claim, and the deck
-// loads when someone opens it. 100 is above a long scan session and far
-// below a flood.
-const loadsPerHour = 100
+const (
+	// loadsPerHour is the most unknown decks that the claims of one person queue
+	// in one UTC hour on one instance (the count is in memory, so with several
+	// instances the most is this times their number). A claim past it still
+	// counts as a claim, and the deck loads when someone opens it. 100 is above
+	// a long scan session and far below a flood.
+	loadsPerHour = 100
+	// loadTimeout bounds all the queue calls of one claim. The queue has no call
+	// for a batch, so they run one after the other, after the answer went out.
+	loadTimeout = 30 * time.Second
+)
 
 // loadBudget counts the decks that the claims of each person queued in one
-// UTC hour.
+// UTC hour on this instance.
 type loadBudget struct {
 	mu   sync.Mutex
 	hour string
@@ -65,7 +71,7 @@ func (s *Server) queueUnknown(ctx context.Context, userID string, ids []string) 
 		return
 	}
 
-	ctx, cancel := context.WithTimeout(ctx, queueTimeout)
+	ctx, cancel := context.WithTimeout(ctx, loadTimeout)
 	defer cancel()
 
 	seen := map[string]bool{}

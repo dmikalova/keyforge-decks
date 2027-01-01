@@ -142,12 +142,16 @@ func (s *Server) amasserMarks(add bool) http.HandlerFunc {
 			return
 		}
 
-		// The claim stands whatever the queue does.
-		if add {
-			s.queueUnknown(ctx, u.ID, body.IDs)
-		}
-
 		w.WriteHeader(http.StatusNoContent)
+
+		// The claim stands whatever the queue does, and the extension does not
+		// wait for it: the answer goes out first, and the queue calls run in
+		// this handler with a context of their own (load.go).
+		if add {
+			_ = http.NewResponseController(w).Flush()
+
+			s.queueUnknown(context.WithoutCancel(r.Context()), u.ID, body.IDs)
+		}
 	}
 }
 
