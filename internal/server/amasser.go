@@ -142,6 +142,11 @@ func (s *Server) amasserMarks(add bool) http.HandlerFunc {
 			return
 		}
 
+		// The claim stands whatever the queue does.
+		if add {
+			s.queueUnknown(ctx, u.ID, body.IDs)
+		}
+
 		w.WriteHeader(http.StatusNoContent)
 	}
 }

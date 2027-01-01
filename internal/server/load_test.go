@@ -1,0 +1,216 @@
+package server
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/dmikalova/keyforge-data/deckdb"
+	"github.com/google/uuid"
+
+	"github.com/dmikalova/keyforge-decks/internal/tracking"
+)
+
+func (e *trackEnv) mine(p tracking.Person, ids ...string) int {
+	e.t.Helper()
+
+	body, _ := json.Marshal(map[string]any{"ids": ids})
+	code, _ := e.ext(p, http.MethodPost, "/api/amasser/mine", string(body))
+
+	return code
+}
+
+func (e *trackEnv) queued(id string) (deckdb.Request, bool) {
+	r, err := e.queue.Request(context.Background(), id)
+
+	return r, err == nil
+}
+
+// A claim of a deck that the index does not have queues it at the priority of
+// a missing deck. A known deck is not queued.
+func TestMineQueuesUnknownDecks(t *testing.T) {
+	e := newTrackEnv(t)
+	known := e.decks(1)[0]
+	unknown := uuid.NewString()
+
+	if code := e.mine(
+		ada,
+		known,
+		unknown,
+		strings.ToUpper(uuid.NewString()),
+	); code != http.StatusNoContent {
+		t.Fatalf("mine: %d", code)
+	}
+
+	if r, ok := e.queued(unknown); !ok || r.Priority != deckdb.PriorityMissing {
+		t.Errorf("unknown deck: %+v %v", r, ok)
+	}
+
+	if _, ok := e.queued(known); ok {
+		t.Error("a known deck was queued")
+	}
+
+	// A bad id fails the claim and queues nothing.
+	if code := e.mine(ada, "nope", uuid.NewString()); code == http.StatusNoContent {
+		t.Error("a bad id was accepted")
+	}
+
+	// A removal queues nothing.
+	gone := uuid.NewString()
+	body := `{"ids":["` + gone + `"]}`
+
+	if code, _ := e.ext(
+		ada,
+		http.MethodPost,
+		"/api/amasser/unmine",
+		body,
+	); code != http.StatusNoContent {
+		t.Logf("unmine route: %d", code)
+	}
+
+	if _, ok := e.queued(gone); ok {
+		t.Error("a removal queued a deck")
+	}
+}
+
+// One person queues at most loadsPerHour unknown decks an hour, and the claims
+// stand past it. Another person has their own budget, and the next hour a new
+// one.
+func TestMineQueueBudget(t *testing.T) {
+	e := newTrackEnv(t)
+
+	var ids []string
+	for range loadsPerHour + 5 {
+		ids = append(ids, uuid.NewString())
+	}
+
+	if code := e.mine(ada, ids...); code != http.StatusNoContent {
+		t.Fatalf("mine: %d", code)
+	}
+
+	n := 0
+
+	for _, id := range ids {
+		if _, ok := e.queued(id); ok {
+			n++
+		}
+	}
+
+	if n != loadsPerHour {
+		t.Errorf("queued %d, want %d", n, loadsPerHour)
+	}
+
+	mineIDs, err := e.store.Export(context.Background(), ada.ID)
+	if err != nil || len(mineIDs.Marks) != len(ids) {
+		t.Errorf("claims = %d, want %d (%v)", len(mineIDs.Marks), len(ids), err)
+	}
+
+	other := uuid.NewString()
+	if e.mine(bob, other); true {
+		if _, ok := e.queued(other); !ok {
+			t.Error("bob has no budget of his own")
+		}
+	}
+
+	// The next hour.
+	e.srv.now = func() time.Time { return time.Now().Add(time.Hour) }
+
+	next := uuid.NewString()
+	e.mine(ada, next)
+
+	if _, ok := e.queued(next); !ok {
+		t.Error("no new budget in the next hour")
+	}
+}
+
+// A queue that fails does not change the claim.
+func TestMineQueueFailure(t *testing.T) {
+	e := newTrackEnv(t)
+	e.srv.queue = failingQueue{}
+	id := uuid.NewString()
+
+	if code := e.mine(ada, id); code != http.StatusNoContent {
+		t.Fatalf("mine: %d", code)
+	}
+
+	ex, err := e.store.Export(context.Background(), ada.ID)
+	if err != nil || len(ex.Marks) != 1 || ex.Marks[0].DeckID != id {
+		t.Errorf("marks = %+v %v", ex.Marks, err)
+	}
+
+	// No queue at all.
+	e.srv.queue = nil
+
+	if code := e.mine(ada, uuid.NewString()); code != http.StatusNoContent {
+		t.Errorf("no queue: %d", code)
+	}
+}
+
+// The flow of a new deck: the person claims it, the queue loads it, and the
+// same PUT /locations turns from unknown to ok with nothing else.
+func TestNewDeckFlow(t *testing.T) {
+	e := newTrackEnv(t)
+	item := `{"items":[{"deckId":"` + unknownID + `","location":"C123"}]}`
+
+	result := func() string {
+		t.Helper()
+
+		code, out := e.ext(ada, http.MethodPut, "/api/amasser/locations", item)
+
+		var res locResult
+		if err := json.Unmarshal(
+			[]byte(out),
+			&res,
+		); err != nil || code != http.StatusOK ||
+			len(res.Results) != 1 {
+			t.Fatalf("locations: %d %s", code, out)
+		}
+
+		return res.Results[0].Result
+	}
+
+	if r := result(); r != "unknown" {
+		t.Fatalf("before the claim: %s", r)
+	}
+
+	if code := e.mine(ada, unknownID); code != http.StatusNoContent {
+		t.Fatalf("mine: %d", code)
+	}
+
+	// Claimed, but the deck is not in the index yet.
+	if r := result(); r != "unknown" {
+		t.Fatalf("claimed, not loaded: %s", r)
+	}
+
+	if got := e.locations(ada, unknownID); got["location"] != "" {
+		t.Fatalf("a poll wrote: %v", got)
+	}
+
+	if r, ok := e.queued(unknownID); !ok || r.Status != deckdb.StatusQueued {
+		t.Fatalf("not queued: %+v %v", r, ok)
+	}
+
+	// The crawler fetches the deck and the delta brings it in.
+	e.delta.add(deltaRow(e.env, unknownID, time.Now()))
+
+	if w := e.do(http.MethodPost, "/admin/apply-delta", nil); w.Code != http.StatusOK {
+		t.Fatalf("apply: %d %s", w.Code, w.Body)
+	}
+
+	if r := result(); r != "ok" {
+		t.Fatalf("loaded and claimed: %s", r)
+	}
+
+	if got := e.locations(ada, unknownID); got["location"] != "C123" {
+		t.Errorf("text = %v", got)
+	}
+
+	// Another person has not claimed it.
+	code, out := e.ext(bob, http.MethodPut, "/api/amasser/locations", item)
+	if code != http.StatusOK || !strings.Contains(out, `"unknown"`) {
+		t.Errorf("bob: %d %s", code, out)
+	}
+}

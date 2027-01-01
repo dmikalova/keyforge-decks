@@ -267,6 +267,10 @@ stub in `accountStubs` for a new live URL of a page.
   Master Vault (the Amasser extension) adds marks with the source `amasser`.
   It removes only marks with the source `amasser`, never a mark of the Mine
   button. One request of the extension is one write for the write limit.
+  `POST /api/amasser/mine` also queues every deck that the index does not know
+  (priority `PriorityMissing`, `load.go`): at most 100 a person in a UTC hour,
+  past it the claim stands and the deck loads when someone opens it. A queue
+  error is logged and never changes the claim.
 - **The deck tracking is optional.** Without `DECKS_DATABASE_URL_TRANSACTION`
   it is off, and a deck page has no deck data part. `-memory-queue` keeps it
   in memory, and `-dev-sign-in` serves `/dev/sign-in` for local work and

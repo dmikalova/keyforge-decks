@@ -53,6 +53,9 @@ copy write passes on what the extension says:
   nothing is written and no write is made), or `invalid`. At most 200 items. The
   extension polls this route until a deck is loaded, so it has its own limit per
   person (600 a minute, burst 200) apart from the write limit.
+  `POST /api/amasser/mine` queues the claimed decks that the index lacks (priority
+  missing, 100 a person an hour, a queue error is only logged), so `unknown`
+  turns to `ok` once the deck is loaded, with nothing else from the extension.
 - `GET /api/amasser/locations?after=<deck ID>&limit=<n>` pages the texts (at most
   500 decks a page, `next` is the last deck ID or null), so the extension
   computes the taken slots from the text with its layout.

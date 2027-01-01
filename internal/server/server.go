@@ -133,6 +133,8 @@ type Server struct {
 	aliases aliasCounter
 	// hints is the daily budget of the accolade hints of Amasser (accolades.go).
 	hints hintBudget
+	// loads is the hourly budget of the unknown decks that a claim queues (load.go).
+	loads loadBudget
 	// accountData checks the calls of the login service (accountdata.go).
 	accountData *idtoken.Verifier
 	devSignIn   http.Handler
