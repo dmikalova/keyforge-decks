@@ -475,9 +475,11 @@ func deckCard(
 	k := cardview.Card{
 		ID:    c.ID,
 		Title: c.Title,
-		Image: row.Image,
-		Type:  cardview.TypeValue(c.Type, group(full, cp), titleWords(c.Type)),
-		Print: -1,
+		// The Codex has English names only.
+		CodexTitle: c.Title,
+		Image:      row.Image,
+		Type:       cardview.TypeValue(c.Type, group(full, cp), titleWords(c.Type)),
+		Print:      -1,
 	}
 	k.Type.Term = cardTerm("type", c.Type)
 
