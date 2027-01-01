@@ -116,7 +116,7 @@ func (m *Memory) DeleteCopy(_ context.Context, userID, copyID string) error {
 
 	if mp := m.people[userID]; mp != nil {
 		if old, ok := mp.copies[copyID]; ok {
-			mp.removeCopyText(old)
+			_ = dropCopyText(memTexts{mp}, old)
 			delete(mp.copies, copyID)
 		}
 	}

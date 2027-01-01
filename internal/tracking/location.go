@@ -1,6 +1,7 @@
 package tracking
 
 import (
+	"cmp"
 	"slices"
 	"strconv"
 	"strings"
@@ -155,9 +156,10 @@ func CheckLocationText(text string) (string, error) { return checkLocationText(t
 
 // MatchLocationTexts returns the decks that have a location text that a
 // my.location term matches. key is the field of the term: location matches
-// the main text and the clones, and location_clone_N one clone. = is the
-// text, : is the start of the text (a box such as B2, or a column such as B),
-// and an empty value is any text. != is the same set as =, as for the other
+// the main text and the clones, and location_clone_N one clone. A text is a
+// list of places joined by ", " (C1, C2): = is one place (or the whole text),
+// : is the start of a place (a box such as B2, or a column such as B), and an
+// empty value is any text. != is the same set as =, as for the other
 // my. terms (the index complements it). The compare ignores case.
 func MatchLocationTexts(byDeck map[string][]LocationText, key, op, want string) []string {
 	want = strings.ToLower(strings.TrimSpace(want))
@@ -180,17 +182,20 @@ func locationHas(ls []LocationText, key, op, want string) bool {
 		}
 
 		text := strings.ToLower(l.Text)
+		if text == "" {
+			continue
+		}
 
-		switch {
-		case text == "":
-		case want == "":
+		if want == "" {
 			return true
-		case op == "=" || op == "!=":
-			if text == want {
+		}
+
+		// The text is a list of places: each ", " part matches by itself, as a
+		// slot of a copy did, and so does the whole text.
+		for _, part := range append(strings.Split(text, ", "), text) {
+			if part == want || (op != "=" && op != "!=" && strings.HasPrefix(part, want)) {
 				return true
 			}
-		case strings.HasPrefix(text, want):
-			return true
 		}
 	}
 
@@ -205,6 +210,11 @@ type textOps interface {
 	// set keeps the text of a key of a deck. Past MaxLocationTexts it keeps
 	// nothing and is no error: the copy saves without a text.
 	set(deck, key, text string) error
+	// get returns the text of a key of a deck, or "".
+	get(deck, key string) (string, error)
+	// mainSlots returns the copies of a deck that are not clones and have a slot,
+	// but not the copy exceptID.
+	mainSlots(deck, exceptID string) ([]Copy, error)
 	// freeOrdinal returns the smallest clone ordinal of a deck that no other
 	// copy holds and no text has, or 0 if all MaxClones are taken.
 	freeOrdinal(deck, copyID string) (int, error)
@@ -225,10 +235,10 @@ func moveCopyText(ops textOps, old Copy, have bool, c *Copy) error {
 	}
 
 	if have && old.DeckID != "" && old.Slot != "" && (!sameSpot || old.Slot != c.Slot) {
-		if key := copyKey(old); key != "" {
-			if err := ops.clear(old.DeckID, key, old.Slot); err != nil {
-				return err
-			}
+		old.ID = c.ID
+
+		if err := dropCopyText(ops, old); err != nil {
+			return err
 		}
 	}
 
@@ -245,11 +255,76 @@ func moveCopyText(ops textOps, old Copy, have bool, c *Copy) error {
 		c.CloneN = n
 	}
 
+	if !c.Clone {
+		// The text of the main field is all the slots of the deck.
+		others, err := ops.mainSlots(c.DeckID, c.ID)
+		if err != nil {
+			return err
+		}
+
+		return ops.set(c.DeckID, LocationKey, deriveMain(append(others, *c)))
+	}
+
 	if key := copyKey(*c); key != "" {
 		return ops.set(c.DeckID, key, c.Slot)
 	}
 
 	return nil
+}
+
+// dropCopyText takes the text of a copy out of the location of its deck, when
+// the copy leaves its slot or is deleted (old has the ID of the copy). A clone
+// text goes if it is still the slot. The main text is the slots of all the main
+// copies of the deck, so the copy leaves it and the other slots stay (C1, C2
+// becomes C1); but only while the text is still what the slots gave. A text
+// that the person edited stays as it is.
+func dropCopyText(ops textOps, old Copy) error {
+	if old.DeckID == "" || old.Slot == "" {
+		return nil
+	}
+
+	if old.Clone {
+		if key := copyKey(old); key != "" {
+			return ops.clear(old.DeckID, key, old.Slot)
+		}
+
+		return nil
+	}
+
+	others, err := ops.mainSlots(old.DeckID, old.ID)
+	if err != nil {
+		return err
+	}
+
+	text, err := ops.get(old.DeckID, LocationKey)
+	if err != nil {
+		return err
+	}
+
+	if text == "" || text != deriveMain(append(slices.Clone(others), old)) {
+		return nil
+	}
+
+	return ops.set(old.DeckID, LocationKey, deriveMain(others))
+}
+
+// deriveMain is the main text that the slots of the main copies of a deck
+// give: the slots in slot order (then copy ID), joined by ", ", the whole slots
+// that fit MaxFieldText.
+func deriveMain(copies []Copy) string {
+	sorted := slices.Clone(copies)
+	slices.SortFunc(sorted, func(a, b Copy) int {
+		return cmp.Or(cmp.Compare(a.Slot, b.Slot), cmp.Compare(a.ID, b.ID))
+	})
+
+	slots := make([]string, 0, len(sorted))
+	for _, c := range sorted {
+		slots = append(slots, c.Slot)
+	}
+
+	text, _ := joinSlots(slots)
+
+	return text
 }
 
 // copyKey is the location key of the text of a copy: location, or the clone

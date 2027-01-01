@@ -154,8 +154,8 @@ func scanDecks(rows pgx.Rows) (map[string]Deck, error) {
 func (s *Postgres) write(ctx context.Context, p Person, fn func(pgx.Tx) error) error {
 	return pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		const q = `
-			INSERT INTO keyforge_decks.accounts (user_id, name, username, avatar)
-			VALUES ($1, $2, NULLIF($3, ''), NULLIF($4, ''))
+			INSERT INTO keyforge_decks.accounts (user_id, name, username, avatar, locations_plain)
+			VALUES ($1, $2, NULLIF($3, ''), NULLIF($4, ''), true)
 			ON CONFLICT (user_id) DO UPDATE
 			SET name = EXCLUDED.name, username = EXCLUDED.username, avatar = EXCLUDED.avatar,
 				updated_at = now()`
@@ -576,6 +576,10 @@ func (s *Postgres) Delete(ctx context.Context, userID string) error {
 
 	const q = `DELETE FROM keyforge_decks.accounts WHERE user_id = $1`
 	_, err := s.pool.Exec(ctx, q, userID)
+
+	// A new account of this person starts plain (write), and the cache of this
+	// instance must not outlive the account.
+	s.plain.Delete(userID)
 
 	return wrap("delete the account", err)
 }

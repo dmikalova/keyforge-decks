@@ -131,11 +131,14 @@ func (m *Memory) SetLocationText(_ context.Context, p Person, deckID, key, text 
 }
 
 // WriteLocations sets the location texts of decks that the person has claimed.
-// The outcome of each item is in the answer, in the order of items.
+// The outcome of each item is in the answer, in the order of items. A new
+// text past MaxLocationTexts is LocationInvalid and the other items still
+// write. gate is asked once, before a write (see Store.WriteLocations).
 func (m *Memory) WriteLocations(
 	_ context.Context,
 	p Person,
 	items []LocationItem,
+	gate func() bool,
 ) ([]LocationOutcome, error) {
 	if err := checkIDs(p.ID); err != nil {
 		return nil, err
@@ -146,28 +149,40 @@ func (m *Memory) WriteLocations(
 
 	mp := m.person(p)
 	out := make([]LocationOutcome, len(items))
+	writes := 0
 
 	for i, it := range items {
-		key, text, ok := CheckLocationItem(it)
+		if _, _, ok := CheckLocationItem(it); !ok {
+			out[i] = LocationInvalid
+		} else if _, claimed := mp.mine[it.DeckID]; !claimed {
+			out[i] = LocationUnknown
+		} else {
+			writes++
+		}
+	}
+
+	if writes == 0 {
+		return out, nil
+	}
+
+	if gate != nil && !gate() {
+		return nil, ErrWriteLimit
+	}
+
+	for i, it := range items {
+		if out[i] != "" {
+			continue
+		}
+
+		key, text, _ := CheckLocationItem(it)
 
 		switch {
-		case !ok:
+		case !mp.setText(it.DeckID, key, text):
 			out[i] = LocationInvalid
+		case text == "":
+			out[i] = LocationCleared
 		default:
-			if _, claimed := mp.mine[it.DeckID]; !claimed {
-				out[i] = LocationUnknown
-
-				continue
-			}
-
-			if !mp.setText(it.DeckID, key, text) {
-				return out, ErrTooManyFld
-			}
-
 			out[i] = LocationWritten
-			if text == "" {
-				out[i] = LocationCleared
-			}
 		}
 	}
 
@@ -249,6 +264,22 @@ func (t memTexts) set(deck, key, text string) error {
 	return nil
 }
 
+func (t memTexts) get(deck, key string) (string, error) {
+	return t.mp.locTexts[deck][key], nil
+}
+
+func (t memTexts) mainSlots(deck, exceptID string) ([]Copy, error) {
+	var out []Copy
+
+	for id, c := range t.mp.copies {
+		if id != exceptID && c.DeckID == deck && !c.Clone && c.Slot != "" {
+			out = append(out, c)
+		}
+	}
+
+	return out, nil
+}
+
 // freeOrdinal returns the smallest clone ordinal of a deck that no other copy
 // holds and no text has, or 0 if all MaxClones are taken.
 func (t memTexts) freeOrdinal(deck, copyID string) (int, error) {
@@ -267,14 +298,4 @@ func (t memTexts) freeOrdinal(deck, copyID string) (int, error) {
 	}
 
 	return 0, nil
-}
-
-// removeCopyText removes the text of a copy that is deleted, if it is still
-// the slot of the copy.
-func (mp *memPerson) removeCopyText(old Copy) {
-	if old.DeckID != "" && old.Slot != "" {
-		if key := copyKey(old); key != "" {
-			mp.clearText(old.DeckID, key, old.Slot)
-		}
-	}
 }

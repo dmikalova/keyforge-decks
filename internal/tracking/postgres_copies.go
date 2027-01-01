@@ -247,13 +247,9 @@ func (s *Postgres) DeleteCopy(ctx context.Context, userID, copyID string) error 
 			return nil
 		}
 
-		old.DeckID, old.Slot = *deck, *slot
+		old.ID, old.DeckID, old.Slot = copyID, *deck, *slot
 
-		if key := copyKey(old); key != "" {
-			return clearText(ctx, tx, userID, old.DeckID, key, old.Slot)
-		}
-
-		return nil
+		return dropCopyText(pgTexts{ctx, tx, userID}, old)
 	})
 }
 

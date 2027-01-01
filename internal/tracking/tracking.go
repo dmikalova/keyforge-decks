@@ -228,8 +228,16 @@ type Store interface {
 	// WriteLocations sets the location texts of decks that the person has
 	// claimed (a mark), for the import of the extension: one outcome for each
 	// item, in order. A deck that is not claimed is LocationUnknown and gets
-	// no text.
-	WriteLocations(ctx context.Context, p Person, items []LocationItem) ([]LocationOutcome, error)
+	// no text. A new text past MaxLocationTexts is LocationInvalid; the other
+	// items still write. gate, if not nil, is asked once when at least one item
+	// would write, before any write: false is ErrWriteLimit and nothing is
+	// written. A request that only finds unknown decks never asks it.
+	WriteLocations(
+		ctx context.Context,
+		p Person,
+		items []LocationItem,
+		gate func() bool,
+	) ([]LocationOutcome, error)
 	// LocationTexts returns a page of the location texts of a person: at most
 	// limit decks with a text, in deck ID order, after the deck ID after.
 	LocationTexts(ctx context.Context, userID, after string, limit int) ([]DeckTexts, error)

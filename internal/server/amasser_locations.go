@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"strconv"
 	"strings"
@@ -93,7 +94,8 @@ func (s *Server) amasserWriteLocations(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// The extension polls this route until the deck is loaded, so it has its
-	// own, larger limit.
+	// own, larger limit. A request that writes also takes a token of the write
+	// limit (the gate below), so a poll of unknown decks costs no write.
 	if !s.allowLocate(u.ID) {
 		w.Header().Set("Retry-After", "60")
 		writeJSON(w, http.StatusTooManyRequests, map[string]string{"error": "too_many"})
@@ -105,7 +107,16 @@ func (s *Server) amasserWriteLocations(w http.ResponseWriter, r *http.Request) {
 	defer cancel()
 
 	if len(todo) > 0 {
-		res, err := s.track.store.WriteLocations(ctx, personOf(u), todo)
+		res, err := s.track.store.WriteLocations(ctx, personOf(u), todo, func() bool {
+			return s.allow(u.ID)
+		})
+		if errors.Is(err, tracking.ErrWriteLimit) {
+			w.Header().Set("Retry-After", "60")
+			writeJSON(w, http.StatusTooManyRequests, map[string]string{"error": "too_many"})
+
+			return
+		}
+
 		if err != nil {
 			s.amasserFail(w, "write the location texts", err)
 
@@ -113,12 +124,16 @@ func (s *Server) amasserWriteLocations(w http.ResponseWriter, r *http.Request) {
 		}
 
 		for j, i := range where {
-			out[i].Result = locationOK
-			if res[j] == tracking.LocationUnknown {
+			switch res[j] {
+			case tracking.LocationUnknown:
 				out[i].Result = locationUnknown
+			case tracking.LocationInvalid:
+				// A text past the most texts of a person.
+				out[i].Result = locationInvalid
+			default:
+				out[i].Result = locationOK
 			}
 		}
-
 	}
 
 	writeJSON(w, http.StatusOK, map[string]any{"results": out})

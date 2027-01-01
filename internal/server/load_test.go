@@ -214,3 +214,89 @@ func TestNewDeckFlow(t *testing.T) {
 		t.Errorf("bob: %d %s", code, out)
 	}
 }
+
+// A request that writes takes a token of the write limit; a poll that finds
+// only unknown decks does not.
+func TestLocationsWriteLimit(t *testing.T) {
+	e := newTrackEnv(t)
+	d := e.decks(2)
+
+	if code := e.mine(ada, d[0]); code != http.StatusNoContent {
+		t.Fatalf("mine: %d", code)
+	}
+
+	for e.srv.allow(ada.ID) {
+	}
+
+	poll := `{"items":[{"deckId":"` + d[1] + `","location":"A1"}]}`
+	write := `{"items":[{"deckId":"` + d[0] + `","location":"A1"}]}`
+
+	// Not claimed: a poll, the write limit does not matter.
+	if code, out := e.ext(
+		ada,
+		http.MethodPut,
+		"/api/amasser/locations",
+		poll,
+	); code != http.StatusOK ||
+		!strings.Contains(out, `"unknown"`) {
+		t.Errorf("poll with no write tokens: %d %s", code, out)
+	}
+
+	code, _ := e.ext(ada, http.MethodPut, "/api/amasser/locations", write)
+	if code != http.StatusTooManyRequests {
+		t.Errorf("write with no write tokens: %d", code)
+	}
+
+	if got := e.locations(ada, d[0]); got["location"] != "" {
+		t.Errorf("a refused write wrote: %v", got)
+	}
+
+	// Another person has a limit of their own.
+	if code := e.mine(bob, d[0]); code != http.StatusNoContent {
+		t.Fatalf("mine: %d", code)
+	}
+
+	if code, _ := e.ext(
+		bob,
+		http.MethodPut,
+		"/api/amasser/locations",
+		write,
+	); code != http.StatusOK {
+		t.Errorf("bob: %d", code)
+	}
+}
+
+// A store that says invalid for an item (the person has the most texts) gives
+// that item invalid and a 200 for the request, so the extension stops retrying.
+func TestLocationsInvalidWhenFull(t *testing.T) {
+	e := newTrackEnv(t)
+	d := e.decks(1)[0]
+
+	e.srv.track.store = fullStore{e.srv.track.store}
+
+	if code := e.mine(ada, d); code != http.StatusNoContent {
+		t.Fatalf("mine: %d", code)
+	}
+
+	code, out := e.ext(ada, http.MethodPut, "/api/amasser/locations",
+		`{"items":[{"deckId":"`+d+`","location":"A1"}]}`)
+	if code != http.StatusOK || !strings.Contains(out, `"invalid"`) {
+		t.Errorf("full: %d %s", code, out)
+	}
+}
+
+type fullStore struct{ tracking.Store }
+
+func (fullStore) WriteLocations(
+	_ context.Context,
+	_ tracking.Person,
+	items []tracking.LocationItem,
+	_ func() bool,
+) ([]tracking.LocationOutcome, error) {
+	out := make([]tracking.LocationOutcome, len(items))
+	for i := range out {
+		out[i] = tracking.LocationInvalid
+	}
+
+	return out, nil
+}

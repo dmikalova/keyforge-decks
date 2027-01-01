@@ -3,6 +3,7 @@ package tracking
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"slices"
 
 	"github.com/jackc/pgx/v5"
@@ -24,11 +25,16 @@ func lockPerson(ctx context.Context, tx pgx.Tx, userID string) (bool, error) {
 	return err == nil, wrap("lock the person", err)
 }
 
+// locationFieldSQL keeps the rows that are location texts of this design. An
+// instance of an older revision can write rows keyed by a copy ID: they are not
+// read and do not count toward MaxLocationTexts.
+const locationFieldSQL = `(field = 'location' OR field LIKE 'location\_clone\_%')`
+
 // locationTextsSQL reads the location texts of a person ($1) on decks ($2),
 // or on all the decks if $3.
 const locationTextsSQL = `
 	SELECT deck_id::text, field, body FROM keyforge_decks.location_texts
-	WHERE user_id = $1::uuid AND ($3 OR deck_id = ANY($2::uuid[]))`
+	WHERE user_id = $1::uuid AND ($3 OR deck_id = ANY($2::uuid[])) AND ` + locationFieldSQL
 
 // scanLocationTexts reads the rows of locationTextsSQL: deck, then key.
 func scanLocationTexts(rows pgx.Rows) (map[string]map[string]string, error) {
@@ -142,7 +148,8 @@ func putText(ctx context.Context, tx pgx.Tx, userID, deck, key, text string) err
 		SELECT $1::uuid, $2::uuid, $3, $4, ''
 		WHERE EXISTS (SELECT 1 FROM keyforge_decks.location_texts
 				WHERE user_id = $1::uuid AND deck_id = $2::uuid AND field = $3)
-			OR (SELECT count(*) FROM keyforge_decks.location_texts WHERE user_id = $1::uuid) < $5
+			OR (SELECT count(*) FROM keyforge_decks.location_texts
+				WHERE user_id = $1::uuid AND ` + locationFieldSQL + `) < $5
 		ON CONFLICT (user_id, deck_id, field) DO UPDATE
 		SET body = EXCLUDED.body, updated_at = now()`
 
@@ -208,11 +215,14 @@ func (s *Postgres) SetLocationText(ctx context.Context, p Person, deckID, key, t
 }
 
 // WriteLocations sets the location texts of decks that the person has claimed.
-// The outcome of each item is in the answer, in the order of items.
+// The outcome of each item is in the answer, in the order of items. A new
+// text past MaxLocationTexts is LocationInvalid and the other items still
+// write. gate is asked once, before a write (see Store.WriteLocations).
 func (s *Postgres) WriteLocations(
 	ctx context.Context,
 	p Person,
 	items []LocationItem,
+	gate func() bool,
 ) ([]LocationOutcome, error) {
 	if err := checkIDs(p.ID); err != nil {
 		return nil, err
@@ -263,30 +273,93 @@ func (s *Postgres) WriteLocations(
 		return out, nil
 	}
 
+	if gate != nil && !gate() {
+		return nil, ErrWriteLimit
+	}
+
 	err = s.write(ctx, p, func(tx pgx.Tx) error {
-		for i, it := range items {
-			if out[i] != "" {
-				continue
-			}
-
-			key, text, _ := CheckLocationItem(it)
-			if err := putText(ctx, tx, p.ID, it.DeckID, key, text); err != nil {
-				return err
-			}
-
-			out[i] = LocationWritten
-			if text == "" {
-				out[i] = LocationCleared
-			}
-		}
-
-		return nil
+		return putTexts(ctx, tx, p.ID, items, out)
 	})
 	if err != nil {
 		return nil, err
 	}
 
 	return out, nil
+}
+
+// putTexts writes the items that have no outcome yet and sets their outcomes.
+// It reads the rows of the decks and counts the texts of the person once for the
+// whole batch, not for each item. A new text past MaxLocationTexts is
+// LocationInvalid.
+func putTexts(
+	ctx context.Context,
+	tx pgx.Tx,
+	userID string,
+	items []LocationItem,
+	out []LocationOutcome,
+) error {
+	have, err := readHave(ctx, tx, userID, items, out)
+	if err != nil {
+		return err
+	}
+
+	count := -1 // counted when the first new text needs it
+
+	for i, it := range items {
+		if out[i] != "" {
+			continue
+		}
+
+		key, text, _ := CheckLocationItem(it)
+		k := [2]string{it.DeckID, key}
+
+		switch {
+		case text == "":
+			if err := putText(ctx, tx, userID, it.DeckID, key, ""); err != nil {
+				return err
+			}
+
+			if have[k] && count > 0 {
+				count--
+			}
+
+			delete(have, k)
+
+			out[i] = LocationCleared
+			continue
+		case !have[k]:
+			if count < 0 {
+				err := tx.QueryRow(ctx, `SELECT count(*) FROM keyforge_decks.location_texts
+					WHERE user_id = $1::uuid AND `+locationFieldSQL, userID).Scan(&count)
+				if err != nil {
+					return wrap("count the location texts", err)
+				}
+			}
+
+			if count >= MaxLocationTexts {
+				out[i] = LocationInvalid
+
+				continue
+			}
+
+			count++
+		}
+
+		// The room is checked above, so this write has no count of its own.
+		_, err := tx.Exec(ctx, `
+			INSERT INTO keyforge_decks.location_texts (user_id, deck_id, field, body, base)
+			VALUES ($1::uuid, $2::uuid, $3, $4, '')
+			ON CONFLICT (user_id, deck_id, field) DO UPDATE
+			SET body = EXCLUDED.body, updated_at = now()`, userID, it.DeckID, key, text)
+		if err != nil {
+			return wrap("keep the location text", err)
+		}
+
+		have[k] = true
+		out[i] = LocationWritten
+	}
+
+	return nil
 }
 
 // LocationTexts returns a page of the location texts of a person, by deck ID:
@@ -313,7 +386,9 @@ func (s *Postgres) LocationTexts(
 		WHERE user_id = $1::uuid AND deck_id IN (
 			SELECT DISTINCT deck_id FROM keyforge_decks.location_texts
 			WHERE user_id = $1::uuid AND ($2::text = '' OR deck_id > NULLIF($2::text, '')::uuid)
+				AND ` + locationFieldSQL + `
 			ORDER BY deck_id LIMIT $3)
+			AND ` + locationFieldSQL + `
 		ORDER BY deck_id`
 
 	rows, err := s.pool.Query(ctx, q, userID, after, limit)
@@ -363,6 +438,36 @@ func (t pgTexts) set(deck, key, text string) error {
 	}
 
 	return err
+}
+
+func (t pgTexts) get(deck, key string) (string, error) {
+	var body string
+
+	err := t.tx.QueryRow(t.ctx, `SELECT body FROM keyforge_decks.location_texts
+		WHERE user_id = $1::uuid AND deck_id = $2::uuid AND field = $3`,
+		t.user, deck, key).Scan(&body)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", nil
+	}
+
+	return body, wrap("read the location text", err)
+}
+
+func (t pgTexts) mainSlots(deck, exceptID string) ([]Copy, error) {
+	rows, err := t.tx.Query(t.ctx, `SELECT copy_id, slot FROM keyforge_decks.deck_copies
+		WHERE user_id = $1::uuid AND deck_id = $2::uuid AND NOT clone
+			AND slot IS NOT NULL AND slot <> '' AND copy_id <> $3`, t.user, deck, exceptID)
+	if err != nil {
+		return nil, wrap("read the slots of the deck", err)
+	}
+
+	out, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (Copy, error) {
+		var c Copy
+
+		return c, r.Scan(&c.ID, &c.Slot)
+	})
+
+	return out, wrap("read the slots of the deck", err)
 }
 
 func (t pgTexts) freeOrdinal(deck, copyID string) (int, error) {
@@ -537,27 +642,32 @@ func writePlain(
 
 	var cloneNs []int
 
+	var lost legacyDropped
+
 	for _, d := range slices.Sorted(mapKeys(decks)) {
-		for _, l := range legacyLocations(copies[d], overrides[d]) {
+		texts, dropped := legacyLocations(copies[d], overrides[d])
+		lost.Slots += dropped.Slots
+		lost.Clones += dropped.Clones
+
+		for _, l := range texts {
 			if l.Text == "" {
 				continue
 			}
 
-			decksCol, keys, bodies = append(
-				decksCol,
-				d,
-			), append(
-				keys,
-				l.Key,
-			), append(
-				bodies,
-				l.Text,
-			)
+			decksCol = append(decksCol, d)
+			keys = append(keys, l.Key)
+			bodies = append(bodies, l.Text)
 
 			if l.CopyID != "" {
 				cloneIDs, cloneNs = append(cloneIDs, l.CopyID), append(cloneNs, CloneNumber(l.Key))
 			}
 		}
+	}
+
+	// Legacy data never fails a request: what does not fit is counted and left.
+	if lost.Slots > 0 || lost.Clones > 0 {
+		slog.WarnContext(ctx, "location migration left data out",
+			"slots_cut", lost.Slots, "clones_past_limit", lost.Clones)
 	}
 
 	if _, err := tx.Exec(ctx, `DELETE FROM keyforge_decks.location_texts
@@ -584,4 +694,43 @@ func writePlain(
 		WHERE user_id = $1::uuid`, userID)
 
 	return wrap("keep the location state", err)
+}
+
+// readHave reads which texts exist of the decks of the items that have no
+// outcome yet: a set of (deck, key).
+func readHave(
+	ctx context.Context,
+	tx pgx.Tx,
+	userID string,
+	items []LocationItem,
+	out []LocationOutcome,
+) (map[[2]string]bool, error) {
+	var decks []string
+
+	for i, it := range items {
+		if out[i] == "" {
+			decks = append(decks, it.DeckID)
+		}
+	}
+
+	rows, err := tx.Query(ctx, `SELECT deck_id::text, field FROM keyforge_decks.location_texts
+		WHERE user_id = $1::uuid AND deck_id = ANY($2::uuid[]) AND `+locationFieldSQL, userID, decks)
+	if err != nil {
+		return nil, wrap("read the location texts", err)
+	}
+
+	have := map[[2]string]bool{}
+
+	for rows.Next() {
+		var k [2]string
+		if err := rows.Scan(&k[0], &k[1]); err != nil {
+			rows.Close()
+
+			return nil, wrap("read the location texts", err)
+		}
+
+		have[k] = true
+	}
+
+	return have, wrap("read the location texts", rows.Err())
 }

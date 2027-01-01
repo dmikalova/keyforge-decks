@@ -101,7 +101,7 @@ func TestLocationTexts(t *testing.T) {
 				{DeckID: d2, Text: "no"},
 				{DeckID: "x", Text: "no"},
 				{DeckID: d1, Clone: tracking.MaxClones + 1, Text: "no"},
-			})
+			}, nil)
 			must(t, err)
 
 			want := []tracking.LocationOutcome{
@@ -324,6 +324,7 @@ func TestLocationTextsPage(t *testing.T) {
 				ctx,
 				ada,
 				[]tracking.LocationItem{{DeckID: ids[0], Clone: 2, Text: "Q"}},
+				nil,
 			)
 			must(t, err)
 

@@ -44,6 +44,7 @@ var (
 	)
 	ErrFieldExists = errors.New("you have a detail with that name")
 	ErrNoField     = errors.New("you have no detail with that name")
+	ErrWriteLimit  = errors.New("too many writes: wait a minute")
 	ErrTooManyFld  = errors.New("you have the most details: delete a detail first")
 	ErrFieldNumber = errors.New("the value of a numeric detail is a whole number")
 	ErrFieldText   = errors.New("the value of a text detail is one line of at most 32 characters")

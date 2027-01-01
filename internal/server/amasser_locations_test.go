@@ -359,7 +359,7 @@ func TestAmasserLocationsPage(t *testing.T) {
 		}
 	}
 
-	if _, err := e.store.WriteLocations(context.Background(), ada, nil); err != nil {
+	if _, err := e.store.WriteLocations(context.Background(), ada, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 

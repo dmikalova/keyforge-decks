@@ -74,3 +74,49 @@ func TestOldLocationDetailKeepsTheKey(t *testing.T) {
 		})
 	}
 }
+
+// The first design's text is migrated as it showed: a typed text is compared
+// with the full join, a cut happens only without one, and what does not fit
+// is counted.
+func TestLegacyLocationsDropped(t *testing.T) {
+	var mains []Copy
+	for i, s := range []string{"AAAAAAAA1", "AAAAAAAA2", "AAAAAAAA3", "AAAAAAAA4"} {
+		mains = append(mains, Copy{ID: string(rune('a' + i)), DeckID: "d", Slot: s})
+	}
+
+	full := "AAAAAAAA1, AAAAAAAA2, AAAAAAAA3, AAAAAAAA4"
+
+	got, dropped := legacyLocations(mains, nil)
+	if got[0].Text != "AAAAAAAA1, AAAAAAAA2, AAAAAAAA3" || dropped.Slots != 1 {
+		t.Errorf("cut: %q %+v", got[0].Text, dropped)
+	}
+
+	got, dropped = legacyLocations(
+		mains,
+		map[string]LocOverride{LocationKey: {Body: "Shelf", Base: full}},
+	)
+	if got[0].Text != "Shelf" || dropped.Slots != 0 {
+		t.Errorf("typed over the full join: %q %+v", got[0].Text, dropped)
+	}
+
+	got, _ = legacyLocations(
+		mains,
+		map[string]LocOverride{LocationKey: {Body: "Old", Base: "AAAAAAAA1"}},
+	)
+	if got[0].Text == "Old" {
+		t.Error("a typed text over an older join showed")
+	}
+
+	var clones []Copy
+	for i := range MaxClones + 3 {
+		clones = append(
+			clones,
+			Copy{ID: CloneKey(i + 1), Slot: "S", Clone: true, Created: int64(i)},
+		)
+	}
+
+	got, dropped = legacyLocations(clones, nil)
+	if len(got) != MaxClones+1 || dropped.Clones != 3 {
+		t.Errorf("clones: %d texts, %+v", len(got), dropped)
+	}
+}
