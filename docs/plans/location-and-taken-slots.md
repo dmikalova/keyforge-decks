@@ -41,18 +41,25 @@ changes when a clone goes.) The import names a clone by its ordinal.
 copy write passes on what the extension says:
 
 - `PUT /api/amasser/copies/{copyId}` with a slot writes the slot as the text of
-  the deck: a main copy to `location`, a clone to its clone key. The last write
-  wins, so two main copies do not join. A cleared slot, a delete, or a copy that
-  moves to another deck removes the old text **only if it still equals the slot
-  of the copy** (a hand-edited text stays). A copy past `MaxLocationTexts`
-  saves without a text.
+  the deck: a clone to its clone key (the last write wins). A main copy is one
+  of the places of the deck, so `location` is the slots of **all** the main copies
+  of the deck, in slot order, joined by ", " (the whole slots that fit 32
+  characters): C1 and then C2 on two copies gives "C1, C2", and the extension
+  still sees C1 as taken. When a main copy changes or clears its slot, is
+  deleted, or moves to another deck, the text is rebuilt from the slots that
+  remain **only while it is still what the slots gave** (a hand-typed text
+  stays as it was). A clone text goes only if it still equals the slot of the
+  copy. A copy past `MaxLocationTexts` saves without a text.
 - `PUT /api/amasser/locations` (the import) sets texts of decks that the person
   has claimed (a mark) and that the index knows. It answers `{"results": [{"deckId",
   "result"}]}`:`ok`(written, or cleared by an empty text; the same text again is`ok`),
   `unknown` (the deck is not in the index yet, or the person has not claimed it:
-  nothing is written and no write is made), or `invalid`. At most 200 items. The
-  extension polls this route until a deck is loaded, so it has its own limit per
-  person (600 a minute, burst 200) apart from the write limit.
+  nothing is written and no write is made), or `invalid` (also a new text past
+  `MaxLocationTexts`: the other items of the request still write). At most 200
+  items. The extension polls this route until a deck is loaded, so it has its
+  own limit per person (600 a minute, burst 200). A request that writes also
+  takes one token of the write limit (`429` when there is none, nothing written);
+  a request of unknown decks takes none.
   `POST /api/amasser/mine` queues the claimed decks that the index lacks (priority
   missing, 100 a person an hour, a queue error is only logged), so `unknown`
   turns to `ok` once the deck is loaded, with nothing else from the extension.
@@ -94,11 +101,22 @@ computes what the person **sees today** and stores it as plain text:
    ordinal (age, then copy ID: the number on the page today) stored in
    `clone_n`, and its slot becomes `location_clone_N`;
 2. a typed text replaces the derived text where it wins today (its base still
-   equals the derived text); a typed text for a deck without copies stays;
+   equals the **full** joined text of the slots, before any cut); a typed text
+   for a deck without copies stays;
 3. the old rows of the person are replaced and the flag is set.
 
-A typed text that a new slot already overrode is not shown today and is not
-kept: it is the only value that is dropped. A rollback to the release of the
+Legacy data never fails a request. Three things are not kept, and the
+migration logs their count: a typed text that a new slot already overrode (not
+shown today); the slots of a joined text with no typed text over it that do not
+fit 32 characters (only whole slots stay); and the clone copies past
+`MaxClones` of a deck (no text, `clone_n` stays NULL; they still save and delete).
+A new account starts with the flag true, and `Delete` clears the cache of the
+process, so a person who comes back is not migrated again over their edits.
+Rows that an instance of the first design writes during a rollout (keyed by a
+copy ID) are not read and do not count toward `MaxLocationTexts`.
+
+**Search.** `my.location=C2` matches a text "C1, C2": each ", " part of a text
+matches by itself, and so does the whole text. `:` is the start of a place. A rollback to the release of the
 first design would misread the new rows (it expects copy IDs in `field`), so do
 not roll back past this release.
 
