@@ -95,7 +95,7 @@
     try {
       const r = await fetch(part.dataset.url, { credentials: "same-origin" });
       if (r.status === 200) part.innerHTML = await r.text();
-      else if (r.status === 204) part.innerHTML = "";
+      else if (r.status === 204) part.replaceChildren();
       else part.innerHTML = '<p class="hint" role="status">Could not load your settings.</p>';
     } catch {
       part.innerHTML = '<p class="hint" role="status">Could not load your settings.</p>';

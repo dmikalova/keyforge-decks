@@ -41,6 +41,9 @@ stub in `accountStubs` for a new live URL of a page.
 
 ## Rules
 
+- **Use a new browser feature as an enhancement.** A Baseline Newly available
+  feature is allowed if the page still works without it. Do not add a
+  polyfill. Do not use a feature that only one browser engine has.
 - **The query is the state.** Every search page state is in `?q=`. The sidebar
   controls write terms and read them back. Do not add page state that the URL does
   not hold.
