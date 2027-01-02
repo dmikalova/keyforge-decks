@@ -277,3 +277,130 @@ func exportRecords(ctx context.Context, tx pgx.Tx, userID string, out *Export) e
 
 	return err
 }
+
+// planPostgresNotes reads what planNotes needs, through q, and plans. It
+// returns ErrNotesOff when the person has not turned on the note sync.
+func planPostgresNotes(
+	ctx context.Context,
+	q querier,
+	userID string,
+	items []NoteItem,
+) (notePlan, error) {
+	set, err := readSync(ctx, q, userID)
+	if err != nil {
+		return notePlan{}, err
+	}
+
+	if !set.SyncNotes {
+		return notePlan{}, ErrNotesOff
+	}
+
+	var decks []string
+
+	for _, it := range items {
+		if ValidID(it.DeckID) {
+			decks = append(decks, it.DeckID)
+		}
+	}
+
+	rows, err := q.Query(ctx, `SELECT deck_id::text FROM keyforge_decks.marks
+		WHERE user_id = $1::uuid AND deck_id = ANY($2::uuid[])`, userID, decks)
+	if err != nil {
+		return notePlan{}, wrap("read the marks", err)
+	}
+
+	marked, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		return notePlan{}, wrap("read the marks", err)
+	}
+
+	claimed, cur := map[string]bool{}, map[string]string{}
+	for _, d := range marked {
+		claimed[d] = true
+	}
+
+	rows, err = q.Query(ctx, `SELECT deck_id::text, body FROM keyforge_decks.notes
+		WHERE user_id = $1::uuid AND deck_id = ANY($2::uuid[])`, userID, decks)
+	if err != nil {
+		return notePlan{}, wrap("read the notes", err)
+	}
+
+	for rows.Next() {
+		var d, body string
+		if err := rows.Scan(&d, &body); err != nil {
+			rows.Close()
+
+			return notePlan{}, wrap("read the notes", err)
+		}
+
+		cur[d] = body
+	}
+
+	if err := rows.Err(); err != nil {
+		return notePlan{}, wrap("read the notes", err)
+	}
+
+	return planNotes(set.ConflictMode, items, claimed, cur), nil
+}
+
+// SyncNotes syncs the notes that a source has with the notes of kf.c by the
+// setting of the person (planNotes). It returns ErrNotesOff while the person
+// has not turned on the sync of the MV notes. A request that writes nothing takes
+// no lock; one that writes plans again in the transaction of the person.
+func (s *Postgres) SyncNotes(
+	ctx context.Context,
+	p Person,
+	items []NoteItem,
+	gate func() bool,
+) ([]NoteOutcome, error) {
+	if err := checkIDs(p.ID); err != nil {
+		return nil, err
+	}
+
+	plan, err := planPostgresNotes(ctx, s.pool, p.ID, items)
+	if err != nil {
+		return nil, err
+	}
+
+	if plan.writes == 0 {
+		return plan.out, nil
+	}
+
+	if gate != nil && !gate() {
+		return nil, ErrWriteLimit
+	}
+
+	err = s.write(ctx, p, func(tx pgx.Tx) error {
+		var err error
+
+		if plan, err = planPostgresNotes(ctx, tx, p.ID, items); err != nil {
+			return err
+		}
+
+		for i, it := range items {
+			switch plan.acts[i] {
+			case actStore:
+				_, err = tx.Exec(ctx, `
+					INSERT INTO keyforge_decks.notes (user_id, deck_id, body)
+					VALUES ($1::uuid, $2::uuid, $3)
+					ON CONFLICT (user_id, deck_id) DO UPDATE
+					SET body = EXCLUDED.body, updated_at = now()`, p.ID, it.DeckID, plan.notes[i])
+			case actClear:
+				_, err = tx.Exec(ctx, `DELETE FROM keyforge_decks.notes
+					WHERE user_id = $1::uuid AND deck_id = $2::uuid`, p.ID, it.DeckID)
+			case actNone:
+			}
+
+			if err != nil {
+				return wrap("keep the note", err)
+			}
+		}
+
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	return plan.out, nil
+}

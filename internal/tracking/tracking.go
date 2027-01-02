@@ -258,6 +258,16 @@ type Store interface {
 		items []RecordItem,
 		gate func() bool,
 	) ([]RecordOutcome, error)
+	// SyncNotes syncs the notes that Master Vault has with the notes of the
+	// person by their conflict mode, as SyncRecords does for the records. It
+	// returns ErrNotesOff, and writes nothing, while the person has not turned
+	// on the sync of the MV notes. A note that is empty is a deck without one.
+	SyncNotes(
+		ctx context.Context,
+		p Person,
+		items []NoteItem,
+		gate func() bool,
+	) ([]NoteOutcome, error)
 	// Records returns a page of the records of a person: at most limit, in deck
 	// ID order, after the deck ID after ("" for the first page).
 	Records(ctx context.Context, userID, after string, limit int) ([]Record, error)

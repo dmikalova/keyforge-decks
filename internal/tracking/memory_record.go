@@ -172,3 +172,63 @@ func memExportRecords(mp *memPerson) ([]ExportRecord, *SyncSettings) {
 
 	return out, sync
 }
+
+// SyncNotes syncs the notes that a source has with the notes of kf.c by the
+// setting of the person (planNotes). It returns ErrNotesOff while the person
+// has not turned on the sync of the MV notes.
+func (m *Memory) SyncNotes(
+	_ context.Context,
+	p Person,
+	items []NoteItem,
+	gate func() bool,
+) ([]NoteOutcome, error) {
+	if err := checkIDs(p.ID); err != nil {
+		return nil, err
+	}
+
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	set := DefaultSync()
+	if mp := m.people[p.ID]; mp != nil && mp.sync != nil {
+		set = *mp.sync
+	}
+
+	if !set.SyncNotes {
+		return nil, ErrNotesOff
+	}
+
+	mp := m.person(p)
+	claimed, cur := map[string]bool{}, map[string]string{}
+
+	for _, it := range items {
+		if _, ok := mp.mine[it.DeckID]; ok {
+			claimed[it.DeckID] = true
+		}
+
+		if n, ok := mp.notes[it.DeckID]; ok {
+			cur[it.DeckID] = n
+		}
+	}
+
+	plan := planNotes(set.ConflictMode, items, claimed, cur)
+	if plan.writes == 0 {
+		return plan.out, nil
+	}
+
+	if gate != nil && !gate() {
+		return nil, ErrWriteLimit
+	}
+
+	for i, it := range items {
+		switch plan.acts[i] {
+		case actStore:
+			mp.notes[it.DeckID] = plan.notes[i]
+		case actClear:
+			delete(mp.notes, it.DeckID)
+		case actNone:
+		}
+	}
+
+	return plan.out, nil
+}

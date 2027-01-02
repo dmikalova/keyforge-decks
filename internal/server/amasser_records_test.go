@@ -330,3 +330,153 @@ func TestTwoPeopleClaimTheSameDeck(t *testing.T) {
 	bobPerson := bob
 	expectContains(t, "bob still", e.search(&bobPerson, "is:mine"), "<strong>1</strong> deck")
 }
+
+type noteResults struct {
+	Mode    string `json:"mode"`
+	Results []struct {
+		DeckID string  `json:"deckId"`
+		Result string  `json:"result"`
+		Note   *string `json:"note"`
+	} `json:"results"`
+}
+
+func (e *trackEnv) mvNotes(p tracking.Person, items string) (int, string, noteResults) {
+	e.t.Helper()
+
+	code, out := e.ext(p, http.MethodPut, "/api/amasser/notes/mv", `{"items":[`+items+`]}`)
+
+	var res noteResults
+	if code == http.StatusOK {
+		if err := json.Unmarshal([]byte(out), &res); err != nil {
+			e.t.Fatalf("notes: %s", out)
+		}
+	}
+
+	return code, out, res
+}
+
+func noteItem(deck, note string) string {
+	b, _ := json.Marshal(map[string]string{"deckId": deck, "note": note})
+
+	return string(b)
+}
+
+// The MV notes are opt-in. A note that MV gave is the note of kf.c, so the
+// sync of the extension with Decks of KeyForge reads it from the route it
+// already uses (GET /api/amasser/notes), tags untouched.
+func TestAmasserMVNotes(t *testing.T) {
+	e := newTrackEnv(t)
+	deck := uuid.NewString()
+
+	// Off by default: 403 notes_off, nothing written.
+	e.mine(ada, deck)
+
+	code, out, _ := e.mvNotes(ada, noteItem(deck, "from mv"))
+	if code != http.StatusForbidden || !strings.Contains(out, "notes_off") {
+		t.Fatalf("off: %d %s", code, out)
+	}
+
+	if _, out := e.ext(
+		ada,
+		http.MethodGet,
+		"/api/amasser/notes",
+		"",
+	); strings.Contains(
+		out,
+		"from mv",
+	) {
+		t.Fatalf("a refused note was written: %s", out)
+	}
+
+	// Scores do not need the switch.
+	if _, res := e.scores(ada, scoreItem(deck, 1, 0)); res.Results[0].Result != "ok" {
+		t.Errorf("scores with the notes off: %+v", res)
+	}
+
+	// The tags of the person, from the route that the DoK sync writes.
+	if c, _ := e.ext(ada, http.MethodPost, "/api/amasser/notes",
+		`{"decks":[{"id":"`+deck+`","note":"","tags":["keeper"]}]}`); c != http.StatusNoContent {
+		t.Fatalf("tags: %d", c)
+	}
+
+	e.setSync(ada, `{"syncNotes":true}`)
+
+	code, _, res := e.mvNotes(ada, noteItem(deck, "from mv")+","+noteItem(uuid.NewString(), "x"))
+	if code != http.StatusOK || res.Mode != "keep" || res.Results[0].Result != "ok" ||
+		res.Results[1].Result != "unknown" {
+		t.Fatalf("on: %d %+v", code, res)
+	}
+
+	// The route that the extension reads for the DoK sync has the note and
+	// the tag.
+	_, out = e.ext(ada, http.MethodGet, "/api/amasser/notes", "")
+	if !strings.Contains(out, `"note":"from mv"`) || !strings.Contains(out, `"tags":["keeper"]`) {
+		t.Errorf("GET notes: %s", out)
+	}
+
+	// keep: a different note stays, and the answer has the note of kf.c.
+	_, _, res = e.mvNotes(ada, noteItem(deck, "changed on mv"))
+	if r := res.Results[0]; r.Result != "kept" || r.Note == nil || *r.Note != "from mv" {
+		t.Errorf("keep: %+v", res)
+	}
+
+	// kfc: push the note of kf.c to MV. mv: kf.c takes the note of MV.
+	e.setSync(ada, `{"conflictMode":"kfc"}`)
+
+	_, _, res = e.mvNotes(ada, noteItem(deck, "changed on mv"))
+	if r := res.Results[0]; res.Mode != "kfc" || r.Result != "push" || *r.Note != "from mv" {
+		t.Errorf("kfc: %+v", res)
+	}
+
+	e.setSync(ada, `{"conflictMode":"mv"}`)
+
+	_, _, res = e.mvNotes(ada, noteItem(deck, "changed on mv"))
+	if res.Results[0].Result != "ok" {
+		t.Errorf("mv: %+v", res)
+	}
+
+	if _, out = e.ext(
+		ada,
+		http.MethodGet,
+		"/api/amasser/notes",
+		"",
+	); !strings.Contains(
+		out,
+		`"note":"changed on mv"`,
+	) ||
+		!strings.Contains(out, `"tags":["keeper"]`) {
+		t.Errorf("after mv: %s", out)
+	}
+
+	// Limits: an empty or a long batch, a long note, and bob's own setting.
+	if code, _, _ := e.mvNotes(ada, ""); code != http.StatusBadRequest {
+		t.Errorf("empty: %d", code)
+	}
+
+	if code, _, _ := e.mvNotes(bob, noteItem(deck, "x")); code != http.StatusForbidden {
+		t.Errorf("bob: %d", code)
+	}
+
+	_, _, res = e.mvNotes(ada, noteItem(deck, strings.Repeat("x", tracking.MaxNote+1)))
+	if res.Results[0].Result != "invalid" {
+		t.Errorf("long: %+v", res)
+	}
+
+	// A write takes a token of the write limit; a poll with nothing to write does not.
+	for e.srv.allow(ada.ID) {
+	}
+
+	if _, _, res = e.mvNotes(
+		ada,
+		noteItem(deck, "changed on mv"),
+	); res.Results[0].Result != "same" {
+		t.Errorf("poll: %+v", res)
+	}
+
+	if code, _, _ := e.mvNotes(
+		ada,
+		noteItem(deck, "new text"),
+	); code != http.StatusTooManyRequests {
+		t.Errorf("write without a token: %d", code)
+	}
+}

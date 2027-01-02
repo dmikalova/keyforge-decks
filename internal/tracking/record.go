@@ -33,6 +33,9 @@ const (
 // ErrSyncMode is a conflict setting that is not mv, kfc or keep.
 var ErrSyncMode = errors.New("a sync setting is mv, kfc or keep")
 
+// ErrNotesOff is a note sync of a person who did not turn on Sync MV notes.
+var ErrNotesOff = errors.New("the sync of the MV notes is off")
+
 // SyncSettings is what the extension gets: what a sync does when MV and kf.c
 // differ (ConflictMode, for the scores and the notes), and whether it syncs the
 // MV notes at all (SyncNotes, off by default: it costs one MV call for each deck).
@@ -133,10 +136,15 @@ const (
 // decideRecord is the rule of the sync for one item: kf is the numbers of
 // kf.c (0, 0 without a record) and mv the numbers sent.
 func decideRecord(mode string, kfWins, kfLosses, mvWins, mvLosses int) (RecordResult, recordAct) {
-	kfBlank, mvBlank := kfWins == 0 && kfLosses == 0, mvWins == 0 && mvLosses == 0
+	return decideSync(mode, kfWins == mvWins && kfLosses == mvLosses,
+		kfWins == 0 && kfLosses == 0, mvWins == 0 && mvLosses == 0)
+}
 
+// decideSync is the rule of the design note for any value: equal says that the
+// two sides have the same value, and a blank side has nothing.
+func decideSync(mode string, equal, kfBlank, mvBlank bool) (RecordResult, recordAct) {
 	switch {
-	case kfWins == mvWins && kfLosses == mvLosses:
+	case equal:
 		return RecordSame, actNone
 	case kfBlank:
 		return RecordOK, actStore

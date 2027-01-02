@@ -31,6 +31,7 @@ func (s *Server) amasserSyncRoutes(mux *http.ServeMux) {
 	mux.Handle("PUT /api/amasser/sync", api(s.amasserSetSync))
 	mux.Handle("GET /api/amasser/scores", api(s.amasserScores))
 	mux.Handle("PUT /api/amasser/scores", api(s.amasserSyncScores))
+	mux.Handle("PUT /api/amasser/notes/mv", api(s.amasserSyncNotes))
 }
 
 // amasserSync answers the sync settings: {"conflictMode": mv, kfc or keep,
@@ -252,4 +253,98 @@ func (s *Server) amasserScores(w http.ResponseWriter, r *http.Request) {
 	}
 
 	writeJSON(w, http.StatusOK, map[string]any{"items": items, "next": next})
+}
+
+type amasserNoteItem struct {
+	DeckID string `json:"deckId"`
+	Note   string `json:"note"`
+}
+
+type amasserNoteResult struct {
+	DeckID string `json:"deckId"`
+	Result string `json:"result"`
+	// Note is the note of kf.c, for push and kept.
+	Note *string `json:"note,omitempty"`
+}
+
+// amasserSyncNotes syncs the notes that Master Vault has: {"items": [{"deckId",
+// "note"}]}, at most 200, a deck that the extension read with no note having an
+// empty note. It answers {"mode", "results": [{"deckId", "result", "note"?}]}
+// like the scores do, where push and kept have the note of kf.c. It answers 403
+// notes_off while the person has not turned on Sync MV notes. The tags stay as
+// they are: the route of the notes and the tags is POST /api/amasser/notes.
+// The extension copies the note of kf.c to Decks of KeyForge by its own sync.
+func (s *Server) amasserSyncNotes(w http.ResponseWriter, r *http.Request) {
+	u, ok := s.apiPerson(w, r)
+	if !ok {
+		return
+	}
+
+	var body struct {
+		Items []amasserNoteItem `json:"items"`
+	}
+
+	if !s.amasserBody(w, r, maxDecksBody, &body) {
+		return
+	}
+
+	if len(body.Items) == 0 || len(body.Items) > maxSyncDecks {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "bad_items"})
+
+		return
+	}
+
+	if !s.allowLocate(u.ID) {
+		w.Header().Set("Retry-After", "60")
+		writeJSON(w, http.StatusTooManyRequests, map[string]string{"error": "too_many"})
+
+		return
+	}
+
+	items := make([]tracking.NoteItem, len(body.Items))
+	for i, it := range body.Items {
+		items[i] = tracking.NoteItem{DeckID: strings.ToLower(it.DeckID), Note: it.Note}
+	}
+
+	ctx, cancel := context.WithTimeout(r.Context(), trackTimeout)
+	defer cancel()
+
+	res, err := s.track.store.SyncNotes(ctx, personOf(u), items, func() bool {
+		return s.allow(u.ID)
+	})
+
+	switch {
+	case errors.Is(err, tracking.ErrNotesOff):
+		writeJSON(w, http.StatusForbidden, map[string]string{"error": "notes_off"})
+
+		return
+	case errors.Is(err, tracking.ErrWriteLimit):
+		w.Header().Set("Retry-After", "60")
+		writeJSON(w, http.StatusTooManyRequests, map[string]string{"error": "too_many"})
+
+		return
+	case err != nil:
+		s.amasserFail(w, "sync the notes", err)
+
+		return
+	}
+
+	mode, err := s.track.store.SyncSettings(ctx, u.ID)
+	if err != nil {
+		s.amasserFail(w, "read the sync settings", err)
+
+		return
+	}
+
+	out := make([]amasserNoteResult, len(items))
+
+	for i, o := range res {
+		out[i] = amasserNoteResult{DeckID: items[i].DeckID, Result: string(o.Result)}
+
+		if o.Result == tracking.RecordPush || o.Result == tracking.RecordKept {
+			out[i].Note = &res[i].Note
+		}
+	}
+
+	writeJSON(w, http.StatusOK, map[string]any{"mode": mode.ConflictMode, "results": out})
 }
