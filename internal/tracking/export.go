@@ -23,6 +23,10 @@ type Export struct {
 	AmasserSettings json.RawMessage `json:"amasser_settings"`
 	// LocationTexts are the location texts of the person.
 	LocationTexts []ExportLocationText `json:"location_texts"`
+	// Records are the casual wins and losses of the person, Sync the conflict
+	// settings or null for the defaults.
+	Records []ExportRecord `json:"records"`
+	Sync    *SyncSettings  `json:"sync"`
 	// Copies are the places of the decks that the person scanned.
 	Copies []ExportCopy `json:"copies"`
 	// Prefs are the deck page settings, or null for the defaults.
@@ -35,6 +39,15 @@ type ExportLocationText struct {
 	DeckID    string    `json:"deck_id"`
 	Field     string    `json:"field"`
 	Body      string    `json:"body"`
+	UpdatedAt time.Time `json:"updated_at"`
+}
+
+// ExportRecord is the casual record of a deck.
+type ExportRecord struct {
+	DeckID    string    `json:"deck_id"`
+	Wins      int       `json:"wins"`
+	Losses    int       `json:"losses"`
+	Source    string    `json:"source"`
 	UpdatedAt time.Time `json:"updated_at"`
 }
 
@@ -118,5 +131,6 @@ func emptyExport() Export {
 		FieldValues:   []ExportFieldValue{},
 		Copies:        []ExportCopy{},
 		LocationTexts: []ExportLocationText{},
+		Records:       []ExportRecord{},
 	}
 }

@@ -241,6 +241,26 @@ type Store interface {
 	// LocationTexts returns a page of the location texts of a person: at most
 	// limit decks with a text, in deck ID order, after the deck ID after.
 	LocationTexts(ctx context.Context, userID, after string, limit int) ([]DeckTexts, error)
+	// SyncSettings returns the conflict settings of a person (mv, kfc or keep
+	// for the scores and for the notes), or the defaults (keep).
+	SyncSettings(ctx context.Context, userID string) (SyncSettings, error)
+	// SetSyncSettings changes the settings that the patch names. It returns
+	// ErrSyncMode for another value.
+	SetSyncSettings(ctx context.Context, p Person, patch SyncPatch) error
+	// SyncRecords syncs the casual wins and losses that a source has with the
+	// records of the person by their setting: one outcome for each item, in
+	// order (docs/plans/mv-record-sync.md). A deck that is not claimed is
+	// RecordUnknown. gate, if not nil, is asked once when at least one item
+	// writes, before any write: false is ErrWriteLimit and nothing is written.
+	SyncRecords(
+		ctx context.Context,
+		p Person,
+		items []RecordItem,
+		gate func() bool,
+	) ([]RecordOutcome, error)
+	// Records returns a page of the records of a person: at most limit, in deck
+	// ID order, after the deck ID after ("" for the first page).
+	Records(ctx context.Context, userID, after string, limit int) ([]Record, error)
 	// Export returns all the data of a person.
 	Export(ctx context.Context, userID string) (Export, error)
 	// Delete removes all the data of a person.

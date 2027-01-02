@@ -706,6 +706,10 @@ func (s *Postgres) Export(ctx context.Context, userID string) (Export, error) {
 				return wrap("export the location texts", err)
 			}
 
+			if err := exportRecords(ctx, tx, userID, &out); err != nil {
+				return err
+			}
+
 			if out.Copies, err = exportCopies(ctx, tx, userID); err != nil {
 				return wrap("export the copies", err)
 			}

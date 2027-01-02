@@ -42,6 +42,10 @@ type memPerson struct {
 	copies map[string]Copy
 	// locTexts maps a deck and a location key to its text.
 	locTexts map[string]map[string]string
+	// records maps a deck to the casual record of the person.
+	records map[string]Record
+	// sync is the conflict settings, nil for the defaults.
+	sync *SyncSettings
 	// fields maps the key of a custom field to the field, and values maps
 	// a field key to the values by deck.
 	fields map[string]Field
@@ -66,6 +70,7 @@ func (m *Memory) person(p Person) *memPerson {
 			values:   map[string]map[string]FieldValue{},
 			copies:   map[string]Copy{},
 			locTexts: map[string]map[string]string{},
+			records:  map[string]Record{},
 		}
 		m.people[p.ID] = mp
 	}
@@ -494,6 +499,7 @@ func (m *Memory) Export(_ context.Context, userID string) (Export, error) {
 	}
 
 	out.LocationTexts = memExportLocationTexts(mp)
+	out.Records, out.Sync = memExportRecords(mp)
 
 	for _, id := range slices.Sorted(maps.Keys(mp.copies)) {
 		c := mp.copies[id]

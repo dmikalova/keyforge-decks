@@ -830,3 +830,102 @@ table "list_orders" {
     expr = "kind IN ('tag', 'field')"
   }
 }
+
+// The casual wins and losses of a person on a deck (T-322). 0 wins and 0
+// losses is no record (no row). The total and the rate are computed. source
+// tags where the numbers came from: mv (Master Vault) or site.
+table "deck_records" {
+  schema = schema.keyforge_decks
+
+  column "user_id" {
+    type = uuid
+    null = false
+  }
+
+  column "deck_id" {
+    type = uuid
+    null = false
+  }
+
+  column "wins" {
+    type = integer
+    null = false
+  }
+
+  column "losses" {
+    type = integer
+    null = false
+  }
+
+  column "source" {
+    type = text
+    null = false
+  }
+
+  column "updated_at" {
+    type    = timestamptz
+    null    = false
+    default = sql("now()")
+  }
+
+  primary_key {
+    columns = [column.user_id, column.deck_id]
+  }
+
+  foreign_key "deck_records_user_fk" {
+    columns     = [column.user_id]
+    ref_columns = [table.accounts.column.user_id]
+    on_delete   = CASCADE
+  }
+
+  check "deck_records_counts" {
+    expr = "wins BETWEEN 0 AND 1000000 AND losses BETWEEN 0 AND 1000000 AND (wins > 0 OR losses > 0)"
+  }
+
+  check "deck_records_source" {
+    expr = "char_length(source) BETWEEN 1 AND 16"
+  }
+}
+
+// What happens when Master Vault and kf.c have different values (T-322): mv,
+// kfc or keep (fill blanks only), for the scores and for the notes.
+table "sync_settings" {
+  schema = schema.keyforge_decks
+
+  column "user_id" {
+    type = uuid
+    null = false
+  }
+
+  column "scores" {
+    type    = text
+    null    = false
+    default = "keep"
+  }
+
+  column "notes" {
+    type    = text
+    null    = false
+    default = "keep"
+  }
+
+  column "updated_at" {
+    type    = timestamptz
+    null    = false
+    default = sql("now()")
+  }
+
+  primary_key {
+    columns = [column.user_id]
+  }
+
+  foreign_key "sync_settings_user_fk" {
+    columns     = [column.user_id]
+    ref_columns = [table.accounts.column.user_id]
+    on_delete   = CASCADE
+  }
+
+  check "sync_settings_modes" {
+    expr = "scores IN ('mv', 'kfc', 'keep') AND notes IN ('mv', 'kfc', 'keep')"
+  }
+}
