@@ -542,6 +542,7 @@ func (s *Server) ownView(ctx context.Context, id string, wait time.Duration) web
 	}
 
 	v.User = true
+	v.UserID = u.ID
 
 	p, err := s.page(ctx, u.ID, id)
 	if err != nil {

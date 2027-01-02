@@ -70,7 +70,7 @@ templ OwnNote(v OwnView) {
 				// server writes into the box. The save state is an icon in the
 				// corner of the box; the hidden status line reads it out.
 				<div class="mk-float">
-					<textarea id="own-note" rows="3" maxlength={ itoa(MaxNote) } placeholder=" " aria-describedby="own-note-status" data-note-url={ v.noteURL() }>{ v.Note }</textarea>
+					<textarea id="own-note" rows="3" maxlength={ itoa(MaxNote) } placeholder=" " aria-describedby="own-note-status" data-note-url={ v.noteURL() } data-user={ v.UserID }>{ v.Note }</textarea>
 					<label for="own-note">Notes</label>
 				</div>
 				<span id="own-note-count" class="own-count" hidden></span>

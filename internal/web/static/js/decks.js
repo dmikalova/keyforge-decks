@@ -254,6 +254,10 @@
   const auto = mklvAutosave({
     key: "note:" + location.pathname,
     url,
+    user: box.dataset.user || "",
+    // The text that the server rendered, not the text that the browser may have
+    // filled in again on a reload.
+    saved: box.defaultValue,
     read: () => box.value,
     write: (text) => {
       box.value = text;
@@ -262,6 +266,8 @@
     },
     onState: show,
   });
+  // A box that the browser filled again is not the server's text: save it.
+  if (box.value !== box.defaultValue) auto.touch();
 
   box.addEventListener("input", () => {
     grow();

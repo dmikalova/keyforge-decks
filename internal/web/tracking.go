@@ -113,8 +113,11 @@ type OwnView struct {
 	DeckID string
 	// User is true for a signed-in reader.
 	User bool
-	Mine bool
-	Note string
+	// UserID is the ID of the signed-in reader. The note script keys its
+	// local draft with it, so a draft never goes to another account.
+	UserID string
+	Mine   bool
+	Note   string
 	// Tags are the tags of the reader on the deck.
 	Tags []string
 	// AllTags are all the tags of the reader, by name.
