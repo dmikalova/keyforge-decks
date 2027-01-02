@@ -74,6 +74,7 @@ func (c *checker) tracking() {
 		c.eval(`document.querySelector('`+chip+`').getAttribute('aria-pressed')`) == "true", "")
 
 	c.noteNoClobber()
+	c.sessionExpiry(deck)
 	c.noSideScroll("signed-in deck page")
 	c.viewShot("deck-signed-in")
 
@@ -303,9 +304,9 @@ func (c *checker) noteError() {
 		`document.getElementById('own-note-state').dataset.state === 'error'`)
 	c.expect("the error icon shows in the box with the answer as its label",
 		c.eval(noteIconJS) == "error in box: A uicheck error.", c.eval(noteIconJS))
-	c.expect("the error icon has the answer as its tooltip",
-		c.eval(`document.getElementById('own-note-state').title`) == "A uicheck error.",
-		c.eval(`document.getElementById('own-note-state').title`))
+	c.expect("the error icon has the answer as its hint",
+		c.eval(`document.getElementById('own-note-state').dataset.tip`) == "A uicheck error.",
+		c.eval(`document.getElementById('own-note-state').dataset.tip`))
 
 	clear := c.eval(
 		`(() => { const b = document.getElementById('own-note').getBoundingClientRect(); ` +

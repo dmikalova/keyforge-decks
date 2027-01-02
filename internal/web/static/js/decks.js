@@ -1,3 +1,51 @@
+// The icon of a save state is a link to the sign-in when the session has
+// ended: the change stays in this browser (mklvAutosave) and is sent after
+// the sign-in. The hint shows at once (CSS, data-tip); a click, or Enter,
+// goes to the sign-in, which comes back to this page.
+window.ownSignIn = (el, on, label) => {
+  el.removeAttribute("title");
+  if (label) el.dataset.tip = label;
+  else delete el.dataset.tip;
+  if (on) {
+    el.dataset.signin = "1";
+    el.tabIndex = 0;
+    el.setAttribute("role", "link");
+  } else {
+    delete el.dataset.signin;
+    el.removeAttribute("tabindex");
+    el.removeAttribute("role");
+  }
+  el.setAttribute("aria-label", label);
+};
+(() => {
+  const go = () => {
+    const url = mklvAutosave.signInURL();
+    if (url) location.assign(url);
+  };
+  document.addEventListener("click", (e) => {
+    if (e.target.closest?.(".own-state[data-signin]")) go();
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && e.target.matches?.(".own-state[data-signin]")) go();
+  });
+
+  // A change of the tags, the details, the location, the star or the display
+  // settings that the server refuses with 401 is kept and sent after the
+  // sign-in, then the page loads again.
+  const user = document.getElementById("deck-own")?.dataset.ownUser;
+  if (user) {
+    mklvAutosave.watch({
+      key: "own:" + location.pathname,
+      user,
+      match: (url) =>
+        /^\/d\/[^/]+\/(own|field|manage|star)\b|^\/prefs\b/.test(
+          new URL(url, location.href).pathname,
+        ),
+      onReplay: () => location.reload(),
+    });
+  }
+})();
+
 // decks.keyforge.cards: the URL of the live search and the sidebar controls.
 // Datastar does the rest. The card peek is peek.js of mklv-ui, and the
 // mklv-ui frame (ui.js) has the menu, the dialogs and the keys / ? t Esc.
@@ -219,20 +267,15 @@
   const near = max - 500;
 
   // show sets the icon in the corner of the box: saving, saved or error,
-  // or none. The label is the tooltip of the icon, and the hidden status
-  // line reads it out to a screen reader. A session that ended shows the
-  // error icon and a Sign in link; the text stays in this browser
-  // (mklvAutosave) and saves after the reader signs in.
-  const signin = document.getElementById("own-note-signin");
+  // or none. The label is the hint of the icon (shown at once on a hover),
+  // and the hidden status line reads it out to a screen reader. A session
+  // that ended shows the error icon as a sign-in link; the text stays in
+  // this browser (mklvAutosave) and saves after the reader signs in.
   const show = (kind, label = "") => {
     state.hidden = !kind;
     state.dataset.state = kind === "signin" ? "error" : kind;
-    state.title = label;
+    window.ownSignIn(state, kind === "signin", label);
     status.textContent = label;
-    if (signin) {
-      signin.hidden = kind !== "signin";
-      if (kind === "signin") signin.href = mklvAutosave.signInURL() || "#";
-    }
   };
 
   // grow makes the box as tall as its text. A browser with field-sizing
@@ -321,8 +364,13 @@
     clearTimeout(timers.get(part));
     el.hidden = !kind;
     el.dataset.state = kind;
-    el.title = label;
-    el.setAttribute("aria-label", label);
+    // An error after a 401 is a link to the sign-in: the change is kept.
+    const out = kind === "error" && mklvAutosave.expired();
+    window.ownSignIn(
+      el,
+      out,
+      out ? "Your session ended. Changes are kept here. Click to sign in and save them." : label,
+    );
     if (kind === "saved")
       timers.set(
         part,

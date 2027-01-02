@@ -1,0 +1,93 @@
+package main
+
+import (
+	"fmt"
+	"net/url"
+
+	"github.com/chromedp/cdproto/input"
+	"github.com/chromedp/cdproto/network"
+	"github.com/chromedp/chromedp"
+)
+
+// sessionExpiry ends the session of the reader on a deck page, then changes
+// a tag and the note. The icons turn to a sign-in link, and the changes stay
+// in the browser. The reader signs in again, and the changes are on the
+// server: the tag chip and the note show after the page loads again.
+func (c *checker) sessionExpiry(deck string) {
+	c.open(deck)
+
+	var href string
+	c.must(chromedp.Run(c.ctx, chromedp.Location(&href)))
+	c.must(chromedp.Run(c.ctx, network.DeleteCookies("kf_session").WithURL(href)))
+
+	// A new tag, as the dialog of the gear makes it.
+	c.jsClick("#deck-own .own-gear")
+	c.waitFor("the gear opens the dialog", `document.getElementById('own-manage')?.open === true`)
+	c.typeInto("#own-tag", "expiry tag")
+	c.eval(`document.getElementById('own-tag').dispatchEvent(` +
+		`new KeyboardEvent('keydown', {key: 'Enter', bubbles: true})); ''`)
+	c.waitFor("the manage dialog shows the sign-in icon",
+		`!!document.querySelector('#own-manage .own-state[data-signin]')`)
+	c.expect(
+		"the icon has a hint that shows at once",
+		c.eval(
+			`document.querySelector('#own-manage .own-state[data-signin]').dataset.tip`,
+		) != "",
+		"",
+	)
+	c.jsClick("#own-manage .mk-close")
+
+	c.eval(`(() => { const b = document.getElementById('own-note'); b.focus(); ` +
+		`b.value = 'kept over sign-in'; b.dispatchEvent(new Event('input')); b.blur(); return '' })()`)
+	c.waitFor("the note shows the sign-in icon",
+		`document.getElementById('own-note-state').hasAttribute('data-signin')`)
+	c.expect("the note has no text link beside the icon",
+		c.count(".own-signin") == 0, "")
+	c.expect(
+		"the changes are kept in the browser",
+		c.eval(
+			`String(Object.keys(localStorage).filter(k => k.startsWith('mk-autosave:')).length)`,
+		) != "0",
+		"",
+	)
+	c.viewShot("session-expired")
+
+	// The hint shows at once on a hover, and the browser title does not.
+	pos := c.eval(
+		`(() => { const r = document.getElementById('own-note-state').getBoundingClientRect(); ` +
+			`return Math.round(r.left + r.width / 2) + ',' + Math.round(r.top + r.height / 2) })()`,
+	)
+	var x, y float64
+	if _, err := fmt.Sscanf(pos, "%g,%g", &x, &y); err != nil {
+		c.fail("the position of the note icon", pos)
+	}
+	c.must(chromedp.Run(c.ctx, input.DispatchMouseEvent(input.MouseMoved, x, y)))
+	c.waitFor("the hint shows on a hover",
+		`getComputedStyle(document.getElementById('own-note-state'), '::after').content.length > 2`)
+	c.viewShot("session-expired-hint")
+	c.must(chromedp.Run(c.ctx, input.DispatchMouseEvent(input.MouseMoved, 1, 1)))
+
+	// The icon goes to the sign-in, and the reader comes back to the page.
+	c.devSignIn("Dev Tester", "/dev/sign-in?next="+url.QueryEscape(deck))
+	c.waitFor(
+		"the tag is on the server after the sign-in",
+		`[...document.querySelectorAll('#deck-own .own-tag')].some(b => b.textContent === 'expiry-tag')`,
+	)
+	c.waitFor("the note is on the server after the sign-in",
+		`document.getElementById('own-note')?.value === 'kept over sign-in'`)
+	c.expect(
+		"no change is left in the browser",
+		c.eval(
+			`String(Object.keys(localStorage).filter(k => k.startsWith('mk-autosave:')).length)`,
+		) == "0",
+		c.eval(`Object.keys(localStorage).join()`),
+	)
+
+	// The later checks read the note of the earlier one.
+	c.eval(
+		`(() => { const b = document.getElementById('own-note'); b.value = 'uicheck note more'; ` +
+			`b.dispatchEvent(new Event('input')); b.blur(); return '' })()`,
+	)
+	c.waitFor("the note saves again",
+		`document.getElementById('own-note-status').textContent === 'Saved'`)
+}

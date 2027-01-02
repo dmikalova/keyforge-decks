@@ -2816,10 +2816,40 @@ button.site-link {
   }
 }
 
-.own-signin {
-  font-size: 0.85rem;
+/* The hint of a save state shows at once, not after the browser delay of a
+   title. A state that asks for a sign-in is a link. */
+.own-state[data-tip]:hover::after,
+.own-state[data-tip]:focus-visible::after {
+  content: attr(data-tip);
+  position: absolute;
+  right: 0;
+  top: calc(100% + 0.3rem);
+  z-index: 5;
+  width: max-content;
+  max-width: 14rem;
+  padding: 0.3rem 0.5rem;
+  border-radius: 0.4rem;
+  background: var(--surface-container-highest, Canvas);
+  color: var(--on-surface, CanvasText);
+  font-size: 0.8rem;
+  line-height: 1.3;
+  text-align: left;
+  pointer-events: none;
+  box-shadow: 0 0.1rem 0.5rem rgb(0 0 0 / 35%);
 }
 
-.own-signin[hidden] {
-  display: none;
+.own-state[data-signin] {
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.own-sync > .own-sync-state[data-signin] {
+  pointer-events: auto;
+}
+
+/* The note icon is at the bottom of its box: the hint opens above it. */
+#own-note-state[data-tip]:hover::after,
+#own-note-state[data-tip]:focus-visible::after {
+  top: auto;
+  bottom: calc(100% + 0.3rem);
 }
