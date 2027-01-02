@@ -79,7 +79,7 @@ with a trailing slash moves to the path without it (301). The mklv-ui
 | `/secrets/config.json` | `DECKS_DATABASE_URL_TRANSACTION`: the deck tracking          |
 | `-secrets`             | Another path of the secrets file                             |
 | `-memory-queue`        | The refresh queue and the deck tracking in memory, for local |
-| `-dev-sign-in`         | `/dev/sign-in` signs a test person in, for local work        |
+| `-dev-sign-in`         | Only with `-tags devsignin`: `/dev/sign-in` for local work   |
 
 Without the index variables, the site serves the fixture index (2,000 decks).
 Without the secrets file, the live updates, the refresh queue, and the

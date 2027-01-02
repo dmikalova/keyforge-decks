@@ -144,7 +144,7 @@ func (c *checker) tracking() {
 
 	profile := "/u/dev-tester"
 
-	c.devSignIn("Other Tester", "/dev/sign-in?other=1&next="+url.QueryEscape(deck))
+	c.devSignIn("Other Tester", "/dev/sign-in?as=other&next="+url.QueryEscape(deck))
 	c.expect(
 		"the badge is in the page",
 		c.count("#deck-own .own-owners") == 1,

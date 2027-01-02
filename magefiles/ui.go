@@ -27,7 +27,16 @@ type UI mg.Namespace
 // tmp/ui. It needs Chrome, so it is not part of ci:check.
 func (UI) Check() error {
 	bin := "tmp/ui/keyforge-decks"
-	if err := sh.RunV("go", "build", "-o", bin, "./cmd/keyforge-decks"); err != nil {
+	// The tag devsignin adds the test sign-in. The production build has none.
+	if err := sh.RunV(
+		"go",
+		"build",
+		"-tags",
+		"devsignin",
+		"-o",
+		bin,
+		"./cmd/keyforge-decks",
+	); err != nil {
 		return err
 	}
 

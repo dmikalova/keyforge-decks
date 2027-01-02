@@ -53,6 +53,10 @@ func main() {
 	}
 }
 
+// devSignIn is set by devsignin.go, which only a build with the tag
+// devsignin has.
+var devSignIn func(*server.Options, *slog.Logger) error
+
 func run() error {
 	secretsPath := flag.String(
 		"secrets",
@@ -62,10 +66,6 @@ func run() error {
 	memoryQueue := flag.Bool(
 		"memory-queue", false,
 		"without a database, keep the refresh queue in memory, for local work",
-	)
-	devSignIn := flag.Bool(
-		"dev-sign-in", false,
-		"serve /dev/sign-in, which signs a test person in, for local work and the browser checks",
 	)
 	flag.Parse()
 
@@ -199,15 +199,10 @@ func run() error {
 		AccountData: server.AccountDataVerifier(cfg.AccountDataCallers),
 	}
 
-	if *devSignIn {
-		auth, h, err := server.DevSignIn()
-		if err != nil {
+	if devSignIn != nil {
+		if err := devSignIn(&opts, log); err != nil {
 			return err
 		}
-
-		log.Warn("/dev/sign-in is on: a test person can sign in")
-
-		opts.Auth, opts.DevSignIn = auth, h
 	}
 
 	app := server.New(opts)

@@ -300,8 +300,10 @@ stub in `accountStubs` for a new live URL of a page.
   error is logged and never changes the claim.
 - **The deck tracking is optional.** Without `DECKS_DATABASE_URL_TRANSACTION`
   it is off, and a deck page has no deck data part. `-memory-queue` keeps it
-  in memory, and `-dev-sign-in` serves `/dev/sign-in` for local work and
-  `mage ui:check`. The production site never has `/dev/sign-in`.
+  in memory, and `-dev-sign-in` serves `/dev/sign-in`, for local work and
+  `mage ui:check`. It is in a build with the tag `devsignin` only (`mage dev`,
+  `mage ui:check`), from `login/client/clienttest`: the production binary has
+  no flag and no route. `?as=user|other|admin|roles` picks the person.
 - **The deck page has the deck data in the first paint.** The deck page
   reads the session (`withUser`), so the header shows the reader at once
   (`layout.Page.Reader`), and the third column under the deck list has the

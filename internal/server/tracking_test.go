@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"crypto/ed25519"
 	"crypto/rand"
-	"io"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -12,7 +11,6 @@ import (
 	"testing"
 	"time"
 
-	kfui "github.com/dmikalova/keyforge-ui"
 	"github.com/dmikalova/login/client"
 	"github.com/dmikalova/mklv-ui/gate"
 
@@ -564,39 +562,7 @@ func TestRedact(t *testing.T) {
 	}
 }
 
-func TestDevSignIn(t *testing.T) {
-	auth, h, err := DevSignIn()
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	e := newEnv(t, Options{Tracking: tracking.NewMemory(), Auth: auth, DevSignIn: h})
-
-	w := e.get("/dev/sign-in?next=//evil.example")
-	if w.Header().Get("Location") != "/" {
-		t.Errorf("next: %q", w.Header().Get("Location"))
-	}
-
-	hint := false
-
-	r := httptest.NewRequest(http.MethodGet, "/api/account", nil)
-	for _, c := range w.Result().Cookies() {
-		r.AddCookie(c)
-		hint = hint || c.Name == kfui.SignedInCookie && c.Value == "1" && !c.HttpOnly
-	}
-
-	rec := httptest.NewRecorder()
-	e.h.ServeHTTP(rec, r)
-
-	body, _ := io.ReadAll(rec.Body)
-	if rec.Code != http.StatusOK || !bytes.Contains(body, []byte(`"share":false`)) {
-		t.Errorf("the account API after the dev sign-in: %d", rec.Code)
-	}
-
-	if !hint {
-		t.Error("the dev sign-in sets no readable sign-in hint cookie")
-	}
-
+func TestDevSignInIsOffByDefault(t *testing.T) {
 	if w := newEnv(t, Options{}).get("/dev/sign-in"); w.Code == http.StatusSeeOther {
 		t.Error("the dev sign-in is on without the option")
 	}
