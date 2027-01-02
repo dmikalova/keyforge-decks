@@ -2,7 +2,6 @@ package main
 
 import (
 	"fmt"
-	"net/url"
 	"time"
 
 	"github.com/chromedp/cdproto/input"
@@ -20,6 +19,18 @@ func (c *checker) sessionExpiry(deck string) {
 	var href string
 	c.must(chromedp.Run(c.ctx, chromedp.Location(&href)))
 	c.must(chromedp.Run(c.ctx, network.DeleteCookies("kf_session").WithURL(href)))
+
+	// A chip keeps the state that the reader chose, although the post got 401:
+	// the change is kept and goes after the sign-in. Two changes, so it ends on.
+	const chip = `#deck-own .own-tag[data-tag="uicheck-tag"]`
+	c.jsClick(chip)
+	c.wait(1500 * time.Millisecond)
+	c.expect("the chip keeps its new state after the 401",
+		c.eval(`document.querySelector('`+chip+`').getAttribute('aria-pressed')`) == "false", "")
+	c.jsClick(chip)
+	c.wait(1500 * time.Millisecond)
+	c.expect("the chip keeps its second state after the 401",
+		c.eval(`document.querySelector('`+chip+`').getAttribute('aria-pressed')`) == "true", "")
 
 	// A new tag, as the dialog of the gear makes it.
 	c.jsClick("#deck-own .own-gear")
@@ -69,14 +80,12 @@ func (c *checker) sessionExpiry(deck string) {
 	c.must(chromedp.Run(c.ctx, input.DispatchMouseEvent(input.MouseMoved, 1, 1)))
 
 	// The icon goes to the sign-in, and the reader comes back to the page.
-	c.devSignIn("Dev Tester", "/dev/sign-in?next="+url.QueryEscape(deck))
-	c.waitFor(
-		"the tag is on the server after the sign-in",
-		`[...document.querySelectorAll('#deck-own .own-tag')].some(b => b.textContent === 'expiry-tag')`,
-	)
-	c.waitFor("no change is left in the browser",
-		`Object.keys(localStorage).filter(k => k.startsWith('mk-autosave:')).length === 0 `+
-			`&& document.getElementById('own-note-status')?.textContent !== 'Saving…'`)
+	// The reader signs in and lands on another page: the kept changes go from
+	// there, and the deck page is not needed.
+	c.devSignIn("Dev Tester", "/dev/sign-in?next=%2F")
+	// The queue is empty; the draft of the note goes when the deck page loads.
+	c.waitFor("no change is left in the queue",
+		`Object.keys(localStorage).filter(k => k.startsWith('mk-autosave:queue:')).length === 0`)
 	// The server has both: the page loads again from it.
 	c.wait(500 * time.Millisecond)
 	c.open(deck)

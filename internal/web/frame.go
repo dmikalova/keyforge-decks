@@ -44,6 +44,10 @@ func frame(m Meta, c Chrome, q string, live bool) layout.Page {
 		Actions:     []layout.Action{viewAction()},
 	}
 
+	if c.UserID != "" {
+		p.Body["data-user"] = c.UserID
+	}
+
 	// The skip link of the search page jumps to the results.
 	if live {
 		p.Results = ResultsID

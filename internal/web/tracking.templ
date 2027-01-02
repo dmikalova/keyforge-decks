@@ -14,7 +14,7 @@ import (
 // and the details. The server renders it with the page, so the page does not
 // move when it loads.
 templ OwnColumn(v OwnView) {
-	<section id="deck-own" class="deck-own" aria-labelledby="own-head" data-own-user={ v.UserID } data-signals={ "{ownTag: '', fieldName: '', fieldKind: 'text', " + rowSignals + "}" }>
+	<section id="deck-own" class="deck-own" aria-labelledby="own-head" data-signals={ "{ownTag: '', fieldName: '', fieldKind: 'text', " + rowSignals + "}" }>
 		<h2 id="own-head">
 			if v.SignedIn() {
 				Notes

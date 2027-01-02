@@ -67,6 +67,9 @@ type Chrome struct {
 	// Reader is the sign-in state of the reader for the header, or nil when
 	// the route does not read the session.
 	Reader *layout.Reader
+	// UserID is the ID of the signed-in reader, or "". The page has it in
+	// data-user for the script that sends the changes kept after a session ended.
+	UserID string
 }
 
 // SearchView is the search page.

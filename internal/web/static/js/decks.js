@@ -33,16 +33,17 @@ window.ownSignIn = (el, on, label) => {
     if (e.key === "Enter" && e.target.matches?.(".own-state[data-signin]")) go();
   });
 
-  // A change of the tags, the details, the location, the star or the display
-  // settings that the server refuses with 401 is kept and sent after the
-  // sign-in, then the page loads again.
-  const user = document.getElementById("deck-own")?.dataset.ownUser;
+  // A change of the tags, the details, the location, the star, the note or the
+  // display settings that the server refuses with 401 is kept and sent after the
+  // sign-in, on whichever page of the site the reader loads first, then the page
+  // loads again.
+  const user = document.body.dataset.user;
   if (user) {
     mklvAutosave.watch({
-      key: "own:" + location.pathname,
+      key: "own",
       user,
       match: (url) =>
-        /^\/d\/[^/]+\/(own|field|manage|star)\b|^\/prefs\b/.test(
+        /^\/d\/[^/]+\/(own|field|manage|star|note)\b|^\/prefs\b/.test(
           new URL(url, location.href).pathname,
         ),
       onReplay: () => location.reload(),
@@ -706,6 +707,12 @@ window.ownSignIn = (el, on, label) => {
       const t = tags.get(el.dataset.tag);
       // An error that follows a retry is not the end: retries-failed is.
       if (t?.retrying && type === "error") return;
+      // A 401 keeps the change (mklvAutosave.watch sends it after the sign-in), so
+      // the chip keeps its state.
+      if (e.detail.argsRaw?.status === "401") {
+        if (t) t.flying = false;
+        return;
+      }
       if (t?.flying && t.on === t.saved) {
         t.on = t.saved = t.prev;
         const b = chip(el.dataset.tag);
@@ -752,7 +759,7 @@ window.ownSignIn = (el, on, label) => {
         method: "POST",
         credentials: "same-origin",
       });
-      if (!r.ok) {
+      if (!r.ok && r.status !== 401) {
         set(b, !on);
         b.title = (await r.text()).trim() || "The mark did not save. Try again.";
       }

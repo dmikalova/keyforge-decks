@@ -1212,3 +1212,12 @@ func (s *Server) prefsView(w http.ResponseWriter, r *http.Request) {
 
 	s.render(w, r, http.StatusOK, web.ViewPrefs(viewPrefs(p)))
 }
+
+// userID is the ID of the signed-in person of the request, or "".
+func userID(ctx context.Context) string {
+	if u := person(ctx); u != nil {
+		return u.ID
+	}
+
+	return ""
+}

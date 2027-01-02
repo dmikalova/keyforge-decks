@@ -375,6 +375,7 @@ func (s *Server) chrome(w http.ResponseWriter, r *http.Request) web.Chrome {
 		Complete: web.WithMyFields(s.completions(), s.myFields(r.Context())),
 		Lang:     s.pageLang(w, r),
 		Reader:   s.reader(r),
+		UserID:   userID(r.Context()),
 	}
 }
 
