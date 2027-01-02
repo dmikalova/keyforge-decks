@@ -214,9 +214,10 @@ Location text, the record and the note are of each person. Tests cover this.
    /api/amasser/sync`,`PUT/GET /api/amasser/scores`, the export, tests.
 2. Notes: `PUT /api/amasser/notes/mv` with the opt-in, and the DoK finding
    (the existing extension sync carries the note on).
-3. The settings dialog on kf.c, and the view of the record (the eye of the win
-   rate shows nothing today, and nothing on kf.c can type a record yet, so `kfc`
-   mode only has data that came from MV until then).
+3. The settings dialog on kf.c (a section of the dialog of the deck page, a select
+   for `conflictMode` with the words for each choice, and the notes switch), and a
+   read-only line of the record under the eye of the win rate. Typing a record by
+   hand is a later item, so `kfc` mode only has data that came from MV until then.
 
 ## Schema
 
