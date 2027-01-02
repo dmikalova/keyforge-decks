@@ -355,6 +355,11 @@ main {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 0.5rem;
+  /* A deck far from the screen is not drawn: a fast scroll shows the empty
+     box, at the size of the last deck, under the name, and the deck fills
+     in as it comes near. */
+  content-visibility: auto;
+  contain-intrinsic-size: auto 32rem;
 }
 
 .preview-house h3 {
@@ -1136,6 +1141,15 @@ button.site-link {
   font-size: 0.75rem;
   font-weight: 600;
 }
+
+/* The kind of a ruling, and the Codex link of the ruling on the right. */
+.deck-rulings-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
 /* The trophy is as tall as the capitals of the heading. */
 .deck-info h2 .trophy {
   width: 1.2rem;

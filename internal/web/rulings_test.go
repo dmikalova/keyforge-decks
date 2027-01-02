@@ -68,7 +68,7 @@ func TestDeckRulings(t *testing.T) {
 		t.Errorf("card view rulings = %+v", k.Rulings)
 	}
 
-	html := render(t, deckRulings(v.Rulings))
+	html := render(t, deckRulings(v.Rulings, v.RulingOptions()))
 
 	// A shared ruling shows in full once.
 	if n := strings.Count(
@@ -84,7 +84,7 @@ func TestDeckRulings(t *testing.T) {
 		`<li id="ruling-1">`,
 		`Same as <a href="#ruling-1">Anger</a>: Both cards ready a creature after the fight ends.`, `data-mk-peek="#card-0"`, `>Troll</button>`,
 		"<strong>Q:</strong> Does Troll heal?", ">FAQ<",
-		`<a class="kf-cv-mention" data-mk-peek="https://gallery.keyforge.cards/peek/anger"`,
+		`<a class="kf-cv-mention" data-mk-peek="#card-2" data-mk-peek-open`,
 	} {
 		if !strings.Contains(html, want) {
 			t.Errorf("no %s in:\n%s", want, html)
@@ -96,5 +96,25 @@ func TestDeckRulings(t *testing.T) {
 
 	if len(w.Rulings) != 0 {
 		t.Errorf("rulings without the feed = %+v", w.Rulings)
+	}
+}
+
+// TestDeckRulingCodexLink checks that a ruling with a Codex record has the
+// link to it, and a ruling without one has none.
+func TestDeckRulingCodexLink(t *testing.T) {
+	t.Parallel()
+
+	cs := []CardRulings{{ID: "anger", Title: "Anger", PeekID: "card-0", Rulings: []DeckRuling{
+		{Kind: "faq", Answer: "Yes.", CodexID: "anger-2", Anchor: "r0"},
+		{Kind: "commentary", Answer: "No link.", Anchor: "r1"},
+	}}}
+
+	html := render(t, deckRulings(cs, DeckView{}.RulingOptions()))
+	if !strings.Contains(html, `href="https://codex.keyforge.cards/#anger-2"`) {
+		t.Errorf("no Codex link in:\n%s", html)
+	}
+
+	if n := strings.Count(html, "deck-rulings-codex"); n != 1 {
+		t.Errorf("%d Codex links, want 1", n)
 	}
 }

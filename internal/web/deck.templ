@@ -80,7 +80,7 @@ templ DeckPage(v DeckView) {
 				}
 			</div>
 			if len(v.Rulings) > 0 {
-				@deckRulings(v.Rulings)
+				@deckRulings(v.Rulings, v.RulingOptions())
 			}
 			@decklistPopover(v)
 		</main>
@@ -89,7 +89,7 @@ templ DeckPage(v DeckView) {
 
 // deckRulings are the published rulings of the cards of the deck: the FAQ,
 // the official FFG rulings and the community commentary of each card.
-templ deckRulings(cs []CardRulings) {
+templ deckRulings(cs []CardRulings, ro cardview.Options) {
 	<section class="deck-rulings" aria-labelledby="rulings-head" data-mk-peek-group="document">
 		<details class="mk-fold">
 			<summary>
@@ -107,12 +107,19 @@ templ deckRulings(cs []CardRulings) {
 							</li>
 						} else {
 							<li id={ r.Anchor }>
-								<span class="deck-rulings-kind">{ r.KindLabel() }</span>
+								<div class="deck-rulings-head">
+									<span class="deck-rulings-kind">{ r.KindLabel() }</span>
+									if r.CodexID != "" {
+										<a class="mk-icon-btn mk-small deck-rulings-codex" href={ templ.SafeURL(cardview.CodexURL(r.CodexID)) } rel="noopener" title="Open in the Codex" aria-label="Open in the Codex">
+											@icons.External(icons.Size(16))
+										</a>
+									}
+								</div>
 								if r.Question != "" {
-									<p><strong>Q:</strong>{ " " }@cardview.TextView(r.QuestionParts(c.ID), rulingOptions)</p>
-									<p><strong>A:</strong>{ " " }@cardview.TextView(r.AnswerParts(c.ID), rulingOptions)</p>
+									<p><strong>Q:</strong>{ " " }@cardview.TextView(r.QuestionParts(c.ID), ro)</p>
+									<p><strong>A:</strong>{ " " }@cardview.TextView(r.AnswerParts(c.ID), ro)</p>
 								} else {
-									<p>@cardview.TextView(r.AnswerParts(c.ID), rulingOptions)</p>
+									<p>@cardview.TextView(r.AnswerParts(c.ID), ro)</p>
 								}
 							</li>
 						}

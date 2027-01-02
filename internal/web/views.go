@@ -377,6 +377,9 @@ type DeckView struct {
 	Own *OwnView
 	// CardViews are the card views of the card rows (AddCardViews).
 	CardViews []CardTemplate
+	// RulingCards are the cards of the deck by card ID, for the card names in
+	// the rulings.
+	RulingCards map[string]RulingCard
 	// Rulings are the published rulings of the cards of the deck, in the
 	// order of the rows (AddCardViews).
 	Rulings []CardRulings

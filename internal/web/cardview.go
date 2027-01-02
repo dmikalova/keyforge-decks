@@ -178,7 +178,7 @@ func RulingViews(rs []rulingsfeed.Ruling) []cardview.Ruling {
 	for _, r := range rs {
 		out = append(out, cardview.Ruling{
 			Kind: r.Kind, Question: r.Question, Answer: r.Answer, Date: r.Date, Source: r.Source,
-			Sources: sourceViews(r.Sources), Mentions: mentionViews(r.Mentions),
+			Sources: sourceViews(r.Sources), Mentions: mentionViews(r.Mentions), CodexID: r.Codex,
 		})
 	}
 
@@ -211,9 +211,37 @@ func mentionViews(ms []rulingsfeed.Mention) []cardview.Mention {
 	return out
 }
 
-// rulingOptions link the card names in the rulings of a deck page to the
-// gallery, with a hover peek.
-var rulingOptions = cardview.Standard()
+// RulingCard is a card of the deck that a ruling can name: the card view of
+// the page and the link that opens it.
+type RulingCard struct{ PeekID, Link, Title string }
+
+// RulingOptions link the card names in the rulings of a deck page: a card of
+// the deck opens its card view in the dialog of the page, and another card
+// links to the gallery, with a hover peek.
+func (v DeckView) RulingOptions() cardview.Options {
+	o := cardview.Standard()
+	o.CardLink = func(id string) templ.Attributes {
+		if rc, ok := v.RulingCards[id]; ok {
+			return templ.Attributes{
+				"href":               rc.Link,
+				"data-mk-peek":       "#" + rc.PeekID,
+				"data-mk-peek-open":  true,
+				"data-mk-peek-title": rc.Title,
+				"data-mk-peek-touch": "tap",
+			}
+		}
+
+		return templ.Attributes{
+			"href":               kfui.GalleryCardURL(id),
+			"target":             "_blank",
+			"rel":                "noopener",
+			"data-mk-peek":       kfui.PeekURL(id),
+			"data-mk-peek-touch": "none",
+		}
+	}
+
+	return o
+}
 
 // markShared gives each ruling an element ID, and marks a ruling that an
 // earlier card already shows. cs is in title order.
@@ -312,6 +340,12 @@ func (v *DeckView) AddCardViews(cd CardData) {
 
 			// Two views of one card, such as two houses, list its rulings
 			// once.
+			if v.RulingCards == nil {
+				v.RulingCards = map[string]RulingCard{}
+			}
+
+			v.RulingCards[k.ID] = RulingCard{PeekID: id, Link: row.Link, Title: k.Title}
+
 			if len(k.Rulings) > 0 && !seen[k.ID] {
 				seen[k.ID] = true
 				rs := cd.Rulings.Card(k.ID)
@@ -475,11 +509,9 @@ func deckCard(
 	k := cardview.Card{
 		ID:    c.ID,
 		Title: c.Title,
-		// The Codex has English names only.
-		CodexTitle: c.Title,
-		Image:      row.Image,
-		Type:       cardview.TypeValue(c.Type, group(full, cp), titleWords(c.Type)),
-		Print:      -1,
+		Image: row.Image,
+		Type:  cardview.TypeValue(c.Type, group(full, cp), titleWords(c.Type)),
+		Print: -1,
 	}
 	k.Type.Term = cardTerm("type", c.Type)
 
