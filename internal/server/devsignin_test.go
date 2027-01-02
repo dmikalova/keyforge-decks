@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
+	kfui "github.com/dmikalova/keyforge-ui"
 	"github.com/dmikalova/login/client/clienttest"
 
 	"github.com/dmikalova/keyforge-decks/internal/tracking"
@@ -32,8 +33,15 @@ func TestDevSignIn(t *testing.T) {
 	}
 
 	r := httptest.NewRequest(http.MethodGet, "/api/account", nil)
+	hint := false
+
 	for _, c := range w.Result().Cookies() {
 		r.AddCookie(c)
+		hint = hint || c.Name == kfui.SignedInCookie && c.Value == "1" && !c.HttpOnly
+	}
+
+	if !hint {
+		t.Error("the dev sign-in sets no readable sign-in hint cookie")
 	}
 
 	rec := httptest.NewRecorder()

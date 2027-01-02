@@ -32,7 +32,24 @@ import (
 const templDir = "internal/web"
 
 func init() {
-	ci.ExtraBuilds = append(ci.ExtraBuilds, templCurrent, assetRefsCurrent)
+	ci.ExtraBuilds = append(ci.ExtraBuilds, templCurrent, assetRefsCurrent, devSignInBuild)
+}
+
+// devSignInBuild builds, vets and tests the code behind the tag devsignin,
+// which the build of the shipped image never has.
+func devSignInBuild(context.Context) error {
+	for _, args := range [][]string{
+		{"build", "-o", os.DevNull, "./cmd/keyforge-decks"},
+		{"vet", "./..."},
+		{"test", "./internal/server", "./cmd/..."},
+	} {
+		args = slices.Insert(args, 1, "-tags", "devsignin")
+		if err := sh.RunV("go", args...); err != nil {
+			return err
+		}
+	}
+
+	return nil
 }
 
 // assetRefsCurrent fails when a file has a bucket address of an icon or art
