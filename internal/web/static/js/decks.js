@@ -33,8 +33,8 @@ window.ownSignIn = (el, on, label) => {
     if (e.key === "Enter" && e.target.matches?.(".own-state[data-signin]")) go();
   });
 
-  // A change of the tags, the details, the location, the star, the note or the
-  // display settings that the server refuses with 401 is kept and sent after the
+  // A change of the tags, the details, the location, the star or the display
+  // settings that the server refuses with 401 is kept and sent after the
   // sign-in, on whichever page of the site the reader loads first, then the page
   // loads again.
   const user = document.body.dataset.user;
@@ -43,10 +43,16 @@ window.ownSignIn = (el, on, label) => {
       key: "own",
       user,
       match: (url) =>
-        /^\/d\/[^/]+\/(own|field|manage|star|note)\b|^\/prefs\b/.test(
+        /^\/d\/[^/]+\/(own|field|manage|star)\b|^\/prefs\b/.test(
           new URL(url, location.href).pathname,
         ),
-      onReplay: () => location.reload(),
+      // The page loads again to show the result, unless the reader is in the middle
+      // of something: an open dialog or a field with text.
+      onReplay: () => {
+        const a = document.activeElement;
+        const typing = a?.matches?.("input, textarea") && a.value;
+        if (!document.querySelector("dialog[open]") && !typing) location.reload();
+      },
     });
   }
 })();

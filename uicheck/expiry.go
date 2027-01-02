@@ -86,8 +86,11 @@ func (c *checker) sessionExpiry(deck string) {
 	// The queue is empty; the draft of the note goes when the deck page loads.
 	c.waitFor("no change is left in the queue",
 		`Object.keys(localStorage).filter(k => k.startsWith('mk-autosave:queue:')).length === 0`)
-	// The server has both: the page loads again from it.
-	c.wait(500 * time.Millisecond)
+	// The note goes from its draft when the deck page loads. Then the server has
+	// both, and the page loads again from it.
+	c.open(deck)
+	c.waitFor("the draft of the note is saved",
+		`Object.keys(localStorage).filter(k => k.startsWith('mk-autosave:')).length === 0`)
 	c.open(deck)
 	c.expect(
 		"the server has the tag",
