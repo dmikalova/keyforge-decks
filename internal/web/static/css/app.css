@@ -1902,6 +1902,30 @@ button.site-link {
   gap: 0.15rem;
 }
 
+/* The words under the conflict setting of the Master Vault sync: each choice
+   and what it does. */
+.own-sync-help {
+  display: grid;
+  gap: 0.1rem;
+  margin: 0.6rem 0;
+  font-size: 0.9em;
+  color: var(--muted);
+}
+
+.own-sync-help dt {
+  font-weight: 500;
+  color: var(--on-surface);
+}
+
+.own-sync-help dd {
+  margin: 0 0 0.4rem;
+}
+
+/* The casual record from Master Vault is a line that the reader cannot type in. */
+.own-record input[readonly] {
+  cursor: default;
+}
+
 /* The details of the reader on a deck, one on each line. Each field has
    its name on its border (mk-float) and takes the whole line. */
 .field-list {

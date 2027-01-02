@@ -60,6 +60,67 @@ type Prefs struct {
 	RecordLabel                                  string
 }
 
+// SyncView is the sync settings of the reader with Master Vault: what a sync
+// does when the two differ (`keep`, `mv` or `kfc`), and whether the notes sync.
+type SyncView struct {
+	ConflictMode string
+	SyncNotes    bool
+}
+
+// SyncMode is a choice of the conflict setting, with the words that explain it.
+type SyncMode struct {
+	Value, Label, Help string
+}
+
+// SyncModes are the conflict settings, in the order of the dialog.
+var SyncModes = []SyncMode{
+	{
+		"keep",
+		"Keep both",
+		"Nothing is overwritten. A side that has nothing gets the value of the other. " +
+			"If both have a different value, both stay as they are and the extension tells you.",
+	},
+	{
+		"mv",
+		"Master Vault wins",
+		"What Master Vault has replaces what is here, also when Master Vault has nothing.",
+	},
+	{
+		"kfc",
+		"keyforge.cards wins",
+		"What is here is written to Master Vault. Master Vault only fills what is blank here.",
+	},
+}
+
+// SyncNotesHelp says what the notes switch costs.
+const SyncNotesHelp = "Off by default. Master Vault gives a note only on the page of a deck, " +
+	"so the extension makes one Master Vault request for each deck."
+
+// RecordView is the casual record of the reader on a deck, as Master Vault
+// gave it. It is shown, not edited.
+type RecordView struct {
+	Wins, Losses, Total int
+	// Source is where the numbers came from: mv.
+	Source string
+}
+
+// SourceLabel is the name of the source of the record.
+func (r RecordView) SourceLabel() string {
+	if r.Source == "mv" {
+		return "MV"
+	}
+
+	return r.Source
+}
+
+// Text is the record in a line: 5 wins, 3 losses, 8 games (MV).
+func (r RecordView) Text() string {
+	return count(r.Wins, "win", "wins") + ", " + count(r.Losses, "loss", "losses") + ", " +
+		count(r.Total, "game", "games") + " (" + r.SourceLabel() + ")"
+}
+
+func count(n int, one, many string) string { return strconv.Itoa(n) + " " + plural(n, one, many) }
+
 // ShownFields returns the fields that the reader shows: the location fields
 // while the Location switch is on, the other details while the Details one is.
 func (v OwnView) ShownFields() []FieldView {
@@ -131,6 +192,10 @@ type OwnView struct {
 	FieldErr string
 	// FieldErrName is the key of the detail that FieldErr is about.
 	FieldErrName string
+	// Sync are the sync settings of the reader with Master Vault.
+	Sync SyncView
+	// Record is the casual record of the reader on the deck, or nil.
+	Record *RecordView
 	// ManageErr is the error of the last change in the tags and fields
 	// dialog, and ManageSaved its result.
 	ManageErr   string
@@ -439,6 +504,20 @@ func (v OwnView) addFieldAction() string {
 func (v OwnView) prefSwitchAction(name string) string {
 	return "@post('" + v.manageBase() + "op=pref&name=" + name + "&show=' + (evt.target.checked ? 1 : 0) + '')"
 }
+
+// syncModeAction sets the conflict setting from the select.
+func (v OwnView) syncModeAction() string {
+	return "@post('" + v.manageBase() + "op=syncmode&to=' + encodeURIComponent(evt.target.value) + '')"
+}
+
+// syncNotesAction turns the sync of the MV notes on or off, as the switch says.
+func (v OwnView) syncNotesAction() string {
+	return "@post('" + v.manageBase() + "op=syncnotes&show=' + (evt.target.checked ? 1 : 0) + '')"
+}
+
+// ShowRecord reports whether the record shows: the switch of the win rate is
+// on and the deck has a record.
+func (v OwnView) ShowRecord() bool { return v.Prefs.Record && v.Record != nil }
 
 // MaxLocationLabel is the most characters of the name of the Location field.
 const MaxLocationLabel = 32
