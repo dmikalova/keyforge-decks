@@ -2079,7 +2079,7 @@ button.site-link {
 }
 
 .mk-dialog-head > .own-sync-state {
-  position: static;
+  position: relative;
   margin-left: auto;
   margin-right: 0.5rem;
   flex: none;
@@ -2435,7 +2435,7 @@ button.site-link {
 }
 
 .own-sync-slot > .own-state {
-  position: static;
+  position: relative;
   flex: none;
 }
 
@@ -2852,4 +2852,14 @@ button.site-link {
 #own-note-state[data-tip]:focus-visible::after {
   top: auto;
   bottom: calc(100% + 0.3rem);
+}
+
+/* A hovered icon is above the next field, so its hint is not covered. */
+.own-state[data-tip]:is(:hover, :focus-visible) {
+  z-index: 5;
+}
+
+/* The line on the search page that asks a reader to sign in. */
+.own-signin {
+  font-size: 0.85rem;
 }

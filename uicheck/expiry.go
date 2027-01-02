@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"net/url"
+	"time"
 
 	"github.com/chromedp/cdproto/input"
 	"github.com/chromedp/cdproto/network"
@@ -73,15 +74,21 @@ func (c *checker) sessionExpiry(deck string) {
 		"the tag is on the server after the sign-in",
 		`[...document.querySelectorAll('#deck-own .own-tag')].some(b => b.textContent === 'expiry-tag')`,
 	)
-	c.waitFor("the note is on the server after the sign-in",
-		`document.getElementById('own-note')?.value === 'kept over sign-in'`)
+	c.waitFor("no change is left in the browser",
+		`Object.keys(localStorage).filter(k => k.startsWith('mk-autosave:')).length === 0 `+
+			`&& document.getElementById('own-note-status')?.textContent !== 'Saving…'`)
+	// The server has both: the page loads again from it.
+	c.wait(500 * time.Millisecond)
+	c.open(deck)
 	c.expect(
-		"no change is left in the browser",
-		c.eval(
-			`String(Object.keys(localStorage).filter(k => k.startsWith('mk-autosave:')).length)`,
-		) == "0",
-		c.eval(`Object.keys(localStorage).join()`),
+		"the server has the tag",
+		c.eval(`String([...document.querySelectorAll('#deck-own .own-tag')]`+
+			`.some(b => b.textContent === 'expiry-tag'))`) == "true",
+		"",
 	)
+	c.expect("the server has the note",
+		c.eval(`document.getElementById('own-note').value`) == "kept over sign-in",
+		c.eval(`document.getElementById('own-note').value`))
 
 	// The later checks read the note of the earlier one.
 	c.eval(

@@ -9,11 +9,15 @@ window.ownSignIn = (el, on, label) => {
   if (on) {
     el.dataset.signin = "1";
     el.tabIndex = 0;
+    el.dataset.role ??= el.getAttribute("role") || "-";
     el.setAttribute("role", "link");
   } else {
     delete el.dataset.signin;
     el.removeAttribute("tabindex");
-    el.removeAttribute("role");
+    // The role that the icon had before (a live region) comes back.
+    const role = el.dataset.role;
+    if (role && role !== "-") el.setAttribute("role", role);
+    else if (role) el.removeAttribute("role");
   }
   el.setAttribute("aria-label", label);
 };
@@ -359,13 +363,14 @@ window.ownSignIn = (el, on, label) => {
     return el;
   };
 
-  const show = (part, kind, label = "") => {
+  const show = (part, kind, label = "", expired = false) => {
     const el = icon(part);
     clearTimeout(timers.get(part));
     el.hidden = !kind;
     el.dataset.state = kind;
-    // An error after a 401 is a link to the sign-in: the change is kept.
-    const out = kind === "error" && mklvAutosave.expired();
+    // An answer of 401 makes the icon a link to the sign-in: the change is
+    // kept (mklvAutosave.watch).
+    const out = kind === "error" && expired;
     window.ownSignIn(
       el,
       out,
@@ -423,7 +428,12 @@ window.ownSignIn = (el, on, label) => {
     } else if (type === "error" || type === "retries-failed") {
       // The autosave of a detail tries again on the next change event.
       delete el.dataset.synced;
-      show(part, "error", "The change did not save. Try again.");
+      show(
+        part,
+        "error",
+        "The change did not save. Try again.",
+        e.detail.argsRaw?.status === "401",
+      );
     }
   });
 })();
