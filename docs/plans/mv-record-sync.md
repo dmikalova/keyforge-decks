@@ -62,8 +62,8 @@ to 1,000,000.
 
 ## The sync settings
 
-`sync_settings` (user, conflict_mode, sync_notes) is read and written on kf.c
-(slice 3 adds the dialog) and **returned to the extension** by `GET
+`sync_settings` (user, conflict_mode, sync_notes) is written by the extension
+(its settings on the Amasser sync page of keyforge.cards, next to the DoK ones) and **returned to the extension** by `GET
 /api/amasser/sync` and in each answer of the scores route. The settings blob of
 the extension stays its own and the site does not read it. The object is:
 
@@ -214,9 +214,9 @@ Location text, the record and the note are of each person. Tests cover this.
    /api/amasser/sync`,`PUT/GET /api/amasser/scores`, the export, tests.
 2. Notes: `PUT /api/amasser/notes/mv` with the opt-in, and the DoK finding
    (the existing extension sync carries the note on).
-3. The settings dialog on kf.c (a section of the dialog of the deck page, a select
-   for `conflictMode` with the words for each choice, and the notes switch), and a
-   read-only line of the record under the eye of the win rate. Typing a record by
+3. A read-only line of the record under the eye of the win rate. The settings
+   (`conflictMode` and the notes switch) are not in the dialog of the deck page: the
+   extension writes them from the Amasser sync page of keyforge.cards. Typing a record by
    hand is a later item, so `kfc` mode only has data that came from MV until then.
 
 ## Schema

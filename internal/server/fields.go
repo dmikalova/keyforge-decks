@@ -125,7 +125,6 @@ func (s *Server) fieldChange(w http.ResponseWriter, r *http.Request) {
 
 	p, _ := s.page(ctx, u.ID, id)
 	v.Prefs, v.Fields = viewPrefs(p.Prefs), deckFields(p, id)
-	v.Sync = syncView(p)
 
 	if err != nil {
 		v.FieldErr = s.changeError(err)
@@ -320,24 +319,11 @@ func (s *Server) applyManage(
 		return s.setLocationLabel(ctx, p, q.Get("to"))
 	case "recordlabel":
 		return "Saved.", st.SetRecordLabel(ctx, p, q.Get("to"))
-	case "syncmode":
-		mode := q.Get("to")
-
-		return "Saved.", st.SetSyncSettings(ctx, p, tracking.SyncPatch{ConflictMode: &mode})
-	case "syncnotes":
-		on := q.Get("show") == "1"
-
-		return "Saved.", st.SetSyncSettings(ctx, p, tracking.SyncPatch{SyncNotes: &on})
 	case "order":
 		return s.setOrder(ctx, p, q.Get("kind"), strings.Split(q.Get("keys"), "\n"))
 	}
 
 	return "", nil
-}
-
-// syncView returns the sync settings of a person for the templates.
-func syncView(p tracking.Page) web.SyncView {
-	return web.SyncView{ConflictMode: p.Sync.ConflictMode, SyncNotes: p.Sync.SyncNotes}
 }
 
 // recordView returns the casual record of a person on a deck, or nil.

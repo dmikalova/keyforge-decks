@@ -504,7 +504,7 @@ func (s *Server) changeError(err error) string {
 		tracking.ErrFieldName, tracking.ErrFieldKind, tracking.ErrFieldExists,
 		tracking.ErrNoField, tracking.ErrTooManyFld, tracking.ErrFieldNumber,
 		tracking.ErrFieldText, tracking.ErrFieldConvert, tracking.ErrBadLabel, tracking.ErrNoPref, tracking.ErrFieldLocation,
-		tracking.ErrFieldWinRate, tracking.ErrSyncMode,
+		tracking.ErrFieldWinRate,
 	} {
 		if errors.Is(err, known) {
 			return capitalize(known.Error()) + "."
@@ -555,7 +555,6 @@ func (s *Server) ownView(ctx context.Context, id string, wait time.Duration) web
 	v.Prefs = viewPrefs(p.Prefs)
 	v.Fields = deckFields(p, id)
 	v.FieldOrder = p.FieldOrder
-	v.Sync = syncView(p)
 
 	for _, t := range orderedTags(p) {
 		v.AllTags = append(v.AllTags, t.Name)

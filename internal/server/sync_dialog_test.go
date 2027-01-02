@@ -6,75 +6,27 @@ import (
 	"testing"
 )
 
-// The dialog of the deck page sets the conflict setting and the notes switch
-// that the extension reads.
-func TestSyncDialog(t *testing.T) {
+// The settings of the MV sync are on the Amasser page of keyforge.cards, where
+// the extension writes them: the dialog of the deck page has no section for them.
+func TestNoSyncSettingsInTheDialog(t *testing.T) {
 	e := newTrackEnv(t)
 	id := e.firstDeck("")
 
 	a := ada
 	page := e.as(&a, http.MethodGet, e.deckPath(id), "").Body.String()
 
-	expectContains(
-		t,
-		"dialog",
-		page,
-		`id="own-manage-sync"`,
-		">Master Vault sync</h3>",
-		`id="own-sync-mode"`,
-		`class="mk-select"`,
-		`<option value="keep" selected>Keep both</option>`,
-		`<option value="mv">Master Vault wins</option>`,
-		`<option value="kfc">keyforge.cards wins</option>`,
-		"Nothing is overwritten.",
-		"Sync Master Vault notes",
-		"one Master Vault request for each deck",
-	)
-	notContains(t, "notes switch", page, `name="sync-notes" checked`)
+	expectContains(t, "dialog", page, `id="own-manage"`, ">Tags</h3>", ">Details</h3>")
+	notContains(t, "dialog", page, "own-manage-sync", "own-sync-mode", "sync-notes",
+		"Master Vault sync")
 
-	body := e.manage(&a, id, "op=syncmode&to=kfc")
-	expectContains(
-		t,
-		"mode",
-		body,
-		"Saved.",
-		`<option value="kfc" selected>keyforge.cards wins</option>`,
-	)
+	// The ops are gone: nothing is written, and the extension's setting stays.
+	e.manage(&a, id, "op=syncmode&to=kfc")
+	e.manage(&a, id, "op=syncnotes&show=1")
 
-	body = e.manage(&a, id, "op=syncnotes&show=1")
-	expectContains(t, "notes on", body, `name="sync-notes" checked`)
-
-	// The extension reads what the dialog set.
 	if _, out := e.ext(ada, http.MethodGet, "/api/amasser/sync", ""); strings.TrimSpace(out) !=
-		`{"conflictMode":"kfc","syncNotes":true}` {
+		`{"conflictMode":"keep","syncNotes":false}` {
 		t.Errorf("extension: %s", out)
 	}
-
-	body = e.manage(&a, id, "op=syncnotes&show=0")
-	notContains(t, "notes off", body, `name="sync-notes" checked`)
-
-	// A value that is not a mode is refused, and the setting stays.
-	body = e.manage(&a, id, "op=syncmode&to=newest")
-	expectContains(
-		t,
-		"bad mode",
-		body,
-		"A sync setting is mv, kfc or keep.",
-		`<option value="kfc" selected>`,
-	)
-
-	// A reader who is not signed in has no dialog.
-	notContains(
-		t,
-		"signed out",
-		e.as(nil, http.MethodGet, e.deckPath(id), "").Body.String(),
-		"own-sync-mode",
-	)
-
-	// Bob has his own setting.
-	b := bob
-	expectContains(t, "bob", e.as(&b, http.MethodGet, e.deckPath(id), "").Body.String(),
-		`<option value="keep" selected>`)
 }
 
 // The casual record that Master Vault gave shows next to the other details,

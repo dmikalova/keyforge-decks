@@ -418,20 +418,10 @@ func (c *checker) reorder(deck string) {
 	}).join())()`)
 	c.expect(
 		"each section of the dialog has the same space under its heading",
-		// Three sections: the tags, the details and the Master Vault sync.
-		strings.Count(gaps, ",") == 2 &&
+		// Two sections: the tags and the details.
+		strings.Count(gaps, ",") == 1 &&
 			allSame(strings.Split(gaps, ",")),
 		gaps,
-	)
-
-	// The Master Vault sync section shows a select with the three choices, inside
-	// the dialog, and the switch of the notes is off.
-	c.expect(
-		"the dialog has the Master Vault sync select and the notes switch",
-		c.eval(
-			`(() => { const s = document.getElementById('own-sync-mode'); const d = document.getElementById('own-manage').getBoundingClientRect(); const r = s.getBoundingClientRect(); return String(s.options.length === 3 && s.value === "keep" && r.width > 0 && r.right <= d.right && !document.querySelector("input[name=sync-notes]").checked); })()`,
-		) == "true",
-		"select",
 	)
 
 	const keys = `[...document.querySelectorAll('[data-reorder][aria-label="Your details"] > [data-key]')]` +

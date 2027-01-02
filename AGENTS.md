@@ -269,11 +269,10 @@ stub in `accountStubs` for a new live URL of a page.
   a delete. The edit of a detail sets its name and kind (`op=editfield`,
   `SetFieldKind`: a text detail becomes numeric only if all its values are
   whole numbers). The win rate shows the casual record that Master Vault gave (`deck_records`) as a
-  read-only line in the details (`ShowRecord`, `RecordView`): its eye shows it, and a
-  deck without a record shows nothing. Nothing on the site types a record yet. The
-  dialog has a section "Master Vault sync" (`op=syncmode`, `op=syncnotes`): an
-  `mk-select` for the conflict setting with the words for each choice, and the
-  switch of the MV notes. `Page` has `Records` and `Sync`, read in the batch of the page. A
+  read-only line in the details (`RecordView`, the field `builtin:record`, ordered like a detail): its eye
+  shows it, and a deck without a record shows nothing. Nothing on the site types a record
+  yet. The sync settings are not in the dialog: they are on the Amasser sync page of
+  keyforge.cards, where the extension writes them (`PUT /api/amasser/sync`). A
   hidden field is not in the HTML of the deck page or of a tile. The note box
   binds in `decks.js` at load, so showing it again reloads the page.
 - **The casual record syncs with Master Vault (T-322,

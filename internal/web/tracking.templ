@@ -206,32 +206,6 @@ templ OwnManage(v OwnView) {
 			</ul>
 			@fieldAdd("own-new-detail", v.addFieldAction())
 		</section>
-		<section class="mk-dialog-section" aria-labelledby="own-manage-sync">
-			<h3 id="own-manage-sync">Master Vault sync</h3>
-			<div class="mk-form-row">
-				<select id="own-sync-mode" class="mk-select" aria-label="When Master Vault and keyforge.cards differ" data-on:change={ v.syncModeAction() }>
-					for _, m := range SyncModes {
-						<option value={ m.Value } selected?={ m.Value == v.Sync.ConflictMode }>{ m.Label }</option>
-					}
-				</select>
-			</div>
-			<p class="mk-list-note">The Amasser extension syncs your casual wins and losses with Master Vault. Pick what happens when the two have different numbers. It applies to the notes too.</p>
-			<dl class="own-sync-help">
-				for _, m := range SyncModes {
-					<dt>{ m.Label }</dt>
-					<dd>{ m.Help }</dd>
-				}
-			</dl>
-			<ul class="own-prefs">
-				<li class="own-pref">
-					<label class="mk-switch">
-						<input type="checkbox" role="switch" name="sync-notes" checked?={ v.Sync.SyncNotes } data-on:change={ v.syncNotesAction() }/>
-						<span>Sync Master Vault notes</span>
-					</label>
-					<span class="mk-list-note">{ SyncNotesHelp }</span>
-				</li>
-			</ul>
-		</section>
 	</div>
 }
 
