@@ -48,6 +48,21 @@ func TestReadPage(t *testing.T) {
 				must(s.SetListOrder(ctx, p, tracking.OrderTag, []string{"trade " + p.Name}))
 			}
 
+			yes, mode := true, "mv"
+
+			must(
+				s.SetSyncSettings(
+					ctx,
+					ada,
+					tracking.SyncPatch{ConflictMode: &mode, SyncNotes: &yes},
+				),
+			)
+
+			_, err := s.SyncRecords(ctx, ada, []tracking.RecordItem{
+				{DeckID: d1, Source: tracking.SourceMV, Wins: 5, Losses: 3},
+			}, nil)
+			must(err)
+
 			got, err := tracking.ReadPage(ctx, s, ada.ID, []string{d1, d2})
 			must(err)
 
@@ -65,6 +80,11 @@ func TestReadPage(t *testing.T) {
 				t.Errorf("page = %+v", got)
 			}
 
+			if r := got.Records[d1]; len(got.Records) != 1 || r.Wins != 5 || r.Losses != 3 ||
+				r.Total() != 8 || r.Source != "mv" || got.Sync.ConflictMode != "mv" || !got.Sync.SyncNotes {
+				t.Errorf("record and sync = %+v %+v", got.Records, got.Sync)
+			}
+
 			// A page without decks has the lists only.
 			got, err = tracking.ReadPage(ctx, s, ada.ID, nil)
 			must(err)
@@ -78,7 +98,8 @@ func TestReadPage(t *testing.T) {
 			got, err = tracking.ReadPage(ctx, s, uuid.NewString(), []string{d1})
 			must(err)
 
-			if len(got.Decks) != 0 || got.Prefs != tracking.DefaultPrefs() {
+			if len(got.Decks) != 0 || got.Prefs != tracking.DefaultPrefs() ||
+				got.Sync != tracking.DefaultSync() || len(got.Records) != 0 {
 				t.Errorf("new person = %+v", got)
 			}
 		})

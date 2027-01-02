@@ -268,6 +268,9 @@ type Store interface {
 		items []NoteItem,
 		gate func() bool,
 	) ([]NoteOutcome, error)
+	// DecksRecords returns the casual records of a person on a list of decks,
+	// by deck. A deck without a record is not in the map (the map is never nil).
+	DecksRecords(ctx context.Context, userID string, deckIDs []string) (map[string]Record, error)
 	// Records returns a page of the records of a person: at most limit, in deck
 	// ID order, after the deck ID after ("" for the first page).
 	Records(ctx context.Context, userID, after string, limit int) ([]Record, error)

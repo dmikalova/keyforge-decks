@@ -122,6 +122,33 @@ func (m *Memory) SyncRecords(
 	return plan.out, nil
 }
 
+// DecksRecords returns the casual records of a person on a list of decks, by
+// deck. A deck without a record is not in the map.
+func (m *Memory) DecksRecords(
+	_ context.Context,
+	userID string,
+	deckIDs []string,
+) (map[string]Record, error) {
+	if err := checkIDs(append([]string{userID}, deckIDs...)...); err != nil {
+		return nil, err
+	}
+
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	out := map[string]Record{}
+
+	if mp := m.people[userID]; mp != nil {
+		for _, d := range deckIDs {
+			if r, ok := mp.records[d]; ok {
+				out[d] = r
+			}
+		}
+	}
+
+	return out, nil
+}
+
 // Records returns a page of the records of a person: at most limit records
 // with a deck ID after the given one ("" for the first page), in deck ID order.
 func (m *Memory) Records(_ context.Context, userID, after string, limit int) ([]Record, error) {

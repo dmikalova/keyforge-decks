@@ -28,6 +28,15 @@ func (s *Postgres) readPage(ctx context.Context, userID string, deckIDs []string
 		b     pgx.Batch
 	)
 
+	b.Queue(syncSQL, userID).QueryRow(func(row pgx.Row) error {
+		var err error
+
+		if p.Sync, err = scanSync(row); err != nil {
+			return err
+		}
+
+		return nil
+	})
 	b.Queue(prefsSQL, userID).QueryRow(func(row pgx.Row) (err error) {
 		p.Prefs, err = scanPrefs(row)
 
@@ -61,6 +70,11 @@ func (s *Postgres) readPage(ctx context.Context, userID string, deckIDs []string
 
 			return err
 		})
+		b.Queue(recordsSQL, userID, deckIDs).Query(func(rows pgx.Rows) (err error) {
+			p.Records, err = scanRecords(rows)
+
+			return err
+		})
 		b.Queue(locationTextsSQL, userID, deckIDs, false).Query(func(rows pgx.Rows) (err error) {
 			texts, err = scanLocationTexts(rows)
 
@@ -73,6 +87,9 @@ func (s *Postgres) readPage(ctx context.Context, userID string, deckIDs []string
 	}
 
 	p.Locations = joinTexts(deckIDs, texts)
+	if p.Records == nil {
+		p.Records = map[string]Record{}
+	}
 
 	return p, nil
 }

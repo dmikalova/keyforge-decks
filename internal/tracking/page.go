@@ -11,9 +11,13 @@ type Page struct {
 	Values map[string][]FieldValue
 	// Locations has the location fields (Store.Locations).
 	Locations map[string][]LocationText
-	Prefs     ViewPrefs
-	Tags      []Tag
-	Fields    []Field
+	// Records has the casual records of the decks that have one (Store.DecksRecords).
+	Records map[string]Record
+	// Sync is the sync settings (Store.SyncSettings).
+	Sync   SyncSettings
+	Prefs  ViewPrefs
+	Tags   []Tag
+	Fields []Field
 	// TagOrder and FieldOrder are the lists of Store.ListOrder.
 	TagOrder   []string
 	FieldOrder []string
@@ -37,6 +41,8 @@ func ReadPage(ctx context.Context, s Store, userID string, deckIDs []string) (Pa
 		func() (err error) { p.Decks, err = s.Decks(ctx, userID, deckIDs); return err },
 		func() (err error) { p.Values, err = s.DecksFields(ctx, userID, deckIDs); return err },
 		func() (err error) { p.Locations, err = s.Locations(ctx, userID, deckIDs); return err },
+		func() (err error) { p.Records, err = s.DecksRecords(ctx, userID, deckIDs); return err },
+		func() (err error) { p.Sync, err = s.SyncSettings(ctx, userID); return err },
 		func() (err error) { p.Prefs, err = s.Prefs(ctx, userID); return err },
 		func() (err error) { p.Tags, err = s.Tags(ctx, userID); return err },
 		func() (err error) { p.Fields, err = s.Fields(ctx, userID); return err },

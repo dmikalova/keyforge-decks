@@ -22,16 +22,66 @@ func (s *Postgres) SyncSettings(ctx context.Context, userID string) (SyncSetting
 	return readSync(ctx, s.pool, userID)
 }
 
-func readSync(ctx context.Context, q querier, userID string) (SyncSettings, error) {
+// syncSQL reads the sync settings of a person ($1).
+const syncSQL = `SELECT conflict_mode, sync_notes FROM keyforge_decks.sync_settings
+	WHERE user_id = $1::uuid`
+
+// scanSync reads the row of syncSQL: the defaults for a person without one.
+func scanSync(row pgx.Row) (SyncSettings, error) {
 	var v SyncSettings
 
-	err := q.QueryRow(ctx, `SELECT conflict_mode, sync_notes FROM keyforge_decks.sync_settings
-		WHERE user_id = $1::uuid`, userID).Scan(&v.ConflictMode, &v.SyncNotes)
+	err := row.Scan(&v.ConflictMode, &v.SyncNotes)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return DefaultSync(), nil
 	}
 
 	return v, wrap("read the sync settings", err)
+}
+
+func readSync(ctx context.Context, q querier, userID string) (SyncSettings, error) {
+	return scanSync(q.QueryRow(ctx, syncSQL, userID))
+}
+
+// recordsSQL reads the records of a person ($1) on the decks $2.
+const recordsSQL = `
+	SELECT deck_id::text, wins, losses, source, updated_at FROM keyforge_decks.deck_records
+	WHERE user_id = $1::uuid AND deck_id = ANY($2::uuid[])`
+
+// scanRecords reads the rows of recordsSQL by deck. The map is never nil.
+func scanRecords(rows pgx.Rows) (map[string]Record, error) {
+	defer rows.Close()
+
+	out := map[string]Record{}
+
+	for rows.Next() {
+		var v Record
+		if err := rows.Scan(&v.DeckID, &v.Wins, &v.Losses, &v.Source, &v.Updated); err != nil {
+			return nil, wrap("read the records", err)
+		}
+
+		out[v.DeckID] = v
+	}
+
+	return out, wrap("read the records", rows.Err())
+}
+
+// DecksRecords returns the casual records of a person on a list of decks, by
+// deck. A deck without a record is not in the map.
+func (s *Postgres) DecksRecords(
+	ctx context.Context,
+	userID string,
+	deckIDs []string,
+) (map[string]Record, error) {
+	if err := checkIDs(append([]string{userID}, deckIDs...)...); err != nil {
+		return nil, err
+	}
+
+	rows, err := s.pool.Query(ctx, recordsSQL, userID, deckIDs)
+	if err != nil {
+		return nil, wrap("read the records", err)
+	}
+
+	return scanRecords(rows)
 }
 
 // SetSyncSettings changes the conflict settings that the patch names.
