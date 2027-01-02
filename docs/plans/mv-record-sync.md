@@ -18,7 +18,9 @@ answer says.
   yet**: the eye shows nothing, and the key `win_rate` is reserved. A person can
   make their own number details (wins, losses); they are not read.
 - **Decks of KeyForge (DoK):** the repo only has a link (`DecksOfKeyForgeURL`).
-  **There is no DoK note code and no DoK credential on the site.** See "DoK".
+  **There is no DoK code and no DoK credential on the site.** The note and tag
+  sync between DoK and kf.c exists, **in the extension** (repo keyforge-amasser).
+  See "DoK".
 
 ## Facts of MV that the design uses
 
@@ -143,26 +145,60 @@ in deck ID order, at most 500 decks. The extension reads it to find the records
 that MV lacks (it did not list them, or MV has 0/0) and writes those to MV in the
 modes `kfc` and `keep`.
 
-### Notes (slice 2)
+### `PUT /api/amasser/notes/mv` (slice 2)
 
-The note route gets the same shape as the scores: items `{deckId, note}` with
-`conflictMode` applied on the site, and the results `ok`, `same`, `push`, `kept`,
-`unknown`, `invalid`. It answers 403 `notes_off` while `syncNotes` is false, so no
-extension can fill the notes of a person who did not opt in. The existing `POST /api/amasser/notes` keeps working for
-old extensions (it also carries the tags, which MV has no place for).
+Same shape as the scores, for the note of each deck that the extension read with
+the single-deck call. Request: `{"items": [{"deckId", "note"}]}`, at most 200;
+`note` is the text of the MV note, and **an empty text is a deck that the
+extension read and that has no note** (send nothing for a deck that it did not
+read). Answer: `{"mode", "results": [{"deckId", "result", "note"?}]}` in the
+order of the request, with the results of the scores (`ok`, `same`, `push`, `kept`,
+`unknown`, `invalid`). For `push` and `kept`, `note` is the note of kf.c: on `push`
+the extension writes it to MV (`POST .../notes/` {text} if MV has no note, `PUT
+.../notes/<id>/`if it has one), and a`push` of an empty note cannot happen.
+A mode `mv` with an empty MV note clears the note of kf.c (`ok`).
+
+- **`403 notes_off`** while `syncNotes` is false: nothing is read or written, so
+  a buggy or old extension cannot fill the notes of a person who did not opt in.
+- A note is trimmed and has at most 5,000 characters (`MaxNote`); a longer note
+  is `invalid` (never cut). MV has one note a deck; if it has more, the extension
+  sends the newest and does not delete the others.
+- The same rules and limits as the scores: the decision table, `unknown` for an
+  unclaimed deck, the limit of the poll (600 a minute) and one token of the
+  write limit for a request that writes (429 without one).
+- **The tags are not touched.** `POST /api/amasser/notes` (note and all the
+  tags) stays for the DoK sync and for old extensions.
 
 ## DoK
 
-The site has no DoK credentials and no code that writes to DoK, so a sync **to
-DoK cannot run on the server**. Two ways, to decide before slice 2:
+**Finding.** kf.c does not push anything to DoK, and the site has no DoK token.
+The DoK sync of the notes and the tags is **extension-side** (keyforge-amasser,
+`notesSync` in `src/sync.ts`). It uses the DoK sign-in token that the extension
+takes from the DoK page (`content-dok.ts`) and the kf.c token of the extension.
+Each run it reads the notes of DoK, reads the notes of kf.c with `GET
+/api/amasser/notes`, merges them for the decks that are on both sites (a base of
+the last sync, and the setting `notes.winner`: `none`, `dok` or `kfc`, for a
+conflict), writes the change to DoK with the DoK token and the change to kf.c
+with `POST /api/amasser/notes` (200 decks at most). Its own setting for it is
+`notes.sync` (and `notes.tags`), off by default.
 
-1. The extension writes to DoK with the DoK token of the person (as it does for
-   MV). The site stays the hub: the note of kf.c is the source, and the
-   extension pushes it. Nothing new on the server.
-2. The server calls DoK. It needs the DoK token of each person stored on the
-   site. Not recommended.
+**So MV notes go to DoK through the note of kf.c, with no new credential flow.**
+The route above stores the MV note as the note of kf.c; the existing sync
+sees it as a change on the kf.c side and copies it to DoK. The server stores and
+does nothing else. What the extension needs:
 
-Slice 2 assumes (1) and stores nothing about DoK, unless told otherwise.
+1. Run the MV note sync (this route) **before** the DoK notes sync of the same
+   run, so an MV note reaches DoK in that run. Otherwise it waits for the next
+   notes period (one hour).
+2. The two switches are separate and both needed: `syncNotes` (here, MV and
+   kf.c) and `notes.sync` (the extension, DoK and kf.c). With only the first on,
+   MV notes stay on kf.c; with only the second, DoK and kf.c sync as today.
+3. A note that MV gave kf.c is an edit of kf.c for the DoK base. If the same note
+   also changed on DoK since the last sync, that is a conflict of DoK and
+   kf.c, and the extension's `notes.winner` decides it, not `conflictMode`.
+   `conflictMode` only decides between MV and kf.c.
+4. The extension never gets a DoK token from the site, and the site never gets
+   one from the extension.
 
 ## Claimed by another user
 
@@ -176,11 +212,13 @@ Location text, the record and the note are of each person. Tests cover this.
 
 1. This note, the record store (memory and Postgres), `GET/PUT
    /api/amasser/sync`,`PUT/GET /api/amasser/scores`, the export, tests.
-2. Notes with the setting, the DoK decision.
+2. Notes: `PUT /api/amasser/notes/mv` with the opt-in, and the DoK finding
+   (the existing extension sync carries the note on).
 3. The settings dialog on kf.c, and the view of the record (the eye of the win
    rate shows nothing today, and nothing on kf.c can type a record yet, so `kfc`
    mode only has data that came from MV until then).
 
 ## Schema
 
-Additive: two tables, `deck_records` and `sync_settings`. Nothing is dropped.
+Additive: two tables, `deck_records` and `sync_settings`. Nothing is dropped. Slice 2
+changes no table: the MV note is the row of `notes`.

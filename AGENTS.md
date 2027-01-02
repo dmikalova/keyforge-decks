@@ -281,7 +281,10 @@ stub in `accountStubs` for a new live URL of a page.
   (write the numbers to MV), `kept`, `unknown` or `invalid` for each item, with its own
   limit (`allowLocate`) and a token of the write limit only for a request that writes;
   `GET /api/amasser/scores` pages the records, `GET` and `PUT /api/amasser/sync` the
-  setting.
+  setting. `PUT /api/amasser/notes/mv` (`planNotes`) syncs the MV note with the note of the
+  site the same way (403 `notes_off` while `syncNotes` is off, tags untouched). The site has
+  no DoK code or token: the extension syncs the note of the site with DoK (its `notesSync`,
+  through `GET` and `POST /api/amasser/notes`), so an MV note reaches DoK through it.
 - **A mark keeps its source.** The Mine button writes `site`. A sync from
   Master Vault (the Amasser extension) adds marks with the source `amasser`.
   It removes only marks with the source `amasser`, never a mark of the Mine
