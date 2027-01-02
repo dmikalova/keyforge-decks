@@ -124,16 +124,16 @@ templ OwnChips(v OwnView) {
 // replaces them.
 templ OwnFields(v OwnView) {
 	<div id="own-fields" class="own-fields">
-		if fields := v.ShownFields(); len(fields) > 0 || v.ShowRecord() {
+		if fields := v.ShownFields(); len(fields) > 0 {
 			<ul class="field-list" aria-label="Your details">
-				if v.ShowRecord() {
-					// The casual record that Master Vault gave: shown, not edited.
-					<li class="mk-float own-record">
-						<input id="own-record" type="text" readonly placeholder=" " value={ v.Record.Text() }/>
-						<label for="own-record">{ v.Prefs.RecordLabel }</label>
-					</li>
-				}
 				for _, f := range fields {
+					if f.Record {
+						// The casual record that Master Vault gave: shown, not edited.
+						<li class="mk-float own-record">
+							<input id="own-record" type="text" readonly placeholder=" " value={ f.Value }/>
+							<label for="own-record">{ f.Label }</label>
+						</li>
+					} else {
 					<li class="mk-float" data-sync>
 						if f.Number {
 							<span class="mk-stepper">
@@ -150,6 +150,7 @@ templ OwnFields(v OwnView) {
 						}
 						<label for={ fieldInputID(f.Name) } title={ f.Label }>{ f.Label }</label>
 					</li>
+					}
 				}
 			</ul>
 		}

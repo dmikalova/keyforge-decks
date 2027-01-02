@@ -30,6 +30,15 @@ func deckFields(p tracking.Page, deckID string) []web.FieldView {
 		out = append(out, locationFields(p, deckID)...)
 	}
 
+	if r := recordView(p, deckID); r != nil && p.Prefs.Record {
+		out = append(out, web.FieldView{
+			Name:   web.RecordKey,
+			Label:  cmp.Or(p.Prefs.RecordLabel, "Win rate"),
+			Value:  r.Text(),
+			Record: true,
+		})
+	}
+
 	for _, f := range p.Fields {
 		out = append(out, web.FieldView{
 			Name:   f.Name,
@@ -116,7 +125,7 @@ func (s *Server) fieldChange(w http.ResponseWriter, r *http.Request) {
 
 	p, _ := s.page(ctx, u.ID, id)
 	v.Prefs, v.Fields = viewPrefs(p.Prefs), deckFields(p, id)
-	v.Sync, v.Record = syncView(p), recordView(p, id)
+	v.Sync = syncView(p)
 
 	if err != nil {
 		v.FieldErr = s.changeError(err)

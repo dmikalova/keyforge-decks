@@ -5,6 +5,7 @@ import (
 	"slices"
 
 	"github.com/dmikalova/keyforge-decks/internal/tracking"
+	"github.com/dmikalova/keyforge-decks/internal/web"
 )
 
 // orderFields puts the details of a list, the location fields among them, in
@@ -15,8 +16,13 @@ import (
 // same on each deck. Without a place in the order, the location fields go
 // first.
 func orderFields[T any](items []T, order []string, key func(T) (string, bool)) []T {
-	if len(order) > 0 && !slices.Contains(order, tracking.LocationKey) {
-		order = append([]string{tracking.LocationKey}, order...)
+	if len(order) > 0 {
+		// The built-in rows are first until the reader moves them (DetailRows).
+		for _, k := range []string{web.RecordKey, tracking.LocationKey} {
+			if !slices.Contains(order, k) {
+				order = slices.Insert(order, 0, k)
+			}
+		}
 	}
 
 	return tracking.InOrder(items, order, func(t T) string {

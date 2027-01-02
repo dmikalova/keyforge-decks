@@ -555,7 +555,7 @@ func (s *Server) ownView(ctx context.Context, id string, wait time.Duration) web
 	v.Prefs = viewPrefs(p.Prefs)
 	v.Fields = deckFields(p, id)
 	v.FieldOrder = p.FieldOrder
-	v.Sync, v.Record = syncView(p), recordView(p, id)
+	v.Sync = syncView(p)
 
 	for _, t := range orderedTags(p) {
 		v.AllTags = append(v.AllTags, t.Name)

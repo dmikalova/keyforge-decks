@@ -42,6 +42,9 @@ type FieldView struct {
 	Location bool
 	// Value is the value, or "" for a deck without one.
 	Value string
+	// Record is true for the casual record that Master Vault gave: its Name is
+	// RecordKey, its Value the text of the record, and the box is read only.
+	Record bool
 }
 
 // FieldCount is a custom field of a person with its number of decks.
@@ -122,12 +125,13 @@ func (r RecordView) Text() string {
 func count(n int, one, many string) string { return strconv.Itoa(n) + " " + plural(n, one, many) }
 
 // ShownFields returns the fields that the reader shows: the location fields
-// while the Location switch is on, the other details while the Details one is.
+// while the Location switch is on, the other details while the Details one is,
+// and the record (which is there only while its own switch is on).
 func (v OwnView) ShownFields() []FieldView {
 	var out []FieldView
 
 	for _, f := range v.Fields {
-		if (f.Location && v.Prefs.Location) || (!f.Location && v.Prefs.Details) {
+		if f.Record || (f.Location && v.Prefs.Location) || (!f.Location && v.Prefs.Details) {
 			out = append(out, f)
 		}
 	}
@@ -141,7 +145,7 @@ func (v OwnView) CustomFields() []FieldView {
 	var out []FieldView
 
 	for _, f := range v.Fields {
-		if !f.Location {
+		if !f.Location && !f.Record {
 			out = append(out, f)
 		}
 	}
@@ -194,8 +198,6 @@ type OwnView struct {
 	FieldErrName string
 	// Sync are the sync settings of the reader with Master Vault.
 	Sync SyncView
-	// Record is the casual record of the reader on the deck, or nil.
-	Record *RecordView
 	// ManageErr is the error of the last change in the tags and fields
 	// dialog, and ManageSaved its result.
 	ManageErr   string
@@ -515,10 +517,6 @@ func (v OwnView) syncNotesAction() string {
 	return "@post('" + v.manageBase() + "op=syncnotes&show=' + (evt.target.checked ? 1 : 0) + '')"
 }
 
-// ShowRecord reports whether the record shows: the switch of the win rate is
-// on and the deck has a record.
-func (v OwnView) ShowRecord() bool { return v.Prefs.Record && v.Record != nil }
-
 // MaxLocationLabel is the most characters of the name of the Location field.
 const MaxLocationLabel = 32
 
@@ -552,9 +550,9 @@ type DetailRow struct {
 // kind, and the Location field has its name. The win rate has neither.
 func (r DetailRow) CanRename() bool { return true }
 
-// recordKey is the key of the win rate row in the order of the details. A
+// RecordKey is the key of the win rate row in the order of the details. A
 // detail name never has a colon.
-const recordKey = "builtin:record"
+const RecordKey = "builtin:record"
 
 // DetailRows returns the rows of the list of details in the dialog: the
 // details of the reader and the two built-in ones, in the order of the reader.
@@ -579,7 +577,7 @@ func (v OwnView) DetailRows() []DetailRow {
 			On:      v.Prefs.Location,
 		},
 		{
-			Key:     recordKey,
+			Key:     RecordKey,
 			Name:    "record",
 			Label:   record,
 			Number:  true,
@@ -598,7 +596,7 @@ func (v OwnView) DetailRows() []DetailRow {
 
 	order := slices.Clone(v.FieldOrder)
 
-	for _, k := range []string{recordKey, "location"} {
+	for _, k := range []string{RecordKey, "location"} {
 		if !slices.Contains(order, k) {
 			order = slices.Insert(order, 0, k)
 		}

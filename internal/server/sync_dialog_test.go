@@ -136,3 +136,66 @@ func TestRecordDisplay(t *testing.T) {
 	)
 
 }
+
+// The record is the row "Win rate" of the list of details: it follows the
+// order of the reader, as a detail does.
+func TestRecordFollowsTheOrder(t *testing.T) {
+	e := newTrackEnv(t)
+	id := e.decks(1)[0]
+	a := ada
+
+	e.mine(ada, id)
+
+	if _, res := e.scores(ada, scoreItem(id, 2, 1)); res.Results[0].Result != "ok" {
+		t.Fatalf("scores: %+v", res)
+	}
+
+	e.manage(&a, id, "op=pref&name=record&show=1")
+	e.manage(&a, id, "op=addfield&field=Shelf&kind=text")
+	e.manage(&a, id, "op=addfield&field=Games&kind=number")
+
+	at := func(body, sub string) int {
+		i := strings.Index(body, sub)
+		if i < 0 {
+			t.Fatalf("no %q in the fields", sub)
+		}
+
+		return i
+	}
+
+	fields := func() string {
+		w := e.as(&a, http.MethodPost, "/d/"+id+"/field?name=games&add=1", `{}`)
+
+		return w.Body.String()
+	}
+
+	// No order yet: the record is first, as the row of the dialog is.
+	b := fields()
+	if at(b, `id="own-record"`) >= at(b, `id="own-field-shelf"`) ||
+		at(b, `id="own-record"`) >= at(b, `id="own-field-games"`) {
+		t.Errorf("default order: %s", b)
+	}
+
+	// The reader drags the win rate between the two details.
+	e.manage(&a, id, "op=order&kind=field&keys=shelf%0Abuiltin:record%0Agames")
+
+	b = fields()
+	if at(b, `id="own-field-shelf"`) >= at(b, `id="own-record"`) ||
+		at(b, `id="own-record"`) >= at(b, `id="own-field-games"`) {
+		t.Errorf("middle: %s", b)
+	}
+
+	// And to the end.
+	e.manage(&a, id, "op=order&kind=field&keys=shelf%0Agames%0Abuiltin:record")
+
+	b = fields()
+	if at(b, `id="own-field-games"`) >= at(b, `id="own-record"`) {
+		t.Errorf("last: %s", b)
+	}
+
+	// The deck page has the same order.
+	page := e.as(&a, http.MethodGet, e.deckPath(id), "").Body.String()
+	if at(page, `id="own-field-games"`) >= at(page, `id="own-record"`) {
+		t.Errorf("the page does not follow the order")
+	}
+}
