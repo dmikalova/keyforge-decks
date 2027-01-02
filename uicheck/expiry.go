@@ -31,6 +31,8 @@ func (c *checker) sessionExpiry(deck string) {
 	c.wait(1500 * time.Millisecond)
 	c.expect("the chip keeps its second state after the 401",
 		c.eval(`document.querySelector('`+chip+`').getAttribute('aria-pressed')`) == "true", "")
+	c.eval(`document.getElementById('deck-own').scrollIntoView({block: 'center'}); ''`)
+	c.viewShot("session-expired-tags")
 
 	// A new tag, as the dialog of the gear makes it.
 	c.jsClick("#deck-own .own-gear")

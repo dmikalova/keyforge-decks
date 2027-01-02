@@ -2863,3 +2863,10 @@ button.site-link {
 .own-signin {
   font-size: 0.85rem;
 }
+
+/* An icon that sits in the flow (the tag row, the dialog head) has no corner
+   offsets: the corner rules of .own-state would shift it. */
+.own-sync-slot > .own-state,
+.mk-dialog-head > .own-sync-state {
+  inset: auto;
+}
