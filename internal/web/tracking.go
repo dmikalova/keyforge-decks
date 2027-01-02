@@ -463,12 +463,6 @@ func (v OwnView) addFieldAction() string {
 		"op=addfield&field=' + encodeURIComponent($fieldName) + '&kind=' + $fieldKind)"
 }
 
-// prefSwitchAction shows or hides a built-in field of the deck page, as the
-// switch says.
-func (v OwnView) prefSwitchAction(name string) string {
-	return "@post('" + v.manageBase() + "op=pref&name=" + name + "&show=' + (evt.target.checked ? 1 : 0) + '')"
-}
-
 // MaxLocationLabel is the most characters of the name of the Location field.
 const MaxLocationLabel = 32
 

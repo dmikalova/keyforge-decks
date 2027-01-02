@@ -1,10 +1,15 @@
 package main
 
 import (
+	"cmp"
+	"fmt"
 	"net/url"
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/chromedp/cdproto/emulation"
+	"github.com/chromedp/chromedp"
 )
 
 // tracking checks the deck tracking: a deck page of a reader who is not
@@ -31,6 +36,11 @@ func (c *checker) tracking() {
 		c.eval(`document.getElementById('mk-header').dataset.mkReader ?? ''`))
 	c.expect("the deck data column is in the page", c.count("#deck-own #own-note") == 1,
 		c.text(".deck-info"))
+
+	c.settingsType(0)
+	c.settingsType(360)
+	c.must(chromedp.Run(c.ctx, emulation.SetDeviceMetricsOverride(c.w.w, c.w.h, 2, c.w.mobile)))
+	c.open(deck)
 
 	const titleMine = `document.querySelector('.deck-title .preview-mine')?.getAttribute('aria-pressed')`
 
@@ -465,4 +475,52 @@ func allSame(s []string) bool {
 	}
 
 	return true
+}
+
+// settingsType opens the Display dialog of a signed-in reader and reports the
+// type of its rows: the text size and weight of each switch and choice, the
+// legends and the indent of a row under its legend.
+func (c *checker) settingsType(width int64) {
+	if width > 0 {
+		c.must(chromedp.Run(c.ctx, emulation.SetDeviceMetricsOverride(width, c.w.h, 2, true)))
+		c.open(c.firstDeckPath())
+	}
+
+	c.jsClick("#view-btn")
+	c.waitFor("the display dialog has the switches of the reader",
+		`document.querySelectorAll('#view-menu input[data-pref]').length === 4`)
+
+	got := c.eval(`(() => {
+		const dlg = document.getElementById('view-menu');
+		const s = (e) => { const k = getComputedStyle(e); return k.fontSize + '/' + k.fontWeight + '/' + Math.round(e.getBoundingClientRect().height); };
+		const rows = [...dlg.querySelectorAll('input[data-token], input[data-pref]')].map((i) => i.closest('label'));
+		const kinds = new Set(rows.map((l) => getComputedStyle(l).fontSize + '/' + getComputedStyle(l).fontWeight));
+		const legends = [...dlg.querySelectorAll('legend')].map((l) => getComputedStyle(l).fontSize + '/' + getComputedStyle(l).fontWeight);
+		const fs = dlg.querySelector('input[data-pref]').closest('fieldset');
+		const lg = fs.querySelector('legend').getBoundingClientRect().left;
+		const indent = Math.round(rows.find((l) => fs.contains(l)).getBoundingClientRect().left - lg);
+		const sw = dlg.querySelector('input[data-pref]'); const ck = dlg.querySelector('input[data-token]');
+		return JSON.stringify({rowTypes: [...kinds], legends: [...new Set(legends)], indent,
+			choice: s(rows[0]), pref: s(rows.at(-1)),
+			prefW: Math.round(sw.getBoundingClientRect().width), swW: Math.round(ck.getBoundingClientRect().width),
+			scrollW: dlg.scrollWidth <= dlg.clientWidth + 1});
+	})()`)
+	at := strconv.Itoa(int(cmp.Or(width, int64(c.w.w))))
+	// A switch and a choice have the same text (1rem, regular) in a 44px row, a
+	// legend is 1rem and bold, and a row sits 0.75rem under its legend. The
+	// classes of mklv-ui give them, and the site adds no size or weight.
+	c.expect(
+		"the display dialog has one type for its switches and choices at "+at+"px",
+		strings.Contains(got, `"rowTypes":["16px/400"]`) &&
+			strings.Contains(got, `"legends":["16px/600"]`) &&
+			strings.Contains(got, `"indent":12`) &&
+			strings.Contains(got, `"choice":"16px/400/44"`) &&
+			strings.Contains(got, `"pref":"16px/400/44"`) &&
+			strings.Contains(got, `"swW":18`) &&
+			strings.Contains(got, `"prefW":40`) &&
+			strings.Contains(got, `"scrollW":true`),
+		got,
+	)
+	c.viewShot(fmt.Sprintf("display-signed-in-%d", width))
+	c.eval(`document.getElementById('view-menu').close(); ''`)
 }

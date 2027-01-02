@@ -103,12 +103,12 @@ templ eyeIcon() {
 templ viewMenu(c Chrome) {
 	@layout.Dialog("view-menu", "Display", layout.DialogOptions{Class: "view-menu", BodyClass: "view-menu-body", Attrs: langAttrs(c)}) {
 			for _, g := range ViewGroups {
-				<fieldset class="mk-dialog-section">
-					<legend>{ g.Label }</legend>
+				<fieldset class="mk-group">
+					<legend class="mk-group-title">{ g.Label }</legend>
 					for _, o := range g.Options {
-						<label>
+						<label class="mk-choice">
 							<input type="checkbox" data-token={ o.Token() } data-off={ strconv.FormatBool(o.Off) } checked?={ o.Off }/>
-							{ o.Label }
+							<span>{ o.Label }</span>
 						</label>
 					}
 				</fieldset>
@@ -117,8 +117,8 @@ templ viewMenu(c Chrome) {
 			// the dialog opens.
 			<div id="view-prefs" data-url="/prefs"></div>
 			if c.Lang.Setting != nil && len(c.Lang.Setting.Languages) > 1 {
-				<fieldset class="view-langs mk-dialog-section">
-					<legend>Language</legend>
+				<fieldset class="view-langs mk-group">
+					<legend class="mk-group-title">Language</legend>
 					<div class="view-lang-list">
 						for _, l := range c.Lang.Setting.Languages {
 							<button type="button" class="mk-lang" lang={ l.Code } data-mk-lang={ l.Code } aria-pressed={ strconv.FormatBool(l.Code == c.Lang.Code) }>
@@ -145,8 +145,8 @@ templ eyeOffIcon() {
 // the deck pages that the signed-in reader shows or hides. view.js loads
 // them from /prefs when the dialog opens.
 templ ViewPrefs(p Prefs) {
-	<fieldset class="view-prefs mk-dialog-section">
-		<legend>My decks and notes</legend>
+	<fieldset class="view-prefs mk-group">
+		<legend class="mk-group-title">My decks and notes</legend>
 		@viewPref("mine", "Show Mine", p.Mine)
 		@viewPref("tags", "Show tags", p.Tags)
 		@viewPref("details", "Show details", p.Details)
@@ -159,8 +159,8 @@ templ ViewPrefs(p Prefs) {
 // that the reader shows or hides (a setting of the account, not of the
 // browser). view.js posts a change to /prefs and loads the page again.
 templ viewPref(name, label string, on bool) {
-	<label>
-		<input type="checkbox" data-pref={ name } checked?={ on }/>
-		{ label }
+	<label class="mk-switch">
+		<input type="checkbox" role="switch" data-pref={ name } checked?={ on }/>
+		<span>{ label }</span>
 	</label>
 }

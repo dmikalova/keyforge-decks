@@ -340,21 +340,6 @@ templ fieldAdd(id, add string) {
 	</div>
 }
 
-// prefSwitch is a switch of the dialog: one built-in field of the deck page
-// and of the tiles, shown or hidden. A hint says what the switch does not do
-// yet.
-templ prefSwitch(v OwnView, name, label string, on bool, hint string) {
-	<li class="own-pref">
-		<label class="mk-switch">
-			<input type="checkbox" role="switch" name={ name } checked?={ on } data-on:change={ v.prefSwitchAction(name) }/>
-			<span>{ label }</span>
-		</label>
-		if hint != "" {
-			<span class="mk-list-note">{ hint }</span>
-		}
-	</li>
-}
-
 // DeckMine is the Mine button in the title bar of a deck page. A change of
 // the Mine chip replaces it, and a click on it replaces the chip. The wrapper
 // stays when the reader hides Mine, so a change can bring the button back.

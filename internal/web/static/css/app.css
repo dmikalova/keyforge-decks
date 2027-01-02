@@ -1885,23 +1885,6 @@ button.site-link {
   gap: 0.5rem;
 }
 
-/* The switches of a section of the dialog, one on each line, with a hint
-   under a switch that does nothing yet. */
-.own-prefs {
-  list-style: none;
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-  margin: 0;
-  padding: 0;
-}
-
-.own-pref {
-  display: flex;
-  flex-direction: column;
-  gap: 0.15rem;
-}
-
 /* The casual record from Master Vault is a line that the reader cannot type in. */
 .own-record input[readonly] {
   cursor: default;
@@ -2212,27 +2195,11 @@ button.site-link {
   width: min(30rem, calc(100vw - 24px));
 }
 
-.view-menu-body fieldset {
-  padding: 0;
-  border: 0;
-}
-
-.view-menu-body fieldset:not(.view-langs) {
+/* The choices of a group lie side by side and wrap. */
+.view-menu-body .mk-group:not(.view-langs) {
   display: flex;
   flex-wrap: wrap;
   gap: 0 1.25rem;
-}
-
-.view-menu-body legend {
-  width: 100%;
-  float: none;
-}
-
-.view-menu label {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  min-height: 32px;
 }
 
 .view-lang-list {
