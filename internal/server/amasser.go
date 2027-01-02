@@ -288,8 +288,7 @@ func (s *Server) amasserAllow(w http.ResponseWriter, userID string) bool {
 // the limits refuse, or 503.
 func (s *Server) amasserFail(w http.ResponseWriter, step string, err error) {
 	for _, e := range []error{
-		tracking.ErrBadID, tracking.ErrBadTag, tracking.ErrLongNote, tracking.ErrBadNote,
-		tracking.ErrDeckTags,
+		tracking.ErrBadID, tracking.ErrBadTag, tracking.ErrLongNote, tracking.ErrDeckTags,
 		tracking.ErrTooManyTag, tracking.ErrTooMany, tracking.ErrBadSettings,
 		tracking.ErrBadHash, tracking.ErrBadCopy, tracking.ErrTooManyCopy,
 	} {

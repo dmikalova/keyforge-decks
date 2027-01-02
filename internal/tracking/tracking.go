@@ -46,7 +46,6 @@ var (
 		"a tag has letters, digits, emoji, - and _ only, and at most 32 characters",
 	)
 	ErrLongNote   = errors.New("a note has at most 5,000 characters")
-	ErrBadNote    = errors.New("a note has no control characters, except a new line and a tab")
 	ErrDeckTags   = errors.New("a deck has at most 20 tags")
 	ErrTooManyTag = errors.New("you have the most tags: remove a tag from all its decks first")
 	ErrTooMany    = errors.New("you marked the most decks")
@@ -328,15 +327,18 @@ func sortTags(tags []string) {
 }
 
 // CheckNote returns the stored form of a note: without the spaces at the
-// ends. It returns ErrLongNote for a long note, and ErrBadNote for a note with a
-// control character other than a new line, a return and a tab (Postgres refuses
-// a NUL, and the others are never typed).
+// ends, and without a control character other than a new line, a return and a
+// tab (Postgres cannot store a NUL, and a pasted note can have a form feed or
+// an escape). It returns ErrLongNote for a long note. It never refuses a note
+// for its characters, so one note cannot fail a batch.
 func CheckNote(note string) (string, error) {
-	if strings.ContainsFunc(note, badNoteRune) {
-		return "", ErrBadNote
-	}
+	n := strings.TrimSpace(strings.Map(func(r rune) rune {
+		if badNoteRune(r) {
+			return -1
+		}
 
-	n := strings.TrimSpace(note)
+		return r
+	}, note))
 	if utf8.RuneCountInString(n) > MaxNote {
 		return "", ErrLongNote
 	}

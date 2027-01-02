@@ -482,9 +482,9 @@ func TestAmasserMVNotes(t *testing.T) {
 	}
 }
 
-// A note with a NUL is refused on every route: on the MV sync only that item
-// is invalid, and the rest of the request writes.
-func TestNoteWithNUL(t *testing.T) {
+// A control character in a note is stripped on every route, and one note
+// never fails the request: the batch of the DoK sync stores the good notes.
+func TestNoteWithControlCharacters(t *testing.T) {
 	e := newTrackEnv(t)
 	d1, d2 := e.firstDeck(""), uuid.NewString()
 
@@ -492,26 +492,30 @@ func TestNoteWithNUL(t *testing.T) {
 	e.setSync(ada, `{"syncNotes":true}`)
 
 	code, out, res := e.mvNotes(ada, noteItem(d1, "a\x00b")+","+noteItem(d2, "fine"))
-	if code != http.StatusOK || res.Results[0].Result != "invalid" ||
-		res.Results[1].Result != "ok" {
+	if code != http.StatusOK || res.Results[0].Result != "ok" || res.Results[1].Result != "ok" {
 		t.Fatalf("mv notes: %d %s", code, out)
 	}
 
 	if c, out := e.ext(ada, http.MethodPost, "/api/amasser/notes",
-		`{"decks":[{"id":"`+d1+`","note":"a\u0000b","tags":[]}]}`); c != http.StatusBadRequest {
-		t.Errorf("POST notes: %d %s", c, out)
+		`{"decks":[{"id":"`+d1+`","note":"x\u0000y\u000cz","tags":[]},`+
+			`{"id":"`+d2+`","note":"good","tags":[]}]}`); c != http.StatusNoContent {
+		t.Fatalf("POST notes: %d %s", c, out)
+	}
+
+	if d, _ := e.store.Deck(t.Context(), ada.ID, d1); d.Note != "xyz" {
+		t.Errorf("the note is %q", d.Note)
 	}
 
 	if w := e.as(
 		&ada,
 		http.MethodPost,
 		web.NoteURL(d1),
-		"a\x00b",
-	); w.Code != http.StatusBadRequest {
+		"a\x00b\fc",
+	); w.Code != http.StatusNoContent {
 		t.Errorf("deck page note: %d %s", w.Code, w.Body)
 	}
 
-	if d, _ := e.store.Deck(t.Context(), ada.ID, d1); d.Note != "" {
+	if d, _ := e.store.Deck(t.Context(), ada.ID, d1); d.Note != "abc" {
 		t.Errorf("the note is %q", d.Note)
 	}
 }

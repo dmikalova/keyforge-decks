@@ -204,54 +204,64 @@ func TestSyncNotesRequest(t *testing.T) {
 }
 
 // A NUL makes Postgres refuse the whole transaction, so a note with a control
-// character is invalid on its own: the rest of the request still writes.
+// A NUL makes Postgres refuse the whole transaction, and a pasted note can have
+// a form feed or an escape. CheckNote strips them on every write path, so no
+// note fails a batch, and the stored note has none.
 func TestNoteControlCharacters(t *testing.T) {
-	for _, bad := range []string{"a\x00b", "\x00", "a\x01", "a\x7f", "a\x1bb"} {
-		if _, err := tracking.CheckNote(bad); !errors.Is(err, tracking.ErrBadNote) {
-			t.Errorf("CheckNote(%q) = %v", bad, err)
+	for in, want := range map[string]string{
+		"a\x00b":            "ab",
+		"\x00":              "",
+		"a\x01b\x7f":        "ab",
+		"a\fb\vc\x1bd":      "abcd",
+		"  a\tb\r\nc é \n":  "a\tb\r\nc é",
+		" \x00 kept \x0c  ": "kept",
+	} {
+		if n, err := tracking.CheckNote(in); err != nil || n != want {
+			t.Errorf("CheckNote(%q) = %q, %v; want %q", in, n, err, want)
 		}
-	}
-
-	if n, err := tracking.CheckNote("  a\tb\r\nc é \n"); err != nil || n != "a\tb\r\nc é" {
-		t.Errorf("CheckNote of a good note = %q, %v", n, err)
 	}
 
 	for kind, s := range stores(t) {
 		t.Run(kind, func(t *testing.T) {
 			ctx := context.Background()
 			ada := person("Ada")
-			d1, d2 := uuid.NewString(), uuid.NewString()
+			d1, d2, d3, d4 := uuid.NewString(), uuid.NewString(), uuid.NewString(), uuid.NewString()
 
-			must(t, s.AddMarks(ctx, ada, []string{d1, d2}, tracking.SourceAmasser))
+			must(t, s.AddMarks(ctx, ada, []string{d1, d2, d3, d4}, tracking.SourceAmasser))
 			notesOn(t, s, ada, "keep")
 
+			// The MV sync: the stripped note is stored, the rest of the request writes.
 			res, err := s.SyncNotes(ctx, ada, []tracking.NoteItem{
 				{DeckID: d1, Note: "bad\x00note"},
 				{DeckID: d2, Note: "good"},
 			}, nil)
 			must(t, err)
 
-			if res[0].Result != tracking.RecordInvalid || res[1].Result != "ok" {
+			if res[0].Result != "ok" || res[1].Result != "ok" {
 				t.Errorf("results = %+v", res)
 			}
 
-			if noteOf(t, s, ada, d1) != "" || noteOf(t, s, ada, d2) != "good" {
+			if noteOf(t, s, ada, d1) != "badnote" || noteOf(t, s, ada, d2) != "good" {
 				t.Errorf("notes = %q, %q", noteOf(t, s, ada, d1), noteOf(t, s, ada, d2))
 			}
 
-			if err := s.SetNote(ctx, ada, d1, "a\x00b"); !errors.Is(err, tracking.ErrBadNote) {
-				t.Errorf("SetNote with a NUL = %v", err)
+			// The DoK sync: a batch with a form feed, a NUL and a good note stores all.
+			must(t, s.SetDecks(ctx, ada, []tracking.Edit{
+				{DeckID: d1, Note: "a\fb"},
+				{DeckID: d3, Note: "x\x00y"},
+				{DeckID: d4, Note: "good"},
+			}))
+
+			for d, want := range map[string]string{d1: "ab", d3: "xy", d4: "good"} {
+				if got := noteOf(t, s, ada, d); got != want {
+					t.Errorf("note of %s = %q, want %q", d, got, want)
+				}
 			}
 
-			if err := s.SetDecks(
-				ctx,
-				ada,
-				[]tracking.Edit{{DeckID: d1, Note: "a\x00b"}},
-			); !errors.Is(
-				err,
-				tracking.ErrBadNote,
-			) {
-				t.Errorf("SetDecks with a NUL = %v", err)
+			must(t, s.SetNote(ctx, ada, d2, "a\x00b\x1b"))
+
+			if got := noteOf(t, s, ada, d2); got != "ab" {
+				t.Errorf("SetNote = %q", got)
 			}
 		})
 	}

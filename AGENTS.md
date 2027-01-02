@@ -240,7 +240,7 @@ stub in `accountStubs` for a new live URL of a page.
 - **Each change of the deck data checks the session and the origin.** The
   routes are behind `client.CrossOrigin` and the session middleware of
   login/client, and the write limit of each person (`allow`). The store
-  checks the sizes: `tracking.MaxNote` (and `CheckNote` refuses a control character but a new line, a return and a tab, `ErrBadNote`: Postgres refuses a NUL), `MaxTagLen`, `MaxDeckTags`,
+  checks the sizes: `tracking.MaxNote` (and `CheckNote` strips a control character but a new line, a return and a tab, a NUL too, and never refuses a note for its characters), `MaxTagLen`, `MaxDeckTags`,
   `MaxTags`, `MaxMine`, `MaxFields`, `MaxFieldText`, `MaxCopies` and `MaxCopyHistory`.
 - **A person puts their tags and details in their own order.** `list_orders`
   (`tracking.ListOrder`, `SetListOrder`) keeps the keys of each list, first to

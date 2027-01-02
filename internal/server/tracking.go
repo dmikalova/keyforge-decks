@@ -453,12 +453,6 @@ func (s *Server) noteSave(w http.ResponseWriter, r *http.Request) {
 	}
 
 	note, err := tracking.CheckNote(string(raw))
-	if errors.Is(err, tracking.ErrBadNote) {
-		plainError(w, http.StatusBadRequest, capitalize(tracking.ErrBadNote.Error())+".")
-
-		return
-	}
-
 	if len(raw) > maxNoteBody || !utf8.Valid(raw) || err != nil {
 		plainError(
 			w,
@@ -505,7 +499,7 @@ func plainError(w http.ResponseWriter, status int, msg string) {
 // says what to do. Another error is logged.
 func (s *Server) changeError(err error) string {
 	for _, known := range []error{
-		tracking.ErrBadTag, tracking.ErrLongNote, tracking.ErrBadNote, tracking.ErrDeckTags,
+		tracking.ErrBadTag, tracking.ErrLongNote, tracking.ErrDeckTags,
 		tracking.ErrTooManyTag, tracking.ErrTooMany, errWriteLimit, tracking.ErrNoUsername,
 		tracking.ErrFieldName, tracking.ErrFieldKind, tracking.ErrFieldExists,
 		tracking.ErrNoField, tracking.ErrTooManyFld, tracking.ErrFieldNumber,
