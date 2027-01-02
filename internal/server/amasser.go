@@ -40,6 +40,7 @@ func (s *Server) amasserRoutes(mux *http.ServeMux) {
 	mux.Handle("POST /api/amasser/notes", api(s.amasserSetNotes))
 	mux.Handle("POST /api/amasser/accolades", api(s.amasserAccolades))
 	s.amasserCopyRoutes(mux)
+	s.amasserSyncRoutes(mux)
 }
 
 type amasserSettingsBody struct {
