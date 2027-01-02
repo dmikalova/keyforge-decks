@@ -117,9 +117,9 @@ empty list until it is removed.
 **Casual record**:
 The casual wins and losses of a person on a deck (`deck_records`), synced with Master
 Vault by the extension. 0 and 0 is no record; the total and the rate are computed.
-The source of the numbers (`mv`, later `site`) is stored with them. The **sync
-setting** (`mv`, `kfc` or `keep`, one for the scores and one for the notes) says what
-happens when the two sides differ; the default `keep` fills blanks only. See
+The source of the numbers (`mv`, later `site`) is stored with them. The **conflict
+mode** (`mv`, `kfc` or `keep`) says what happens when the two sides differ; the default
+`keep` fills blanks only. **Sync MV notes** is a separate switch, off by default. See
 docs/plans/mv-record-sync.md.
 
 **Note**:

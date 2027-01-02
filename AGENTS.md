@@ -274,8 +274,9 @@ stub in `accountStubs` for a new live URL of a page.
 - **The casual record syncs with Master Vault (T-322,
   docs/plans/mv-record-sync.md).** `deck_records` keeps the casual wins and losses of a
   deck that the person claimed (0/0 is no row, the total is computed, `source` is `mv`),
-  `sync_settings` the conflict setting for the scores and the notes (`mv`, `kfc`, `keep`,
-  default `keep`). The site decides and the extension does what the answer says:
+  `sync_settings` the sync settings that the extension reads (`conflictMode`: `mv`, `kfc` or
+  `keep`, default `keep`, for the scores and the notes; `syncNotes`, default off: the MV
+  notes cost one MV call for each deck). The site decides and the extension does what the answer says:
   `PUT /api/amasser/scores` (`planRecords`, `decideRecord`) answers `ok`, `same`, `push`
   (write the numbers to MV), `kept`, `unknown` or `invalid` for each item, with its own
   limit (`allowLocate`) and a token of the write limit only for a request that writes;

@@ -27,8 +27,17 @@ answer says.
   created_timestamp}`).`wins`and`losses` are organized play and are ignored.
   No total, no rate, and **no time for the scores**: the site cannot tell which
   side is newer, so the conflict setting does not use time.
-- The My Decks list may lack these fields. The extension tolerates that and can
-  read `GET /api/decks/v2/<id>/?links=notes` for a deck.
+- **The scores ride the list that the extension already reads.** The list
+  normalizer of the MV site reads `casual_wins` and `casual_losses` of each item,
+  so the scores cost no extra MV call. **The live list shape is still not
+  confirmed by a capture**, so the extension must tolerate a missing field, and
+  sends only the decks where it has both numbers.
+- **The notes need one MV call for each deck.** The list normalizer does not pass
+  the notes. They come only from the single-deck call `GET
+  /api/decks/v2/<uuid>/?links=cards,notes,accolades`, as`_linked.notes`, elements
+  `{id, text, created_timestamp}` (one note per deck). So the note sync is
+  **opt-in** (`syncNotes`, off by default), and the site does not ask for notes
+  that a person did not choose to sync.
 - MV writes (extension only): `POST /api/users/v2/<user>/decks/<deck>/casual_scores/`
   {wins, losses}; notes `POST .../notes/` {text}, `PUT .../notes/<id>/`, `DELETE
   .../notes/<id>/`.
@@ -49,14 +58,18 @@ A record is for a deck that the person claimed (a mark), like the Location text.
 A person has at most `MaxMine` records. Wins and losses are whole numbers from 0
 to 1,000,000.
 
-## The conflict setting
+## The sync settings
 
-One setting for each kind of data, so the person can mix:
+`sync_settings` (user, conflict_mode, sync_notes) is read and written on kf.c
+(slice 3 adds the dialog) and **returned to the extension** by `GET
+/api/amasser/sync` and in each answer of the scores route. The settings blob of
+the extension stays its own and the site does not read it. The object is:
 
-| key      | values                              | default |
-| -------- | ----------------------------------- | ------- |
-| `scores` | `mv`, `kfc`, `keep`                 | `keep`  |
-| `notes`  | `mv`, `kfc`, `keep`                 | `keep`  |
+```json
+{"conflictMode": "keep", "syncNotes": false}
+```
+
+**`conflictMode`** is one value for the scores and the notes:
 
 - `mv`: MV is authoritative. What MV has replaces kf.c, also a 0/0 and an
   empty note.
@@ -66,18 +79,18 @@ One setting for each kind of data, so the person can mix:
   value of the other; two different values stay as they are and the answer says
   so (`kept`).
 
-**The default is `keep`**, as suggested: no sync can destroy a value, and a
-conflict shows up as a count to resolve. The cost is that a change after the
-first fill does not flow by itself: the person moves to `mv` or `kfc` to force one
-side. A three-way merge (keep the value of the last sync to tell which side
-changed) would flow changes without a setting, but it needs a base per deck and
-has the same blind spot where both sides changed. It is not in this design; the
-setting is stored as text, so a fourth value (`newest`) can come later.
+**The default is `keep`** (decided): no sync can destroy a value, and a conflict
+shows up as a count to resolve. The cost is that a change after the first fill
+does not flow by itself: the person moves to `mv` or `kfc` to force one side. A
+three-way merge (keep the value of the last sync to tell which side changed) would
+flow changes without a setting, but it needs a base per deck and has the same
+blind spot where both sides changed. It is not in this design; the setting is
+stored as text, so a fourth value (`newest`) can come later.
 
-Where it lives: `sync_settings` (user, scores, notes), read and written on kf.c
-(slice 3 adds the dialog) and **returned to the extension** by `GET
-/api/amasser/sync` and in each answer of the record route. The Amasser settings
-blob stays the extension's own and the site does not read it.
+**`syncNotes`** is **off by default**. Off: the extension makes no note call to MV
+and sends no note (the notes route refuses one, slice 2). On: it reads the note
+of each deck with the single-deck call and syncs it by `conflictMode`. It is a
+separate switch because it costs one MV call for each deck.
 
 ## Routes for the extension
 
@@ -86,8 +99,10 @@ All use the extension token, no CORS, and the limits below. A batch is at most
 
 ### `GET /api/amasser/sync` and `PUT /api/amasser/sync`
 
-`{"scores": "keep", "notes": "keep"}`. `PUT` takes the same object; a key that is
-missing stays as it is; a value that is not `mv`, `kfc` or `keep` is a 400. `204`.
+`{"conflictMode": "keep", "syncNotes": false}`. `PUT` takes the same object; a key
+that is missing stays as it is; a `conflictMode` that is not `mv`, `kfc` or `keep`,
+or a `syncNotes` that is not true or false, is a 400. `204`. The extension reads it
+at the start of each sync and before it reads any note.
 
 ### `PUT /api/amasser/scores`
 
@@ -131,8 +146,9 @@ modes `kfc` and `keep`.
 ### Notes (slice 2)
 
 The note route gets the same shape as the scores: items `{deckId, note}` with
-the setting applied on the site, and the results `ok`, `same`, `push`, `kept`,
-`unknown`, `invalid`. The existing `POST /api/amasser/notes` keeps working for
+`conflictMode` applied on the site, and the results `ok`, `same`, `push`, `kept`,
+`unknown`, `invalid`. It answers 403 `notes_off` while `syncNotes` is false, so no
+extension can fill the notes of a person who did not opt in. The existing `POST /api/amasser/notes` keeps working for
 old extensions (it also carries the tags, which MV has no place for).
 
 ## DoK
