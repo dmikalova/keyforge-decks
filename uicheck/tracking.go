@@ -502,8 +502,7 @@ func (c *checker) settingsType(width int64) {
 		const sw = dlg.querySelector('input[data-pref]'); const ck = dlg.querySelector('input[data-token]');
 		return JSON.stringify({rowTypes: [...kinds], legends: [...new Set(legends)], indent,
 			choice: s(rows[0]), pref: s(rows.at(-1)),
-			prefW: Math.round(sw.getBoundingClientRect().width), swW: Math.round(ck.getBoundingClientRect().width),
-			scrollW: dlg.scrollWidth <= dlg.clientWidth + 1});
+			prefW: Math.round(sw.getBoundingClientRect().width), swW: Math.round(ck.getBoundingClientRect().width)});
 	})()`)
 	at := strconv.Itoa(int(cmp.Or(width, int64(c.w.w))))
 	// A switch and a choice have the same text (1rem, regular) in a 44px row, a
@@ -517,9 +516,25 @@ func (c *checker) settingsType(width int64) {
 			strings.Contains(got, `"choice":"16px/400/44"`) &&
 			strings.Contains(got, `"pref":"16px/400/44"`) &&
 			strings.Contains(got, `"swW":18`) &&
-			strings.Contains(got, `"prefW":40`) &&
-			strings.Contains(got, `"scrollW":true`),
+			strings.Contains(got, `"prefW":40`),
 		got,
+	)
+
+	// The body of the dialog is the scroller, not the dialog: a row wider than the
+	// body would scroll it sideways.
+	side := c.eval(
+		`(() => { const b = document.querySelector('#view-menu .view-menu-body'); return b.scrollWidth + ' of ' + b.clientWidth; })()`,
+	)
+	c.expect(
+		"the display dialog body has no sideways scroll at "+at+"px",
+		func() bool {
+			var sw, cw int
+
+			_, err := fmt.Sscanf(side, "%d of %d", &sw, &cw)
+
+			return err == nil && cw > 0 && sw <= cw+1
+		}(),
+		side,
 	)
 	c.viewShot(fmt.Sprintf("display-signed-in-%d", width))
 	c.eval(`document.getElementById('view-menu').close(); ''`)
