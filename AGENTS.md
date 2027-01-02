@@ -271,6 +271,16 @@ stub in `accountStubs` for a new live URL of a page.
   whole numbers). The win rate has no view yet, so its eye shows nothing. A
   hidden field is not in the HTML of the deck page or of a tile. The note box
   binds in `decks.js` at load, so showing it again reloads the page.
+- **The casual record syncs with Master Vault (T-322,
+  docs/plans/mv-record-sync.md).** `deck_records` keeps the casual wins and losses of a
+  deck that the person claimed (0/0 is no row, the total is computed, `source` is `mv`),
+  `sync_settings` the conflict setting for the scores and the notes (`mv`, `kfc`, `keep`,
+  default `keep`). The site decides and the extension does what the answer says:
+  `PUT /api/amasser/scores` (`planRecords`, `decideRecord`) answers `ok`, `same`, `push`
+  (write the numbers to MV), `kept`, `unknown` or `invalid` for each item, with its own
+  limit (`allowLocate`) and a token of the write limit only for a request that writes;
+  `GET /api/amasser/scores` pages the records, `GET` and `PUT /api/amasser/sync` the
+  setting.
 - **A mark keeps its source.** The Mine button writes `site`. A sync from
   Master Vault (the Amasser extension) adds marks with the source `amasser`.
   It removes only marks with the source `amasser`, never a mark of the Mine
