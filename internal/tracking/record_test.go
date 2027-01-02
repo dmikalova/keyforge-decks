@@ -31,7 +31,7 @@ func sync1(
 
 func setScores(t *testing.T, s tracking.Store, p tracking.Person, mode string) {
 	t.Helper()
-	must(t, s.SetSyncSettings(context.Background(), p, tracking.SyncPatch{Scores: &mode}))
+	must(t, s.SetSyncSettings(context.Background(), p, tracking.SyncPatch{ConflictMode: &mode}))
 }
 
 func TestSyncSettings(t *testing.T) {
@@ -43,34 +43,40 @@ func TestSyncSettings(t *testing.T) {
 			got, err := s.SyncSettings(ctx, ada.ID)
 			must(t, err)
 
-			if got != tracking.DefaultSync() || got.Scores != "keep" || got.Notes != "keep" {
+			if got != tracking.DefaultSync() || got.ConflictMode != "keep" || got.SyncNotes {
 				t.Errorf("default = %+v", got)
 			}
 
-			mv, kfc := "mv", "kfc"
+			mv, yes := "mv", true
 
-			must(t, s.SetSyncSettings(ctx, ada, tracking.SyncPatch{Scores: &mv}))
+			must(t, s.SetSyncSettings(ctx, ada, tracking.SyncPatch{ConflictMode: &mv}))
 
 			got, _ = s.SyncSettings(ctx, ada.ID)
-			if got.Scores != "mv" || got.Notes != "keep" {
-				t.Errorf("scores only = %+v", got)
+			if got.ConflictMode != "mv" || got.SyncNotes {
+				t.Errorf("mode only = %+v", got)
 			}
 
-			// A patch that names the notes leaves the scores alone.
-			must(t, s.SetSyncSettings(ctx, ada, tracking.SyncPatch{Notes: &kfc}))
+			// A patch that names the notes switch leaves the mode alone.
+			must(t, s.SetSyncSettings(ctx, ada, tracking.SyncPatch{SyncNotes: &yes}))
 
 			got, _ = s.SyncSettings(ctx, ada.ID)
-			if got.Scores != "mv" || got.Notes != "kfc" {
-				t.Errorf("notes only = %+v", got)
+			if got.ConflictMode != "mv" || !got.SyncNotes {
+				t.Errorf("notes switch only = %+v", got)
 			}
 
 			bad := "newest"
-			if err := s.SetSyncSettings(ctx, ada, tracking.SyncPatch{Scores: &bad}); !errors.Is(
-				err, tracking.ErrSyncMode) {
+			if err := s.SetSyncSettings(
+				ctx,
+				ada,
+				tracking.SyncPatch{ConflictMode: &bad},
+			); !errors.Is(
+				err,
+				tracking.ErrSyncMode,
+			) {
 				t.Errorf("a bad mode = %v", err)
 			}
 
-			if got, _ = s.SyncSettings(ctx, ada.ID); got.Scores != "mv" {
+			if got, _ = s.SyncSettings(ctx, ada.ID); got.ConflictMode != "mv" {
 				t.Errorf("a bad mode changed the setting: %+v", got)
 			}
 
@@ -261,7 +267,7 @@ func TestSyncRecordsRequest(t *testing.T) {
 			ex, err := s.Export(ctx, ada.ID)
 			must(t, err)
 
-			if len(ex.Records) != 2 || ex.Sync == nil || ex.Sync.Scores != "mv" {
+			if len(ex.Records) != 2 || ex.Sync == nil || ex.Sync.ConflictMode != "mv" {
 				t.Errorf("export = %+v %+v", ex.Records, ex.Sync)
 			}
 

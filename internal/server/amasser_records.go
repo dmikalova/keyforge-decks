@@ -33,8 +33,8 @@ func (s *Server) amasserSyncRoutes(mux *http.ServeMux) {
 	mux.Handle("PUT /api/amasser/scores", api(s.amasserSyncScores))
 }
 
-// amasserSync answers the conflict settings: {"scores", "notes"}, each mv, kfc
-// or keep.
+// amasserSync answers the sync settings: {"conflictMode": mv, kfc or keep,
+// "syncNotes": false}.
 func (s *Server) amasserSync(w http.ResponseWriter, r *http.Request) {
 	u, ok := s.apiPerson(w, r)
 	if !ok {
@@ -54,7 +54,7 @@ func (s *Server) amasserSync(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, set)
 }
 
-// amasserSetSync changes the settings that {"scores", "notes"} names.
+// amasserSetSync changes the settings that {"conflictMode", "syncNotes"} names.
 func (s *Server) amasserSetSync(w http.ResponseWriter, r *http.Request) {
 	u, ok := s.apiPerson(w, r)
 	if !ok {
@@ -62,8 +62,8 @@ func (s *Server) amasserSetSync(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var body struct {
-		Scores *string `json:"scores"`
-		Notes  *string `json:"notes"`
+		ConflictMode *string `json:"conflictMode"`
+		SyncNotes    *bool   `json:"syncNotes"`
 	}
 
 	if !s.amasserBody(w, r, maxSyncBody, &body) || !s.amasserAllow(w, u.ID) {
@@ -74,7 +74,7 @@ func (s *Server) amasserSetSync(w http.ResponseWriter, r *http.Request) {
 	defer cancel()
 
 	err := s.track.store.SetSyncSettings(ctx, personOf(u),
-		tracking.SyncPatch{Scores: body.Scores, Notes: body.Notes})
+		tracking.SyncPatch{ConflictMode: body.ConflictMode, SyncNotes: body.SyncNotes})
 	if errors.Is(err, tracking.ErrSyncMode) {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
 
@@ -182,7 +182,7 @@ func (s *Server) amasserSyncScores(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	writeJSON(w, http.StatusOK, map[string]any{"mode": mode.Scores, "results": out})
+	writeJSON(w, http.StatusOK, map[string]any{"mode": mode.ConflictMode, "results": out})
 }
 
 // amasserScores answers {"items": [{"deckId", "wins", "losses", "total",

@@ -57,27 +57,38 @@ func TestAmasserSyncSettings(t *testing.T) {
 	e := newTrackEnv(t)
 
 	code, out := e.ext(ada, http.MethodGet, "/api/amasser/sync", "")
-	if code != http.StatusOK || strings.TrimSpace(out) != `{"scores":"keep","notes":"keep"}` {
+	if code != http.StatusOK ||
+		strings.TrimSpace(out) != `{"conflictMode":"keep","syncNotes":false}` {
 		t.Fatalf("default: %d %s", code, out)
 	}
 
-	if code := e.setSync(ada, `{"scores":"kfc"}`); code != http.StatusNoContent {
+	if code := e.setSync(ada, `{"conflictMode":"kfc"}`); code != http.StatusNoContent {
 		t.Fatalf("put: %d", code)
 	}
 
 	_, out = e.ext(ada, http.MethodGet, "/api/amasser/sync", "")
-	if strings.TrimSpace(out) != `{"scores":"kfc","notes":"keep"}` {
+	if strings.TrimSpace(out) != `{"conflictMode":"kfc","syncNotes":false}` {
 		t.Errorf("after the put: %s", out)
 	}
 
-	for _, bad := range []string{`{"scores":"newest"}`, `{"notes":""}`, `nope`} {
+	// The notes switch is off until the person turns it on, and is its own key.
+	if code := e.setSync(ada, `{"syncNotes":true}`); code != http.StatusNoContent {
+		t.Fatalf("put notes: %d", code)
+	}
+
+	_, out = e.ext(ada, http.MethodGet, "/api/amasser/sync", "")
+	if strings.TrimSpace(out) != `{"conflictMode":"kfc","syncNotes":true}` {
+		t.Errorf("after the notes switch: %s", out)
+	}
+
+	for _, bad := range []string{`{"conflictMode":"newest"}`, `{"conflictMode":""}`, `{"syncNotes":"yes"}`, `nope`} {
 		if code := e.setSync(ada, bad); code != http.StatusBadRequest {
 			t.Errorf("%s: %d", bad, code)
 		}
 	}
 
 	_, out = e.ext(bob, http.MethodGet, "/api/amasser/sync", "")
-	if strings.TrimSpace(out) != `{"scores":"keep","notes":"keep"}` {
+	if strings.TrimSpace(out) != `{"conflictMode":"keep","syncNotes":false}` {
 		t.Errorf("bob: %s", out)
 	}
 
@@ -122,7 +133,7 @@ func TestAmasserScoresContract(t *testing.T) {
 	}
 
 	// kfc: push the numbers of kf.c to MV.
-	if c := e.setSync(ada, `{"scores":"kfc"}`); c != http.StatusNoContent {
+	if c := e.setSync(ada, `{"conflictMode":"kfc"}`); c != http.StatusNoContent {
 		t.Fatalf("setSync: %d", c)
 	}
 
@@ -134,7 +145,7 @@ func TestAmasserScoresContract(t *testing.T) {
 	}
 
 	// mv: kf.c takes the numbers of MV.
-	e.setSync(ada, `{"scores":"mv"}`)
+	e.setSync(ada, `{"conflictMode":"mv"}`)
 
 	_, res = e.scores(ada, scoreItem(deck, 6, 3))
 	if res.Mode != "mv" || res.Results[0].Result != "ok" {
@@ -228,7 +239,7 @@ func TestAmasserScoresLimits(t *testing.T) {
 
 	e.mine(ada, deck)
 	e.scores(ada, scoreItem(deck, 1, 1))
-	e.setSync(ada, `{"scores":"mv"}`)
+	e.setSync(ada, `{"conflictMode":"mv"}`)
 
 	for e.srv.allow(ada.ID) {
 	}

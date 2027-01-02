@@ -33,19 +33,21 @@ const (
 // ErrSyncMode is a conflict setting that is not mv, kfc or keep.
 var ErrSyncMode = errors.New("a sync setting is mv, kfc or keep")
 
-// SyncSettings is the conflict setting of each kind of data.
+// SyncSettings is what the extension gets: what a sync does when MV and kf.c
+// differ (ConflictMode, for the scores and the notes), and whether it syncs the
+// MV notes at all (SyncNotes, off by default: it costs one MV call for each deck).
 type SyncSettings struct {
-	Scores string `json:"scores"`
-	Notes  string `json:"notes"`
+	ConflictMode string `json:"conflictMode"`
+	SyncNotes    bool   `json:"syncNotes"`
 }
 
 // DefaultSync is the setting of a person who has not set one: no overwrites.
-func DefaultSync() SyncSettings { return SyncSettings{Scores: SyncKeep, Notes: SyncKeep} }
+func DefaultSync() SyncSettings { return SyncSettings{ConflictMode: SyncKeep} }
 
 // SyncPatch is a change of the settings: a nil field stays as it is.
 type SyncPatch struct {
-	Scores *string
-	Notes  *string
+	ConflictMode *string
+	SyncNotes    *bool
 }
 
 // CheckSyncMode returns ErrSyncMode for a value that is not a conflict setting.
@@ -58,12 +60,8 @@ func CheckSyncMode(mode string) error {
 }
 
 func (p SyncPatch) check() error {
-	for _, m := range []*string{p.Scores, p.Notes} {
-		if m != nil {
-			if err := CheckSyncMode(*m); err != nil {
-				return err
-			}
-		}
+	if p.ConflictMode != nil {
+		return CheckSyncMode(*p.ConflictMode)
 	}
 
 	return nil

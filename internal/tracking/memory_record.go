@@ -43,12 +43,12 @@ func (m *Memory) SetSyncSettings(_ context.Context, p Person, patch SyncPatch) e
 		cur = *mp.sync
 	}
 
-	if patch.Scores != nil {
-		cur.Scores = *patch.Scores
+	if patch.ConflictMode != nil {
+		cur.ConflictMode = *patch.ConflictMode
 	}
 
-	if patch.Notes != nil {
-		cur.Notes = *patch.Notes
+	if patch.SyncNotes != nil {
+		cur.SyncNotes = *patch.SyncNotes
 	}
 
 	mp.sync = &cur
@@ -76,7 +76,7 @@ func (m *Memory) SyncRecords(
 
 	mode := SyncKeep
 	if mp.sync != nil {
-		mode = mp.sync.Scores
+		mode = mp.sync.ConflictMode
 	}
 
 	claimed, cur := map[string]bool{}, map[string][2]int{}

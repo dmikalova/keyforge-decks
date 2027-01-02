@@ -25,8 +25,8 @@ func (s *Postgres) SyncSettings(ctx context.Context, userID string) (SyncSetting
 func readSync(ctx context.Context, q querier, userID string) (SyncSettings, error) {
 	var v SyncSettings
 
-	err := q.QueryRow(ctx, `SELECT scores, notes FROM keyforge_decks.sync_settings
-		WHERE user_id = $1::uuid`, userID).Scan(&v.Scores, &v.Notes)
+	err := q.QueryRow(ctx, `SELECT conflict_mode, sync_notes FROM keyforge_decks.sync_settings
+		WHERE user_id = $1::uuid`, userID).Scan(&v.ConflictMode, &v.SyncNotes)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return DefaultSync(), nil
 	}
@@ -46,12 +46,12 @@ func (s *Postgres) SetSyncSettings(ctx context.Context, p Person, patch SyncPatc
 
 	return s.write(ctx, p, func(tx pgx.Tx) error {
 		const q = `
-			INSERT INTO keyforge_decks.sync_settings (user_id, scores, notes)
-			VALUES ($1::uuid, COALESCE($2::text, 'keep'), COALESCE($3::text, 'keep'))
+			INSERT INTO keyforge_decks.sync_settings (user_id, conflict_mode, sync_notes)
+			VALUES ($1::uuid, COALESCE($2::text, 'keep'), COALESCE($3::boolean, false))
 			ON CONFLICT (user_id) DO UPDATE
-			SET scores = COALESCE($2::text, sync_settings.scores),
-				notes = COALESCE($3::text, sync_settings.notes), updated_at = now()`
-		_, err := tx.Exec(ctx, q, p.ID, patch.Scores, patch.Notes)
+			SET conflict_mode = COALESCE($2::text, sync_settings.conflict_mode),
+				sync_notes = COALESCE($3::boolean, sync_settings.sync_notes), updated_at = now()`
+		_, err := tx.Exec(ctx, q, p.ID, patch.ConflictMode, patch.SyncNotes)
 
 		return wrap("keep the sync settings", err)
 	})
@@ -118,7 +118,7 @@ func planPostgresRecords(
 		return recordPlan{}, wrap("read the records", err)
 	}
 
-	return planRecords(set.Scores, items, claimed, cur, func() (int, error) {
+	return planRecords(set.ConflictMode, items, claimed, cur, func() (int, error) {
 		var n int
 
 		err := q.QueryRow(ctx, `SELECT count(*) FROM keyforge_decks.deck_records

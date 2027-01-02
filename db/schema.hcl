@@ -887,8 +887,9 @@ table "deck_records" {
   }
 }
 
-// What happens when Master Vault and kf.c have different values (T-322): mv,
-// kfc or keep (fill blanks only), for the scores and for the notes.
+// The sync with Master Vault (T-322): what happens when the two have different
+// values (conflict_mode: mv, kfc or keep = fill blanks only), and whether the
+// MV notes are synced at all (sync_notes, off by default).
 table "sync_settings" {
   schema = schema.keyforge_decks
 
@@ -897,16 +898,16 @@ table "sync_settings" {
     null = false
   }
 
-  column "scores" {
+  column "conflict_mode" {
     type    = text
     null    = false
     default = "keep"
   }
 
-  column "notes" {
-    type    = text
+  column "sync_notes" {
+    type    = boolean
     null    = false
-    default = "keep"
+    default = false
   }
 
   column "updated_at" {
@@ -926,6 +927,6 @@ table "sync_settings" {
   }
 
   check "sync_settings_modes" {
-    expr = "scores IN ('mv', 'kfc', 'keep') AND notes IN ('mv', 'kfc', 'keep')"
+    expr = "conflict_mode IN ('mv', 'kfc', 'keep')"
   }
 }
