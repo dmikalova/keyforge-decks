@@ -2791,3 +2791,11 @@ button.site-link {
     color: var(--primary);
   }
 }
+
+.own-signin {
+  font-size: 0.85rem;
+}
+
+.own-signin[hidden] {
+  display: none;
+}

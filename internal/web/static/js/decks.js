@@ -215,27 +215,24 @@
   const status = document.getElementById("own-note-status");
   const count = document.getElementById("own-note-count");
   const max = Number(box.getAttribute("maxlength")) || 5000;
-  const idle = 800;
   // The count shows near the limit only.
   const near = max - 500;
 
-  // saved is the text that the server has, and sent the text of the save
-  // on its way.
-  let saved = box.value;
-  let sent = null;
-  let seq = 0;
-  let busy = false;
-  let again = false;
-  let timer = 0;
-
   // show sets the icon in the corner of the box: saving, saved or error,
   // or none. The label is the tooltip of the icon, and the hidden status
-  // line reads it out to a screen reader.
+  // line reads it out to a screen reader. A session that ended shows the
+  // error icon and a Sign in link; the text stays in this browser
+  // (mklvAutosave) and saves after the reader signs in.
+  const signin = document.getElementById("own-note-signin");
   const show = (kind, label = "") => {
     state.hidden = !kind;
-    state.dataset.state = kind;
+    state.dataset.state = kind === "signin" ? "error" : kind;
     state.title = label;
     status.textContent = label;
+    if (signin) {
+      signin.hidden = kind !== "signin";
+      if (kind === "signin") signin.href = mklvAutosave.signInURL() || "#";
+    }
   };
 
   // grow makes the box as tall as its text. A browser with field-sizing
@@ -254,65 +251,25 @@
     count.classList.toggle("own-full", n >= max);
   };
 
-  const save = async (keepalive = false) => {
-    clearTimeout(timer);
-    const text = box.value;
-    // A save on its way sends the newest text when it ends, also a text
-    // that is the same as the saved one again. Only the page exit sends at
-    // once, because the page may not live to the end.
-    if (busy) {
-      if (text === sent) return;
-      if (!keepalive) {
-        again = true;
-        return;
-      }
-    } else if (text === saved) {
-      return;
-    }
-    const n = ++seq;
-    busy = true;
-    sent = text;
-    show("saving", "Saving…");
-    try {
-      const r = await fetch(url, {
-        method: "POST",
-        body: text,
-        headers: { "Content-Type": "text/plain;charset=utf-8" },
-        credentials: "same-origin",
-        keepalive,
-      });
-      if (r.ok) saved = text;
-      // A newer save owns the icon. A text typed after the post is not
-      // saved yet, so it shows no icon.
-      if (n === seq) {
-        if (r.ok && box.value === saved) show("saved", "Saved");
-        else if (r.ok) show("");
-        else show("error", (await r.text()).trim() || "The note did not save. Try again.");
-      }
-    } catch {
-      if (n === seq) show("error", "The note did not save. Check the connection.");
-    } finally {
-      busy = false;
-      sent = null;
-      if (again) {
-        again = false;
-        save();
-      }
-    }
-  };
+  const auto = mklvAutosave({
+    key: "note:" + location.pathname,
+    url,
+    read: () => box.value,
+    write: (text) => {
+      box.value = text;
+      grow();
+      counter();
+    },
+    onState: show,
+  });
 
   box.addEventListener("input", () => {
     grow();
     counter();
     if (state.dataset.state === "saved") show("");
-    clearTimeout(timer);
-    timer = setTimeout(save, idle);
+    auto.touch();
   });
-  box.addEventListener("blur", () => save());
-  addEventListener("pagehide", () => save(true));
-  document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "hidden") save(true);
-  });
+  box.addEventListener("blur", () => auto.flush());
 
   grow();
   counter();
