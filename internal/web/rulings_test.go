@@ -7,6 +7,7 @@ import (
 	"github.com/dmikalova/keyforge-data/card"
 	"github.com/dmikalova/keyforge-data/deckindex"
 	"github.com/dmikalova/keyforge-data/rulingsfeed"
+	kfui "github.com/dmikalova/keyforge-ui"
 )
 
 func TestDeckRulings(t *testing.T) {
@@ -116,5 +117,27 @@ func TestDeckRulingCodexLink(t *testing.T) {
 
 	if n := strings.Count(html, "deck-rulings-codex"); n != 1 {
 		t.Errorf("%d Codex links, want 1", n)
+	}
+}
+
+// TestRulingCardLink checks that a card of the deck opens its view on the
+// page and another card links to the gallery, also for a card added after
+// the link function was made.
+func TestRulingCardLink(t *testing.T) {
+	t.Parallel()
+
+	cards := map[string]RulingCard{}
+	link := rulingCardLink(cards)
+
+	cards["anger"] = RulingCard{PeekID: "card-2", Link: "anger", Title: "Anger"}
+
+	in := link("anger")
+	if in["data-mk-peek"] != "#card-2" || in["href"] != "?card=anger" || in["target"] != nil {
+		t.Errorf("a card of the deck = %v", in)
+	}
+
+	out := link("troll-brobnar")
+	if out["target"] != "_blank" || out["href"] != kfui.GalleryCardURL("troll-brobnar") {
+		t.Errorf("another card = %v", out)
 	}
 }

@@ -35,6 +35,9 @@ type CardTemplate struct {
 	Card  cardview.Card
 	// Overlay is the overlay image of an enhanced copy, or nil.
 	Overlay *OverlaySpec
+	// Links gives the attributes of a card name in the rulings of the view, or is
+	// nil for the links to the gallery.
+	Links func(id string) templ.Attributes
 }
 
 // OverlaySpec is what cardart-overlay.js draws the overlay image of a copy from:
@@ -79,6 +82,7 @@ func (s OverlaySpec) ImageID() string {
 // Options are the card view options of the template.
 func (t CardTemplate) Options() cardview.Options {
 	o := cardview.Standard()
+	o.CardLink = t.Links
 	if t.Overlay != nil {
 		o.ImageID = t.Overlay.ImageID()
 	}
@@ -220,8 +224,16 @@ type RulingCard struct{ PeekID, Link, Title string }
 // links to the gallery, with a hover peek.
 func (v DeckView) RulingOptions() cardview.Options {
 	o := cardview.Standard()
-	o.CardLink = func(id string) templ.Attributes {
-		if rc, ok := v.RulingCards[id]; ok {
+	o.CardLink = rulingCardLink(v.RulingCards)
+
+	return o
+}
+
+// rulingCardLink gives the attributes of a card name in a ruling. cards is read
+// when a page is drawn, so a card that the deck adds later is found.
+func rulingCardLink(cards map[string]RulingCard) func(id string) templ.Attributes {
+	return func(id string) templ.Attributes {
+		if rc, ok := cards[id]; ok {
 			return templ.Attributes{
 				"href":               "?card=" + url.QueryEscape(rc.Link),
 				"data-mk-peek-link":  rc.Link,
@@ -240,8 +252,6 @@ func (v DeckView) RulingOptions() cardview.Options {
 			"data-mk-peek-touch": "none",
 		}
 	}
-
-	return o
 }
 
 // markShared gives each ruling an element ID, and marks a ruling that an
@@ -317,6 +327,10 @@ func (v *DeckView) eachView(f func(row *CardRow, id string, first bool)) {
 // row names the template of its view. Two copies with the same view share
 // one template.
 func (v *DeckView) AddCardViews(cd CardData) {
+	if v.RulingCards == nil {
+		v.RulingCards = map[string]RulingCard{}
+	}
+
 	seen := map[string]bool{}
 	links := map[string]int{}
 
@@ -337,6 +351,7 @@ func (v *DeckView) AddCardViews(cd CardData) {
 				Image:   row.Image,
 				Card:    k,
 				Overlay: overlaySpec(*row, v.cardAccolades),
+				Links:   rulingCardLink(v.RulingCards),
 			})
 
 			// Two views of one card, such as two houses, list its rulings
