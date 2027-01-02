@@ -46,6 +46,7 @@ var (
 		"a tag has letters, digits, emoji, - and _ only, and at most 32 characters",
 	)
 	ErrLongNote   = errors.New("a note has at most 5,000 characters")
+	ErrBadNote    = errors.New("a note has no control characters, except a new line and a tab")
 	ErrDeckTags   = errors.New("a deck has at most 20 tags")
 	ErrTooManyTag = errors.New("you have the most tags: remove a tag from all its decks first")
 	ErrTooMany    = errors.New("you marked the most decks")
@@ -327,14 +328,24 @@ func sortTags(tags []string) {
 }
 
 // CheckNote returns the stored form of a note: without the spaces at the
-// ends. It returns ErrLongNote for a long note.
+// ends. It returns ErrLongNote for a long note, and ErrBadNote for a note with a
+// control character other than a new line, a return and a tab (Postgres refuses
+// a NUL, and the others are never typed).
 func CheckNote(note string) (string, error) {
+	if strings.ContainsFunc(note, badNoteRune) {
+		return "", ErrBadNote
+	}
+
 	n := strings.TrimSpace(note)
 	if utf8.RuneCountInString(n) > MaxNote {
 		return "", ErrLongNote
 	}
 
 	return n, nil
+}
+
+func badNoteRune(r rune) bool {
+	return (r < ' ' && r != '\n' && r != '\r' && r != '\t') || r == 0x7f
 }
 
 // ValidID reports whether an ID is a UUID: a person ID or a deck ID.

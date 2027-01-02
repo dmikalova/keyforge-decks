@@ -202,3 +202,57 @@ func TestSyncNotesRequest(t *testing.T) {
 		})
 	}
 }
+
+// A NUL makes Postgres refuse the whole transaction, so a note with a control
+// character is invalid on its own: the rest of the request still writes.
+func TestNoteControlCharacters(t *testing.T) {
+	for _, bad := range []string{"a\x00b", "\x00", "a\x01", "a\x7f", "a\x1bb"} {
+		if _, err := tracking.CheckNote(bad); !errors.Is(err, tracking.ErrBadNote) {
+			t.Errorf("CheckNote(%q) = %v", bad, err)
+		}
+	}
+
+	if n, err := tracking.CheckNote("  a\tb\r\nc é \n"); err != nil || n != "a\tb\r\nc é" {
+		t.Errorf("CheckNote of a good note = %q, %v", n, err)
+	}
+
+	for kind, s := range stores(t) {
+		t.Run(kind, func(t *testing.T) {
+			ctx := context.Background()
+			ada := person("Ada")
+			d1, d2 := uuid.NewString(), uuid.NewString()
+
+			must(t, s.AddMarks(ctx, ada, []string{d1, d2}, tracking.SourceAmasser))
+			notesOn(t, s, ada, "keep")
+
+			res, err := s.SyncNotes(ctx, ada, []tracking.NoteItem{
+				{DeckID: d1, Note: "bad\x00note"},
+				{DeckID: d2, Note: "good"},
+			}, nil)
+			must(t, err)
+
+			if res[0].Result != tracking.RecordInvalid || res[1].Result != "ok" {
+				t.Errorf("results = %+v", res)
+			}
+
+			if noteOf(t, s, ada, d1) != "" || noteOf(t, s, ada, d2) != "good" {
+				t.Errorf("notes = %q, %q", noteOf(t, s, ada, d1), noteOf(t, s, ada, d2))
+			}
+
+			if err := s.SetNote(ctx, ada, d1, "a\x00b"); !errors.Is(err, tracking.ErrBadNote) {
+				t.Errorf("SetNote with a NUL = %v", err)
+			}
+
+			if err := s.SetDecks(
+				ctx,
+				ada,
+				[]tracking.Edit{{DeckID: d1, Note: "a\x00b"}},
+			); !errors.Is(
+				err,
+				tracking.ErrBadNote,
+			) {
+				t.Errorf("SetDecks with a NUL = %v", err)
+			}
+		})
+	}
+}

@@ -9,6 +9,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/dmikalova/keyforge-decks/internal/tracking"
+	"github.com/dmikalova/keyforge-decks/internal/web"
 )
 
 type scoreResults struct {
@@ -478,5 +479,39 @@ func TestAmasserMVNotes(t *testing.T) {
 		noteItem(deck, "new text"),
 	); code != http.StatusTooManyRequests {
 		t.Errorf("write without a token: %d", code)
+	}
+}
+
+// A note with a NUL is refused on every route: on the MV sync only that item
+// is invalid, and the rest of the request writes.
+func TestNoteWithNUL(t *testing.T) {
+	e := newTrackEnv(t)
+	d1, d2 := e.firstDeck(""), uuid.NewString()
+
+	e.mine(ada, d1, d2)
+	e.setSync(ada, `{"syncNotes":true}`)
+
+	code, out, res := e.mvNotes(ada, noteItem(d1, "a\x00b")+","+noteItem(d2, "fine"))
+	if code != http.StatusOK || res.Results[0].Result != "invalid" ||
+		res.Results[1].Result != "ok" {
+		t.Fatalf("mv notes: %d %s", code, out)
+	}
+
+	if c, out := e.ext(ada, http.MethodPost, "/api/amasser/notes",
+		`{"decks":[{"id":"`+d1+`","note":"a\u0000b","tags":[]}]}`); c != http.StatusBadRequest {
+		t.Errorf("POST notes: %d %s", c, out)
+	}
+
+	if w := e.as(
+		&ada,
+		http.MethodPost,
+		web.NoteURL(d1),
+		"a\x00b",
+	); w.Code != http.StatusBadRequest {
+		t.Errorf("deck page note: %d %s", w.Code, w.Body)
+	}
+
+	if d, _ := e.store.Deck(t.Context(), ada.ID, d1); d.Note != "" {
+		t.Errorf("the note is %q", d.Note)
 	}
 }
