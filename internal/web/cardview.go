@@ -223,7 +223,8 @@ func (v DeckView) RulingOptions() cardview.Options {
 	o.CardLink = func(id string) templ.Attributes {
 		if rc, ok := v.RulingCards[id]; ok {
 			return templ.Attributes{
-				"href":               rc.Link,
+				"href":               "?card=" + url.QueryEscape(rc.Link),
+				"data-mk-peek-link":  rc.Link,
 				"data-mk-peek":       "#" + rc.PeekID,
 				"data-mk-peek-open":  true,
 				"data-mk-peek-title": rc.Title,

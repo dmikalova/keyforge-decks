@@ -84,7 +84,7 @@ func TestDeckRulings(t *testing.T) {
 		`<li id="ruling-1">`,
 		`Same as <a href="#ruling-1">Anger</a>: Both cards ready a creature after the fight ends.`, `data-mk-peek="#card-0"`, `>Troll</button>`,
 		"<strong>Q:</strong> Does Troll heal?", ">FAQ<",
-		`<a class="kf-cv-mention" data-mk-peek="#card-2" data-mk-peek-open`,
+		`<a class="kf-cv-mention" data-mk-peek="#card-2"`, `data-mk-peek-open`, `href="?card=`,
 	} {
 		if !strings.Contains(html, want) {
 			t.Errorf("no %s in:\n%s", want, html)

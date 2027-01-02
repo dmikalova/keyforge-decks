@@ -360,6 +360,10 @@ main {
      in as it comes near. */
   content-visibility: auto;
   contain-intrinsic-size: auto 32rem;
+  /* The paint containment cuts at the box: the room keeps the bleed of a hover
+     outline and a focus ring at the edge. */
+  padding: 0.25rem;
+  margin: -0.25rem;
 }
 
 .preview-house h3 {
