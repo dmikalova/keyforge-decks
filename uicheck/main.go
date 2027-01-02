@@ -522,6 +522,7 @@ func (c *checker) cardLink() {
 	open := c.eval(`String(!!document.querySelector('.mk-peek-dialog[open]'))`)
 	c.expect("a card link opens its card view on load", open == "true", open)
 	c.shot("card-link")
+	c.stickyBanner()
 	c.key("Escape")
 	c.wait(500 * time.Millisecond)
 }

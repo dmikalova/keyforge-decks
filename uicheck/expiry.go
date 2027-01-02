@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/chromedp/cdproto/input"
@@ -111,4 +112,38 @@ func (c *checker) sessionExpiry(deck string) {
 	)
 	c.waitFor("the note saves again",
 		`document.getElementById('own-note-status').textContent === 'Saved'`)
+}
+
+// stickyBanner checks that the title and the close button of the open card
+// view stay at the top while a long view scrolls, also when the part under
+// the picture (the rulings) is the tall one. A phone has the button at the
+// corner, so the check is for the desk width.
+func (c *checker) stickyBanner() {
+	if c.w.mobile {
+		return
+	}
+
+	got := c.eval(`(() => {
+		const d = document.querySelector('.mk-peek-dialog[open]');
+		const body = d.querySelector('.mk-peek-body');
+		const card = d.querySelector('.mk-card');
+		if (!body || !card) return 'no parts';
+		// A card of the fixture may have no rulings: the part under the picture is
+		// made here, as the view makes it for a card with rulings.
+		const below = card.querySelector('.mk-card-below') || card.appendChild(Object.assign(document.createElement('div'), {className: 'mk-card-below'}));
+		const pad = document.createElement('div');
+		pad.style.height = '3000px';
+		below.append(pad);
+		const t = d.querySelector('.mk-card-info > .mk-card-title');
+		const x = d.querySelector('.mk-card-info > .mk-card-close');
+		const top = (e) => Math.round(e.getBoundingClientRect().top);
+		body.scrollTop = 0;
+		const a = [top(t), top(x)];
+		body.scrollTop = 1500;
+		const b = [top(t), top(x)];
+		pad.remove();
+		return (a[0] === b[0] && a[1] === b[1] ? 'sticks' : 'moves') + ' ' + a + ' ' + b;
+	})()`)
+	c.expect("the title and the close button stay at the top of a long card view",
+		strings.HasPrefix(got, "sticks"), got)
 }
